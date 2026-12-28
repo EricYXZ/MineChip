@@ -51,7 +51,8 @@ sources = { "src" = "", "examples" = "minechip/templates" }
 include = [
     "/src", "/tests", "/tools", "/benchmarks", "/docs", "/examples",
     "/MineChip.cmd", "/打开设计台.cmd", "/README.md", "/CONTRIBUTING.md",
-    "/THIRD_PARTY_NOTICES.md", "/requirements.txt", "/.gitattributes", "/.gitignore",
+    "/THIRD_PARTY_NOTICES.md", "/requirements.txt", "/uv.lock",
+    "/.editorconfig", "/.gitattributes", "/.gitignore",
 ]
 exclude = ["**/__pycache__/**", "**/*.pyc", "**/*.vvp", "**/regfile-wall.zip"]
 
