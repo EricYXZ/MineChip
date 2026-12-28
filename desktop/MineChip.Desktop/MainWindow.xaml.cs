@@ -142,7 +142,7 @@ public partial class MainWindow : Window
     {
         var name=_view switch{
             "Home"=>_rtl.HasFiles?_rtl.Top:"空工程","Library"=>"电路模板",
-            "History"=>"构建历史与对比","Settings"=>"工作区与设置","Flash"=>"ROM 烧录", "Code"=>_rtl.Top+(_rtl.Modified?"  •":""),
+            "Layers"=>"分层施工图","History"=>"构建历史与对比","Settings"=>"工作区与设置","Flash"=>"ROM 烧录", "Code"=>_rtl.Top+(_rtl.Modified?"  •":""),
             _=>Selected?.Title??"未选择工程"};
         TitleProject.Text=name;Title="MineChip   ·   "+name;
     }
@@ -161,7 +161,7 @@ public partial class MainWindow : Window
             btn.Foreground=Brush(active?"Selected":"Main");
         }
         bool editing=_view=="Code", board=Selected!=null;
-        bool artifacts=board&&_view is "Layout" or "Wave" or "Proof" or "Pins" or "Export" or "Materials" or "Sim";
+        bool artifacts=board&&_view is "Layers" or "Layout" or "Wave" or "Proof" or "Pins" or "Export" or "Materials" or "Sim";
         bool projectSetup=_view is "Home" or "Library" or "Settings";
         NewBtn.Visibility=BrowseBtn.Visibility=Visible(projectSetup||(!_compact&&!editing&&ActualWidth>=1270));
         LibraryBtn.Visibility=Visible(projectSetup||(!_compact&&!editing&&ActualWidth>1365));
@@ -190,7 +190,7 @@ public partial class MainWindow : Window
         if(page=="Code" && !_rtl.HasFiles && (Selected==null || !HasSources(Selected)))page="Home";
         _load?.Cancel();_load?.Dispose();_load=new();
         var token=_load.Token;
-        if(page is "Wave" or "Pins" or "Proof" or "Export" or "Layout" or "Sim" or "Materials" && _data==null)page="Home";
+        if(page is "Layers" or "Wave" or "Pins" or "Proof" or "Export" or "Layout" or "Sim" or "Materials" && _data==null)page="Home";
         if(page=="Home" && !_sidebarExplicit){_hidden=true;ResizeView();}
         _view=page;UpdateActions();
         switch(page)
@@ -204,6 +204,12 @@ public partial class MainWindow : Window
                 ContentPanel.Content=_sim;
                 Status("从已布线的方块提取逻辑，拨动输入拉杆查看灯的稳定值。");
                 break;
+            case "Layers":
+                ContentPanel.Content=Empty("分层施工图","正在按高度整理版图…");
+                var drawing=await LayerPlan.Open(_data!.Project.IsBurn&&_loadedLayout!=null?_loadedLayout:_data.Project.Layout,_env.Home,token);
+                token.ThrowIfCancellationRequested();
+                ContentPanel.Content=drawing;
+                Status("从原版图读取施工坐标。查看变换后的施工副本时请打开相应的 NBT 或投影。");break;
             case "Materials":
                 ContentPanel.Content=Empty("统计方块用量","正在读取方块和区块坐标…");
                 var materials=await CollectMaterials(_data!,token);

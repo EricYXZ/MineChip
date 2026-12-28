@@ -40,7 +40,8 @@ public partial class MainWindow
             }catch(Exception ex){Problem(ex.Message);}
         },"PrimaryButton");
         var head=Bar("材料与区块",$"{inventory.Items.Count} 种材料    /    {inventory.Blocks:N0} 个方块",
-            Text("筛选",13,"Sub").Gap(right:8),query,save.Gap(left:9));
+            Text("筛选",13,"Sub").Gap(right:8),query,save.Gap(left:9),
+            AsyncButton("施工图",()=>Navigate("Layers")).Gap(left:9));
         var rows=new ListBox{Background=Brush("Canvas"),BorderThickness=new Thickness(0),ItemContainerStyle=Ui.Style("RailItem")};
         ScrollViewer.SetHorizontalScrollBarVisibility(rows,ScrollBarVisibility.Disabled);
         var total=Text("",13,"Sub");

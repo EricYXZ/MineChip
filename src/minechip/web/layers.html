@@ -1,0 +1,321 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>MineChip 分层施工图</title>
+<style>
+:root{color-scheme:dark;--ink:#f4f4f3;--sub:#bcbdb9;--line:#3a3a3e;--surface:#131315;--active:#a5e76d;--focus:#ffcf68;--ground:#1c1c1e;--mono:Consolas,"Cascadia Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--ground);font:14px/1.5 "Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;font-variant-numeric:tabular-nums}
+button,select,.action{font:inherit;cursor:pointer;color:var(--ink);border:1px solid #525255;background:#29292b;border-radius:0;min-height:34px;padding:4px 12px;white-space:nowrap}
+button:hover,select:hover,.action:hover{border-color:#dededc}button:active{background:#161617}button:disabled{color:#999;cursor:default;border-color:var(--line)}
+button:focus-visible,select:focus-visible,canvas:focus-visible,input:focus-visible,.action:focus-within{outline:2px solid var(--focus);outline-offset:-2px}
+header,nav,.tools,.toolbar,.group,.row,.controls,.legend,.brand,.foot{display:flex;align-items:center;gap:10px;min-width:0}
+header{height:60px;border-bottom:1px solid var(--line);padding:0 20px;gap:18px}
+.brand{font:700 18px var(--mono);gap:8px}.brand svg{width:31px;height:31px}
+h1{font-weight:600;font-size:18px;margin:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+h2{font-size:15px;font-weight:600;margin:0}
+#meta,.muted,.legend,small{font-size:12px;color:var(--sub)}
+.grow{flex:1}.num{font:14px var(--mono);text-align:right;font-variant-numeric:tabular-nums}
+#stats{white-space:nowrap}.done{display:flex;align-items:center;gap:7px;cursor:pointer;white-space:nowrap;font-weight:600;min-height:36px}
+input[type=checkbox]{margin:0;width:16px;height:16px;accent-color:var(--active)}
+.done:has(:checked){color:var(--active)}
+/* At 1440px the drawing is 1120px and the material inspector is 320px. */
+main{display:grid;grid-template-columns:minmax(0,1fr) 320px;height:calc(100dvh - 60px);min-height:460px}
+#workspace{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--surface);min-width:0}
+.toolbar{flex-wrap:wrap;justify-content:space-between;padding:12px 16px;gap:8px 12px;border-bottom:1px solid var(--line);background:var(--ground)}
+.group{gap:5px}.tools{gap:6px}
+.group button{min-width:36px;padding:4px 10px}.group select{min-width:115px;font-variant-numeric:tabular-nums}
+.controls label{display:flex;align-items:center;gap:7px;font-size:13px;color:var(--sub)}
+#canvasBox{position:relative;overflow:hidden;min-height:0}
+canvas{position:absolute;inset:0;touch-action:none;width:100%;height:100%;display:block;cursor:crosshair}
+#selection{min-height:66px;border-top:1px solid var(--line);padding:10px 18px;background:var(--ground);overflow-wrap:anywhere}
+#selection .row{flex-wrap:wrap;align-items:baseline;gap:6px 18px}
+#point{font:600 15px var(--mono);color:var(--focus)}
+#raw{font:12px/1.5 var(--mono);color:var(--sub)}
+aside{display:flex;flex-direction:column;min-width:0;overflow:auto;border-left:1px solid var(--line)}
+section{padding:18px 16px}
+.row{justify-content:space-between}.bar{margin:12px 0 8px;height:6px;background:#39393b}
+#progress{background:var(--active);height:100%;width:0}
+#notice{min-height:18px;color:var(--sub);font-size:12px}
+nav{padding:0 16px;justify-content:space-between;border-block:1px solid var(--line)}
+nav button{position:relative;font-size:14px;color:var(--sub);padding:11px 0;border:0;background:none}
+nav button[aria-pressed=true]{color:var(--ink)}
+nav button[aria-pressed=true]:after{content:"";position:absolute;bottom:-1px;inset-inline:0;height:1px;background:var(--active)}
+#items{flex:auto;overflow:auto;min-height:124px;padding:6px 16px 12px}
+.item{display:flex;gap:10px;align-items:center;justify-content:space-between;min-height:40px;padding:5px 0;width:100%;color:var(--ink);font-size:13px;background:transparent;border:0;border-bottom:1px solid #303033;text-align:left;white-space:normal;overflow-wrap:anywhere}
+button.item:hover{color:white;border-color:var(--ink)}.item[aria-pressed=true]{border-color:var(--active)}
+.item .num{flex-shrink:0;color:var(--ink)}.item .name{flex:1;min-width:0}
+.item i{width:14px;height:14px;border:1px solid #ffffff45;flex-shrink:0}
+.legend{gap:7px;align-items:flex-start;flex-direction:column;padding:14px 16px;border-top:1px solid var(--line)}
+.legend b{font-size:13px;color:var(--ink);font-weight:500}
+.foot{padding:2px 16px 14px;gap:8px;flex-wrap:wrap}
+.foot>*{flex:1;text-align:center;font-size:13px}
+#importFile{position:absolute;width:1px;height:1px;opacity:0}
+#error{margin:24px;color:#ff8672}
+@media(max-width:1050px){main{grid-template-columns:minmax(0,1fr) 276px}.toolbar{padding:10px}.controls{gap:7px}#meta{display:none}header{gap:12px;padding:0 14px}.brand{font-size:16px}.tools button{padding:4px 10px}}
+@media(max-width:800px){
+ header{height:auto;min-height:56px;flex-wrap:wrap;gap:4px 12px;padding:8px 18px}
+ .brand svg{width:26px;height:26px}h1{font-size:17px;max-width:calc(100% - 134px)}#stats{font-size:13px}
+ main{display:block;height:auto}.toolbar{padding:9px 18px}.group button,button,select,.action,.done{min-height:44px}
+ #workspace{height:min(76dvh,710px);min-height:470px}aside{border-left:0;border-top:1px solid var(--line)}
+ #items{max-height:43dvh;min-height:0}.item{min-height:44px;font-size:14px}
+ #selection{min-height:82px;padding:10px 18px}section{padding:14px 16px}
+ .group select{min-width:90px}.legend{gap:5px}
+}
+@media(max-width:530px){
+ .toolbar{gap:8px}.tools{width:100%;justify-content:space-between}.controls{flex:1;justify-content:flex-end}
+ .group button{min-width:36px}.group select{width:102px;padding-inline:6px}.controls label{font-size:13px}
+ #workspace{height:68dvh;min-height:458px}#nextOpen{font-size:13px}.tools .group{gap:4px}
+ .brand{font-size:15px}h1{font-size:16px;max-width:calc(100% - 118px)}.done{font-size:14px}header .grow{display:none}#stats{margin-right:auto}
+ #selection .row{gap:0 10px}#point{font-size:14px}#raw{word-break:normal;overflow-wrap:anywhere}
+}
+@media print{body,main,#workspace{height:auto;background:white;color:black}aside,.tools,.controls,.done,.toolbar button,.brand{display:none}main{display:block}#canvasBox{height:75vh}canvas{position:relative}header,#selection,.toolbar{background:white;color:black}#point,#raw{color:black}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand">__MC_MARK__ MineChip</div>
+ <h1 id="title">分层施工图</h1><span id="meta"></span><span class="grow"></span>
+ <span id="stats" class="num"></span><label class="done"><input type="checkbox" id="complete">本层完工</label>
+</header>
+<main>
+ <div id="workspace">
+  <div class="toolbar">
+   <div class="group"><button id="prev" title="降低一层 (Page Down)" aria-label="降低一层">−</button><select id="layer" aria-label="施工高度"></select><button id="next" title="升高一层 (Page Up)" aria-label="升高一层">+</button></div>
+   <div class="controls"><label><input id="ghost" type="checkbox">下层参照</label></div>
+   <div class="tools"><button id="nextOpen">下一待建层</button><div class="group"><button id="out" aria-label="缩小">−</button><button id="fit">全图</button><button id="in" aria-label="放大">+</button></div></div>
+  </div>
+  <div id="canvasBox"><canvas id="map" role="img" aria-label="XZ 俯视施工格，方向键移动，滚轮或加减键缩放" tabindex="0"></canvas></div>
+  <div id="selection" aria-live="polite"><div class="row"><span id="point"></span><span id="part"></span></div><div id="raw"></div></div>
+ </div>
+ <aside>
+  <section><div class="row"><h2>施工进度</h2><span class="num" id="tally"></span></div>
+   <div class="bar"><div id="progress"></div></div><div id="notice" role="status"></div></section>
+  <nav aria-label="清单"><button data-tab="items" aria-pressed="true">本层材料</button><button data-tab="pins" aria-pressed="false">引脚</button><button data-tab="bill" aria-pressed="false">总备料</button><button data-tab="load" aria-pressed="false">加载</button></nav>
+  <div id="items"></div>
+  <div class="legend"><b>上北下南　向右为东</b><span>中继器与比较器箭头指向输出，数字为档位。侦测器箭头指向探测面。</span><span>保持 RUN 和 CLK 关闭。点选格子核对坐标与属性。</span></div>
+  <div class="foot"><button id="save">导出进度</button><label class="action">导入进度<input id="importFile" type="file" accept=".json"></label></div>
+ </aside>
+</main>
+<noscript>本地图纸需要 JavaScript。也可以用 construction.txt 和结构方块施工。</noscript>
+<div id="error" hidden role="alert"></div>
+<script id="layout" type="application/json">__LAYERS__</script>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const message=msg=>{$("notice").textContent=msg};
+try{
+const m=JSON.parse($("layout").textContent), layers=m.sections, [ox,oy,oz]=m.origin,[width,height,depth]=m.size;
+const storage="minechip.layers."+m.id, canvas=$("map"), ctx=canvas.getContext("2d");
+const fmt=n=>n.toLocaleString("zh-CN");
+const colors={white:"#cecfcc",orange:"#d17d32",magenta:"#b354a9",light_blue:"#679eb8",yellow:"#d4a83a",lime:"#7eaa42",pink:"#cea3a2",gray:"#676b70",light_gray:"#a2a49c",cyan:"#2b8991",purple:"#854b9c",blue:"#3f5eab",brown:"#8c654a",green:"#5c763b",red:"#b44336",black:"#37383b"};
+const names={redstone_wall_torch:"墙上红石火把",redstone_torch:"红石火把",redstone_lamp:"红石灯",lever:"拉杆",observer:"侦测器",waxed_copper_bulb:"涂蜡铜灯",comparator:"比较器",repeater:"中继器",iron_trapdoor:"铁活板门",polished_deepslate:"磨制深板岩",deepslate_brick_wall:"深板岩砖墙",glass:"玻璃",powered_rail:"动力铁轨",composter:"堆肥桶",redstone:"红石粉",quartz:"下界石英",glowstone:"荧石",blaze_rod:"烈焰棒",iron_ingot:"铁锭",copper_ingot:"铜锭",gold_ingot:"金锭",stone:"石头",log:"原木",sand:"沙子",cobblestone:"圆石",gravel:"沙砾",honeycomb:"蜜脾",clay:"黏土块",slime_ball:"黏液球",cobbled_deepslate:"深板岩圆石"};
+const dyeNames="白 橙 品红 淡蓝 黄 黄绿 粉红 灰 淡灰 青 紫 蓝 棕 绿 红 黑".split(" ");
+const dyes=Object.keys(colors);
+for(const [i,c] of dyes.entries())for(const [end,title] of Object.entries({concrete:"混凝土",wool:"羊毛",stained_glass:"染色玻璃",terracotta:"陶瓦",dye:"染料"}))names[c+"_"+end]=dyeNames[i]+"色"+title;
+const tint={redstone_wall_torch:"#e2543c",redstone_torch:"#e2543c",redstone_lamp:"#c4833a",lever:"#999a9e",observer:"#8b9298",waxed_copper_bulb:"#ce8b55",comparator:"#cfcbc1",repeater:"#d2d0c9",powered_rail:"#cf9e42"};
+const facing={north:"北",south:"南",east:"东",west:"西",up:"上",down:"下"};
+const arrows={east:"→",south:"↓",west:"←",north:"↑",up:"⊙",down:"⊗"};
+const inverse={north:"south",south:"north",east:"west",west:"east"};
+function describe(raw){
+ const id=raw.split("[")[0],props=Object.fromEntries([...raw.matchAll(/(\w+)=([^,\]]+)/g)].map(m=>[m[1],m[2]]));
+ const diode=["comparator","repeater"].includes(id),face=diode?inverse[props.facing]:props.facing;
+ const color=tint[id]||colors[dyes.find(d=>id.startsWith(d+"_"))]||"#777b7f";
+ return {raw,id,props,face,diode,color,name:names[id]||id};
+}
+const palette=m.palette.map(describe),pins=[];
+for(const [group,signals] of Object.entries(m.pins))for(const [name,[x,y,z]] of Object.entries(signals))
+ pins.push({group,name,x,y,z});
+const cache=new Map();
+function cells(i){
+ if(i<0||i>=layers.length)return [];
+ if(cache.has(i))return cache.get(i);
+ const r=layers[i],bytes=Uint8Array.from(atob(r.data),x=>x.charCodeAt(0));
+ if(bytes.length!==r.count*12)throw Error("方块行长度错误");
+ const v=new DataView(bytes.buffer), records=[];
+ for(let k=0;k<bytes.length;k+=12)records.push({x:v.getUint32(k,true),z:v.getUint32(k+4,true),s:palette[v.getUint32(k+8,true)]});
+ if(cache.size>3)cache.delete(cache.keys().next().value);
+ cache.set(i,records);return records;
+}
+if(!ctx||!layers.length||layers.reduce((n,l)=>n+l.count,0)!==m.total)throw Error("图纸数据不完整");
+document.title=m.top+" · 分层施工图 · MineChip";
+$("title").textContent=m.top+" / 分层施工图";$("meta").textContent=width+" × "+height+" × "+depth+" 格　Java "+m.version+"　"+m.rotation+"°";
+let completed=new Set(),persistent=true;
+function restore(saved){
+ if(saved.id!==m.id||saved.format!=="minechip/build-progress-1"||!Array.isArray(saved.done)||saved.done.some(y=>!layers.some(l=>l.y===y)))throw Error("进度与这份版图或原点不一致");
+ completed=new Set(saved.done);
+}
+try{const saved=localStorage.getItem(storage);if(saved)restore(JSON.parse(saved));}catch{persistent=false;}
+let index=0,tab="items",filter="",selected=null,zoom=1,tx=0,tz=0,view,drag=null;
+function saveState(){
+ const data=JSON.stringify({format:"minechip/build-progress-1",id:m.id,done:[...completed].sort((a,b)=>a-b)});
+ try{localStorage.setItem(storage,data);persistent=true;}catch{persistent=false;}
+ return data;
+}
+function progress(){
+ const built=layers.reduce((sum,l)=>sum+(completed.has(l.y)?l.count:0),0);
+ $("stats").textContent="已完成 "+completed.size+" / "+layers.length+" 层";
+ $("tally").textContent=fmt(built)+" / "+fmt(m.total)+" 块";
+ $("progress").style.width=100*built/m.total+"%";
+ $("complete").checked=completed.has(layers[index].y);
+ $("nextOpen").disabled=layers.every((l,i)=>i===index||completed.has(l.y));
+ $("prev").disabled=index===0;$("next").disabled=index===layers.length-1;
+ $("ghost").disabled=index===0||layers[index-1].y!==layers[index].y-1;
+ $("layer").replaceChildren(...layers.map((l,i)=>new Option("Y "+(oy+l.y)+(completed.has(l.y)?" 已建":""),i)));
+ $("layer").value=String(index);
+ message(persistent?"本机保存　·　"+fmt(layers[index].count)+" 块在本层":"浏览器未启用本地存储，请导出进度");
+}
+function row(name,value,color="",action=null,active=false){
+ const el=document.createElement(action?"button":"div");el.className="item";
+ if(action){el.onclick=action;el.setAttribute("aria-pressed",String(active))}
+ if(color){const swatch=document.createElement("i");swatch.style.backgroundColor=color;el.append(swatch);}
+ const label=document.createElement("span");label.className="name";label.textContent=name;
+ const n=document.createElement("span");n.className="num";n.textContent=value;el.append(label,n);$("items").append(el);return el;
+}
+function inventory(){
+ $("items").replaceChildren();
+ for(const b of document.querySelectorAll("nav button"))b.setAttribute("aria-pressed",String(tab===b.dataset.tab));
+ if(tab==="items"){
+  const counts=new Map();for(const {s} of cells(index)){const item=counts.get(s.id)||{s,n:0};item.n++;counts.set(s.id,item)}
+  for(const {s,n} of [...counts.values()].sort((a,b)=>b.n-a.n)){
+   row(s.name,fmt(n),s.color,()=>{filter=filter===s.id?"":s.id;inventory();draw()},filter===s.id).title=s.id;
+  }
+ }else if(tab==="pins"){
+  for(const p of pins){
+   row(p.name,[ox+p.x,oy+p.y,oz+p.z].join(", "),"",()=>{
+    const layer=layers.findIndex(l=>l.y===p.y);if(layer<0)return;
+    change(layer,{x:p.x,z:p.z});zoom=Math.max(1,Math.min(72,34/view.base));
+    tx=(width/2-p.x-.5)*zoom*view.base;tz=(depth/2-p.z-.5)*zoom*view.base;draw();
+   },p.y===layers[index].y&&p.x===selected?.x&&p.z===selected?.z).title=({inputs:"输入",outputs:"输出",control:"控制"})[p.group];
+  }
+  if(!pins.length)row("没有引脚记录","—");
+ }else if(tab==="bill"){
+  row("整批合成估算，不含燃料","数量");
+  for(const [id,count] of Object.entries(m.materials).sort((a,b)=>b[1]-a[1]))row(names[id]||id,fmt(count)).title=id;
+ }else{
+  row("覆盖区块",fmt(m.load.chunks));row("建议模拟距离",fmt(m.load.recommended_simulation_distance));
+  row("中心锚点",m.load.anchor.join(", "));row("版图原点",m.origin.join(", "));
+  if(!m.load.overworld_height_ok)row("超出主世界高度，请调整原点","");
+  for(const cmd of m.load.add)row(cmd,"");
+  row("只移除本次新增的票据","");
+  for(const cmd of m.load.remove)row(cmd,"");
+ }
+}
+function lookup(){
+ const at=selected??cells(index)[0], s=cells(index).find(b=>b.x===at.x&&b.z===at.z)?.s;
+ const {x,z}=at,y=layers[index].y;
+ $("point").textContent="X "+(ox+x)+"　Y "+(oy+y)+"　Z "+(oz+z);
+ const pin=pins.find(p=>p.x===x&&p.y===y&&p.z===z);
+ const detail=[];
+ if(pin)detail.push(pin.name);
+ if(s?.face)detail.push((s.diode?"输出向":s.id==="observer"?"探测面向":"朝向")+facing[s.face]);
+ if(s?.props.delay)detail.push(s.props.delay+" 档");
+ const signal=m.signals[[x,y,z].join(",")];if(signal!==undefined)detail.push("信号强度 "+signal);
+ $("part").textContent=[s?.name||"空格",...detail].join("　·　");$("raw").textContent=s?.raw.replaceAll(",",", ")||"—";
+}
+function change(i,point=null){
+ index=Math.max(0,Math.min(layers.length-1,i));filter="";
+ const initial=cells(index).find(b=>b.s.diode)||cells(index)[0];
+ selected=point||{x:initial.x,z:initial.z};progress();inventory();lookup();draw();
+}
+function resize(){
+ const w=canvas.clientWidth,h=canvas.clientHeight,scale=Math.min(2,window.devicePixelRatio||1);
+ canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));ctx.setTransform(scale,0,0,scale,0,0);
+ view={w,h,base:Math.min((w-80)/width,(h-62)/depth,70)};draw();
+}
+function draw(){
+ if(!view||view.base<=0)return;
+ const {w,h,base}=view,step=base*zoom;
+ const x0=view.x=42+(w-62-width*step)/2+tx,z0=view.z=30+(h-46-depth*step)/2+tz;
+ view.step=step;
+ ctx.fillStyle="#131315";ctx.fillRect(0,0,w,h);
+ ctx.textBaseline="middle";ctx.textAlign="center";
+ ctx.save();ctx.beginPath();ctx.rect(42,30,w-46,h-34);ctx.clip();
+ const ax=Math.max(0,Math.floor((42-x0)/step)), az=Math.max(0,Math.floor((30-z0)/step)),
+       bx=Math.min(width,Math.ceil((w-x0)/step)), bz=Math.min(depth,Math.ceil((h-z0)/step));
+ const pitch=Math.max(1,Math.ceil(5/step));
+ for(let x=ax;x<=bx;x+=pitch){ctx.fillStyle=(ox+x)%16?"#303033":"#616066";ctx.fillRect(Math.floor(x0+x*step),z0,1,depth*step)}
+ for(let z=az;z<=bz;z+=pitch){ctx.fillStyle=(oz+z)%16?"#303033":"#616066";ctx.fillRect(x0,Math.floor(z0+z*step),width*step,1)}
+ function paint(i,ghost){
+  for(const {x,z,s} of cells(i)){
+   if(x<ax||x>=bx||z<az||z>=bz)continue;
+   const left=x0+x*step,top=z0+z*step,span=Math.max(1,step-2),cx=left+step/2,cz=top+step/2;
+   ctx.globalAlpha=ghost ? .17 : filter&&s.id!==filter ? .2 : 1;
+   ctx.fillStyle=s.color;
+   if(s.id.includes("glass")&&step>8){
+    ctx.globalAlpha*=.38;ctx.fillRect(left+1,top+1,span,span);ctx.globalAlpha/=.38;
+    ctx.strokeStyle=s.color;ctx.strokeRect(left+2,top+2,span-2,span-2);
+   }else ctx.fillRect(left+1,top+1,span,span);
+   if(ghost||step<12)continue;
+   const glyph=arrows[s.face]||({redstone_torch:"T",redstone_lamp:"L",waxed_copper_bulb:"B",deepslate_brick_wall:"W",powered_rail:s.props.shape==="east_west"?"═":"║"})[s.id];
+   if(glyph){
+    ctx.fillStyle=s.diode?"#231a17":"#ffffff";ctx.font="bold "+Math.min(27,Math.max(10,step*.5))+"px Consolas,monospace";
+    ctx.fillText(glyph,cx-(s.props.delay&&step>=23?step*.14:0),cz);
+    if(s.props.delay&&step>=23){
+     ctx.font="bold "+Math.min(19,step*.37)+"px Consolas,monospace";ctx.fillText(s.props.delay,cx+step*.23,cz);
+    }
+   }
+  }ctx.globalAlpha=1;
+ }
+ if($("ghost").checked&&!$("ghost").disabled)paint(index-1,true);
+ paint(index,false);
+ if(selected){ctx.lineWidth=2;ctx.strokeStyle="#ffcf68";ctx.strokeRect(x0+selected.x*step,z0+selected.z*step,step,step)}
+ ctx.restore();
+ ctx.fillStyle="#c8c7c2";ctx.font="12px Consolas,monospace";
+ const xt=Math.max(1,Math.ceil(42/step)),zt=Math.max(1,Math.ceil(20/step));
+ for(let x=Math.ceil(ax/xt)*xt;x<bx;x+=xt){const u=x0+(x+.5)*step;if(u>48&&u<w-12)ctx.fillText(String(ox+x),u,15)}
+ for(let z=Math.ceil(az/zt)*zt;z<bz;z+=zt){const v=z0+(z+.5)*step;if(v>33&&v<h-5)ctx.fillText(String(oz+z),20,v)}
+ ctx.fillStyle="#f4f3ed";ctx.fillText("Z↓ X→",25,15);
+}
+function zoomAt(factor,x=view.w/2,z=view.h/2){
+ const old=zoom;zoom=Math.max(1,Math.min(120/view.base,zoom*factor));
+ tx=(x-view.w/2-11)*(1-zoom/old)+tx*zoom/old;tz=(z-view.h/2-7)*(1-zoom/old)+tz*zoom/old;
+ if(zoom===1)tx=tz=0;draw();
+}
+function pick(x,z){
+ const px=Math.floor((x-view.x)/view.step),pz=Math.floor((z-view.z)/view.step);
+ if(px<0||px>=width||pz<0||pz>=depth)return;
+ selected={x:px,z:pz};lookup();draw();if(tab==="pins")inventory();
+}
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.offsetX,z:e.offsetY,tx,tz};};
+canvas.onpointermove=e=>{
+ if(!drag)return;
+ const dx=e.offsetX-drag.x,dz=e.offsetY-drag.z;
+ if(!drag.moved&&Math.hypot(dx,dz)<4)return;
+ drag.moved=true;tx=drag.tx+dx;tz=drag.tz+dz;draw();
+};
+canvas.onpointerup=e=>{if(drag&&!drag.moved)pick(e.offsetX,e.offsetY);drag=null};
+canvas.onpointercancel=()=>{drag=null};
+canvas.addEventListener("wheel",e=>{e.preventDefault();zoomAt(e.deltaY<0?1.3:1/1.3,e.offsetX,e.offsetY)},{passive:false});
+canvas.onkeydown=e=>{
+ const move={ArrowUp:[0,-1],ArrowRight:[1,0],ArrowDown:[0,1],ArrowLeft:[-1,0]}[e.key];
+ if(move){e.preventDefault();selected={x:Math.max(0,Math.min(width-1,selected.x+move[0])),z:Math.max(0,Math.min(depth-1,selected.z+move[1]))};lookup();draw()}
+ if(e.key==="+"||e.key==="=")zoomAt(1.5);
+ if(e.key==="-")zoomAt(1/1.5);
+};
+window.addEventListener("keydown",e=>{if(e.target.tagName==="SELECT")return;if(e.key==="PageUp"||e.key==="PageDown"){e.preventDefault();change(index+(e.key==="PageUp"?1:-1))}});
+$("layer").onchange=e=>change(Number(e.target.value));$("prev").onclick=()=>change(index-1);$("next").onclick=()=>change(index+1);
+$("complete").onchange=e=>{const y=layers[index].y;if(e.target.checked)completed.add(y);else completed.delete(y);saveState();progress()};
+$("nextOpen").onclick=()=>{for(let j=1;j<layers.length;j++){const i=(index+j)%layers.length;if(!completed.has(layers[i].y)){change(i);break;}}};
+$("ghost").onchange=draw;$("fit").onclick=()=>{tx=tz=0;zoom=1;draw()};
+$("in").onclick=()=>zoomAt(1.6);$("out").onclick=()=>zoomAt(1/1.6);
+for(const b of document.querySelectorAll("nav button"))b.onclick=()=>{tab=b.dataset.tab;filter="";inventory();draw()};
+$("save").onclick=()=>{
+ const url=URL.createObjectURL(new Blob([saveState()],{type:"application/json"})),link=document.createElement("a");
+ link.href=url;link.download=m.top+"-progress.json";link.click();setTimeout(()=>URL.revokeObjectURL(url),2000);
+};
+$("importFile").onchange=async e=>{
+ const file=e.target.files[0];if(!file)return;
+ try{if(file.size>65536)throw Error("进度文件过大");restore(JSON.parse(await file.text()));saveState();change(Math.max(0,layers.findIndex(l=>!completed.has(l.y))));message("已载入匹配的施工进度")}
+ catch(error){message("无法导入，请核对图纸与坐标原点。")}
+ finally{e.target.value=""}
+};
+change(Math.max(0,layers.findIndex(l=>!completed.has(l.y))));
+new ResizeObserver(resize).observe($("canvasBox"));resize();
+}catch(error){$("error").hidden=false;$("error").textContent="无法读取本地图纸，请重新导出。";document.querySelector("main").hidden=true;console.error(error)}
+</script>
+</body>
+</html>

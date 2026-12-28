@@ -52,6 +52,14 @@ uv run minechip export build/my-bcd --out build/bcd-east --verify
 
 版本依据为对应发行包的 `version.json` 和[旧版数据包格式](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-5)、[1.21.4 发布记录](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-4)、[严格放置命令](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-5)、[新版 pack.mcmeta](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-9)。
 
+## 逐层手搭
+
+Linux、macOS 和 Windows 源码版可直接打开 `exports/layers.html`，或从工程的离线 `index.html` 进入「施工图」。文件内嵌方块与引脚数据，不需要服务器或联网。图纸用导出后的 XZ 俯视坐标，Y 从低到高排列。中继器和比较器箭头指向输出，数字为档位。侦测器箭头指向探测面。点选格子能读到完整的原版属性与实体信号强度。窄屏下可先放大，再拖动平移。
+
+点「本层完工」写入本地进度。再次打开时从最低的未完成层继续。某些浏览器限制本地文件保存数据，跨设备或移动 HTML 前请先「导出进度」，在同一版图和原点下「导入进度」。切换到「引脚」可以跳到实体端口，「总备料」和「加载」列出整份设计的原料与命令。
+
+桌面版在「材料」和「导出版图」使用原生分层视图，进度以版图摘要保存在工作区的 `build/desktop-progress/`，不写入签核文件。变换后的施工副本请重新打开投影或 NBT。桌面端无需浏览器和 HTTP 服务。
+
 ## 上电状态和复核
 
 | `state` | 初态来源 |

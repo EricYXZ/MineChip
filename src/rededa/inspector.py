@@ -945,6 +945,8 @@ def render(out: Path):
     result = (
         inline(page)
         .replace("__TITLE__", html.escape(data["top"]))
+        .replace("__MC_LAYER_LINK__", '<a class="buildSheet" href="exports/layers.html">施工图</a>'
+                 if (out/"exports/layers.html").is_file() else "")
         .replace("__VOXELS__", packed)
         .replace("__DATA__", raw)
     )

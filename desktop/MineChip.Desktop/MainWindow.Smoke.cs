@@ -182,6 +182,16 @@ public partial class MainWindow
             await Navigate("Materials");await Capture("materials");
             Check(_inventory!=null && _inventory.Blocks==design.Count && _inventory.Items.Sum(m=>m.Count)==design.Count,"material count mismatch");
             File.WriteAllText(Path.Combine(reportDir,"materials.csv"),_inventory!.Csv(),new System.Text.UTF8Encoding(true));
+            if(args.Contains("--extended"))
+            {
+                await Navigate("Layers");var drawing=(LayerPlan)ContentPanel.Content;
+                int before=drawing.Done;drawing.Mark(true);
+                Check(drawing.Done==before+1,"completion mark not written");
+                drawing.Step(1);await Capture("construction");await Capture("construction-small",1000,674);
+                await Navigate("Layers");var reopened=(LayerPlan)ContentPanel.Content;
+                Check(reopened.Done==before+1&&reopened.Level==drawing.Level,"layer progress not restored");
+                reopened.Step(-1);reopened.Mark(false);
+            }
             await Navigate("Proof");await Capture("proof");
             await Navigate("Export");await Capture("export");
             foreach(var file in design.Files)await file.CopyCheckedAsync(Path.Combine(reportDir,file.Name),CancellationToken.None);

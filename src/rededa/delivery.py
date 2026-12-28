@@ -346,6 +346,12 @@ def export(project, *, dest=None, world=None, words=None, target_version=DEFAULT
         manifest=root/"implementation.json"
         manifest.write_bytes(_json(record))
         staged=[*(root/f["name"] for f in files.values()),guide,manifest]
+        from minechip.paths import WEB, desktop_mode
+        if not desktop_mode() and (WEB/"layers.html").is_file():
+            from .export import layers
+            sheet=root/"layers.html"
+            layers.render(sheet,record,blocks,entities)
+            staged.insert(-1,sheet)
         for item in staged:
             target=folder/item.name
             _need(not target.is_symlink() and (not target.exists() or target.is_file()),"redirected output")
@@ -509,5 +515,7 @@ def main(argv=None):
         print(dest/item["name"])
     if "guide" in record:
         print(dest/record["guide"]["name"])
+    if not args.verify and (dest/"layers.html").is_file():
+        print(dest/"layers.html")
     print(f"PASS | {record['blocks']} blocks | {math.prod(record['size'])} voxel envelope")
     return 0

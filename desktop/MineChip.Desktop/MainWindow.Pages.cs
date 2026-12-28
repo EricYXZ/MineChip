@@ -95,6 +95,7 @@ public partial class MainWindow
         if(p.State!="IMPORTED" && File.Exists(Path.Combine(p.Folder,"physical.json")))
             main.Children.Add(AsyncButton("拨杆仿真",()=>Navigate("Sim"),"PrimaryButton").Gap(9));
         main.Children.Add(AsyncButton("材料与区块",()=>Navigate("Materials")).Gap(6));
+        if(File.Exists(p.Layout))main.Children.Add(AsyncButton("分层施工图",()=>Navigate("Layers")).Gap(6));
         var panel=Box(Scroll(main.Gap(17,16,16,16)),0,false,"Panel",0);
         panel.BorderThickness=new Thickness(1,0,0,0);return panel;
     }
@@ -135,6 +136,7 @@ public partial class MainWindow
             string version=data.Manifest.Get("target").Text("java","26.4");
             list.Children.Add(Text($"Java {version}    ·    初态    {mode}    ·    导入时保持原朝向，使用完整空白区。",12,"Sub").Gap(7,9));
             var actions=new WrapPanel();
+            if(File.Exists(p.Layout))actions.Children.Add(AsyncButton("分层施工图",()=>Navigate("Layers")).Gap(4,4,0,8));
             if(!p.IsBurn || MasterFor(p)!=null)
                 actions.Children.Add(AsyncButton("验证文件与方块",()=>VerifyOutputs(data)).Gap(4,4,0,8));
             actions.Children.Add(Button("打开输出目录",()=>RevealPath(Path.Combine(p.Folder,"exports"))).Gap(4,4,0,8));

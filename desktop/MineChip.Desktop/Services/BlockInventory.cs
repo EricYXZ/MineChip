@@ -25,7 +25,7 @@ internal sealed record BlockInventory(List<MaterialCount> Items, long Blocks,int
                 return(tone+text,name);
         return name switch {
             "repeater"=>("红石中继器","repeater"),"comparator"=>("红石比较器","comparator"),
-            "redstone_torch"=>("红石火把","torch"),"redstone"=>("红石粉","dust"),
+            "redstone_torch"=>("红石火把","torch"),"redstone_wall_torch"=>("墙上红石火把","torch"),"redstone"=>("红石粉","dust"),
             "redstone_lamp"=>("红石灯","lamp"),"lever"=>("拉杆","lever"),"observer"=>("侦测器","observer"),
             "waxed_copper_bulb"=>("涂蜡铜灯","bulb"),"copper_bulb"=>("铜灯","bulb"),
             "iron_trapdoor"=>("铁活板门","iron"),"glass"=>("玻璃","glass"),
