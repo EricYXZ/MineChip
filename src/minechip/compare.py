@@ -81,7 +81,68 @@ def _read(folder):
     )
 
 
-def compare(before, after, *, matched=False):
+def _compare_streams(paths, data):
+    """Match the original source and the same sampled words across a register move."""
+    from rededa import closure
+
+    captures = []
+    delays = []
+    original = None
+    for path, row in zip(paths, data, strict=True):
+        folder = Path(path)
+
+        def load(name):
+            return redproof._read(folder / name)
+
+        contract = closure.preflight(folder)
+        if contract != load("signoff.json"):
+            raise ValueError("changed stream comparison source")
+        layout = load("layout.json")
+        latency = contract.get("pipeline")
+        recipe = load("pipeline/source.json") if latency else load("recipe.json")
+        signature = (
+            row["top"],
+            (latency or contract["formal"])["rtl_sha256"],
+            row["bindings"]["process.json"],
+            row["bindings"]["budget"],
+            recipe["parameters"],
+            recipe["defines"],
+            list(layout["inputs"]),
+            list(layout["outputs"]),
+        )
+        if not layout.get("clock") or original is not None and signature != original:
+            raise ValueError(
+                "stream comparison needs identical original RTL, clocks, interfaces and budgets"
+            )
+        original = signature
+        delays.append((latency["source_cycles"], latency["physical_cycles"]) if latency else None)
+        words = []
+        high = False
+        for drive, output in load("vectors.json"):
+            if not high and drive[-1] == "1":
+                words.append((drive[:-1], output))
+            high = drive[-1] == "1"
+        captures.append(words)
+    offsets = {v[0] for v in delays if v}
+    if len(offsets) != 1 or [d for d, _ in captures[0]] != [d for d, _ in captures[1]]:
+        raise ValueError("stream comparison needs a latency proof and identical captures")
+    first, second = [v[1] if v else next(iter(offsets)) for v in delays]
+    count = len(captures[0]) - max(first, second) + 1
+    if count < 1 or min(first, second) < 1:
+        raise ValueError("too few complete words for pipeline comparison")
+    for i in range(count):
+        if captures[0][first - 1 + i][1] != captures[1][second - 1 + i][1]:
+            raise ValueError(f"stream differs after fill for input {i}")
+    return dict(
+        source_cycles=next(iter(offsets)),
+        before_cycles=first,
+        after_cycles=second,
+        input_words=len(captures[0]),
+        compared_outputs=count,
+    )
+
+
+def compare(before, after, *, matched=False, matched_stream=False):
     left, right = (_read(Path(path)) for path in (before, after))
     a, b = left["bindings"], right["bindings"]
     differences = [k for k in sorted(a.keys() | b.keys()) if a.get(k) != b.get(k)]
@@ -96,6 +157,7 @@ def compare(before, after, *, matched=False):
             "comparison requires matching RTL, process, stimulus, state and search budget: "
             + ", ".join(differences)
         )
+    stream = _compare_streams((before, after), (left, right)) if matched_stream else None
     delta = {
         k: right["metrics"][k] - v if v is not None and right["metrics"][k] is not None else None
         for k, v in left["metrics"].items()
@@ -111,6 +173,7 @@ def compare(before, after, *, matched=False):
         delta=delta,
         material_delta={k: v for k, v in changes.items() if v},
         different_inputs=differences,
+        **({"stream": stream} if stream is not None else {}),
     )
 
 
@@ -121,9 +184,16 @@ def main(argv=None):
     parser.add_argument(
         "--matched", action="store_true", help="require equal source, process, stimulus and budget"
     )
+    parser.add_argument(
+        "--matched-stream",
+        action="store_true",
+        help="replay pipeline proofs and compare rising-edge samples aligned by capture latency",
+    )
     parser.add_argument("--json", action="store_true")
     args = parser.parse_args(argv)
-    result = compare(args.before, args.after, matched=args.matched)
+    result = compare(
+        args.before, args.after, matched=args.matched, matched_stream=args.matched_stream
+    )
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
@@ -141,6 +211,13 @@ def main(argv=None):
         row(key, a["metrics"][key], b["metrics"][key], f"{d:+d}" if d is not None else "-")
     for key, d in result["material_delta"].items():
         row(key, a["materials"].get(key, 0), b["materials"].get(key, 0), f"{d:+d}")
+    if result.get("stream"):
+        s = result["stream"]
+        print(
+            f"Matched stream | {s['input_words']} captures | {s['compared_outputs']} aligned words | "
+            f"{s['before_cycles']} -> {s['after_cycles']} cycles"
+        )
     if result["different_inputs"]:
-        print("Different inputs: " + ", ".join(result["different_inputs"]))
+        label = "Different implementation files" if result.get("stream") else "Different inputs"
+        print(label + ": " + ", ".join(result["different_inputs"]))
     return 0

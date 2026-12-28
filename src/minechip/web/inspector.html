@@ -2229,7 +2229,9 @@ function report(){
  const evidence=(S.trace.issues||[]).map(v=>'<p class="negative">'+esc(v)+'</p>').join('');
  const formalNote=f.reason?'<p>'+esc(f.reason)+'</p>':'';
  const scope=f.scope==='single_clock_induction'?'单时钟归纳。假设起始状态一致，每步发生一个同步上升沿。':f.scope==='combinational'?'组合逻辑。覆盖全部二值输入。':'';
- const proofDetail=f.status==='PROVED'&&scope?'<p>'+esc(scope)+'在工艺提取有效且电平稳定的条件下，比对 '+num(f.checked_bits??f.output_bits)+' 位，'+num(f.symbolic_variables)+' 个符号变量。'+esc(f.solver||'')+'</p>':'';
+ const aligned=f.latency&&f.latency.status==='PROVED'?'流水线固定延迟已证明。原设计 '+num(f.latency.source_cycles)+' 拍，新版图 '+num(f.latency.physical_cycles)+' 拍。首个有效输出在第 '+num(f.latency.physical_cycles)+' 个上升沿。':'';
+ const power=f.initial_state?'已核对 '+num(Object.keys(f.initial_state).length)+' 位显式上电初值。':'';
+ const proofDetail=f.status==='PROVED'&&scope?'<p>'+esc(scope+aligned+power)+'在工艺提取有效且电平稳定的条件下，比对 '+num(f.checked_bits??f.output_bits)+' 位，'+num(f.symbolic_variables)+' 个符号变量。'+esc(f.solver||'')+'</p>':'';
  const bad=f.counterexample?.mismatches||[];
  const counter=f.counterexample?'<section><div class="between"><h3 class="negative">发现 '+num(bad.length)+' 个不一致端点</h3>'+
   (witness.size?'<button id="witnessBtn">定位反例</button>':'')+'</div>'+

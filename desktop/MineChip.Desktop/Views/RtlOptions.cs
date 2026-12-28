@@ -57,6 +57,9 @@ internal sealed class RtlOptions : Grid
         Choice(0,"--macro","电路类型","自动识别组合逻辑、寄存器、ROM、SRAM 和存储阵列。",
             ("auto","自动推断"),("logic","红石逻辑"),("rom","只读 ROM"),("sram","SRAM"),
             ("chip","混合存储宏"),("inferred","推断阵列"));
+        Choice(0,"--pipeline-stages","流水线","仅适用于各路径拍数相同的前馈电路。重定时保持原拍数，自动模式比较实际布线，指定级数会改变输出拍数。",
+            new (string Key,string Caption)[]{("","关闭"),("retime","等拍重定时"),("auto","按布线自动选择")}
+                .Concat(Enumerable.Range(1,16).Select(n=>(n.ToString(CultureInfo.InvariantCulture),$"{n} 级"))).ToArray());
         Choice(0,"--mapper","红石映射","选择 MineChip 原生逻辑分解算法。后端会将网表映射为可放置的红石单元。",
             ("auto","自动"),("compound","原生复合单元"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
             ("cut4","Cut 4"),("cut3","Cut 3"),("cut2","Cut 2"),("binary","二输入"),("sop","与或式"),("parity","奇偶校验"),
@@ -259,6 +262,8 @@ internal sealed class RtlOptions : Grid
             if(item.ValueKind==JsonValueKind.Undefined)item=recipe.Get(prop);
             if(item.ValueKind is JsonValueKind.String or JsonValueKind.Number)value=item.ToString();
             if(key=="--grid" && item.ValueKind==JsonValueKind.Array)value=string.Join("x",item.EnumerateArray());
+            if(key=="--pipeline-stages" && recipe.Get("pipeline").ValueKind is JsonValueKind.String or JsonValueKind.Number)
+                value=recipe.Get("pipeline").ToString();
             if(key=="--bare")value=recipe.Get("display").ValueKind==JsonValueKind.False?"true":"false";
             if(key=="--power-on")value=recipe.Get("power_on").ValueKind==JsonValueKind.True?"true":"false";
             if(key=="-P" && recipe.Get("parameters") is {ValueKind:JsonValueKind.Object} parameters)
@@ -336,6 +341,9 @@ internal sealed class RtlOptions : Grid
             if(path!=""&&(!Path.IsPathFullyQualified(path)||!File.Exists(path)||!Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase)))
                 throw Error(key,"请选择本机存在的 JSON 文件。");
         }
+        if(Get("--pipeline-stages")!=""&&(Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!=""||
+            Get("--macro") is not ("auto" or "logic")||Get("--mapper")=="compound"))
+            throw Error("--pipeline-stages","流水线选项适用于前馈逻辑。请清空固定单元和存储宏，并选择自动或逻辑模式。");
         if(Get("--cell")!=""&&(Get("--mapper") is not ("auto" or "compound")||Get("--macro") is not ("auto" or "logic")||
             Get("--library")!=""||Get("--reuse-macros")!=""))
             throw Error("--cell","固定单元需要独立组合逻辑和自动或复合单元映射，请清空存储宏选项。");

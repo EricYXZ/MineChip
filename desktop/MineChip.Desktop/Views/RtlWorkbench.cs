@@ -344,7 +344,9 @@ internal sealed class RtlWorkbench : Grid
         bool merged=list.Length==0;
         if(merged)
         {
-            var file=new[]{"source.sv","input.sv"}.Select(n=>Path.Combine(home,n)).FirstOrDefault(File.Exists);
+            var candidates=data.Recipe.Get("pipeline").ValueKind is JsonValueKind.String or JsonValueKind.Number
+                ? new[]{Path.Combine("pipeline","input.sv")} : new[]{"source.sv","input.sv"};
+            var file=candidates.Select(n=>Path.Combine(home,n)).FirstOrDefault(File.Exists);
             if(file==null)throw new InvalidOperationException("此版图没有可恢复的 RTL 源文件。");
             list=[file];
         }

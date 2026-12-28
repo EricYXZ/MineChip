@@ -195,6 +195,15 @@ public partial class MainWindow
             gate.Children.Add(Pair("证明端点",Fmt(d.Summary.Get("formal").Int("checked_bits"))));
             gate.Children.Add(Pair("占地 / 包围盒",Fmt(d.Summary.Int("area")," 格²")+" / "+Fmt(d.Summary.Int("volume")," 格³")));
             gate.Children.Add(Pair("映射器 / 目标",d.Recipe.Get("physical").Text("mapper","—")+" / "+d.Recipe.Get("physical").Text("objective","—")));
+            var latency=d.Summary.Get("pipeline");
+            if(latency.Text("status")=="PROVED")
+            {
+                var pipeline=Section("流水线与拍数证明","clock");
+                pipeline.Children.Add(Pair("原设计 / 新版图",$"{latency.Int("source_cycles")} 拍 / {latency.Int("physical_cycles")} 拍"));
+                pipeline.Children.Add(Pair("首个有效输出",$"第 {latency.Int("physical_cycles")} 个上升沿"));
+                pipeline.Children.Add(Pair("对齐输出",Fmt(latency.Int("checked_bits")," 位")));
+                pipeline.Children.Add(Text("已独立检查每拍输入可变时的固定延迟等价性。启动后请忽略未填满时的输出。",12,"Sub").Gap(8));
+            }
             var reuse=d.Summary.Get("incremental");
             if(reuse.Int("reused_instances")>0)
             {

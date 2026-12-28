@@ -309,7 +309,7 @@ def _bindings(out):
         "memory-models.v",
     )
     files = {name: digest(out / name) for name in roots if (out / name).is_file()}
-    for folder in ("formal", "masters", "phase", "socket-formal", "firmware", "reuse"):
+    for folder in ("formal", "masters", "phase", "socket-formal", "firmware", "reuse", "pipeline"):
         for item in sorted((out / folder).rglob("*")):
             if item.is_file() and item.suffix not in (".log", ".html"):
                 _check(
@@ -490,6 +490,9 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         "samples_per_load": r["vectors"] + int(r.get("return_to_initial", r["return_to_zero"])),
         "bindings": _bindings(out),
     }
+    if "pipeline" in recipe or "pipeline" in r or "latency" in r["formal"] or (out / "pipeline").exists():
+        from .synth import pipeline
+        contract["pipeline"] = pipeline.audit(out, r, recipe, actual.graph)
     if "cell" in recipe.get("physical", {}) or "cell_sha256" in r.get("core", {}) or (out / "submitted-cell.json").exists():
         from .verify import community
         contract["submitted_cell"] = community.audit(out, layout, r, recipe)

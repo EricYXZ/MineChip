@@ -713,6 +713,8 @@ def _formals(report, out, links):
             "output_bits",
             "state_bits",
             "counterexample",
+            "latency",
+            "initial_state",
         )
         if k in f
     }

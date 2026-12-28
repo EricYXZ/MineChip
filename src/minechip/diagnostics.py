@@ -38,6 +38,8 @@ def explain(exc, args):
     if source:
         location = ":".join(value for value in source.groups() if value)
         detail = detail[source.end() :] or detail
+    elif "pipeline:" in lower or "latency proof" in lower:
+        return Diagnostic("--pipeline-stages", detail, "检查是否为无反馈、拍数一致的前馈电路。查看 pipeline/latency 内的证明或反例。")
     elif "anvil audit failed" in lower:
         return Diagnostic("Anvil", detail, "核对 audit.json 的方块坐标、材料和初态，再按端口连接检查实际存档。")
     elif "incremental build" in lower:

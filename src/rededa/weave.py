@@ -337,7 +337,7 @@ def install_release(out):
     return dest
 
 
-def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,runs=2,target_version='26.4',**kwargs):
+def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,runs=2,target_version='26.4',pipeline_stages=None,**kwargs):
     """Single API for trusted local RTL, proof, game acceptance and delivery.
 
     Each implicit output directory is unique. A failed signoff never invokes
@@ -356,7 +356,12 @@ def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,run
     options=optimize.Options(**(physical or {})) if isinstance(physical,(dict,type(None))) else physical
     path=(Path(out) if out is not None else ROOT/'build/v2'/top).resolve()
     if out is None and path.exists():path=path.with_name(top+'-'+uuid.uuid4().hex[:8])
+    if pipeline_stages is not None:
+        from .synth import pipeline
+        files,kwargs,design=pipeline.prepare(files,top,path,pipeline_stages,kwargs,options)
     r=compile_chip(files,top,path,options,**kwargs)
+    if pipeline_stages is not None:
+        pipeline.finish(path,r,design,kwargs.get("timeout_ms",60000))
     closure.publish(path,closure.gate(path))
     from . import delivery
     artifacts=delivery.export(path,target_version=target_version)
@@ -460,6 +465,7 @@ def main(argv=None):
     a.add_argument('--engine',choices=['native'],default='native')
     a.add_argument('--macro',choices=['auto','logic','sram','rom','chip','inferred'],default='auto')
     a.add_argument('--library',type=Path,action='append',default=[],help='memory specification, master directory or compiled macro library')
+    a.add_argument('--pipeline-stages',metavar='N|auto|retime',help='balance a feed-forward datapath and prove its exact capture latency')
     a.add_argument('--cell',type=Path,help='use a checked fixed compound cell JSON footprint')
     a.add_argument('--reuse-macros',type=Path,help='reuse proven memory masters and pin their locations from a previous run')
     a.add_argument('--banks-per-tier',type=int,help='limit active macro instances on a single physical tier')
@@ -524,7 +530,7 @@ def main(argv=None):
     opts=optimize.Options(**{f.name:getattr(opt,f.name) for f in fields(optimize.Options)})
     if opt.offline and opt.install:a.error('--offline cannot install a world')
     build(opt.rtl,top=top,out=opt.out,target_version=opt.target_version,physical=opts,offline=not (opt.world or opt.install),install=opt.install,runs=opt.runs,
-                 process=opt.pdk,parameters=dict(opt.parameter),
+                 process=opt.pdk,parameters=dict(opt.parameter),pipeline_stages=opt.pipeline_stages,
                  include_dirs=opt.include,defines=opt.define,adder=opt.adder,case_style=opt.case_style,
                  limit=opt.limit,trace=opt.trace,cycles=opt.cycles,display=not opt.bare,timeout_ms=opt.timeout_ms,
                  auto_edges=opt.auto_edges,auto_inputs=opt.auto_inputs,macro=opt.macro,power_on=opt.power_on,proof_engine=opt.proof_engine,frontend=opt.frontend,
