@@ -1,0 +1,613 @@
+{
+  "archives": {
+    "campus": {
+      "sha256": "2dc19ce010e25735ef71983c4ca736446a8fc56e57833acab859a4f4f89fe81a",
+      "url": "https://www.pureengineering.com/assets/downloads/serv-riscv-standalone-mc1.21.4.zip"
+    },
+    "gen3": {
+      "sha256": "deccb82dec5a1cea841eb38d83a6daac264b317b471f08a20564e6918f521b36",
+      "url": "https://www.pureengineering.com/assets/downloads/gen3-compact-sierpinski-mc1.21.4.zip"
+    },
+    "proof": {
+      "sha256": "4c9cedb2efae476b04462c818d972c24c2bd5c071d439f5cd5e1cc5c7ec40b69",
+      "url": "https://www.pureengineering.com/assets/downloads/redstone-chip-compiler-proof-bundle.zip"
+    },
+    "showcase": {
+      "sha256": "74a436e3d35d90ad1fceb78cfb4bf2f76924901315f2a28d500b1b1aa1877cbc",
+      "url": "https://www.pureengineering.com/assets/downloads/redstone-chip-compiler-world-mc1.21.4.zip"
+    }
+  },
+  "gen3": {
+    "core_signals": {
+      "command_blocks": 0,
+      "dust_count": 85125,
+      "footprint": 11739,
+      "materials": {
+        "redstone_lamp": 48,
+        "redstone_torch": 3146,
+        "redstone_wall_torch": 564,
+        "redstone_wire": 85125,
+        "repeater": 7442
+      },
+      "non_terrain": 96325,
+      "size_xyz": [
+        129,
+        93,
+        91
+      ],
+      "tight_bounds": [
+        [
+          768,
+          -59,
+          0
+        ],
+        [
+          896,
+          33,
+          90
+        ]
+      ],
+      "volume": 1091727
+    },
+    "functional_campus": {
+      "command_blocks": 0,
+      "dust_count": 154676,
+      "footprint": 347193,
+      "materials": {
+        "black_concrete": 3993,
+        "glass": 74276,
+        "gold_block": 468,
+        "gray_concrete": 12878,
+        "lever": 2,
+        "oak_sign": 7,
+        "obsidian": 74,
+        "redstone_lamp": 693,
+        "redstone_torch": 8751,
+        "redstone_wall_torch": 564,
+        "redstone_wire": 154676,
+        "repeater": 25059,
+        "smooth_stone": 42,
+        "smooth_stone_slab": 968,
+        "stone": 198729
+      },
+      "non_terrain": 481180,
+      "size_xyz": [
+        693,
+        95,
+        501
+      ],
+      "tight_bounds": [
+        [
+          398,
+          -61,
+          -172
+        ],
+        [
+          1090,
+          33,
+          328
+        ]
+      ],
+      "volume": 32983335
+    },
+    "glass_seed": [
+      [
+        768,
+        -59,
+        0
+      ],
+      [
+        892,
+        32,
+        90
+      ]
+    ],
+    "inferred_core": {
+      "command_blocks": 0,
+      "dust_count": 85125,
+      "excluding_floor": 194387,
+      "footprint": 11739,
+      "materials": {
+        "glass": 74276,
+        "redstone_lamp": 48,
+        "redstone_torch": 3146,
+        "redstone_wall_torch": 564,
+        "redstone_wire": 85125,
+        "repeater": 7442,
+        "smooth_stone_slab": 968,
+        "stone": 34557
+      },
+      "non_terrain": 206126,
+      "nonstone": 171569,
+      "size_xyz": [
+        129,
+        94,
+        91
+      ],
+      "stone_floor": 11739,
+      "tight_bounds": [
+        [
+          768,
+          -60,
+          0
+        ],
+        [
+          896,
+          33,
+          90
+        ]
+      ],
+      "volume": 1103466
+    },
+    "parked_tower": {
+      "command_blocks": 0,
+      "dust_count": 242308,
+      "excluding_floor": 534587,
+      "footprint": 32915,
+      "materials": {
+        "lever": 37,
+        "redstone_lamp": 48,
+        "redstone_torch": 1038,
+        "redstone_wire": 242308,
+        "repeater": 22804,
+        "stone": 301267
+      },
+      "non_terrain": 567502,
+      "nonstone": 266235,
+      "size_xyz": [
+        227,
+        314,
+        145
+      ],
+      "stone_floor": 32915,
+      "tight_bounds": [
+        [
+          1114,
+          -60,
+          -172
+        ],
+        [
+          1340,
+          253,
+          -28
+        ]
+      ],
+      "volume": 10335310
+    },
+    "scope": "Overworld only. Air, bedrock, dirt and grass blocks omitted. Includes floor and in-box wiring.",
+    "tower_volume_over_core": 9.366224,
+    "world": {
+      "command_blocks": 0,
+      "dust_count": 396984,
+      "footprint": 472443,
+      "materials": {
+        "black_concrete": 3993,
+        "glass": 74276,
+        "gold_block": 468,
+        "gray_concrete": 12878,
+        "lever": 39,
+        "oak_sign": 7,
+        "obsidian": 74,
+        "redstone_lamp": 741,
+        "redstone_torch": 9789,
+        "redstone_wall_torch": 564,
+        "redstone_wire": 396984,
+        "repeater": 47863,
+        "smooth_stone": 42,
+        "smooth_stone_slab": 968,
+        "stone": 499996
+      },
+      "non_terrain": 1048682,
+      "size_xyz": [
+        943,
+        315,
+        501
+      ],
+      "tight_bounds": [
+        [
+          398,
+          -61,
+          -172
+        ],
+        [
+          1340,
+          253,
+          328
+        ]
+      ],
+      "volume": 148819545
+    },
+    "x_gap_endpoints": [
+      1090,
+      1114
+    ]
+  },
+  "showcase": {
+    "baseline_676w": {
+      "declared": {
+        "blocks": 100906,
+        "max_repeaters": 65,
+        "signal_blocks": 18496
+      },
+      "measured": {
+        "command_blocks": 0,
+        "dust_count": 16014,
+        "excluding_floor": 27222,
+        "footprint": 73684,
+        "materials": {
+          "lever": 7,
+          "redstone_lamp": 8,
+          "redstone_torch": 62,
+          "redstone_wire": 16014,
+          "repeater": 2405,
+          "stone": 82410
+        },
+        "non_terrain": 100906,
+        "nonstone": 18496,
+        "size_xyz": [
+          676,
+          6,
+          109
+        ],
+        "stone_floor": 73684,
+        "tight_bounds": [
+          [
+            -200,
+            -59,
+            -160
+          ],
+          [
+            475,
+            -54,
+            -52
+          ]
+        ],
+        "volume": 442104
+      },
+      "signals_only": {
+        "command_blocks": 0,
+        "dust_count": 16014,
+        "footprint": 73684,
+        "materials": {
+          "lever": 7,
+          "redstone_lamp": 8,
+          "redstone_torch": 62,
+          "redstone_wire": 16014,
+          "repeater": 2405
+        },
+        "non_terrain": 18496,
+        "size_xyz": [
+          676,
+          5,
+          109
+        ],
+        "tight_bounds": [
+          [
+            -200,
+            -58,
+            -160
+          ],
+          [
+            475,
+            -54,
+            -52
+          ]
+        ],
+        "volume": 368420
+      }
+    },
+    "serial_2d": {
+      "declared": {
+        "blocks": 22268,
+        "cells": 65,
+        "compiler": "puresilicon-mc-bedrock-v1",
+        "critical_path_ticks": 69,
+        "drc_errors": 0,
+        "latches_count": 17,
+        "max_repeaters": 13,
+        "min_safe_half_clock_ticks": 71,
+        "min_sink_strength": 5,
+        "nets": 72,
+        "pathfinder_iters": 11,
+        "routing_layers": 4,
+        "signal_blocks": 6430,
+        "source_sha256": "b7c0afc7e670042d04c7b41cf8ac7acb76fbc4504e7beba4779961295d71952e",
+        "top_module": "serial_stack",
+        "total_route_repeaters": 346,
+        "vias": 203
+      },
+      "measured": {
+        "command_blocks": 0,
+        "dust_count": 5721,
+        "excluding_floor": 11889,
+        "footprint": 10379,
+        "materials": {
+          "lever": 7,
+          "redstone_lamp": 8,
+          "redstone_torch": 48,
+          "redstone_wire": 5721,
+          "repeater": 646,
+          "stone": 15838
+        },
+        "non_terrain": 22268,
+        "nonstone": 6430,
+        "size_xyz": [
+          97,
+          18,
+          107
+        ],
+        "stone_floor": 10379,
+        "tight_bounds": [
+          [
+            0,
+            -59,
+            64
+          ],
+          [
+            96,
+            -42,
+            170
+          ]
+        ],
+        "volume": 186822
+      },
+      "signals_only": {
+        "command_blocks": 0,
+        "dust_count": 5721,
+        "footprint": 10379,
+        "materials": {
+          "lever": 7,
+          "redstone_lamp": 8,
+          "redstone_torch": 48,
+          "redstone_wire": 5721,
+          "repeater": 646
+        },
+        "non_terrain": 6430,
+        "size_xyz": [
+          97,
+          17,
+          107
+        ],
+        "tight_bounds": [
+          [
+            0,
+            -58,
+            64
+          ],
+          [
+            96,
+            -42,
+            170
+          ]
+        ],
+        "volume": 176443
+      }
+    },
+    "serial_3d": {
+      "declared": {
+        "blocks": 15191,
+        "cells": 65,
+        "compiler": "puresilicon-mc-bedrock-v1",
+        "critical_path_ticks": 66,
+        "drc_errors": 0,
+        "latches_count": 17,
+        "max_repeaters": 13,
+        "min_safe_half_clock_ticks": 68,
+        "min_sink_strength": 5,
+        "nets": 72,
+        "pathfinder_iters": 9,
+        "routing_layers": 11,
+        "signal_blocks": 5554,
+        "source_sha256": "b7c0afc7e670042d04c7b41cf8ac7acb76fbc4504e7beba4779961295d71952e",
+        "tiers": 3,
+        "top_module": "serial_stack",
+        "total_route_repeaters": 284,
+        "vias": 244
+      },
+      "measured": {
+        "command_blocks": 0,
+        "dust_count": 4907,
+        "excluding_floor": 10836,
+        "footprint": 4355,
+        "materials": {
+          "lever": 7,
+          "redstone_lamp": 8,
+          "redstone_torch": 48,
+          "redstone_wire": 4907,
+          "repeater": 584,
+          "stone": 9637
+        },
+        "non_terrain": 15191,
+        "nonstone": 5554,
+        "size_xyz": [
+          65,
+          42,
+          67
+        ],
+        "stone_floor": 4355,
+        "tight_bounds": [
+          [
+            140,
+            -59,
+            64
+          ],
+          [
+            204,
+            -18,
+            130
+          ]
+        ],
+        "volume": 182910
+      },
+      "signals_only": {
+        "command_blocks": 0,
+        "dust_count": 4907,
+        "footprint": 4355,
+        "materials": {
+          "lever": 7,
+          "redstone_lamp": 8,
+          "redstone_torch": 48,
+          "redstone_wire": 4907,
+          "repeater": 584
+        },
+        "non_terrain": 5554,
+        "size_xyz": [
+          65,
+          41,
+          67
+        ],
+        "tight_bounds": [
+          [
+            140,
+            -58,
+            64
+          ],
+          [
+            204,
+            -18,
+            130
+          ]
+        ],
+        "volume": 178555
+      }
+    },
+    "serv_3d": {
+      "declared": {
+        "blocks": 572659,
+        "cells": 1300,
+        "compiler": "puresilicon-mc-bedrock-v1",
+        "critical_path_ticks": 428,
+        "drc_errors": 0,
+        "latches_count": 298,
+        "max_repeaters": 58,
+        "min_safe_half_clock_ticks": 430,
+        "min_sink_strength": 5,
+        "nets": 1371,
+        "pathfinder_iters": 56,
+        "routing_layers": 80,
+        "signal_blocks": 270503,
+        "source_sha256": "2db98599b737897bf623b77ad87db39bed3e87490985541398a48c906ea01b78",
+        "tiers": 12,
+        "top_module": "serv_top",
+        "total_route_repeaters": 16575,
+        "vias": 17582
+      },
+      "measured": {
+        "command_blocks": 0,
+        "dust_count": 246236,
+        "excluding_floor": 545018,
+        "footprint": 27641,
+        "materials": {
+          "lever": 107,
+          "redstone_lamp": 197,
+          "redstone_torch": 1002,
+          "redstone_wire": 246236,
+          "repeater": 22961,
+          "stone": 302156
+        },
+        "non_terrain": 572659,
+        "nonstone": 270503,
+        "size_xyz": [
+          211,
+          318,
+          131
+        ],
+        "stone_floor": 27641,
+        "tight_bounds": [
+          [
+            260,
+            -59,
+            64
+          ],
+          [
+            470,
+            258,
+            194
+          ]
+        ],
+        "volume": 8789838
+      },
+      "signals_only": {
+        "command_blocks": 0,
+        "dust_count": 246236,
+        "footprint": 27641,
+        "materials": {
+          "lever": 107,
+          "redstone_lamp": 197,
+          "redstone_torch": 1002,
+          "redstone_wire": 246236,
+          "repeater": 22961
+        },
+        "non_terrain": 270503,
+        "size_xyz": [
+          211,
+          317,
+          131
+        ],
+        "tight_bounds": [
+          [
+            260,
+            -58,
+            64
+          ],
+          [
+            470,
+            258,
+            194
+          ]
+        ],
+        "volume": 8762197
+      }
+    }
+  },
+  "source": "https://www.pureengineering.com/projects/verilog-to-redstone-chip-compiler/",
+  "standalone": {
+    "command_blocks": 0,
+    "dust_count": 312208,
+    "footprint": 439005,
+    "materials": {
+      "black_concrete": 3993,
+      "gold_block": 460,
+      "gray_concrete": 12878,
+      "lever": 2,
+      "oak_sign": 7,
+      "obsidian": 74,
+      "redstone_lamp": 693,
+      "redstone_torch": 6643,
+      "redstone_wire": 312208,
+      "repeater": 40492,
+      "smooth_stone": 42,
+      "stone": 465351
+    },
+    "non_terrain": 842843,
+    "size_xyz": [
+      791,
+      315,
+      555
+    ],
+    "tight_bounds": [
+      [
+        -114,
+        -61,
+        -12
+      ],
+      [
+        676,
+        253,
+        542
+      ]
+    ],
+    "volume": 138286575
+  },
+  "verification": {
+    "checked_proof_members": 10,
+    "stack_trace": {
+      "matches_both_vendor_receipts": true,
+      "output_bits": 8,
+      "sha256": "d6d7f65296499b76b45ea003dfda539260d632c38480a2e3e91982cd054ff529",
+      "source": "night-cpu-proof-receipt.json",
+      "steps": 20
+    }
+  }
+}
+

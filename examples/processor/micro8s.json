@@ -1,0 +1,313 @@
+{
+  "top": "micro8s",
+  "input_order": [
+    "reset",
+    "clk"
+  ],
+  "output_order": [
+    "led[0]",
+    "led[1]",
+    "led[2]",
+    "led[3]",
+    "led[4]",
+    "led[5]",
+    "led[6]",
+    "led[7]"
+  ],
+  "state_order": [
+    "rf.mem[0][0]",
+    "rf.mem[0][1]",
+    "rf.mem[0][2]",
+    "rf.mem[0][3]",
+    "rf.mem[0][4]",
+    "rf.mem[0][5]",
+    "rf.mem[0][6]",
+    "rf.mem[0][7]",
+    "rf.mem[1][0]",
+    "rf.mem[1][1]",
+    "rf.mem[1][2]",
+    "rf.mem[1][3]",
+    "rf.mem[1][4]",
+    "rf.mem[1][5]",
+    "rf.mem[1][6]",
+    "rf.mem[1][7]",
+    "rf.mem[2][0]",
+    "rf.mem[2][1]",
+    "rf.mem[2][2]",
+    "rf.mem[2][3]",
+    "rf.mem[2][4]",
+    "rf.mem[2][5]",
+    "rf.mem[2][6]",
+    "rf.mem[2][7]",
+    "rf.mem[3][0]",
+    "rf.mem[3][1]",
+    "rf.mem[3][2]",
+    "rf.mem[3][3]",
+    "rf.mem[3][4]",
+    "rf.mem[3][5]",
+    "rf.mem[3][6]",
+    "rf.mem[3][7]",
+    "rf.mem[4][0]",
+    "rf.mem[4][1]",
+    "rf.mem[4][2]",
+    "rf.mem[4][3]",
+    "rf.mem[4][4]",
+    "rf.mem[4][5]",
+    "rf.mem[4][6]",
+    "rf.mem[4][7]",
+    "rf.mem[5][0]",
+    "rf.mem[5][1]",
+    "rf.mem[5][2]",
+    "rf.mem[5][3]",
+    "rf.mem[5][4]",
+    "rf.mem[5][5]",
+    "rf.mem[5][6]",
+    "rf.mem[5][7]",
+    "rf.mem[6][0]",
+    "rf.mem[6][1]",
+    "rf.mem[6][2]",
+    "rf.mem[6][3]",
+    "rf.mem[6][4]",
+    "rf.mem[6][5]",
+    "rf.mem[6][6]",
+    "rf.mem[6][7]",
+    "rf.mem[7][0]",
+    "rf.mem[7][1]",
+    "rf.mem[7][2]",
+    "rf.mem[7][3]",
+    "rf.mem[7][4]",
+    "rf.mem[7][5]",
+    "rf.mem[7][6]",
+    "rf.mem[7][7]",
+    "dmem.mem[0][0]",
+    "dmem.mem[0][1]",
+    "dmem.mem[0][2]",
+    "dmem.mem[0][3]",
+    "dmem.mem[0][4]",
+    "dmem.mem[0][5]",
+    "dmem.mem[0][6]",
+    "dmem.mem[0][7]",
+    "dmem.mem[1][0]",
+    "dmem.mem[1][1]",
+    "dmem.mem[1][2]",
+    "dmem.mem[1][3]",
+    "dmem.mem[1][4]",
+    "dmem.mem[1][5]",
+    "dmem.mem[1][6]",
+    "dmem.mem[1][7]",
+    "dmem.mem[2][0]",
+    "dmem.mem[2][1]",
+    "dmem.mem[2][2]",
+    "dmem.mem[2][3]",
+    "dmem.mem[2][4]",
+    "dmem.mem[2][5]",
+    "dmem.mem[2][6]",
+    "dmem.mem[2][7]",
+    "dmem.mem[3][0]",
+    "dmem.mem[3][1]",
+    "dmem.mem[3][2]",
+    "dmem.mem[3][3]",
+    "dmem.mem[3][4]",
+    "dmem.mem[3][5]",
+    "dmem.mem[3][6]",
+    "dmem.mem[3][7]",
+    "dmem.mem[4][0]",
+    "dmem.mem[4][1]",
+    "dmem.mem[4][2]",
+    "dmem.mem[4][3]",
+    "dmem.mem[4][4]",
+    "dmem.mem[4][5]",
+    "dmem.mem[4][6]",
+    "dmem.mem[4][7]",
+    "dmem.mem[5][0]",
+    "dmem.mem[5][1]",
+    "dmem.mem[5][2]",
+    "dmem.mem[5][3]",
+    "dmem.mem[5][4]",
+    "dmem.mem[5][5]",
+    "dmem.mem[5][6]",
+    "dmem.mem[5][7]",
+    "dmem.mem[6][0]",
+    "dmem.mem[6][1]",
+    "dmem.mem[6][2]",
+    "dmem.mem[6][3]",
+    "dmem.mem[6][4]",
+    "dmem.mem[6][5]",
+    "dmem.mem[6][6]",
+    "dmem.mem[6][7]",
+    "dmem.mem[7][0]",
+    "dmem.mem[7][1]",
+    "dmem.mem[7][2]",
+    "dmem.mem[7][3]",
+    "dmem.mem[7][4]",
+    "dmem.mem[7][5]",
+    "dmem.mem[7][6]",
+    "dmem.mem[7][7]",
+    "pc[0]",
+    "pc[1]",
+    "pc[2]",
+    "pc[3]",
+    "led[0]",
+    "led[1]",
+    "led[2]",
+    "led[3]",
+    "led[4]",
+    "led[5]",
+    "led[6]",
+    "led[7]"
+  ],
+  "initial_q": "00000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000",
+  "final_q": "00000000100000000000000000000001111111110000000010000000000000001000000001000000001000000001000000001000000001000000001000000001000000000000",
+  "rom_hex": "0455843810fa046a042d84142209fe084341222000020c04340102040be202030001",
+  "rising_edges": 186,
+  "reset_at": -1,
+  "reset_hold": 1,
+  "vectors": 558,
+  "register_writes": 106,
+  "stores": 16,
+  "loads": 32,
+  "taken": 28,
+  "outputs": [
+    {
+      "edge": 5,
+      "led": 1
+    },
+    {
+      "edge": 11,
+      "led": 2
+    },
+    {
+      "edge": 17,
+      "led": 4
+    },
+    {
+      "edge": 23,
+      "led": 8
+    },
+    {
+      "edge": 29,
+      "led": 16
+    },
+    {
+      "edge": 35,
+      "led": 32
+    },
+    {
+      "edge": 41,
+      "led": 64
+    },
+    {
+      "edge": 47,
+      "led": 128
+    },
+    {
+      "edge": 56,
+      "led": 127
+    },
+    {
+      "edge": 61,
+      "led": 63
+    },
+    {
+      "edge": 66,
+      "led": 31
+    },
+    {
+      "edge": 71,
+      "led": 15
+    },
+    {
+      "edge": 76,
+      "led": 7
+    },
+    {
+      "edge": 81,
+      "led": 3
+    },
+    {
+      "edge": 86,
+      "led": 1
+    },
+    {
+      "edge": 91,
+      "led": 0
+    },
+    {
+      "edge": 98,
+      "led": 1
+    },
+    {
+      "edge": 104,
+      "led": 2
+    },
+    {
+      "edge": 110,
+      "led": 4
+    },
+    {
+      "edge": 116,
+      "led": 8
+    },
+    {
+      "edge": 122,
+      "led": 16
+    },
+    {
+      "edge": 128,
+      "led": 32
+    },
+    {
+      "edge": 134,
+      "led": 64
+    },
+    {
+      "edge": 140,
+      "led": 128
+    },
+    {
+      "edge": 149,
+      "led": 127
+    },
+    {
+      "edge": 154,
+      "led": 63
+    },
+    {
+      "edge": 159,
+      "led": 31
+    },
+    {
+      "edge": 164,
+      "led": 15
+    },
+    {
+      "edge": 169,
+      "led": 7
+    },
+    {
+      "edge": 174,
+      "led": 3
+    },
+    {
+      "edge": 179,
+      "led": 1
+    },
+    {
+      "edge": 184,
+      "led": 0
+    }
+  ],
+  "status": "PASS",
+  "scope": "Icarus vs assembly interpreter. All-zero initial Q. No game run.",
+  "sha256": {
+    "micro8s.csv": "1a80b704da3c8b72e324ed38f09a787fb6b5b77526e089f6ab03efdc6a416da6",
+    "micro8s.edges.csv": "6a32305d882b141d6f1eea8fab55ea0f9c0bad295df92b2cedb37c237a03a702",
+    "micro8s.readback.csv": "55909be7d6287ed8c6b1bced0923414afbab18b4101d49eec38511b34edf1e1c",
+    "micro8s.expected.json": "b9195d3cfd6775053c95801ce424d8c290b666d5a5aab3adca5f4619caf1f85e",
+    "micro8s.sv": "6024504e2ca07e92339650b6f505b4a35f52aabb95bc47501af25b974a1b450f",
+    "firmware.asm": "6e8042e3fefbeaa89c348b74b5808856763be09cdf5d499bb93b8b2a0d60f073",
+    "bench.sv": "03240ce512f5c1e383a73cc3ab4c4facb69aa5d43995505e813c79dcaae012d3",
+    "models.sv": "0f87dfc9bb41abdd4f35b124f9e6c28a46a6345eebb8ee3da5355f695be1b69c",
+    "simulation.log": "d2c63ee7360a55eaf20ce1d32d1de0c46f38005485ac032981a0778d58442103"
+  }
+}

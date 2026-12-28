@@ -1,0 +1,66 @@
+{
+  "schema": 1,
+  "frozen_utc": "2026-12-27T15:42:27+00:00",
+  "ordered_cases": [
+    "uadd_sat3",
+    "endian16",
+    "priority6",
+    "syndrome7",
+    "minmax3",
+    "mul3",
+    "rr4",
+    "align4",
+    "popcount8"
+  ],
+  "source_sha256": {
+    "uadd_sat3": "1c04a18769b07b5f5569b8e361ee7febdd54f4b277d7aeea3329e67cfcbf8153",
+    "endian16": "1c065c39db3b2f87f5947b584261622d57e130e5edcd719bcb1b4685b72420aa",
+    "priority6": "576081ea7eaab2d8f117748d5002dca04bfb6d61e29c43d07d25f4b7f4bd6a0c",
+    "syndrome7": "6a032b4d2410e062badce1ea59567cb93f02d78ed36e3ad2b4b6e49a3ab88dbf",
+    "minmax3": "323e4eb3c9dc60acb7979ced17a6cffa404bcf94c87ffab2fa5d83e35f0747ae",
+    "mul3": "ca9bc08404fac5d4bc0cbc27039e696984a475805f2b97cd122a35810a02e5e4",
+    "rr4": "1b83cbbea5072a46c2f81e5d53239f07c0aa44a86297822db3e25e49af212860",
+    "align4": "4e966dc6371ac7d9260bac9ea214cfac5948c58e9250e3f319a27196d6b284e5",
+    "popcount8": "6149eb2c8b6acc4de52ff9645b4916c9883ac15b566de37f77c9396eccef8507"
+  },
+  "mapper_source_sha256": {
+    "rededa/selection.py": "3d7d1f1faa7c806f696d070a4915dc9160acefb68f394c79a446ece6a5ee27f2",
+    "rededa/fabric.py": "85db752b3fb2e662610897b31ae6b0217c5f46ca86b8df6f70d81b1e7043b231",
+    "rededa/rtl.py": "1a9b87c4320b2ad94e992a3c559555cc224f77dd8b0c1005b14013d89c9495b3",
+    "rededa/logic.py": "6ad78d8ddcf901fd65b5d645b2b8c2384c9d027573f4b8218f1c6287ede96cc3",
+    "rededa/frontend.py": "be1a841e942dbad9630c9567f810cf9146cd04c7989548e90c076e5143d5dc67",
+    "rededa/synth.py": "f41722e3577edfb7a04b20577cb6bbede7c2105f3731bca4b5f92673549707f7",
+    "rededa/weave26.json": "a4e90e4a68c8a47d3a100a98d7d3f3a0ad6de8011382ef112a68ca0c05db91c1",
+    "benchmarks/mapping/adapter.py": "31c41878c9bf57a5c3486b8773baedc1d8fb1a6a4dc0068b766825934022049e",
+    "benchmarks/mapping/run.py": "9c0728015f834d71aef007f1216c18d9a07758979ca8e3df03e206a0fe1de670"
+  },
+  "development_archive_sha256": "73fd35d02f2fa65bfacfa6d0353eeb25b73c674ed77a9ffffa707bbbf7cb71f8",
+  "settings": {
+    "io": "pads",
+    "base": 68,
+    "seed": 17,
+    "iters": 350,
+    "repair": "expand",
+    "router": "classic",
+    "padding": 1,
+    "objective": "balanced",
+    "shrink_passes": 0
+  },
+  "weights": [
+    20,
+    26,
+    18,
+    12,
+    24
+  ],
+  "physical_trial_cap": {
+    "weave": 30,
+    "abc-simple": 30,
+    "abc-binary": 12
+  },
+  "frontend": {
+    "adder": "auto",
+    "case_style": "priority"
+  },
+  "policy": "One run of the fixed RTL per engine. Use up to five native structures returned by selection.candidates. Report unused capacity, rejects and complete proof status. Use only complete three-way cases for ratios."
+}

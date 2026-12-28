@@ -1,0 +1,17 @@
+// 7-segment abcdefg, even parity in bit 7
+3f // 0
+06 // 1
+db // 2
+cf // 3
+66 // 4
+ed // 5
+7d // 6
+87 // 7
+ff // 8
+6f // 9
+77 // A
+fc // B
+39 // C
+de // D
+f9 // E
+71 // F

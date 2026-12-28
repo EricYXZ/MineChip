@@ -1,0 +1,145 @@
+{
+  "format": "minechip/serv-comparison-1",
+  "normalized_source_sha256": "84a48d6da1b5c058d414c1f5ef683924eaae5378a978b2c945ffc8def336897d",
+  "schedule_binding": "1dc108cd581f7f562a6dd09195360d9611689d1059f08bb760b102b7c8df10af",
+  "per_board": {
+    "register_bits": 200,
+    "output_bits": 9,
+    "automatic_edges": 1239,
+    "manual_samples": 444,
+    "lock_pairs": 495600,
+    "pause_after_edge": 619,
+    "led_changes": [
+      [
+        70,
+        "A5"
+      ],
+      [
+        237,
+        "B6"
+      ],
+      [
+        404,
+        "C7"
+      ],
+      [
+        571,
+        "D8"
+      ],
+      [
+        738,
+        "E9"
+      ],
+      [
+        905,
+        "FA"
+      ],
+      [
+        1072,
+        "0B"
+      ],
+      [
+        1239,
+        "1C"
+      ]
+    ]
+  },
+  "results": {
+    "serv_compact": {
+      "size": [
+        104,
+        94,
+        111
+      ],
+      "area": 11544,
+      "volume": 1085136,
+      "blocks": 129601,
+      "delay_rt": 500,
+      "period_gt": 756,
+      "observers": 17200,
+      "wall_returns": 0,
+      "skew_gt": 0,
+      "archive_sha256": "9772de6d3ffc8bf90d209233bb2d772bed660bd95b5d202c6adb0b672e54e795",
+      "placed": {
+        "changes": 1763924,
+        "neighbor_calls": 30764558,
+        "observer_changes": 242692,
+        "bulb_changes": 2822,
+        "server_cpu_ns": 7093750000,
+        "max_changes_per_gt": 800
+      },
+      "reloaded": {
+        "changes": 1763924,
+        "neighbor_calls": 30764558,
+        "observer_changes": 242692,
+        "bulb_changes": 2822,
+        "server_cpu_ns": 5171875000,
+        "max_changes_per_gt": 800
+      }
+    },
+    "serv_hybrid": {
+      "size": [
+        105,
+        95,
+        107
+      ],
+      "area": 11235,
+      "volume": 1067325,
+      "blocks": 136426,
+      "delay_rt": 413,
+      "period_gt": 584,
+      "observers": 14055,
+      "wall_returns": 37,
+      "skew_gt": 0,
+      "archive_sha256": "fb75176e45d014a93636e771dec1300ecd050dba7bd69aba1a312ccfcb6a3e98",
+      "placed": {
+        "changes": 1721844,
+        "neighbor_calls": 30277268,
+        "observer_changes": 161602,
+        "bulb_changes": 2822,
+        "server_cpu_ns": 15843750000,
+        "max_changes_per_gt": 1098
+      },
+      "reloaded": {
+        "changes": 1721844,
+        "neighbor_calls": 30277268,
+        "observer_changes": 161602,
+        "bulb_changes": 2822,
+        "server_cpu_ns": 15046875000,
+        "max_changes_per_gt": 1098
+      }
+    },
+    "serv_wall": {
+      "size": [
+        105,
+        95,
+        107
+      ],
+      "area": 11235,
+      "volume": 1067325,
+      "blocks": 167198,
+      "delay_rt": 413,
+      "period_gt": 584,
+      "observers": 200,
+      "wall_returns": 200,
+      "skew_gt": 0,
+      "archive_sha256": "28a317556479e2d528bb6fa89ad39f8d31f89f4124cfce9b62689fc982c1a6c4",
+      "placed": {
+        "changes": 1643246,
+        "neighbor_calls": 29303948,
+        "observer_changes": 2822,
+        "bulb_changes": 2822,
+        "server_cpu_ns": 17812500000,
+        "max_changes_per_gt": 2403
+      },
+      "reloaded": {
+        "changes": 1643246,
+        "neighbor_calls": 29303948,
+        "observer_changes": 2822,
+        "bulb_changes": 2822,
+        "server_cpu_ns": 16125000000,
+        "max_changes_per_gt": 2403
+      }
+    }
+  }
+}

@@ -1,0 +1,1288 @@
+{
+  "version": 1,
+  "frozen_sha256": "f5caa5c31f50a5982b2c24fc17cb180d1f69245116414e1a945518e37238d214",
+  "versions": {
+    "python": "3.13.6",
+    "pyslang": "12.3.0",
+    "z3": "5.5.0",
+    "code_sha256": {
+      "rededa/rtl.py": "1a9b87c4320b2ad94e992a3c559555cc224f77dd8b0c1005b14013d89c9495b3",
+      "rededa/logic.py": "6ad78d8ddcf901fd65b5d645b2b8c2384c9d027573f4b8218f1c6287ede96cc3",
+      "rededa/frontend.py": "be1a841e942dbad9630c9567f810cf9146cd04c7989548e90c076e5143d5dc67",
+      "rededa/fabric.py": "85db752b3fb2e662610897b31ae6b0217c5f46ca86b8df6f70d81b1e7043b231",
+      "rededa/synth.py": "f41722e3577edfb7a04b20577cb6bbede7c2105f3731bca4b5f92673549707f7",
+      "rededa/packing.py": "4be38a177aa1fdfeeaacbec9dc093a4cc58d26c9b134816583821788172d903c",
+      "rededa/negotiated.py": "21d5afecc303058faf83a008577beada8804b0ace0f7c428013c0212c3780443",
+      "rededa/channel.cpp": "50f267dc66f9e018bbb60b708b56a06963a8e97cea90fc8976668218a9516f11",
+      "rededa/legalize.py": "c8d3f99f7a3ebb0fc84e41b8f9cc219927d5a4798cbfc2dbf5d018ab650bec97",
+      "rededa/voxel.py": "ed6a39b02a1e509ca68040141320eeab2d5a6a1900c5647ce2ea32090dbfeff1",
+      "rededa/breakout.py": "62e3c08aadde40f11bfc5bf80216b781cd3ca3ef533417432f425668169bfa47",
+      "rededa/optimize.py": "84667c299c58a59ca70693dec147a21567d14fca50dc9b544bf3d04cf3c03a5f",
+      "rededa/lvs.py": "864707dc1d6d639b24930bc59f595008e311b97e4d8ceb3560ac9b352d6ef9b1",
+      "rededa/padcheck.py": "cf33dcf77a0954a52408dec5fd91a8a2cd023880f06448281b64096a94d64f59",
+      "rededa/gold.py": "de3f2dcad2acb2a454fc6769a481b66d6055fe11751e89663da0a38759a61993",
+      "rededa/formal.py": "b8a76c583cd661b6a59839beac667c84a4cc5c8fd096d068e57ae02f132833e4",
+      "rededa/weave26.json": "a4e90e4a68c8a47d3a100a98d7d3f3a0ad6de8011382ef112a68ca0c05db91c1",
+      "benchmarks/mapping/adapter.py": "31c41878c9bf57a5c3486b8773baedc1d8fb1a6a4dc0068b766825934022049e",
+      "benchmarks/mapping/run.py": "9c0728015f834d71aef007f1216c18d9a07758979ca8e3df03e206a0fe1de670",
+      "rededa/selection.py": "3d7d1f1faa7c806f696d070a4915dc9160acefb68f394c79a446ece6a5ee27f2",
+      "benchmarks/holdout/run.py": "5576299694ad0b62236fbee007e5f64a28c9f6096045d1d3d5c9483da8f03108"
+    }
+  },
+  "cases": {
+    "uadd_sat3": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 6,
+          "AND": 4,
+          "NAND": 16
+        },
+        "simple": {
+          "AND": 5,
+          "XOR": 3,
+          "OR": 6
+        }
+      },
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "a[2]",
+        "b[0]",
+        "b[1]",
+        "b[2]"
+      ],
+      "outputs": [
+        "value[0]",
+        "value[1]",
+        "value[2]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-parity",
+          "select-guard",
+          "select-cut",
+          "select-unate",
+          "select-outer"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 12
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "endian16": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 1,
+          "NAND": 48
+        },
+        "simple": {
+          "MUX": 16
+        }
+      },
+      "inputs": [
+        "word_in[0]",
+        "word_in[1]",
+        "word_in[2]",
+        "word_in[3]",
+        "word_in[4]",
+        "word_in[5]",
+        "word_in[6]",
+        "word_in[7]",
+        "word_in[8]",
+        "word_in[9]",
+        "word_in[10]",
+        "word_in[11]",
+        "word_in[12]",
+        "word_in[13]",
+        "word_in[14]",
+        "word_in[15]",
+        "swap"
+      ],
+      "outputs": [
+        "word_out[0]",
+        "word_out[1]",
+        "word_out[2]",
+        "word_out[3]",
+        "word_out[4]",
+        "word_out[5]",
+        "word_out[6]",
+        "word_out[7]",
+        "word_out[8]",
+        "word_out[9]",
+        "word_out[10]",
+        "word_out[11]",
+        "word_out[12]",
+        "word_out[13]",
+        "word_out[14]",
+        "word_out[15]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-cut",
+          "select-dual",
+          "select-parity"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 12,
+          "trials": 18,
+          "legal": 18,
+          "rejected": 0,
+          "reused": 6
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 30
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 12
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "priority6": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 6,
+          "AND": 7,
+          "NAND": 7
+        },
+        "simple": {
+          "NOT": 5,
+          "OR": 7,
+          "AND": 5
+        }
+      },
+      "inputs": [
+        "req[0]",
+        "req[1]",
+        "req[2]",
+        "req[3]",
+        "req[4]",
+        "req[5]"
+      ],
+      "outputs": [
+        "valid",
+        "index[0]",
+        "index[1]",
+        "index[2]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-kernel-care",
+          "select-parity",
+          "select-guard",
+          "select-cut",
+          "select-kernel"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 3
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 12
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 12
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "syndrome7": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 7,
+          "NAND": 32,
+          "AND": 8
+        },
+        "simple": {
+          "XOR": 11
+        }
+      },
+      "inputs": [
+        "bits[0]",
+        "bits[1]",
+        "bits[2]",
+        "bits[3]",
+        "bits[4]",
+        "bits[5]",
+        "bits[6]"
+      ],
+      "outputs": [
+        "syndrome[0]",
+        "syndrome[1]",
+        "syndrome[2]",
+        "odd"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-cut",
+          "select-sop",
+          "select-parity",
+          "select-kernel",
+          "select-kernel-care"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 3
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 12
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 6
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "minmax3": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 5,
+          "AND": 2,
+          "NAND": 22
+        },
+        "simple": {
+          "NOT": 6,
+          "AND": 10,
+          "OR": 10,
+          "MUX": 4
+        }
+      },
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "a[2]",
+        "b[0]",
+        "b[1]",
+        "b[2]"
+      ],
+      "outputs": [
+        "lo[0]",
+        "lo[1]",
+        "lo[2]",
+        "hi[0]",
+        "hi[1]",
+        "hi[2]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-guard",
+          "select-cut",
+          "select-parity",
+          "select-kernel-care",
+          "select-kernel"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 29,
+          "rejected": 1,
+          "reused": 0
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 12
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 12
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "mul3": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NAND": 30,
+          "AND": 16,
+          "NOT": 3
+        },
+        "simple": {
+          "AND": 18,
+          "XOR": 8,
+          "NOT": 1,
+          "OR": 3
+        }
+      },
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "a[2]",
+        "b[0]",
+        "b[1]",
+        "b[2]"
+      ],
+      "outputs": [
+        "product[0]",
+        "product[1]",
+        "product[2]",
+        "product[3]",
+        "product[4]",
+        "product[5]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-cut",
+          "select-parity",
+          "select-guard",
+          "select-unate",
+          "select-outer"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 0
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "rr4": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 3,
+          "NAND": 11,
+          "AND": 8
+        },
+        "simple": {
+          "NOT": 8,
+          "AND": 13,
+          "OR": 6
+        }
+      },
+      "inputs": [
+        "req[0]",
+        "req[1]",
+        "req[2]",
+        "req[3]",
+        "first[0]",
+        "first[1]"
+      ],
+      "outputs": [
+        "grant[0]",
+        "grant[1]",
+        "grant[2]",
+        "grant[3]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-kernel-care",
+          "select-parity",
+          "select-cut",
+          "select-dual",
+          "select-kernel"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 12
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 0
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "align4": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 2,
+          "NAND": 18,
+          "AND": 6
+        },
+        "simple": {
+          "NOT": 2,
+          "MUX": 6,
+          "AND": 6
+        }
+      },
+      "inputs": [
+        "nibble[0]",
+        "nibble[1]",
+        "nibble[2]",
+        "nibble[3]",
+        "offset[0]",
+        "offset[1]"
+      ],
+      "outputs": [
+        "packed_bits[0]",
+        "packed_bits[1]",
+        "packed_bits[2]",
+        "packed_bits[3]",
+        "packed_bits[4]",
+        "packed_bits[5]",
+        "packed_bits[6]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-kernel-care",
+          "select-parity",
+          "select-kernel",
+          "select-cut",
+          "select-dual"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 12
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 12
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    },
+    "popcount8": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "abc_cells": {
+        "binary": {
+          "NOT": 14,
+          "NAND": 33,
+          "AND": 13
+        },
+        "simple": {
+          "AND": 11,
+          "XOR": 11,
+          "OR": 4
+        }
+      },
+      "inputs": [
+        "mask[0]",
+        "mask[1]",
+        "mask[2]",
+        "mask[3]",
+        "mask[4]",
+        "mask[5]",
+        "mask[6]",
+        "mask[7]"
+      ],
+      "outputs": [
+        "count[0]",
+        "count[1]",
+        "count[2]",
+        "count[3]"
+      ],
+      "cover_errors": {},
+      "modes": {
+        "weave": [
+          "select-parity",
+          "select-guard",
+          "select-cut",
+          "select-unate",
+          "select-outer"
+        ],
+        "abc-simple": [
+          "factor",
+          "parity",
+          "sop",
+          "cut3",
+          "cut4d"
+        ],
+        "abc-binary": [
+          "direct",
+          "factor"
+        ]
+      },
+      "coverage": {
+        "weave": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-simple": {
+          "budget": 30,
+          "unused": 0,
+          "trials": 30,
+          "legal": 30,
+          "rejected": 0,
+          "reused": 0
+        },
+        "abc-binary": {
+          "budget": 12,
+          "unused": 0,
+          "trials": 12,
+          "legal": 12,
+          "rejected": 0,
+          "reused": 6
+        }
+      },
+      "signoff": {
+        "weave": {
+          "status": "PROVED"
+        },
+        "abc-simple": {
+          "status": "PROVED"
+        },
+        "abc-binary": {
+          "status": "PROVED"
+        }
+      }
+    }
+  },
+  "summary": {
+    "complete": [
+      "uadd_sat3",
+      "endian16",
+      "priority6",
+      "syndrome7",
+      "minmax3",
+      "mul3",
+      "rr4",
+      "align4",
+      "popcount8"
+    ],
+    "excluded": [],
+    "comparison": {
+      "abc-simple": {
+        "ratio_geomean": {
+          "score": 1.0654564939010467,
+          "blocks": 1.0568180627583532,
+          "height": 0.906842264811057,
+          "area": 1.2007041711188386,
+          "delay_rt": 0.9583487403089903,
+          "volume": 1.0888492899054905,
+          "active": 1.042141414469386
+        },
+        "win": 0,
+        "tie": 1,
+        "loss": 8,
+        "per_case": [
+          {
+            "top": "uadd_sat3",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.024939622724155,
+              "blocks": 1.0890302066772655,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0804195804195804
+            }
+          },
+          {
+            "top": "endian16",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0,
+              "blocks": 1.0,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0
+            }
+          },
+          {
+            "top": "priority6",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.1459492687279078,
+              "blocks": 1.105140186915888,
+              "height": 1.1176470588235294,
+              "area": 1.1333333333333333,
+              "delay_rt": 1.103448275862069,
+              "volume": 1.2666666666666666,
+              "active": 1.07
+            }
+          },
+          {
+            "top": "syndrome7",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.2758151254350458,
+              "blocks": 1.298160696999032,
+              "height": 0.7894736842105263,
+              "area": 1.582995951417004,
+              "delay_rt": 1.0869565217391304,
+              "volume": 1.2497336458555295,
+              "active": 1.25
+            }
+          },
+          {
+            "top": "minmax3",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0149451991346672,
+              "blocks": 1.044186046511628,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0605263157894738
+            }
+          },
+          {
+            "top": "mul3",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0172986873629737,
+              "blocks": 1.3277002204261572,
+              "height": 0.8787878787878788,
+              "area": 1.0,
+              "delay_rt": 0.8823529411764706,
+              "volume": 0.8787878787878788,
+              "active": 1.281505728314239
+            }
+          },
+          {
+            "top": "rr4",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0369693315868114,
+              "blocks": 0.9451827242524917,
+              "height": 1.0,
+              "area": 1.1333333333333333,
+              "delay_rt": 0.975,
+              "volume": 1.1333333333333333,
+              "active": 0.9588014981273408
+            }
+          },
+          {
+            "top": "align4",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0904628369878235,
+              "blocks": 1.025974025974026,
+              "height": 1.0,
+              "area": 1.2200956937799043,
+              "delay_rt": 0.9512195121951219,
+              "volume": 1.2200956937799043,
+              "active": 1.0208955223880598
+            }
+          },
+          {
+            "top": "popcount8",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0113516936820142,
+              "blocks": 0.7828638497652582,
+              "height": 0.5348837209302325,
+              "area": 2.090909090909091,
+              "delay_rt": 0.6947368421052632,
+              "volume": 1.1183932346723044,
+              "active": 0.7542262678803641
+            }
+          }
+        ]
+      },
+      "abc-binary": {
+        "ratio_geomean": {
+          "score": 1.0412427097454733,
+          "blocks": 1.05782159630908,
+          "height": 0.9057709704142338,
+          "area": 1.187425846198463,
+          "delay_rt": 0.8887054265447113,
+          "volume": 1.0755358610061247,
+          "active": 1.0453635907360073
+        },
+        "win": 1,
+        "tie": 1,
+        "loss": 7,
+        "per_case": [
+          {
+            "top": "uadd_sat3",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.024939622724155,
+              "blocks": 1.0890302066772655,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0804195804195804
+            }
+          },
+          {
+            "top": "endian16",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.0,
+              "blocks": 1.0,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0
+            }
+          },
+          {
+            "top": "priority6",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.0547614103420915,
+              "blocks": 1.0327510917030567,
+              "height": 1.1176470588235294,
+              "area": 1.1333333333333333,
+              "delay_rt": 0.8421052631578947,
+              "volume": 1.2666666666666666,
+              "active": 1.019047619047619
+            }
+          },
+          {
+            "top": "syndrome7",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.1205136545203955,
+              "blocks": 1.2091974752028856,
+              "height": 0.7894736842105263,
+              "area": 1.4322344322344323,
+              "delay_rt": 0.8333333333333334,
+              "volume": 1.1307113938692885,
+              "active": 1.1770833333333333
+            }
+          },
+          {
+            "top": "minmax3",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.0064817552028502,
+              "blocks": 1.0677764565992867,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 0.9433962264150944,
+              "volume": 1.0,
+              "active": 1.0746666666666667
+            }
+          },
+          {
+            "top": "mul3",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.1157223201008009,
+              "blocks": 1.329654157468727,
+              "height": 1.0740740740740742,
+              "area": 1.0,
+              "delay_rt": 1.0273972602739727,
+              "volume": 1.0740740740740742,
+              "active": 1.3181818181818181
+            }
+          },
+          {
+            "top": "rr4",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 0.9517840749118446,
+              "blocks": 0.9162640901771336,
+              "height": 0.8095238095238095,
+              "area": 1.1333333333333333,
+              "delay_rt": 0.9069767441860465,
+              "volume": 0.9174603174603174,
+              "active": 0.8982456140350877
+            }
+          },
+          {
+            "top": "align4",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.0904628369878235,
+              "blocks": 1.025974025974026,
+              "height": 1.0,
+              "area": 1.2200956937799043,
+              "delay_rt": 0.9512195121951219,
+              "volume": 1.2200956937799043,
+              "active": 1.0208955223880598
+            }
+          },
+          {
+            "top": "popcount8",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.019029517253624,
+              "blocks": 0.9136986301369863,
+              "height": 0.5348837209302325,
+              "area": 2.090909090909091,
+              "delay_rt": 0.5892857142857143,
+              "volume": 1.1183932346723044,
+              "active": 0.8854961832061069
+            }
+          }
+        ]
+      },
+      "abc-best": {
+        "ratio_geomean": {
+          "score": 1.0773506443445144,
+          "blocks": 1.0752974244928692,
+          "height": 0.9272889952653038,
+          "area": 1.2007041711188386,
+          "delay_rt": 0.9570260503278839,
+          "volume": 1.1133997644476472,
+          "active": 1.064219170236465
+        },
+        "win": 0,
+        "tie": 1,
+        "loss": 8,
+        "per_case": [
+          {
+            "top": "uadd_sat3",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.024939622724155,
+              "blocks": 1.0890302066772655,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0804195804195804
+            }
+          },
+          {
+            "top": "endian16",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0,
+              "blocks": 1.0,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0
+            }
+          },
+          {
+            "top": "priority6",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.1459492687279078,
+              "blocks": 1.105140186915888,
+              "height": 1.1176470588235294,
+              "area": 1.1333333333333333,
+              "delay_rt": 1.103448275862069,
+              "volume": 1.2666666666666666,
+              "active": 1.07
+            }
+          },
+          {
+            "top": "syndrome7",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.2758151254350458,
+              "blocks": 1.298160696999032,
+              "height": 0.7894736842105263,
+              "area": 1.582995951417004,
+              "delay_rt": 1.0869565217391304,
+              "volume": 1.2497336458555295,
+              "active": 1.25
+            }
+          },
+          {
+            "top": "minmax3",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0149451991346672,
+              "blocks": 1.044186046511628,
+              "height": 1.0,
+              "area": 1.0,
+              "delay_rt": 1.0,
+              "volume": 1.0,
+              "active": 1.0605263157894738
+            }
+          },
+          {
+            "top": "mul3",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.1157223201008009,
+              "blocks": 1.329654157468727,
+              "height": 1.0740740740740742,
+              "area": 1.0,
+              "delay_rt": 1.0273972602739727,
+              "volume": 1.0740740740740742,
+              "active": 1.3181818181818181
+            }
+          },
+          {
+            "top": "rr4",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0369693315868114,
+              "blocks": 0.9451827242524917,
+              "height": 1.0,
+              "area": 1.1333333333333333,
+              "delay_rt": 0.975,
+              "volume": 1.1333333333333333,
+              "active": 0.9588014981273408
+            }
+          },
+          {
+            "top": "align4",
+            "baseline": "abc-simple",
+            "ratio": {
+              "score": 1.0904628369878235,
+              "blocks": 1.025974025974026,
+              "height": 1.0,
+              "area": 1.2200956937799043,
+              "delay_rt": 0.9512195121951219,
+              "volume": 1.2200956937799043,
+              "active": 1.0208955223880598
+            }
+          },
+          {
+            "top": "popcount8",
+            "baseline": "abc-binary",
+            "ratio": {
+              "score": 1.019029517253624,
+              "blocks": 0.9136986301369863,
+              "height": 0.5348837209302325,
+              "area": 2.090909090909091,
+              "delay_rt": 0.5892857142857143,
+              "volume": 1.1183932346723044,
+              "active": 0.8854961832061069
+            }
+          }
+        ]
+      }
+    },
+    "coverage": {
+      "weave": {
+        "budget": 270,
+        "unused": 12,
+        "trials": 258,
+        "legal": 257,
+        "rejected": 1,
+        "reused": 12
+      },
+      "abc-simple": {
+        "budget": 270,
+        "unused": 0,
+        "trials": 270,
+        "legal": 270,
+        "rejected": 0,
+        "reused": 90
+      },
+      "abc-binary": {
+        "budget": 108,
+        "unused": 0,
+        "trials": 108,
+        "legal": 108,
+        "rejected": 0,
+        "reused": 72
+      }
+    },
+    "unique_plans": 462,
+    "proved": 27
+  },
+  "archive_sha256": "65cfa17297db1e2a2931b689a707130043a723c74c531d2185faca4488e2a05b"
+}

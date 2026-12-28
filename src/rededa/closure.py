@@ -1,0 +1,522 @@
+"""Fail-closed signoff for a placeable Weave die and its archived Java save.
+
+The netlist is extracted anew from voxel states. DRC, timing and pad
+connectivity do not follow a compiler's net names. Offline status never
+asserts that the Minecraft scheduler has been exercised.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from . import (
+    clock_preflight,
+    die,
+    emission,
+    lvs,
+    macro_export,
+    macro_view,
+    macrocheck,
+    padcheck,
+    showcase,
+)
+from .export import dump, xyz
+from .qualify import read
+
+
+def _check(ok, reason):
+    if not ok:
+        raise ValueError("closure: " + reason)
+
+
+def digest(file):
+    with file.open("rb") as f:
+        return hashlib.file_digest(f, "sha256").hexdigest()
+
+
+def _plain(data):
+    return json.loads(json.dumps(data))
+
+
+def inside(pt, box):
+    return len(pt) == 3 and all(
+        a <= n <= b for a, n, b in zip(box["low"], pt, box["high"], strict=True)
+    )
+
+
+def floorplan(out, layout, *, derive=False, legacy_unsealed=False):
+    """Check physical dimensions, pins and core containment. Derive an
+    abstract for older archives without changing the original layout."""
+    target = out / "floorplan.json"
+    want = _plain(die.manifest(layout))
+    if derive and not target.exists():
+        dump(target, want)
+        macro_view.render(out)
+    # Pre-signoff releases did not ship a floorplan. Derive it only in
+    # memory during readonly verification. A missing frozen view still fails.
+    plan = want if legacy_unsealed and not target.exists() else read(target)
+    for k, v in want.items():
+        _check(plan.get(k) == v, "physical abstract disagrees with layout: " + k)
+    blocks = layout["blocks"]
+    pts = {tuple(r[:3]) for r in blocks}
+    _check(len(pts) == len(blocks), "multiply occupied coordinate")
+    outer = _plain(die.bounds(pts))
+    _check(
+        outer == plan["die"] and outer == layout.get("die", outer),
+        "incorrect die envelope",
+    )
+    size = [b - a + 1 for a, b in zip(outer["low"], outer["high"], strict=True)]
+    _check(
+        size == layout["size"] and outer["low"][1] >= -64 and outer["high"][1] <= 319,
+        "invalid Java extents",
+    )
+    core = plan["core"]
+    _check(
+        all(inside(core[k], outer) for k in ("low", "high"))
+        and inside(core["low"], core),
+        "invalid core box",
+    )
+    for inst in plan["instances"]:
+        _check(
+            all(inside(inst[k], core) for k in ("low", "high")),
+            "macro outside core: " + inst["name"],
+        )
+    for reg in [*layout["registers"].values(), *layout.get("captures", {}).values()]:
+        _check(
+            all(inside(reg[k], core) for k in ("q", "slave")), "storage outside core"
+        )
+    for pin in plan["pins"]:
+        _check(
+            tuple(pin["position"]) in pts and tuple(pin["socket"]) in pts,
+            "pad has no physical contact",
+        )
+    return plan
+
+
+def _commands(out, layout):
+    """Check the exact placement sequence *before* starting the lab."""
+    expected = []
+    if "display" in layout:
+        scene = showcase.design(layout)
+        _check(scene["stats"] == layout["display"], "package fixture changed")
+        expected.extend(scene["commands"])
+    later = set()
+    folded = any(e["kind"] == "column" or e.get("folded") for e in layout["events"])
+    for reg in [*layout["registers"].values(), *layout.get("captures", {}).values()]:
+        x, y, z = reg["d"]
+        later.add(
+            tuple(reg["slave"])
+            if "sram" in layout or "memories" in layout
+            else (x, y - 1, z)
+            if folded
+            else (x - 1, y, z)
+        )
+
+    def key(row):
+        x, y, z, b = row[:4]
+        return emission.layer(b), -y if b.startswith("observer") else y, x, y, z
+
+    last = []
+    for row in sorted(layout["blocks"], key=key):
+        q = tuple(row[:3])
+        block = row[3]
+        batch = last if emission.layer(block) == 6 or q in later else expected
+        batch.append("setblock " + xyz(q) + " minecraft:" + block)
+    if last:
+        expected.extend(["# @settle", *last])
+    actual = (out / "place.mcfunction").read_text(encoding="utf-8-sig").splitlines()
+    _check(
+        actual == expected,
+        "construction instructions differ from certified layout or power-up order",
+    )
+
+
+def _timing(out, layout, r, extracted):
+    """Manual samples require complete settling. A running ring also has
+    feedback, readout and half-cycle limits independent of manual wait time."""
+    pdk = read(out / "process.json")
+    for k in (
+        "blocks",
+        "materials",
+        "max_dust",
+        "devices",
+        "clocked_bits",
+        "delay_rt",
+        "settle_gt",
+        "clock_paths",
+    ):
+        _check(r.get(k) == extracted[k], "timing or device report differs: " + k)
+    _check(r["drc_errors"] == 0 and extracted["max_dust"] == 0, "unresolved DRC")
+    guard = pdk.get("clock_guard_gt", 24)
+    slack = r["period_gt"] - extracted["settle_gt"]
+    _check(
+        guard >= 12 and slack >= guard, "manual observation window below settling limit"
+    )
+    tree = extracted["cts"]
+    paths = extracted["clock_paths"]
+    hold = [e["hold_rt"] for e in paths.values() if e.get("hold_rt") is not None]
+    osc = layout.get("oscillator")
+    aperture = bool(tree.get("pulse_sources"))
+    _check(
+        bool(osc) == (out / "osc.json").exists(),
+        "oscillator test coverage is incomplete",
+    )
+    _check(len(paths) == len(layout["registers"]), "unconstrained storage bit")
+    expected_sinks = len(paths) * (1 if aperture else 2) + len(
+        layout.get("captures", {})
+    )
+    _check(tree["sinks"] == expected_sinks, "clock sink coverage differs")
+    result = {
+        "status": "PASS",
+        "sample_gt": r["period_gt"],
+        "settle_gt": extracted["settle_gt"],
+        "sample_slack_gt": slack,
+        "sample_guard_gt": guard,
+        "clock_sinks": tree["sinks"],
+        "clock_model": "aperture"
+        if aperture
+        else "master_slave"
+        if paths
+        else "combinational",
+        "min_feedback_hold_rt": min(hold, default=None),
+        "static_sink_skew_gt": 2 * tree["skew_rt"],
+    }
+    if aperture:
+        result.update(
+            source_count=tree["banks"],
+            static_source_skew_gt=2 * tree["bank_skew_rt"],
+            write_width_gt=2 * tree["pulse_width_rt"],
+            interbank_hold_rt=tree["min_interbank_hold_rt"],
+        )
+    if layout.get("captures"):
+        _check(
+            r.get("capture_paths") == extracted["capture_paths"],
+            "capture timing disagrees with blocks",
+        )
+        result.update(
+            clock_model="sample_commit",
+            capture_bits=tree["capture_bits"],
+            min_commit_setup_rt=tree["min_commit_setup_rt"],
+            commit_skew_gt=2 * tree["commit_skew_rt"],
+        )
+    if osc:
+        spec = read(out / "osc.json")
+        period = tree["source"]["period_gt"]
+        _check(
+            period == spec["period_gt"] == osc["period_gt"]
+            and all(spec[k] == osc[k] for k in ("root", "run", "clock", "half_rt")),
+            "oscillator does not match the physical root",
+        )
+        _check(
+            (spec.get("mode") == "aperture") == aperture,
+            "clock test uses the wrong receiver type",
+        )
+        if aperture:
+            minimum = max(
+                18, tree["last_close_rt"] + 8, (extracted["delay_rt"] + 19) // 2
+            )
+        else:
+            minimum = tree["min_half_rt"]
+            result["feedback_setup_slack_rt"] = tree["setup_slack_rt"]
+        _check(period >= 4 * minimum, "negative clock timing margin")
+        result.update(
+            oscillator_gt=period,
+            minimum_oscillator_gt=4 * minimum,
+            period_slack_gt=period - 4 * minimum,
+        )
+    return result
+
+
+def _bindings(out):
+    """Only bind inputs, proof targets and machines used during fabrication.
+    Rendered pages and release state legitimately change between phases."""
+    roots = (
+        "input.sv",
+        "recipe.json",
+        "process.json",
+        "netlist.json",
+        "layout.json",
+        "floorplan.json",
+        "physical.json",
+        "library.json",
+        "pin-map.json",
+        "osc.json",
+        "cold-program.json",
+        "lab.json",
+        "vectors.json",
+        "states.json",
+        "memory.json",
+        "image.hex",
+        "workload.csv",
+        "test.txt",
+        "place.mcfunction",
+        "route.json",
+        "trace.csv",
+        "memory-models.v",
+    )
+    files = {name: digest(out / name) for name in roots if (out / name).is_file()}
+    for folder in ("formal", "masters"):
+        for item in sorted((out / folder).rglob("*")):
+            if item.is_file() and item.suffix not in (".log", ".html"):
+                _check(
+                    item.resolve().is_relative_to(out.resolve()),
+                    "unbound file outside package",
+                )
+                files[item.relative_to(out).as_posix()] = digest(item)
+    return files
+
+
+def _master_views(out, layout):
+    """Check the machine-consumed views against the actual master abstract.
+
+    An external library may intentionally omit exports. Once any exchange
+    view is declared, check the whole set, even if a packaging tool rewrote
+    its outer checksums after accidentally combining two different libraries.
+    """
+    for name in sorted({inst["master"] for inst in layout["instances"]}):
+        folder = out / "masters" / name
+        files = read(folder / "manifest.json")["files"]
+        names = [
+            name + ".lef",
+            name + ".lib",
+            name + ".blackbox.v",
+            "bom.csv",
+            name + ".svg",
+        ]
+        if not any(k in files or (folder / k).is_file() for k in names):
+            continue
+        abstract, counts, blocks = macro_export._validated(folder)
+        views = (
+            macro_export._lef(abstract),
+            macro_export._liberty(abstract),
+            macro_export._verilog(abstract),
+            macro_export._bom(counts),
+            macro_export._svg(abstract, counts, blocks),
+        )
+        for rel, body in zip(names, views, strict=True):
+            _check(
+                rel in files and (folder / rel).read_bytes() == body.encode("utf8"),
+                f"macro view differs from the physical abstract: {name}/{rel}",
+            )
+
+
+def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=False):
+    """Recompute the physical contract without running Java or trusting a receipt."""
+    _check(layout["top"] == r["top"] == recipe["top"], "wrong top module")
+    _check(
+        recipe["display"] == ("display" in layout),
+        "recipe display option differs from layout",
+    )
+    plan = floorplan(out, layout, derive=derive, legacy_unsealed=legacy_unsealed)
+    size = plan["size"]
+    area = size[0] * size[2]
+    _check(
+        size == r["size"] and area == r["area"] and r["volume"] == area * size[1],
+        "wrong die measurements",
+    )
+    _check(
+        r["clock"] == layout["clock"]
+        and r["registers"] == len(layout["registers"])
+        and r["stages"] == len(layout["stages"]) - 1
+        and r["vias"] == len(layout["vias"]),
+        "reported clocks, stages or via counts differ",
+    )
+    extractor = lvs.Extractor(layout)
+    actual = extractor.extract()
+    stats = _plain(actual.stats)
+    for key in ("area", "volume", "size", "blocks", "stages", "delay_rt"):
+        _check(r["core"].get(key) == r[key], "selected core summary differs: " + key)
+    if layout.get("instances") or "timing" in plan:
+        _check(
+            plan.get("timing")
+            == {"period_rt": (r["period_gt"] + 1) // 2, "read_rt": stats["delay_rt"]},
+            "floorplan timing differs from extracted layout",
+        )
+    if layout.get("instances"):
+        _check(
+            r["macro_instances"] == len(layout["instances"])
+            and r["masters"] == len({i["master"] for i in layout["instances"]})
+            and r["core_box"] == layout["core"]
+            and r["die"] == layout["die"]
+            and read(out / "netlist.json")["instances"] == layout["instances"],
+            "hierarchy summary or macro bindings differ",
+        )
+    g = _plain(actual.graph)
+    _check(
+        g == read(out / "physical.json"),
+        "extraction disagrees with saved physical graph",
+    )
+    graph_sha = hashlib.sha256(
+        json.dumps(
+            [
+                actual.graph[k]
+                for k in ("inputs", "outputs", "state", "next", "clock", "nodes")
+            ],
+            sort_keys=True,
+            separators=(",", ":"),
+        ).encode()
+    ).hexdigest()
+    _check(
+        graph_sha == r["formal"]["physical_graph_sha256"],
+        "miter is for a different physical graph",
+    )
+    _commands(out, layout)
+    pins = padcheck.verify(layout, actual) if layout.get("pads") else None
+    if pins is not None:
+        # Early reports had neither a summary nor a pin-map export. The
+        # physical pin audit still runs and is bound to the frozen contract.
+        modern = "source_manifest_sha256" in r["formal"]
+        if modern or "pads" in r or (out / "pin-map.json").is_file():
+            _check(
+                (out / "pin-map.json").is_file()
+                and _plain(pins) == read(out / "pin-map.json"),
+                "pad report differs from extracted connections",
+            )
+            _check(
+                r.get("pads") == _plain({k: v for k, v in pins.items() if k != "pins"}),
+                "report pad summary differs from effective pin map",
+            )
+    else:
+        _check(
+            not r.get("pads") and not (out / "pin-map.json").exists(),
+            "missing physical pad assignments",
+        )
+    body = macrocheck.verify(out, layout) if layout.get("instances") else None
+    if body:
+        _master_views(out, layout)
+    timing = _timing(out, layout, r, stats)
+    clock_preflight.verify(out, layout, r, recipe, extractor, stats)
+    contract = {
+        "top": r["top"],
+        "die": plan["die"],
+        "core": plan["core"],
+        "size": size,
+        "area": area,
+        "volume": area * size[1],
+        "blocks": len(layout["blocks"]),
+        "dust": actual.stats["materials"].get("redstone_wire", 0),
+        "pads": {k: v for k, v in pins.items() if k != "pins"} if pins else None,
+        "macros": {k: v for k, v in body.items() if k != "detail"} if body else None,
+        "drc": "PASS",
+        "lvs": "PASS",
+        "timing": timing,
+        "physical_graph_sha256": graph_sha,
+        "formal": {
+            k: r["formal"][k]
+            for k in (
+                "status",
+                "checked_bits",
+                "scope",
+                "assumptions",
+                "rtl_sha256",
+                "miter_sha256",
+            )
+        },
+        "samples_per_load": r["vectors"] + int(r["return_to_zero"]),
+        "bindings": _bindings(out),
+    }
+    return contract
+
+
+def preflight(out, *, derive=False):
+    """Physical signoff including a replay of the independent SMT proof."""
+    from minechip import verify as verify_v2
+
+    out = Path(out)
+    r, layout, recipe = (
+        verify_v2._read(out / name)
+        for name in ("report.json", "layout.json", "recipe.json")
+    )
+    contract = implementation(out, r, layout, recipe, derive=derive)
+    with TemporaryDirectory(prefix="rededa-closure-") as temp:
+        verify_v2._proof(out, r, layout, recipe, Path(temp), False)
+    program_info = dict(r, game={"vectors_per_run": contract["samples_per_load"]})
+    tests = verify_v2._program(out, program_info, layout)
+    _check(
+        bool(layout.get("memories")) == (out / "cold-program.json").is_file(),
+        "missing or unexpected cold reload program",
+    )
+    if layout.get("memories"):
+        verify_v2._cold_plan(out, r, layout, tests)
+    return contract
+
+
+def gate(out, *, derive=False):
+    out = Path(out)
+    contract = preflight(out, derive=derive)
+    path = out / "signoff.json"
+    if path.exists():
+        _check(
+            read(path) == contract,
+            "frozen signoff has changed. Recompile in a fresh directory",
+        )
+    else:
+        dump(path, contract)
+    return contract
+
+
+def publish(out, contract, *, verification=None):
+    """Only an independently re-read archive can be designated CLOSED."""
+    out = Path(out)
+    r = read(out / "report.json")
+    result = dict(
+        format="rededa/closure-1",
+        status="LAYOUT_PROVED" if contract["pads"] else "LOCAL_TERMINALS",
+        **{k: v for k, v in contract.items() if k != "bindings"},
+        signoff_sha256=digest(out / "signoff.json"),
+        game=r["game"]["status"],
+    )
+    if verification is not None:
+        _check(
+            verification["physical_graph_sha256"] == contract["physical_graph_sha256"]
+            and verification["status"] == "PASS"
+            and result["game"] == "PASS",
+            "archive is not verified",
+        )
+        _check(
+            verification["samples"] == contract["samples_per_load"],
+            "test count changed",
+        )
+        _check(
+            contract["pads"] and contract["pads"]["status"] == "PASS",
+            "a full chip needs package pads",
+        )
+        result.update(
+            status="CLOSED",
+            archive_sha256=verification["archive"]["sha256"],
+            snapshot_sha256=verification["snapshot_sha256"],
+            loads=len(verification["runs"]),
+            sampled_vectors=len(verification["runs"]) * verification["samples"],
+            clock=verification.get("clock"),
+            cold_reload=verification.get("cold_reload"),
+            retention=verification.get("retention"),
+        )
+    elif result["game"] == "FAILED":
+        result["status"] = "FAILED"
+    if (out / "memory.json").is_file() or (contract.get("macros") or {}).get(
+        "state_bits", 0
+    ) > (contract.get("macros") or {}).get("peripheral_bits", 0):
+        from . import coverage
+
+        data = coverage.analyze(out, mode="game" if verification else "offline")
+        dump(out / "coverage.json", data)
+        result["memory_coverage"] = dict(mode=data["mode"], **data["summary"])
+    dump(out / "closure.json", result)
+    return result
+
+
+def certify(out, *, installed=False, reprove=False):
+    from minechip import verify as verify_v2
+
+    out = Path(out)
+    c = gate(out, derive=True)
+    r = read(out / "report.json")
+    if r["game"]["status"] == "PASS" and c["pads"]:
+        checked = verify_v2.verify(
+            out, installed=installed, reprove=reprove, _publishing=True
+        )
+        return publish(out, c, verification=checked)
+    return publish(out, c)

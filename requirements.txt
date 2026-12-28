@@ -1,0 +1,2 @@
+# Compatibility entry point for pip. Keep runtime requirements in pyproject.toml.
+-e .[test]

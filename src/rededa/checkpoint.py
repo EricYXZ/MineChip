@@ -1,0 +1,100 @@
+"""Portable, validated channel coordinates. No executable serialization.
+
+Re-elaborate the supplied RTL and rebuild every scheduled edge on resume.
+Only integer choices of geometry survive a checkpoint. A content fingerprint
+binds the record to its exact circuit and schedule, including port names.
+"""
+from __future__ import annotations
+import hashlib,json
+from pathlib import Path
+from .packing import Span
+
+
+def fingerprint(plan):
+    rows=[[[n,*([int(g.inv),*g.args] if g else [])] for n,g in row.items()] for row in plan.rows]
+    body=json.dumps([plan.c.as_dict(),rows],sort_keys=True,separators=(',',':'))
+    return hashlib.sha256(body.encode()).hexdigest()
+
+
+def encode(pack,mapper,schedule,padding):
+    pack.validate()
+    nx,nz=pack.grid
+    for k,span in pack.spans.items():
+        a,b=pack.coord[k]+1,span.hi+1
+        if k[0]%2:a,b=b,a
+        nz=max(nz,a);nx=max(nx,b)
+    return dict(format='weave/channel-1',binding=fingerprint(pack.plan),mapper=mapper,schedule=schedule,
+        padding=padding if pack.plan.c.state else 0,grid=[nx,nz,pack.columns],front=getattr(pack,'front',False),
+        buried=bool(getattr(pack,'buried',False)),
+        sites=pack.sites,keys=[[d,n,pack.coord[d,n],pack.spans[d,n].launch,pack.spans[d,n].step]
+                           for d,n in pack.keys])
+
+
+def settings(path):
+    from .abcmap import MODES
+    raw=json.loads(Path(path).read_text(encoding='utf-8-sig'))
+    if raw.get('format')!='weave/channel-1':raise ValueError('invalid routing checkpoint')
+    if raw.get('schedule') not in ('balanced','late','early','all'):raise ValueError('invalid schedule')
+    if raw.get('mapper') not in ('factor','parity','binary','sop','cut2','cut3','cut4','cut4d',
+            'select-guard','select-unate','select-outer','select-kernel','select-dual',
+            'select-binary','select-kernel-care','select-exclusive','select-cut','select-parity',
+            'select-factor','select-sop','refine-1','refine-2',*MODES):
+        raise ValueError('unknown mapper')
+    if type(raw.get('padding')) is not int or not 0<=raw['padding']<=30:raise ValueError('invalid padding')
+    if len(raw['grid'])!=3 or any(type(x) is not int or x<0 or x>16384 for x in raw['grid']):
+        raise ValueError('invalid checkpoint grid')
+    if type(raw.get('front')) is not bool:raise ValueError('invalid board type')
+    if type(raw.get('buried',False)) is not bool:raise ValueError('invalid clock type')
+    if raw.get('return_path','column') not in ('column','critical','wall'):
+        raise ValueError('invalid return path in checkpoint')
+    if 'wall_budget' in raw and (raw.get('return_path')!='critical' or
+            type(raw['wall_budget']) is not int or raw['wall_budget']<0):
+        raise ValueError('invalid wall budget in checkpoint')
+    if 'mapping_objective' in raw and raw['mapping_objective'] not in ('balanced','compact','speed','quiet'):
+        raise ValueError('invalid mapper objective in checkpoint')
+    return raw
+
+
+def restore(pack,raw):
+    if fingerprint(pack.plan)!=raw['binding']:
+        raise ValueError('checkpoint belongs to another netlist or schedule')
+    nx,nz=pack.grid
+    c=pack.plan.c
+    if set(raw['sites'])!=set(c.state):raise ValueError('checkpoint register names')
+    for name,xy in raw['sites'].items():
+        if len(xy)!=2 or any(type(i) is not int or i%2 for i in xy):
+            raise ValueError('invalid register site')
+        x,z=xy
+        if x<0 or x+7>=2*nx or z<0 or z+2>=2*nz:raise ValueError('register outside grid')
+        a,b=(0,c.state[name]),(pack.plan.depth,c.next[name])
+        pack.fixed[a]=pack.fixed[b]=z//2
+        pack.left[a]=x//2+2;pack.left[b]=x//2
+        pack.sites[name]=x,z
+    pack.coord={};pack.spans={}
+    if len(raw['keys'])!=len(pack.keys):raise ValueError('incorrect checkpoint cardinality')
+    for key,row in zip(pack.keys,raw['keys'],strict=True):
+        if len(row)!=5 or any(type(x) is not int for x in row):raise ValueError('invalid routing coordinate type')
+        d,n,lane,launch,step=row
+        if (d,n)!=key:raise ValueError('misordered routing coordinates')
+        limit=nx if d%2==0 else nz
+        width=nz if d%2==0 else nx
+        if not (0<=lane<width and 0<=launch<limit and 0<=launch-step<limit):
+            raise ValueError('routing outside grid')
+        if key in pack.fixed and lane!=pack.fixed[key]:raise ValueError('moved register row')
+        if d==0 and key in pack.left and launch!=pack.left[key]:raise ValueError('moved source')
+        gate=pack.plan.rows[d][n]
+        if abs(step)!=int(bool(gate and gate.inv)):raise ValueError('wrong turn for gate')
+        pack.coord[key]=lane
+        if step:pack.turn[key]=step
+    for row in raw['keys']:
+        d,n,lane,launch,step=row
+        k=d,n
+        if step and any((launch-pack.coord[v])*step<=0 for v in pack.sources[k]):
+            raise ValueError('turn crosses a collector')
+        points=[launch,launch-step,*[pack.coord[v] for v in pack.neighbors(k)]]
+        if k in pack.left:points.append(pack.left[k])
+        pack.spans[k]=Span(min(points),max(points),launch-step,launch)
+    pack.collisions=0
+    pack.length=sum(s.hi-s.lo+1 for s in pack.spans.values())
+    pack.validate()
+    return pack

@@ -1,0 +1,33 @@
+# Historical HDL, scripts and test inputs have byte-accurate signed hashes.
+# Do not let core.autocrlf rewrite these files on checkout.
+* -text whitespace=cr-at-eol
+# Vendored content and frozen inputs must retain their byte-level provenance.
+examples/serv/** -whitespace
+examples/macros/rtl/pixel_count.sv -whitespace
+examples/macros/rtl/sweep.sv -whitespace
+benchmarks/reference/measurements.json -whitespace
+src/rededa/fabric.py -whitespace
+src/minechip/web/*-LICENSE.txt -whitespace
+*.md text eol=lf
+*.toml text eol=lf
+/.editorconfig text eol=lf
+*.cmd text eol=crlf
+*.ps1 text eol=lf
+*.woff2 binary
+*.png binary
+*.zip binary
+*.jpg binary
+*.svg text eol=lf
+*.lock text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.cpp text eol=lf
+*.java text eol=lf
+*.snbt text eol=lf
+/.gitignore text eol=lf
+/.gitattributes text eol=lf
+benchmarks/**/data/** linguist-generated
+examples/serv/** linguist-vendored
+examples/**/edges.json linguist-generated
+examples/**/edges.csv linguist-generated
+examples/**/expected.json linguist-generated

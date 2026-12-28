@@ -1,0 +1,396 @@
+"""Physical design-space search. Every accepted candidate is voxelized, then
+re-extracted. Ranking never substitutes theoretical logic depth for actual delay.
+"""
+from __future__ import annotations
+import math
+from collections import Counter
+from dataclasses import dataclass
+from . import fabric, packing, negotiated, legalize, sat_route, lvs
+from .voxel import Chip
+
+
+WEIGHTS={
+    # area, volume, non-air, active elements, delay
+    'balanced':(20,26,18,12,24),
+    'compact':(36,42,12,5,5),
+    'speed':(5,6,5,6,78),
+    'quiet':(8,12,10,60,10)
+}
+
+
+@dataclass
+class Options:
+    mapper:str='auto'
+    topology:str='auto'
+    objective:str='balanced'
+    io:str='pads'
+    base:int=68
+    seed:int=17
+    iters:int=350
+    grid:tuple|None=None
+    schedule:str='auto'
+    effort:str='normal'
+    escape:int=0
+    spread:bool=False
+    padding:int=1
+    bank_order:str='normal'
+    repair:str='auto'
+    radius:int=2
+    max_area:int|None=None
+    max_delay:int|None=None
+    max_volume:int|None=None
+    clock_source:str='auto'
+    half_rt:int=0
+    cts:str='auto'
+    floorplan:str|None=None
+    console:bool=False
+    console_depth:int=10
+    router:str='adaptive'
+    shrink_passes:int|None=None
+    cycle:str='settled'
+
+
+def score(row,objective):
+    values=[row[k] for k in ['area','volume','blocks','active','delay_rt']]
+    # Dimensionless weighted geometric mean, used only to compare this design.
+    return round(math.exp(sum(w*math.log(max(1,v)) for w,v in zip(WEIGHTS[objective],values))/100),5)
+
+
+def pareto(rows):
+    keys=('area','volume','blocks','active','delay_rt')
+    ok=[r for r in rows if 'score' in r]
+    for r in ok:
+        r['pareto']=not any(all(s[k]<=r[k] for k in keys) and any(s[k]<r[k] for k in keys) for s in ok)
+
+
+def grids(plan,opt,front=False):
+    if opt.grid:
+        yield opt.grid
+        return
+    n=len(plan.c.state)
+    peak=max(map(len,plan.rows))
+    # Only simultaneous projected loads need distinct taps. Counting the
+    # whole cone here can overestimate a bus fanout by an order of magnitude.
+    k=max((max(Counter(v for g in row.values() if g for v in g.args).values(),default=0)
+           for row in plan.rows),default=1)
+    side=max(4,round(math.sqrt(peak)*(2.25 if n else 1.95)),math.ceil(math.sqrt(n*8)),k+1)
+    factors=[1,1.29] if opt.effort=='normal' else ([1.1] if opt.effort=='fast' else [.82,.94,1.08,1.2,1.42])
+    deep=sum(map(len,plan.rows))>=1000
+    if deep:
+        # A good starting solution must have enough tracks to separate
+        # high-fanout pins before the shrink passes. Fanout across several
+        # timing layers is amortized by vertical relay cells.
+        side=max(math.ceil(math.sqrt(peak)*3.25),math.ceil(math.sqrt(n*12)),k+1)
+        factors={'fast':[1.17],'normal':[1,1.16],'high':[.94,1.04,1.18]}[opt.effort]
+    seen=set()
+    for scale in factors:
+        t=max(4,round(side*scale),math.ceil(math.sqrt(n*8)))
+        cols=(max(1,min(t//4,round(math.sqrt(n/2))))) if n else 0
+        if n and deep:cols=max(1,min(t//4,round(math.sqrt(n*.84))))
+        if front:cols=1
+        h=max(t,math.ceil(n/max(1,cols))*2,2*len(plan.c.inputs) if front else 0)
+        q=(t,h,cols)
+        if q not in seen:
+            seen.add(q);yield q
+
+
+def continue_grid(p,opt):
+    """Jointly slide collector exits and distribution tracks. A failed
+    shrink never destroys the last legal point; keep the full history."""
+    from .refine import refine
+    from .negotiated import Congested
+    def record(candidate,phase):
+        return dict(grid=candidate.grid,incidences=candidate.collisions,
+                    length=candidate.length,operation=phase)
+    history=[record(p,'seed')]
+    deep=len(p.keys)>=1000
+    passes=opt.shrink_passes
+    if passes is None:
+        passes=0 if opt.grid else (6 if opt.effort=='high' else 3 if deep and opt.effort=='normal' else 0)
+    if deep and not opt.grid and opt.effort!='fast' and p.columns:
+        from . import dense
+        return dense.solve(p,opt,passes)
+    if p.collisions or opt.router=='continuation' or opt.effort=='high':
+        trial=refine(p,rounds=opt.iters,attempts=2 if opt.effort=='high' else 1,
+                     seed=opt.seed,allow_congested=True)
+        history.append(record(trial,'switchbox'))
+        if trial.collisions<=p.collisions:p=trial
+    for j in range(passes):
+        if p.collisions:break
+        nx,nz=p.grid
+        nrows=len({z for _,z in p.sites.values()})
+        minimum=max(2,2*nrows,2*len(p.plan.c.inputs) if p.front else 0)
+        target=(max(2,p.columns*4,nx-max(1,nx//18)),max(minimum,nz-max(1,nz//18)))
+        if target==p.grid:break
+        try:
+            q=refine(p,target,seed=opt.seed+11+j,rounds=opt.iters,attempts=1,allow_congested=True)
+            history.append(record(q,'shrink'))
+            if q.collisions:
+                if q.collisions>40 or opt.repair not in ('auto','sat'):break
+                sat_route.legalize(q,1,budget_s=12,solver='minisat22')
+                q.collisions=0
+                history.append(record(q,'sat'))
+            q.validate()
+            p=q
+        except (Congested,TimeoutError,ImportError):
+            break
+    p.history=history
+    return p
+
+
+def run_grid(plan,grid,opt,front=False):
+    nx,nz,nc=grid
+    names=list(plan.c.state)
+    if nc and opt.bank_order=='snake':
+        names=[n for j in range(0,len(names),nc) for n in names[j:j+nc][::(-1 if (j//nc)%2 else 1)]]
+    if nc and opt.bank_order=='vertical':
+        nrows=math.ceil(len(names)/nc)
+        names=sorted(names,key=lambda v:(list(plan.c.state).index(v)%nrows,list(plan.c.state).index(v)//nrows))
+    from .checkpoint import settings
+    replay=settings(opt.floorplan) if opt.floorplan else None
+    deep=sum(map(len,plan.rows))>=1000
+    auto_bank=bool(nc and deep and not opt.grid and not replay and not front)
+    dense=auto_bank and opt.effort!='fast' and opt.router!='classic'
+    p=negotiated.Packed(plan,nx,nz,nc,seed=opt.seed,iters=max(opt.iters,650) if dense else opt.iters,padding=opt.padding,
+        diagnose=True,escape=opt.escape or ((2 if dense else 1) if auto_bank and opt.padding>0 else 0),
+        spread=opt.spread or auto_bank,permutation=names,front=front,checkpoint=replay)
+    if not replay and max(nx,nz)<=512 and (opt.router=='continuation' or
+            (opt.router=='adaptive' and (deep or opt.effort=='high' or
+                (p.collisions and opt.effort!='fast') or opt.shrink_passes))):
+        try:p=continue_grid(p,opt)
+        except (OSError,negotiated.Congested,TimeoutError):
+            if opt.router=='continuation':raise
+    if p.collisions:
+        if opt.repair=='none':raise negotiated.Congested(f'{p.collisions} conflicting incidences')
+        if opt.repair=='sat' or (opt.repair=='auto' and p.collisions<=80):
+            try:
+                sat_route.legalize(p,opt.radius,budget_s=25 if opt.effort!='fast' else 4,solver='minisat22')
+            except (ImportError,TimeoutError,negotiated.Congested):
+                if opt.repair=='sat' or front:raise
+                legalize.repair(p)
+        elif front:raise negotiated.Congested('need more tracks for exterior pins')
+        else:legalize.repair(p)
+    p.validate()
+    return p
+
+
+def portfolio(g,fanin,opt,*,workdir=None):
+    """Optional co-optimization. Map exactly the same state cuts, keep
+    representation-independent names and rank on the final physical die."""
+    from . import selection,abcmap
+    large=len(g.nodes)>500
+    limit=1 if opt.effort=='fast' else (3 if opt.effort=='high' else 2) if large else 5
+    choices=selection.candidates(g,fanin,limit=limit,objective=opt.objective)
+    abc=abcmap.candidates(g,fanin,workdir=workdir)
+    if large or opt.effort=='fast':
+        abc=dict(sorted(abc.items(),key=lambda item:selection.estimate(item[1],opt.objective))[:limit])
+    return {**choices,**abc}
+
+
+def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
+    """Extract and score one vertical return policy on an existing placement."""
+    def instantiate(half=150):
+        from .breakout import base_height
+        base=max(74 if ring else 68,base_height(place)) if opt.io=='pads' and not front else 72 if front else opt.base
+        p=Chip(place,pdk,opt.io,max(base,opt.base),half)
+        if p.packed and p.clock and return_path in ('wall','critical'):
+            from . import wallgrid
+            selected=None
+            if return_path=='critical':
+                selected,row['wall_timing']=wallgrid.select_critical(p,opt.cycle,wall_budget,opt.half_rt)
+            counts=row['wallgrid']=wallgrid.retrofit(p,selected)
+            if not counts.get('converted'):
+                if return_path=='wall':raise ValueError('no legal folded wall return in this grid')
+                row['return_path']='column'
+            else:
+                row['return_path']='wall' if not counts.get('retained') else 'mixed'
+        pins=dict(inputs=p.inputs,outputs=p.outputs,registers=p.registers,clock=p.clock,
+                  oscillator=p.oscillator,pads=p.pads)
+        result=lvs.extract(pins,p.blocks)
+        if 'wall_timing' in row:
+            after=result.stats['delay_rt']
+            if p.oscillator:
+                after=2*max(result.stats['cts']['min_half_rt'],
+                            (after+16)//2 if opt.cycle=='settled' else 0)
+            if after>row['wall_timing']['target_rt']:
+                raise ValueError('physical timing misses the selected return budget')
+            row['wall_timing']['achieved_rt']=after
+        if p.pads:
+            from . import padcheck
+            p.pad_result=padcheck.verify(vars(p),result)
+        return p,result
+    try:
+        p,physical=instantiate()
+    except ValueError:
+        if not grid or not place.buried or opt.cts!='auto':raise
+        place.buried=False
+        p,physical=instantiate()
+    if grid:row['buried']=place.buried
+    if ring:
+        minimum=physical.stats['cts']['min_half_rt']
+        if opt.cycle=='settled':minimum=max(minimum,(physical.stats['delay_rt']+16)//2)
+        if opt.half_rt and opt.half_rt<minimum:raise ValueError(f'half period below conservative limit {minimum} RT')
+        p,physical=instantiate(opt.half_rt or minimum)
+        if p.oscillator['half_rt']<physical.stats['cts']['min_half_rt']:
+            raise ValueError('oscillator too fast for extracted feedback')
+        row['period_gt']=p.oscillator['period_gt']
+    stats=physical.stats
+    mat=stats['materials']
+    active=stats['devices']+mat.get('observer',0)+mat.get('powered_rail',0)+mat.get('waxed_copper_bulb',0)
+    row.update(size=p.size,volume=p.volume,area=p.area,blocks=len(p.blocks),active=active,
+               stages=p.depth,delay_rt=stats['delay_rt'],vias=len(p.vias))
+    for attr in ('area','volume','delay'):
+        limit=getattr(opt,'max_'+attr)
+        value=row[attr if attr!='delay' else 'delay_rt']
+        if limit is not None and value>limit:raise ValueError(f'{attr}: {value} > {limit}')
+    row['score']=score(row,opt.objective)
+    return p,physical
+
+
+def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
+    if return_path not in ('wall','column','critical','auto'):raise ValueError('unknown vertical return path')
+    if wall_budget is not None and (return_path!='critical' or type(wall_budget) is not int or wall_budget<0):
+        raise ValueError('a nonnegative wall budget requires --return-path critical')
+    if return_path=='critical' and (not g.clock or opt.topology=='matrix' or opt.io=='rail'):
+        raise ValueError('critical returns require a clocked folded grid')
+    if opt.console_depth not in (6,8,10) or (opt.console_depth!=10 and not opt.console):
+        raise ValueError('use --console with a depth of 6, 8 or 10')
+    replay=None
+    if opt.floorplan:
+        from .checkpoint import settings
+        from dataclasses import replace
+        replay=settings(opt.floorplan)
+        if return_path=='auto':
+            return_path=replay.get('return_path','auto')
+            wall_budget=replay.get('wall_budget')
+            if return_path=='critical' and not g.clock:
+                raise ValueError('critical returns require a clocked folded grid')
+        if opt.grid and tuple(opt.grid)!=tuple(replay['grid']):raise ValueError('grid disagrees with routing file')
+        opt=replace(opt,topology='grid',grid=tuple(replay['grid']),mapper=replay['mapper'],
+                    schedule='alap' if replay['schedule']=='all' else replay['schedule'],padding=replay['padding'])
+    if opt.io=='rail' and opt.topology=='grid':
+        raise ValueError('rail edge links need an accessible boundary, choose matrix')
+    if g.clock and opt.cts in ('tree','buried') and (opt.topology=='matrix' or opt.io=='rail'):
+        raise ValueError('the balanced clock tree requires the folded grid')
+    if opt.shrink_passes is not None and not 0<=opt.shrink_passes<=64:
+        raise ValueError('shrink passes must be between 0 and 64')
+    large=len(g.nodes)>500
+    choices={}
+    if opt.mapper not in ('auto','refine'):modes=[opt.mapper]
+    elif opt.effort=='fast':modes=['cut4d' if g.clock else 'factor']
+    elif large:modes=['cut4d','factor','select-cut'] if opt.effort!='high' else ['cut4d','cut3','factor','sop']
+    else:modes=['factor','parity','sop','cut3','cut4d']
+    # Keep each selected graph until routing. A logic-only estimate cannot
+    # predict congestion or the cost of the actual clock and IO terminals.
+    if opt.mapper=='portfolio':
+        choices=portfolio(g,pdk['fanin'],opt,workdir=workdir)
+        modes=list(choices)+(['cut4d','factor'] if opt.effort!='fast' else [])
+    elif opt.mapper=='select' or (opt.mapper in ('auto','refine') and not replay and
+             opt.effort!='fast' and (not large or opt.effort=='high')):
+        from . import selection
+        limit=1 if opt.effort=='fast' else 2 if large else 5
+        choices=selection.candidates(g,pdk['fanin'],limit=limit,objective=opt.objective)
+        modes=list(choices)+([] if opt.mapper=='select' else modes)
+    if opt.mapper=='refine':
+        from . import native_refine
+        extra=native_refine.candidates(g,pdk['fanin'],limit=1 if opt.effort=='fast' else 2,objective=opt.objective)
+        choices.update(extra)
+        modes.extend(extra)
+    best=None
+    schedules={'auto':(['balanced'] if large else [True,False]),'early':[False],'late':[True],'alap':['all'],'balanced':['balanced']}[opt.schedule]
+    if opt.grid:schedules=schedules[:1]
+    seen=set()
+    for mode in modes:
+        if mode in choices:c=choices[mode]
+        elif mode.startswith('refine-'):
+            from . import native_refine
+            objective=(replay or {}).get('mapping_objective',opt.objective)
+            c=native_refine.cover(g,mode,pdk['fanin'],objective=objective)
+        elif mode.startswith('abc-'):
+            from . import abcmap
+            c=abcmap.cover(g,mode,pdk['fanin'])
+        elif mode.startswith('select-'):
+            from . import selection
+            c=selection.cover(g,mode,pdk['fanin'],objective=(replay or {}).get('mapping_objective',opt.objective))
+        else:c=fabric.cover(g,mode,fanin=pdk['fanin'])
+        supported=(bool(c.state) and len(c.state)<=24 and
+                   set(c.outputs.values())<=set(c.state.values()) and len(set(c.outputs.values()))==len(c.outputs))
+        auto=bool(c.state) and (set(c.outputs.values())<=set(c.state.values()) or
+             (opt.io=='pads' and len(c.inputs)<=8 and len(c.outputs)<=32))
+        ring=opt.clock_source=='ring' or (opt.clock_source=='auto' and auto and opt.topology!='matrix'
+                and opt.io!='rail' and opt.cts!='trunk')
+        front=ring and supported and not opt.spread and opt.cts!='buried' and (not opt.grid or opt.grid[2]==1)
+        if replay and front!=replay['front']:raise ValueError('board type disagrees with checkpoint')
+        if ring and (not c.state or opt.io=='rail' or opt.topology=='matrix' or opt.cts=='trunk'):
+            raise ValueError('clock board requires a sequential grid and balanced tree')
+        if ring and not front and opt.io=='local':raise ValueError('multi-bank clock board requires exposed pads')
+        for late in schedules:
+            plan=fabric.plan(c,late)
+            key=tuple(tuple(row.items()) for row in plan.rows)
+            if key in seen:continue
+            seen.add(key)
+            trial=[]
+            if not ring and opt.topology!='grid' and not (g.clock and return_path in ('column','critical')) and (opt.topology=='matrix' or opt.io=='rail' or
+                    (not c.clock and (max(map(len,plan.rows))<=72 or not plan.depth))):
+                trial.append(('matrix',None))
+            if opt.topology!='matrix' and opt.io!='rail' and plan.depth>0:
+                trial.extend(('grid',gsize) for gsize in grids(plan,opt,front))
+            for topology,grid in trial:
+                row=dict(mapper=mode,topology=topology,grid=grid,schedule=late if isinstance(late,str) else 'late' if late else 'early',
+                         seed=opt.seed,gates=len(c.gates))
+                rows.append(row)
+                try:
+                    place=packing.Placement(plan) if topology=='matrix' else run_grid(plan,grid,opt,front)
+                    if grid:
+                        place.tree=bool(c.state) and opt.cts!='trunk'
+                        place.buried=bool(c.state) and (opt.cts=='buried' or (opt.cts=='auto' and bool(replay and replay.get('buried'))) or
+                          (opt.cts=='auto' and large and not replay and not front and
+                           not opt.grid and opt.router!='classic' and place.plan.depth>=12))
+                        place.ring=ring
+                        place.console=opt.console
+                        place.console_depth=opt.console_depth
+                        row['negotiation_overflow']=place.collisions
+                        row['sat']=getattr(place,'sat_stats',None)
+                        row['padding']=opt.padding
+                        row['final_grid']=place.grid
+                        row['continuation']=getattr(place,'history',[])
+                    if opt.console and (not grid or not ring or front or opt.io!='pads'):
+                        raise ValueError('the panel needs a multi-column oscillator grid and external pads')
+                    # Search vertical timing alternatives on the same legal
+                    # coordinates. A fallback must not mutate an earlier winner.
+                    policies=[return_path]
+                    if (return_path=='auto' and grid and c.clock and not replay
+                            and opt.router!='classic' and opt.effort!='fast'
+                            and (opt.objective=='speed' or opt.effort=='high')):
+                        policies=['column','critical','wall']
+                    clean=row.copy()
+                    accepted=False
+                    for variant,policy in enumerate(policies):
+                        if variant:
+                            row=clean.copy()
+                            rows.append(row)
+                        if len(policies)>1:
+                            from copy import copy
+                            template=copy(place)
+                            row['vertical_policy']=policy
+                            row['return_path']=policy
+                        else:template=place
+                        try:
+                            p,physical=_evaluate(template,pdk,opt,front,grid,ring,row,policy,wall_budget)
+                        except (ValueError,OSError,TimeoutError) as exc:
+                            row['rejected']=str(exc)
+                            continue
+                        accepted=True
+                        if best is None or row['score']<best[0]['score']:
+                            best=(row,p,physical)
+                    if (accepted and large and grid and opt.effort!='high' and opt.router!='classic' and
+                        not opt.grid and not place.collisions and not replay):
+                        # The larger seed is a fallback for a congested die.
+                        break
+                except (ValueError,OSError,TimeoutError) as exc:
+                    row['rejected']=str(exc)
+    pareto(rows)
+    if not best:
+        raise ValueError('no legal physical plan: '+'; '.join(r['rejected'] for r in rows[:3]))
+    best[0]['selected']=True
+    return best

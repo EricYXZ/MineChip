@@ -1,0 +1,60 @@
+# 开发与测试
+
+开发时从仓库根目录运行命令。运行包与测试、基准、示例分开存放。新模块请明确输入、可复核的输出以及失败时保留的诊断。
+
+## 目录与职责
+
+| 位置 | 责任 |
+| --- | --- |
+| [src/minechip](src/minechip) | 公开 Python API、命令行、工作区解析、工艺库生成和签核复核 |
+| [src/minechip/pdk](src/minechip/pdk) | Weave 工艺、早期工艺和存储母版规格 |
+| [src/minechip/web](src/minechip/web) | 设计台、版图查看器、宏视图、像素字体和许可 |
+| [src/minechip/lab](src/minechip/lab) | Java 探针、PowerShell 隔离启动器、空白测试地形规则 |
+| [src/rededa](src/rededa) | 兼容既有导入路径的编译后端，负责 RTL、映射、版图、器件、物理提取和形式验证 |
+| [src/rededa/native](src/rededa/native) | C++17 通道布线与压缩求解器，首次使用时编译到工作区 |
+| [examples](examples) | RTL、仿真对照模型、固件和复现脚本 |
+| [tests](tests) · [benchmarks](benchmarks) | 单元回归、错误注入、独立验证和冻结对照实验 |
+| [tools](tools) · [docs](docs) | 维护及打包工具、工艺和使用手册 |
+
+新增对外命令注册在 [cli.py](src/minechip/cli.py)。资源路径统一通过 [paths.py](src/minechip/paths.py) 解析。运行时不要向安装包目录写入文件。源码检出默认使用工程根目录，安装 wheel 后以工作目录为准。可用 `MINECHIP_WORKSPACE` 显式指定资源生成和设计台工作区。CLI 接受的相对 RTL、`--out` 和其他显式输入仍相对调用目录解析。
+
+## 建立环境
+
+```powershell
+uv sync --locked --extra browser
+uv run minechip pdk
+uv run minechip pdk --check
+uv run ruff check
+uv run python -m pytest -q -rs
+```
+
+`uv.lock` 锁定依赖。改动依赖时同时更新 [pyproject.toml](pyproject.toml) 与锁文件。普通使用无需浏览器测试依赖。若不用 uv，可通过 `python -m pip install -r requirements.txt` 在独立虚拟环境中安装。C++17、Yosys、Icarus Verilog、PowerShell 和游戏环境需要单独准备，详见[本地环境](docs/runtime.md)。
+
+### 验证层次
+
+1. 先运行相关单元测试，检查逻辑、版图和证据。标准单元与母版可通过 `minechip pdk` 从零生成。生成默认库后，重复运行该命令会核验已有视图。
+2. 运行 `uv run python -m pytest -q -rs`。依赖个人存档、历史实测快照、外部工具的用例会说明跳过原因。请在变更说明中区分已运行与跳过的范围。
+3. 检查新设计时先运行 `minechip <rtl> --offline --out <dir>`，再运行 `minechip signoff <dir>`。需要实机结论时用 `minechip release <dir> --no-install`，随后执行 `minechip verify <dir> --rtl`。勿对唯一的存档副本进行修改实验。
+4. 已有完整的两套本机工程库时，可执行下列完整设计台验收。浏览器检查使用本机 Chrome，`--extra browser` 安装 Playwright 接口。
+
+```powershell
+uv run --extra browser python -m benchmarks.studio.check --all-templates
+uv run python -m benchmarks.studio.verify_library --templates
+```
+
+### 维护实验结果
+
+- 改动映射、单元、布线或时钟实现时，同时报告面积、体积、延迟、器件统计、证明与实机覆盖。使用相同 RTL、选项和搜索预算。
+- [留出实验](docs/holdout.md)的输入和规则带有冻结摘要。目录迁移仅调整了比较脚本的两个寻址表达式，回归测试会核对变更范围。算法变更应建立新的实验记录，保留原始清单与结果。
+- 不要对已签名的 HDL、证据或第三方源码批量执行换行转换。修改 Java 探针或地形规则后，至少跑一次真实游戏内的创建、重载和引脚验证。
+
+## 打包与推送前检查
+
+```powershell
+uv build --wheel --out-dir build/packages
+uv run python -m tools.check_repository
+```
+
+`tools.check_repository` 读取 Git 暂存区中的数据，检查内部相对链接、工程边界、常见凭据格式、文件类型及允许的离线测试归档。该检查不会解压或执行归档内容。新增测试归档需要同时维护 `.gitignore`、`tools/distribute.py` 中的测试输入清单，并解释其必要性。
+
+存档、游戏运行时、Java 实测采集包、`build/` 与 `dist/` 均为本机数据。打包命令只生成本地文件，详见[构建产物](docs/artifacts.md)。提交前请人工核对 `git diff --cached --stat` 和新增文件。

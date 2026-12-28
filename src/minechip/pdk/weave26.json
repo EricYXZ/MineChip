@@ -1,0 +1,21 @@
+{
+  "process": "Weave 2 / Java 26.4",
+  "pitch":2, "layer_height":4, "min_y":-64, "max_y":319,
+  "fanin":6, "clock_guard_gt":24, "rail_max":9,
+  "cells":{
+    "junction":{"travel":"up","inverts":true,"delay_rt":1},
+    "fold":{"travel":"up","inverts":false,"delay_rt":2},
+    "diode":{"strength":15,"delay_rt":1},
+    "receiver":{"sequence":["observer","waxed_copper_bulb","comparator"],"guard_gt":8},
+    "register":{"master":"repeater","slave":"repeater","return":"iron_trapdoor+wall","phase":"posedge"}
+  },
+  "palette":{
+    "input":"lime_concrete","constant0":"black_terracotta","constant1":"white_terracotta",
+    "x":"cyan_concrete","z":"blue_concrete","join":"orange_concrete",
+    "gate":"yellow_concrete","register":"magenta_concrete","clock":"red_concrete",
+    "spine":"polished_deepslate","return":"deepslate_brick_wall",
+    "support_x":"cyan_stained_glass","support_z":"blue_stained_glass",
+    "support_clock":"red_stained_glass","support_register":"magenta_stained_glass",
+    "support_io":"lime_stained_glass","rail":"powered_rail"
+  }
+}

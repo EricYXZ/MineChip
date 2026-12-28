@@ -1,0 +1,214 @@
+{
+  "pass_fields": [
+    "nx",
+    "nz",
+    "seed",
+    "rounds",
+    "escape",
+    "peer_penalty",
+    "remap",
+    "heat",
+    "quiet_skip",
+    "exchange_radius",
+    "history_divisor",
+    "reheat_period"
+  ],
+  "serv_counter": {
+    "initial": {
+      "grid": [
+        68,
+        64,
+        13
+      ],
+      "seed": 9,
+      "rounds": 900,
+      "escape": 1
+    },
+    "quick_steps": 2,
+    "passes": [
+      [68, 64, 11, 900, 2, 1, 0, 18, 17, 6, 14, 9],
+      [68, 64, 71, 900, 2, 4, 0, 18, 17, 8, 14, 11],
+      [63, 60, 408, 800, 2, 1, 0, 18, 17, 6, 14, 9],
+      [63, 60, 341, 650, 2, 1, 1, 18, 17, 6, 9, 9],
+      [63, 60, 617, 650, 0, 4, 1, 18, 17, 6, 12, 9],
+      [61, 58, 845, 825, 2, 1, 0, 18, 17, 6, 9, 9],
+      [58, 57, 22, 650, 2, 1, 1, 18, 17, 6, 14, 11],
+      [58, 57, 878, 940, 1, 2, 2, 18, 25, 8, 9, 11],
+      [56, 56, 290, 550, 2, 2, 0, 8, 17, 11, 9, 15],
+      [56, 56, 766, 550, 0, 4, 0, 18, 17, 4, 16, 15],
+      [56, 56, 761, 940, 1, 2, 0, 18, 17, 11, 14, 11],
+      [56, 56, 275, 550, 2, 2, 0, 8, 25, 8, 14, 9],
+      [55, 54, 416, 825, 2, 2, 1, 8, 17, 6, 9, 9],
+      [55, 54, 462, 940, 0, 1, 0, 8, 17, 6, 16, 15],
+      [55, 54, 616, 825, 1, 1, 1, 18, 17, 11, 16, 15],
+      [54, 53, 186, 940, 2, 4, 0, 18, 17, 6, 7, 11],
+      [54, 53, 381, 940, 2, 1, 2, 18, 17, 6, 16, 9],
+      [53, 53, 838, 650, 2, 4, 1, 18, 17, 11, 16, 11],
+      [53, 53, 928, 650, 0, 4, 1, 18, 17, 11, 16, 15],
+      [53, 53, 936, 650, 1, 1, 0, 18, 17, 8, 7, 11],
+      [52, 53, 350, 650, 2, 1, 1, 8, 17, 8, 14, 9],
+      [52, 53, 644, 825, 0, 4, 2, 8, 25, 6, 14, 11],
+      [52, 53, 658, 650, 2, 2, 0, 18, 17, 8, 14, 11],
+      [52, 53, 816, 940, 0, 4, 0, 18, 17, 8, 14, 9]
+    ],
+    "board_sha256": "c895100c901ead3588ed76103216599f193f563f18534a8a7202514288cb6622",
+    "reference": {
+      "grid": [
+        52,
+        53
+      ],
+      "size": [
+        104,
+        89,
+        111
+      ],
+      "area": 11544,
+      "volume": 1027416,
+      "blocks": 123462,
+      "materials": {
+        "lime_concrete": 1,
+        "lever": 2,
+        "white_terracotta": 1,
+        "black_terracotta": 1,
+        "redstone_torch": 12245,
+        "magenta_concrete": 1591,
+        "cyan_concrete": 14149,
+        "cyan_stained_glass": 12611,
+        "repeater": 26459,
+        "orange_concrete": 6889,
+        "blue_concrete": 12113,
+        "blue_stained_glass": 10712,
+        "redstone_wall_torch": 2065,
+        "yellow_concrete": 1966,
+        "red_concrete": 1818,
+        "red_stained_glass": 1830,
+        "magenta_stained_glass": 1200,
+        "iron_trapdoor": 200,
+        "observer": 17200,
+        "waxed_copper_bulb": 200,
+        "comparator": 200,
+        "redstone_lamp": 9
+      },
+      "delay_rt": 437,
+      "extracted_nodes": 39654,
+      "blocks_sha256": "9bfeac1399016e5bd8e36edaf2c51e60b75f36b122ac70630d9af022c4b5be7a"
+    },
+    "narrow": {
+      "grid": [
+        52,
+        51
+      ],
+      "size": [
+        104,
+        89,
+        107
+      ],
+      "area": 11128,
+      "volume": 990392,
+      "blocks": 123394,
+      "materials": {
+        "lime_concrete": 1,
+        "lever": 2,
+        "white_terracotta": 1,
+        "black_terracotta": 1,
+        "redstone_torch": 12245,
+        "magenta_concrete": 1591,
+        "cyan_concrete": 14365,
+        "cyan_stained_glass": 12812,
+        "repeater": 26439,
+        "orange_concrete": 6889,
+        "blue_concrete": 11929,
+        "blue_stained_glass": 10535,
+        "redstone_wall_torch": 2065,
+        "yellow_concrete": 1966,
+        "red_concrete": 1766,
+        "red_stained_glass": 1778,
+        "magenta_stained_glass": 1200,
+        "iron_trapdoor": 200,
+        "observer": 17200,
+        "waxed_copper_bulb": 200,
+        "comparator": 200,
+        "redstone_lamp": 9
+      },
+      "delay_rt": 408,
+      "extracted_nodes": 39667,
+      "blocks_sha256": "40f5fe77f831beaccb1b30234a86da942be5a1dda2d3408668a4dfb64be5d8be"
+    }
+  },
+  "serv_beacon": {
+    "initial": {
+      "grid": [
+        58,
+        56,
+        10
+      ],
+      "seed": 9,
+      "rounds": 950,
+      "escape": 1
+    },
+    "quick_steps": 1,
+    "passes": [
+      [58, 56, 11, 900, 2, 1, 0, 18, 17, 6, 14, 9],
+      [55, 52, 150, 800, 2, 1, 0, 18, 17, 6, 14, 9],
+      [55, 52, 897, 550, 1, 2, 2, 18, 25, 6, 16, 9],
+      [52, 50, 918, 800, 2, 1, 0, 18, 17, 6, 14, 9],
+      [52, 50, 333, 940, 2, 2, 0, 18, 25, 8, 14, 15],
+      [50, 48, 303, 800, 2, 1, 0, 18, 17, 6, 14, 9],
+      [50, 48, 790, 650, 0, 2, 1, 18, 17, 11, 9, 11],
+      [48, 47, 251, 825, 2, 1, 0, 18, 17, 6, 9, 9],
+      [48, 47, 947, 825, 2, 1, 2, 18, 17, 6, 14, 9],
+      [46, 46, 657, 825, 1, 4, 0, 18, 17, 6, 14, 11],
+      [46, 46, 704, 940, 1, 1, 2, 18, 17, 11, 7, 15],
+      [44, 46, 517, 940, 0, 1, 1, 18, 17, 8, 12, 11],
+      [44, 46, 154, 550, 1, 1, 2, 8, 17, 4, 14, 11],
+      [43, 45, 781, 940, 2, 4, 2, 18, 17, 11, 7, 9],
+      [43, 45, 983, 825, 0, 1, 1, 18, 25, 11, 14, 9],
+      [42, 45, 582, 550, 2, 2, 2, 18, 17, 8, 16, 15],
+      [42, 45, 566, 650, 2, 1, 1, 8, 17, 8, 14, 15],
+      [48, 49, 427, 940, 2, 1, 2, 18, 17, 4, 16, 9],
+      [48, 48, 936, 650, 2, 1, 1, 8, 17, 6, 7, 11]
+    ],
+    "board_sha256": "c895100c901ead3588ed76103216599f193f563f18534a8a7202514288cb6622",
+    "reference": {
+      "grid": [
+        48,
+        48
+      ],
+      "size": [
+        96,
+        81,
+        101
+      ],
+      "area": 9696,
+      "volume": 785376,
+      "blocks": 78249,
+      "materials": {
+        "lime_concrete": 1,
+        "lever": 2,
+        "white_terracotta": 1,
+        "black_terracotta": 1,
+        "redstone_torch": 7785,
+        "magenta_concrete": 1071,
+        "cyan_concrete": 8999,
+        "cyan_stained_glass": 8092,
+        "repeater": 16804,
+        "orange_concrete": 4432,
+        "blue_concrete": 7361,
+        "blue_stained_glass": 6570,
+        "redstone_wall_torch": 1455,
+        "yellow_concrete": 1382,
+        "red_concrete": 1265,
+        "red_stained_glass": 1274,
+        "magenta_stained_glass": 810,
+        "iron_trapdoor": 135,
+        "observer": 10530,
+        "waxed_copper_bulb": 135,
+        "comparator": 135,
+        "redstone_lamp": 9
+      },
+      "delay_rt": 384,
+      "extracted_nodes": 25268,
+      "blocks_sha256": "9fa00550443e01ff9c926f6c930ba9170db5d2b3264b90050d155f6858ff714a"
+    }
+  }
+}

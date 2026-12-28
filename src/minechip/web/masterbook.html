@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" type="image/svg+xml" href="__MC_ICON__">
+<title>存储宏库 · MineChip</title>
+<style>
+@font-face{font-family:MineChip;src:url(data:font/woff2;base64,__FONT__) format("woff2");font-weight:400 800;font-display:swap}
+__MC_SKIN__
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;line-height:1.42}
+a{color:inherit;text-decoration:none}a:not(.button):hover{text-decoration:underline}
+button,select,input{font:inherit}button,select,.button{cursor:pointer}
+body .button,body button,body select{display:inline-flex;align-items:center;justify-content:center;gap:7px;text-align:center;border:2px solid #121719;background:#aab3b4;color:#13191c;box-shadow:var(--raise);min-height:36px;padding:5px 11px;white-space:nowrap;font-size:16px}
+body a.button:hover{background:#c7d9db}body a.button:active{box-shadow:var(--sink)}
+.header{height:60px;display:flex;align-items:center;gap:20px;padding:0 18px}
+.header .mc-logo{filter:drop-shadow(2px 2px #111518)}
+.header h1{margin:0;padding-left:17px;border-left:1px solid #556368;line-height:1.05}
+.header .button{font-size:15px;text-shadow:none}
+#status{margin-left:auto;color:#ced9d9;font-size:15px}
+main{display:grid;grid-template-columns:246px minmax(0,1fr);gap:11px;padding:6px 12px 12px;max-width:1930px;margin:auto;height:calc(100dvh - 60px);min-height:615px}
+main #catalogue{display:flex;flex-direction:column;padding:12px 10px 11px;gap:9px}
+aside,.body{min-height:0;min-width:0}
+.between{display:flex;align-items:center;justify-content:space-between;gap:9px}
+aside h2{margin:0 3px}aside .counter{font-size:15px;color:#324248}
+body #filter{width:100%;min-height:38px;background:#20292e;border:2px solid #171c1e;color:#f6fafb;box-shadow:var(--sink);padding:6px 9px;font-size:16px}
+#masters{background:#2e373c;color:#eff4f4;overflow:auto;flex:1;box-shadow:var(--sink);padding:4px 7px 9px;overscroll-behavior:contain}
+#masters h3{font-size:15px;color:#b2cace;display:flex;align-items:center;gap:7px;margin:13px 5px 5px}
+#masters h3:after{content:"";height:2px;background:#516068;flex:1}
+#masters a{display:flex;align-items:center;gap:10px;border:2px solid transparent;padding:5px 7px;text-decoration:none;line-height:1.17;min-height:37px}
+#masters a:hover{background:#485861}
+#masters .type{width:19px;height:15px;background:#172126;position:relative;flex:none;box-shadow:inset 0 2px #798284,inset 0 -2px #909797}
+#masters .type:before{content:"";position:absolute;inset:2px 0 3px;border:2px solid var(--kind);background:repeating-linear-gradient(90deg,#101416 0 3px,var(--kind) 3px 5px)}
+#masters a[aria-current=true]{background:#2c5847;border-color:#a1e68c #14352b #14352b #a1e68c}
+#masters a[aria-current=true]:after{background:#99e574;content:"";display:block;width:9px;height:9px;border:1px solid #151e1b;box-shadow:inset 1px 1px white;margin-left:auto}
+#masters .empty{color:#c2cccf;padding:16px 8px;display:block}
+#download{margin:0 1px;background:#555f62;color:#fff;box-shadow:inset 2px 2px #899698,inset -2px -2px #30393c;text-shadow:2px 2px #141b1d}
+#download:hover{background:#365f52}
+#mobile{display:none}
+main #detail{padding:15px 19px;display:flex;flex-direction:column;gap:15px;overflow:auto}
+#headline{display:flex;align-items:center;gap:11px;flex-wrap:wrap;padding-bottom:12px;border-bottom:2px solid #818688;box-shadow:0 2px #eee}
+#headline .title{flex:1;min-width:195px}
+#name{font-size:25px;margin:0;line-height:1.14;overflow-wrap:anywhere}
+#subtitle{font-size:15px;color:#354044;margin:5px 0 0}
+#headline .marker{display:inline-block;vertical-align:2px;border:1px solid #17201f;background:#67c568;width:10px;height:10px;box-shadow:inset 1px 1px white;margin-right:7px}
+#headline .linkrow{display:flex;gap:7px;flex-wrap:wrap}
+#bodygrid{min-height:458px;flex:1;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(0,1.35fr) minmax(347px,1fr);gap:19px}
+#graphics{min-height:0;display:flex;flex-direction:column;gap:9px;min-width:0}
+figure{background-color:#202b32;background-size:23px 23px;background-image:linear-gradient(#39464d77 1px,transparent 1px),linear-gradient(90deg,#39464d77 1px,transparent 1px);margin:0;border:3px solid #131719;color:#e8f0f2;position:relative;flex:1;min-height:316px;box-shadow:inset 2px 2px #121b20,inset -2px -2px #546166;overflow:hidden}
+#model{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;user-select:none;cursor:grab}
+#model:active{cursor:grabbing}
+#views{position:absolute;left:11px;top:11px;display:flex;align-items:center}
+#views button{margin-right:-1px;min-height:32px;padding:3px 11px;font-size:15px}
+#fit{position:absolute;top:11px;right:11px;min-width:35px;min-height:32px;padding:0 9px}
+#fit svg,.button svg{width:17px;height:17px;fill:currentColor;shape-rendering:crispEdges}
+#coords,#hint{position:absolute;bottom:10px;left:14px;font-size:14px;pointer-events:none;text-shadow:2px 2px #13181b}
+#hint{left:auto;right:14px;color:#b9caca}
+#legend{display:flex;gap:9px;flex-wrap:wrap;font-size:14px;color:#243436}
+#legend span{display:flex;align-items:center;gap:5px}
+#legend i,.port{display:inline-block;width:10px;height:10px;border:1px solid #191e1d}
+.stats{background:#dce1dd;border:2px solid #787f80;box-shadow:inset -2px -2px #f2f4f3;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:10px 12px;gap:8px}
+.stats small{color:#31434a;display:block}
+.stats b{display:block;font-size:23px;line-height:1.3}
+#info{min-width:0;min-height:0;display:flex;flex-direction:column;gap:12px}
+#proof{display:flex;align-items:center;justify-content:space-between;gap:6px;background:#bbd9b9;border:2px solid #598061;padding:8px 10px;color:#15421f}
+#proof a{text-decoration:underline;font-size:15px}
+#facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 11px}
+#facts div{border-bottom:1px solid #919897;padding:3px 0 9px}
+#facts small{display:block;color:#35434a;font-size:15px}
+#facts b{display:block;font-size:19px}
+.tabs{display:flex;align-items:end;gap:3px}
+.tabs button{flex:1;min-width:0;height:36px}body.mc-library .tabs button[aria-selected=true]{background:#275548!important;color:#fff!important;text-shadow:1px 1px #121719;box-shadow:inset 2px 2px #72a396,inset -2px 0 #182e27}
+#table{flex:1 1 0px;min-height:100px;height:0;background:#e3e8e3;position:relative;overflow:auto;box-shadow:var(--sink);border:2px solid #444c4c}
+#table table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px}
+#table th,#table td{text-align:left;font-weight:400;padding:6px 9px;border-bottom:1px solid #b4bfbe;white-space:nowrap}
+#table th{position:sticky;top:0;background:#344046;color:#ecf2ef;box-shadow:0 1px #182124}
+#table tbody tr:hover{background:#bcdaba}
+#table .port{margin-right:7px}
+#table .qty{text-align:right}
+#readme{font-size:14px;color:#304147;margin:0;min-height:37px}
+footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;border-top:2px solid #8a8f90;padding:13px 0 4px;box-shadow:inset 0 2px #eee}
+footer span{color:#314146;font-size:15px}
+#files{display:flex;gap:7px;flex-wrap:wrap}
+#files a{font-size:14px;padding:3px 9px;min-height:31px}
+@media(max-width:1240px){main{grid-template-columns:216px minmax(0,1fr)}main #detail{padding:14px}#bodygrid{gap:13px}#hint{display:none}.header{gap:13px}#headline .title{min-width:185px}#name{font-size:22px}}
+@media(max-width:1030px){main{grid-template-columns:minmax(0,1fr);height:auto;min-height:calc(100dvh - 60px)}main #catalogue{display:none}#mobile{display:block;width:100%;font-size:17px;min-height:40px}#status{display:none}.header .button{margin-left:auto}#bodygrid{min-height:540px;flex:1 0 540px}.stats b{font-size:21px}}
+@media(max-width:785px){#bodygrid{display:flex;flex-direction:column;gap:15px;flex:none;min-height:0}#table{flex:none;height:250px}#readme{min-height:0}figure{height:52vw;flex:none}#headline{padding-bottom:8px;gap:9px}main #detail{gap:11px}#info{gap:9px}.header{height:54px;padding:0 11px}.header h1{font-size:17px;padding-left:11px}.header .mc-logo svg.wordmark{width:93px}.header .mc-logo{gap:6px}.header .button{font-size:14px;padding-inline:8px}.stats{padding:9px}.stats b{font-size:21px}}
+@media(max-width:570px){main{padding:6px}main #detail{padding:11px}#headline{align-items:stretch}#subtitle{font-size:14px;white-space:normal;text-wrap:balance}#headline .title{flex-basis:100%}.linkrow{width:100%}#headline .button{flex:1;min-width:0;font-size:15px;padding:5px}#legend{gap:6px 10px}#legend span{font-size:13px}.header h1{padding-left:7px;border:0}.header{gap:4px}.header .mc-logo svg.wordmark{width:79px}.header .mc-logo svg{width:26px;height:26px}figure{min-height:300px}#name{font-size:21px}#views button{padding-inline:8px;font-size:14px}#facts b{font-size:17px}.stats b{font-size:18px}.stats small{font-size:14px}#proof{font-size:15px}#proof a{font-size:14px}#table th,#table td{padding-inline:6px;font-size:14px}#files{gap:4px}#files a{font-size:14px;padding-inline:7px}}
+@media(max-width:365px){.header .mc-logo svg.wordmark{display:none}.stats b{font-size:17px}#proof{padding:5px;font-size:14px}}
+</style>
+</head>
+<body class="mc-library">
+<header class="header">
+ __MC_BRAND__<h1>存储宏库</h1><span id="status"></span>
+ <a class="button" id="back" href="../../index.html">返回设计台</a>
+</header>
+<main>
+ <aside class="surface" id="catalogue" aria-label="存储母版">
+  <div class="between"><h2>母版列表</h2><span class="counter" id="total"></span></div>
+  <input type="search" id="filter" placeholder="查找类型、名称或规格" aria-label="查找母版" autocomplete="off">
+  <nav id="masters" aria-label="母版"></nav>
+  <a class="button" id="download" href="exports/macros.zip" download="MineChip-macros.zip"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 1h2v6h3v1h-1v1h-1v1H9v1H7v-1H6V9H5V8H4V7h3zM1 10h2v3h10v-3h2v5H1z"/></svg>导出完整宏库</a>
+ </aside>
+ <section class="surface body" id="detail">
+  <select id="mobile" aria-label="切换存储母版"></select>
+  <div id="headline">
+   <div class="title"><h2 id="name"></h2><p id="subtitle"></p></div>
+   <div class="linkrow">
+    <a id="view" class="button">查看引脚版图 ↗</a>
+    <a id="use" class="button primary">在设计台中使用</a>
+   </div>
+  </div>
+  <div id="bodygrid">
+   <div id="graphics">
+    <figure>
+     <canvas id="model" aria-label="母版实际方块，拖动旋转、滚轮缩放" tabindex="0"></canvas>
+     <div id="views" aria-label="投影方式"><button data-view="iso" aria-pressed="true">三维</button><button data-view="top">俯视</button><button data-view="front">正视</button></div>
+     <button id="fit" title="重置视角" aria-label="重置视角"><svg viewBox="0 0 16 16"><path d="M1 1h5v2H3v3H1zM10 1h5v5h-2V3h-3zM1 10h2v3h3v2H1zM13 10h2v5h-5v-2h3z"/></svg></button>
+     <span id="coords"></span><span id="hint">拖动旋转 · 滚轮缩放</span>
+    </figure>
+    <div id="legend"></div>
+    <div class="stats" id="stats"></div>
+   </div>
+   <div id="info">
+    <div id="proof"><span id="checks"></span><a id="miter">证明记录 ↗</a></div>
+    <div id="facts"></div>
+    <div role="tablist" aria-label="母版信息" class="tabs">
+      <button role="tab" data-tab="pins" aria-selected="true">引脚</button>
+      <button role="tab" data-tab="timing">时序</button>
+      <button role="tab" data-tab="bom">物料</button>
+      <button role="tab" data-tab="mask" hidden>掩模</button>
+    </div>
+    <div id="table" role="tabpanel" tabindex="0"></div>
+    <p id="readme"></p>
+   </div>
+  </div>
+  <footer>
+   <span>交换视图 · 局部坐标，单位为方块</span>
+   <div id="files"></div>
+  </footer>
+ </section>
+</main>
+<script type="application/json" id="db">__MEMORY_DB__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),all=sel=>Array.from(document.querySelectorAll(sel));
+const db=JSON.parse($('db').textContent);$('db').remove();
+const online=location.pathname==='/memory/index.html'&&/^https?:$/.test(location.protocol);
+const label={sram:'SRAM 1RW',sram_1r1w:'SRAM 1R1W',sram_2r1w:'SRAM 2R1W',rom:'ROM'};
+const kindColors={sram:'#84d0ba',sram_1r1w:'#8dbbea',sram_2r1w:'#b797e2',rom:'#ffcc70'};
+const details={sram:'读写共用地址',sram_1r1w:'读写地址独立',sram_2r1w:'两读一写',rom:'只读 · 掩模编程'};
+const nick={rom_digit_segments:'七段字形',rom_scanner:'扫描程序'};
+const pretty=m=>m.depth+' × '+m.width+(nick[m.name]?' · '+nick[m.name]:'');
+const n=v=>v.toLocaleString('en-US');
+const put=(id,v)=>$(id).textContent=v;
+function add(tag,parent,text,cls){
+ const e=document.createElement(tag);if(cls)e.className=cls;
+ if(text!==null)e.textContent=text;parent.append(e);return e;
+}
+const colors={blue:'#598be0',cyan:'#24b3b1',lime:'#8aca55',orange:'#db8340',red:'#c64b48',magenta:'#c873c4',yellow:'#f6c650',white:'#d4d1c6',purple:'#826cba',black:'#37444c'};
+function color(k){
+ if(k==='repeater'||k==='comparator')return '#e5d6bd';
+ if(k.includes('torch'))return '#ff5f3b';
+ return colors[k.split('_')[0]]||'#7b9293';
+}
+const canvas=$('model'),ctx=canvas.getContext('2d');
+let current=null,mode='pins',angle=.71,tilt=.53,zoom=1,pose='iso',drag=null,queue=false,points=[];
+const clamp=(x,a,b)=>Math.max(a,Math.min(b,x));
+function unpack(m){
+ const buf=Uint8Array.from(atob(m.data),c=>c.charCodeAt(0)),v=new DataView(buf.buffer);
+ const out=[];
+ for(let i=0;i<buf.length;i+=7){
+  out.push({x:v.getUint16(i,true),y:v.getUint16(i+2,true),z:v.getUint16(i+4,true),type:buf[i+6],d:0});
+ }
+ if(out.length!==m.blocks)throw Error('母版数据长度错误');
+ return out;
+}
+function shade(hex,light){
+ return 'rgb('+[1,3,5].map(i=>Math.round(clamp(parseInt(hex.slice(i,i+2),16)*light,0,255))).join(',')+')';
+}
+function project(){
+ if(!current)return;
+ const rect=canvas.getBoundingClientRect(),dpi=Math.min(2,devicePixelRatio||1);
+ const w=Math.round(rect.width*dpi),h=Math.round(rect.height*dpi);
+ if(w<=1||h<=1)return;
+ canvas.width=w;canvas.height=h;
+ const [sx,sy,sz]=current.size;
+ const c=Math.cos(angle),s=Math.sin(angle),u=Math.sin(tilt),v=Math.cos(tilt);
+ const dx=Math.abs(c)*sx+Math.abs(s)*sz;
+ const dy=Math.abs(u)*(Math.abs(s)*sx+Math.abs(c)*sz)+v*sy;
+ const k=zoom*Math.max(.3,Math.min((w-42*dpi)/dx,(h-98*dpi)/dy));
+ const cx=w/2,cy=h/2+6*dpi;
+ // A sprite is the exact orthographic projection of one solid. Every
+ // voxel is still drawn at its measured XYZ, back to front.
+ const mat=current.materials.map((name,i)=>{
+  const r=Math.ceil(k*1.03+2),tile=document.createElement('canvas');
+  tile.width=tile.height=2*r;
+  const g=tile.getContext('2d'),col=color(name);
+  const coord=(x,y,z)=>[r+k*(x*c+z*s),r+k*((x*s-z*c)*u-v*y)];
+  const face=(a,b,e,f,hex)=>{
+   g.beginPath();g.moveTo(...a);g.lineTo(...b);g.lineTo(...e);g.lineTo(...f);g.closePath();
+   g.fillStyle=hex;g.fill();
+   if(k>6){g.strokeStyle='#0d192832';g.lineWidth=Math.min(1,k/13);g.stroke()}
+  };
+  function box(x,y,z,rx,ry,rz,fill){
+   const xx=x+(s>=0?rx:-rx),xx2=2*x-xx,zz=z+(c>=0?-rz:rz),zz2=2*z-zz;
+   const a=coord(xx,y+ry,zz),b=coord(xx2,y+ry,zz),e=coord(xx,y+ry,zz2),f=coord(xx2,y+ry,zz2);
+   const l=coord(xx,y-ry,zz),m=coord(xx2,y-ry,zz),p=coord(xx,y-ry,zz2);
+   if(Math.abs(c*v)>.001)face(a,b,m,l,shade(fill,.86));
+   if(Math.abs(s*v)>.001)face(a,e,p,l,shade(fill,.67));
+   if(u>.001)face(a,b,f,e,shade(fill,1.10));
+  }
+  if(name==='repeater'||name==='comparator'){
+   box(0,-.395,0,.49,.105,.49,col);
+   box(0,-.14,0,.20,.15,.20,'#e64435');
+  }else if(name.includes('torch')){
+   box(0,-.24,0,.1,.26,.1,'#b9885d');box(0,.10,0,.22,.15,.22,col);
+  }else box(0,0,0,.5,.5,.5,col);
+  return {tile,r};
+ });
+ for(const q of points)q.d=(q.x*s-q.z*c)*v+q.y*u;
+ points.sort((a,b)=>a.d-b.d);
+ for(const q of points){
+  const x=q.x-(sx-1)*.5,y=q.y-(sy-1)*.5,z=q.z-(sz-1)*.5;
+  const px=cx+k*(x*c+z*s),py=cy+k*((x*s-z*c)*u-y*v);
+  if(px < -k||px>w+k||py< -k||py>h+k)continue;
+  const {r,tile}=mat[q.type];
+  ctx.drawImage(tile,Math.round(px-r),Math.round(py-r));
+ }
+}
+function schedule(){
+ if(!queue){queue=true;requestAnimationFrame(()=>{queue=false;project()})}
+}
+function orient(view){
+ pose=view;angle=view==='iso'?.71:0;tilt=view==='iso'?.53:view==='top'?Math.PI/2:0;zoom=1;
+ for(const b of all('[data-view]'))b.setAttribute('aria-pressed',String(b.dataset.view===view));
+ schedule();
+}
+for(const b of all('[data-view]'))b.onclick=()=>orient(b.dataset.view);
+$('fit').onclick=()=>orient('iso');
+canvas.onpointerdown=e=>{if(e.button!==0)return;drag=[e.pointerId,e.clientX,e.clientY,angle,tilt];canvas.setPointerCapture(e.pointerId)};
+canvas.onpointermove=e=>{
+ if(drag&&drag[0]===e.pointerId){
+  angle=drag[3]+(e.clientX-drag[1])*.011;
+  tilt=clamp(drag[4]+(e.clientY-drag[2])*.009,0,Math.PI/2);
+  if(pose!=='free'){pose='free';for(const b of all('[data-view]'))b.setAttribute('aria-pressed','false')}
+  schedule();
+ }
+};
+canvas.onlostpointercapture=()=>drag=null;
+canvas.addEventListener('wheel',e=>{e.preventDefault();zoom=clamp(zoom*Math.exp(-e.deltaY*.0015),.45,4);schedule()},{passive:false});
+canvas.onkeydown=e=>{
+ if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','+','-','0'].includes(e.key))return;
+ e.preventDefault();
+ if(e.key==='0')return orient('iso');
+ if(e.key==='+'||e.key==='-')zoom=clamp(zoom*(e.key==='+'?1.2:1/1.2),.45,4);
+ else{
+  angle+=e.key==='ArrowLeft'?-.2:e.key==='ArrowRight'?.2:0;
+  tilt=clamp(tilt+(e.key==='ArrowUp'?.16:e.key==='ArrowDown'?-.16:0),0,Math.PI/2);
+  for(const b of all('[data-view]'))b.setAttribute('aria-pressed','false');
+ }
+ schedule();
+};
+new ResizeObserver(schedule).observe(canvas);
+const roles={data:'数据',address:'地址',clock:'时钟',control:'控制'};
+const roleColors={data:'#28876f',address:'#527dca',clock:'#bf4c47',control:'#98639c'};
+function table(tab){
+ const m=current,target=$('table');
+ mode=tab==='mask'&&!m.words.length?'pins':tab;
+ for(const b of all('[data-tab]')){
+  b.hidden=b.dataset.tab==='mask'&&!m.words.length;
+  b.setAttribute('aria-selected',String(mode===b.dataset.tab));
+ }
+ const t=document.createElement('table');
+ function rows(titles,items){
+  const tr=add('tr',add('thead',t));
+  for(const title of titles)add('th',tr,title);
+  const tbody=add('tbody',t);
+  for(const values of items){
+   const row=add('tr',tbody);
+   for(const cell of values){
+    const td=add('td',row);
+    if(Array.isArray(cell)){add('i',td,null,'port').style.background=cell[1];td.append(cell[0])}
+    else if(typeof cell==='number'){td.className='qty';td.textContent=n(cell)}
+    else td.textContent=cell;
+   }
+  }
+ }
+ if(mode==='pins'){
+  rows(['引脚','方向','用途','接点 X Y Z'],m.pins.map(p=>[[p.name,roleColors[p.use]||'#39758e'],p.direction==='input'?'输入':'输出',roles[p.use]||p.use,p.position.join(' ')]));
+  put('readme','北侧接输入，南侧接输出。内部接点由布线器接入外围逻辑，整片拉杆和灯在封装时生成。');
+ }else if(mode==='timing'){
+  const keys={read_rt:'异步读取',setup_rt:'建立',hold_rt:'保持',period_rt:'周期预算',clock_to_q_rt:'时钟到 Q',pulse_width_rt:'脉冲宽度'};
+  rows(['约束','红石刻','游戏刻'],Object.entries(keys).filter(([k])=>m.timing[k]>0).map(([k,label])=>[label,m.timing[k]+' RT',m.timing[k]*2+' GT']));
+  put('readme','表中给出母版的离散延迟与约束。接入芯片后，重新提取整条线路并校验写入窗口。');
+ }else if(mode==='bom'){
+  rows(['材料','方块数','占比'],Object.entries(m.counts).sort((a,b)=>b[1]-a[1]).map(([k,q])=>[[k,color(k)],q,(100*q/m.blocks).toFixed(1)+'%']));
+  put('readme','只统计母版内部的实际方块，外围驱动、测试引脚和展示台不计入母版。');
+ }else{
+  rows(['地址','十六进制','无符号数'],m.words.map((word,i)=>[i,'0x'+word.toUpperCase(),parseInt(word,16)]));
+  put('readme','从地址零开始。无效地址读回全零。修改掩模后需重新生成 ROM。');
+ }
+ target.replaceChildren(t);target.scrollTop=0;
+}
+for(const b of all('[data-tab]'))b.onclick=()=>table(b.dataset.tab);
+function renderList(){
+ const box=$('masters');box.replaceChildren();
+ let count=0;
+ const regex=$('filter').value.toLowerCase().replace(/[×*]/g,'x').replace(/\s+/g,'');
+ for(const [k,title] of Object.entries(label)){
+  const matches=db.filter(m=>m.kind===k&&[m.name,pretty(m),title,details[k]].join(' ').replace(/×/g,'x').replace(/\s+/g,'').toLowerCase().includes(regex));
+  if(!matches.length)continue;
+  add('h3',box,title);
+  for(const m of matches){
+   const link=add('a',box);link.href='#'+m.name;link.title=m.name;link.dataset.name=m.name;
+   link.setAttribute('aria-current',String(m===current));
+   add('i',link,null,'type').style.setProperty('--kind',kindColors[k]);
+   add('span',link,pretty(m));count++;
+  }
+ }
+ if(!count)add('span',box,'没有匹配的规格','empty');
+ put('total',count+' / '+db.length);
+}
+function show(){
+ const m=db.find(x=>x.name===location.hash.slice(1))||db.find(x=>x.name==='sram_2r1w_8x8')||db[0];
+ current=m;points=unpack(m);
+ document.title=m.name+' · 存储宏库 · MineChip';
+ put('name',m.name);put('subtitle',label[m.kind]+'　'+details[m.kind]+'　·　'+m.depth+' 字 × '+m.width+' 位');
+ $('mobile').value=m.name;
+ for(const a of all('#masters a'))a.setAttribute('aria-current',String(a.dataset.name===m.name));
+ const download=file=>'data:application/octet-stream;base64,'+m.files[file];
+ $('view').href=m.name+'/macro.html';
+ $('miter').href=m.name+'/formal/equivalence.json';
+ if(online){$('use').href='/#master='+encodeURIComponent(m.name)}
+ else{$('use').href=download('use/'+m.top+'.sv');$('use').download=m.top+'.sv';put('use','下载接入 RTL')}
+ put('checks','✓  已证等价 · '+n(m.proof)+' 端点');
+ put('coords',m.size.join(' × ')+'　X Y Z');
+ const stats=[['方块数',n(m.blocks)],['面积 · 格²',n(m.area)],['体积 · 格³',n(m.volume)]];
+ const facts=[['容量',n(m.depth*m.width)+' bit'],['引脚数',m.pins.length+' 个'],['地址位宽',m.aw+' bit'],['读取延迟',m.timing.read_rt+' RT']];
+ for(const [box,items] of [[$('stats'),stats],[$('facts'),facts]]){
+  box.replaceChildren();
+  for(const [key,value] of items){const div=add('div',box);add('small',div,key);add('b',div,value)}
+ }
+ $('files').replaceChildren();
+ for(const [title,file] of [['接入 RTL','use/'+m.top+'.sv'],['模型',m.name+'/'+m.name+'.sv'],['LEF',m.name+'/'+m.name+'.lef'],['Liberty',m.name+'/'+m.name+'.lib'],['黑盒',m.name+'/'+m.name+'.blackbox.v'],['SVG',m.name+'/'+m.name+'.svg'],['引脚',m.name+'/abstract.json'],['物料',m.name+'/bom.csv'],...(m.words.length?[['HEX',m.name+'/image.hex']]:[])]){
+  const link=add('a',$('files'),title,'button');link.href=download(file);link.download=file.split('/').pop();link.title='下载 '+link.download;
+ }
+ if(innerWidth<=1030){
+  const link=add('a',$('files'),'完整宏库','button');link.href=$('download').href;link.download='MineChip-macros.zip';
+ }
+ table(mode);orient('iso');$('detail').scrollTop=0;
+}
+for(const [k,title] of Object.entries(label)){
+ const group=add('optgroup',$('mobile'));group.label=title;
+ for(const m of db.filter(d=>d.kind===k))add('option',group,title+'　'+pretty(m)).value=m.name;
+}
+for(const [col,key] of [['cyan','横向'],['blue','纵向'],['magenta','存储'],['red','时钟'],['lime','输入'],['yellow','输出'],['orange','逻辑']]){
+ const e=add('span',$('legend'));add('i',e).style.background=colors[col];e.append(key);
+}
+put('status',db.length+' 个母版　·　'+n(db.reduce((a,m)=>a+m.proof,0))+' 个端点已证明　·　Java 26.4');
+if(online){
+ $('back').href='/';
+ document.addEventListener('click',async event=>{
+  const a=event.target.closest('a[download="MineChip-macros.zip"]');
+  if(!a||!a.getAttribute('href').endsWith('exports/macros.zip'))return;
+  event.preventDefault();
+  if(a.getAttribute('aria-busy')==='true')return;
+  a.setAttribute('aria-busy','true');
+  try{
+   const r=await fetch('bundle');
+   if(!r.ok)throw Error();
+   const packet=await r.json(),bytes=Uint8Array.from(atob(packet.payload),c=>c.charCodeAt(0));
+   const checksum=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),x=>x.toString(16).padStart(2,'0')).join('');
+   if(checksum!==packet.sha256||bytes[0]!==80||bytes[1]!==75)throw Error();
+   const file=add('a',document.body);
+   const url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
+   file.href=url;file.download=a.download;file.click();file.remove();
+   setTimeout(()=>URL.revokeObjectURL(url),30000);
+  }catch{put('readme','无法验证宏库压缩包，已停止下载。请检查本地库文件。')}
+  finally{a.removeAttribute('aria-busy')}
+ });
+}
+$('filter').oninput=renderList;$('mobile').onchange=()=>location.hash=$('mobile').value;
+window.addEventListener('hashchange',show);
+renderList();show();
+</script>
+<!-- __LICENSE__ -->
+</body></html>

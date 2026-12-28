@@ -1,0 +1,20 @@
+# 第三方资源与归属
+
+## 界面字体
+
+- [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) 的 12px 简体中文比例字体用于像素界面，独立版图查看器嵌入了子集。[版权与 SIL Open Font License 1.1](src/minechip/web/MineChip-LICENSE.txt)
+- [Geist](https://github.com/vercel/geist-font) 由 The Geist Project Authors 提供。[版权与 SIL Open Font License 1.1](src/minechip/web/Geist-LICENSE.txt)
+
+再分发含嵌入字体的页面时，请保留对应的版权与许可声明。
+
+## RTL 示例
+
+[examples/serv](examples/serv) 中的 SERV 来自 [Olof Kindgren 的 SERV 工程](https://github.com/olofk/serv/tree/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8)。[ISC 许可](examples/serv/LICENSE)适用于这些文件及其测试副本。[上游版本与文件摘要](examples/frontend/evidence/serv-source.json)用于核对输入。
+
+## 外部工具与游戏
+
+Python 依赖见 [pyproject.toml](pyproject.toml) 和 [uv.lock](uv.lock)。Yosys、Icarus Verilog、编译器、JDK、Fabric 和 Minecraft 由用户在本机配置，各自适用原有许可。本仓库不分发游戏客户端、游戏资源包、启动器账户、第三方模组二进制或存档。
+
+MineChip 是独立的社区项目，与 Mojang Studios 及 Microsoft 没有隶属、赞助或背书关系。Minecraft 名称仅用于说明兼容目标。
+
+以上许可仅覆盖相应的第三方材料。

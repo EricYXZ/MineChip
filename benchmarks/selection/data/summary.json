@@ -1,0 +1,806 @@
+{
+  "version": 1,
+  "conditions": {
+    "io": "pads",
+    "base": 68,
+    "seed": 17,
+    "iters": 350,
+    "repair": "expand",
+    "router": "classic",
+    "padding": 1,
+    "objective": "balanced",
+    "shrink_passes": 0
+  },
+  "weights": [
+    20,
+    26,
+    18,
+    12,
+    24
+  ],
+  "versions": {
+    "python": "3.13.6",
+    "pyslang": "12.3.0",
+    "z3": "5.5.0",
+    "code_sha256": {
+      "rededa/rtl.py": "1a9b87c4320b2ad94e992a3c559555cc224f77dd8b0c1005b14013d89c9495b3",
+      "rededa/logic.py": "6ad78d8ddcf901fd65b5d645b2b8c2384c9d027573f4b8218f1c6287ede96cc3",
+      "rededa/frontend.py": "be1a841e942dbad9630c9567f810cf9146cd04c7989548e90c076e5143d5dc67",
+      "rededa/fabric.py": "85db752b3fb2e662610897b31ae6b0217c5f46ca86b8df6f70d81b1e7043b231",
+      "rededa/synth.py": "f41722e3577edfb7a04b20577cb6bbede7c2105f3731bca4b5f92673549707f7",
+      "rededa/packing.py": "4be38a177aa1fdfeeaacbec9dc093a4cc58d26c9b134816583821788172d903c",
+      "rededa/negotiated.py": "21d5afecc303058faf83a008577beada8804b0ace0f7c428013c0212c3780443",
+      "rededa/channel.cpp": "50f267dc66f9e018bbb60b708b56a06963a8e97cea90fc8976668218a9516f11",
+      "rededa/legalize.py": "c8d3f99f7a3ebb0fc84e41b8f9cc219927d5a4798cbfc2dbf5d018ab650bec97",
+      "rededa/voxel.py": "ed6a39b02a1e509ca68040141320eeab2d5a6a1900c5647ce2ea32090dbfeff1",
+      "rededa/breakout.py": "62e3c08aadde40f11bfc5bf80216b781cd3ca3ef533417432f425668169bfa47",
+      "rededa/optimize.py": "84667c299c58a59ca70693dec147a21567d14fca50dc9b544bf3d04cf3c03a5f",
+      "rededa/lvs.py": "864707dc1d6d639b24930bc59f595008e311b97e4d8ceb3560ac9b352d6ef9b1",
+      "rededa/padcheck.py": "cf33dcf77a0954a52408dec5fd91a8a2cd023880f06448281b64096a94d64f59",
+      "rededa/gold.py": "de3f2dcad2acb2a454fc6769a481b66d6055fe11751e89663da0a38759a61993",
+      "rededa/formal.py": "b8a76c583cd661b6a59839beac667c84a4cc5c8fd096d068e57ae02f132833e4",
+      "rededa/weave26.json": "a4e90e4a68c8a47d3a100a98d7d3f3a0ad6de8011382ef112a68ca0c05db91c1",
+      "benchmarks/mapping/adapter.py": "31c41878c9bf57a5c3486b8773baedc1d8fb1a6a4dc0068b766825934022049e",
+      "benchmarks/mapping/run.py": "9c0728015f834d71aef007f1216c18d9a07758979ca8e3df03e206a0fe1de670",
+      "rededa/selection.py": "3d7d1f1faa7c806f696d070a4915dc9160acefb68f394c79a446ece6a5ee27f2",
+      "benchmarks/selection/run.py": "a34f551edc59df1adf75f0753980d2bd9942cc739658652a7531e46d33199106"
+    }
+  },
+  "cases": {
+    "full_adder": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "a",
+        "b",
+        "cin"
+      ],
+      "outputs": [
+        "sum",
+        "cout"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 3,
+          "NAND": 6,
+          "AND": 2
+        },
+        "simple": {
+          "AND": 2,
+          "XOR": 2,
+          "OR": 1
+        }
+      },
+      "rtl_sha256": "5a7dbd7374209f14fc048b5d1d577392a3b7b33ffd8922e878932552b2983c51",
+      "native_modes": [
+        "select-cut",
+        "select-parity",
+        "select-outer",
+        "select-guard",
+        "select-unate"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 39
+    },
+    "add2": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "b[0]",
+        "b[1]",
+        "cin"
+      ],
+      "outputs": [
+        "sum[0]",
+        "sum[1]",
+        "cout"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 5,
+          "NAND": 12,
+          "AND": 5
+        },
+        "simple": {
+          "AND": 4,
+          "XOR": 4,
+          "OR": 2
+        }
+      },
+      "rtl_sha256": "4191a8cb3ed3c6a30d7f998ac0b5340aab6474fed78e30ed18e8cd6fa4581331",
+      "native_modes": [
+        "select-parity",
+        "select-cut",
+        "select-guard",
+        "select-outer",
+        "select-unate"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 54
+    },
+    "add4": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "a[2]",
+        "a[3]",
+        "b[0]",
+        "b[1]",
+        "b[2]",
+        "b[3]",
+        "cin"
+      ],
+      "outputs": [
+        "sum[0]",
+        "sum[1]",
+        "sum[2]",
+        "sum[3]",
+        "cout"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 9,
+          "NAND": 24,
+          "AND": 11
+        },
+        "simple": {
+          "AND": 8,
+          "XOR": 8,
+          "OR": 4
+        }
+      },
+      "rtl_sha256": "cefadac7c3f7a0d086c728574842ac2054f64de1b0c987dff804b61f4c643f08",
+      "native_modes": [
+        "select-parity",
+        "select-cut",
+        "select-guard",
+        "select-outer",
+        "select-unate"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 60
+    },
+    "alu": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "b[0]",
+        "b[1]",
+        "op[0]",
+        "op[1]"
+      ],
+      "outputs": [
+        "y[0]",
+        "y[1]"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 6,
+          "AND": 8,
+          "NAND": 19
+        },
+        "simple": {
+          "NOT": 2,
+          "AND": 7,
+          "OR": 5,
+          "XOR": 4
+        }
+      },
+      "rtl_sha256": "d9a037b1a20ab904b05e31904c17aafa5cc49e84c18116e377fb1d0da5f2eaf7",
+      "native_modes": [
+        "select-guard",
+        "select-kernel-care",
+        "select-parity",
+        "select-cut",
+        "select-kernel"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 72
+    },
+    "mux8": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "data[0]",
+        "data[1]",
+        "data[2]",
+        "data[3]",
+        "data[4]",
+        "data[5]",
+        "data[6]",
+        "data[7]",
+        "sel[0]",
+        "sel[1]",
+        "sel[2]"
+      ],
+      "outputs": [
+        "y"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 3,
+          "NAND": 21
+        },
+        "simple": {
+          "MUX": 7
+        }
+      },
+      "rtl_sha256": "882fdff0657bb636f57a0fe2db4c14ba455c00a2919674c01e3aa0444a1944cb",
+      "native_modes": [
+        "select-kernel-care",
+        "select-kernel",
+        "select-parity",
+        "select-dual",
+        "select-cut"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 48
+    },
+    "compare4": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "a[2]",
+        "a[3]",
+        "b[0]",
+        "b[1]",
+        "b[2]",
+        "b[3]"
+      ],
+      "outputs": [
+        "lt",
+        "eq",
+        "gt"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 10,
+          "NAND": 13,
+          "AND": 11
+        },
+        "simple": {
+          "NOT": 8,
+          "XOR": 4,
+          "AND": 17,
+          "OR": 15,
+          "MUX": 1
+        }
+      },
+      "rtl_sha256": "edc76130769d012ac29b28f8a4b1e6f59aec0bbd1e2b27d267ae1241f71a58d9",
+      "native_modes": [
+        "select-exclusive",
+        "select-kernel-care",
+        "select-guard",
+        "select-parity",
+        "select-kernel"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 72
+    },
+    "prefix8": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "a[0]",
+        "a[1]",
+        "a[2]",
+        "a[3]",
+        "a[4]",
+        "a[5]",
+        "a[6]",
+        "a[7]",
+        "b[0]",
+        "b[1]",
+        "b[2]",
+        "b[3]",
+        "b[4]",
+        "b[5]",
+        "b[6]",
+        "b[7]",
+        "cin"
+      ],
+      "outputs": [
+        "c2",
+        "c4",
+        "c8"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 18,
+          "NAND": 27,
+          "AND": 5
+        },
+        "simple": {
+          "AND": 16,
+          "OR": 16
+        }
+      },
+      "rtl_sha256": "7507ca1ad6b30d4de422f1fc9cc58c7b410ec03e0901249738ad4817b97ae7b4",
+      "native_modes": [
+        "select-cut",
+        "select-guard",
+        "select-parity",
+        "select-kernel-care",
+        "select-kernel"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 60
+    },
+    "decode3x8": {
+      "yosys": "Yosys 0.67 (git sha1 2d1509d1b, Release, GNU /usr/bin/c++ 13.3.0)",
+      "inputs": [
+        "bank[0]",
+        "bank[1]",
+        "bank[2]",
+        "enable"
+      ],
+      "outputs": [
+        "select[0]",
+        "select[1]",
+        "select[2]",
+        "select[3]",
+        "select[4]",
+        "select[5]",
+        "select[6]",
+        "select[7]"
+      ],
+      "abc_cells": {
+        "binary": {
+          "NOT": 3,
+          "AND": 14
+        },
+        "simple": {
+          "NOT": 3,
+          "AND": 14
+        }
+      },
+      "rtl_sha256": "9693bfa7605d3e34be6c6bdb5963d9c681ef946c1ba07ec934eb178685cb5400",
+      "native_modes": [
+        "select-kernel",
+        "select-parity",
+        "select-guard",
+        "select-kernel-care",
+        "select-binary"
+      ],
+      "trials": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "legal": {
+        "weave": 30,
+        "abc-simple": 30,
+        "abc-binary": 12
+      },
+      "unique_placements": 36
+    }
+  },
+  "mapper": "rededa.selection",
+  "comparison": {
+    "abc-simple": {
+      "ratio_geomean": {
+        "score": 0.9239961051908936,
+        "blocks": 0.9929706396947389,
+        "height": 0.8914693049177771,
+        "area": 0.9327141847673227,
+        "delay_rt": 0.9417359803386499,
+        "volume": 0.8314860659814763,
+        "active": 0.9879193442257467
+      },
+      "win": 6,
+      "tie": 2,
+      "loss": 0,
+      "per_case": [
+        {
+          "top": "full_adder",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 1.0,
+            "blocks": 1.0,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 1.0,
+            "volume": 1.0,
+            "active": 1.0
+          }
+        },
+        {
+          "top": "add2",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.8904163031243306,
+            "blocks": 1.0857740585774058,
+            "height": 0.8947368421052632,
+            "area": 0.8,
+            "delay_rt": 0.9743589743589743,
+            "volume": 0.7157894736842105,
+            "active": 1.0593607305936072
+          }
+        },
+        {
+          "top": "add4",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9223020922481749,
+            "blocks": 0.9044697633654689,
+            "height": 0.9259259259259259,
+            "area": 1.0,
+            "delay_rt": 0.8787878787878788,
+            "volume": 0.9259259259259259,
+            "active": 0.9064327485380117
+          }
+        },
+        {
+          "top": "alu",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9748202832428338,
+            "blocks": 1.110260336906585,
+            "height": 1.0,
+            "area": 0.8461538461538461,
+            "delay_rt": 1.0952380952380953,
+            "volume": 0.8461538461538461,
+            "active": 1.0931034482758621
+          }
+        },
+        {
+          "top": "mux8",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9526847622186049,
+            "blocks": 1.097196261682243,
+            "height": 0.6842105263157895,
+            "area": 1.1176470588235294,
+            "delay_rt": 0.9047619047619048,
+            "volume": 0.7647058823529411,
+            "active": 1.0543933054393306
+          }
+        },
+        {
+          "top": "compare4",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.7694145194978226,
+            "blocks": 0.7068771138669673,
+            "height": 1.0,
+            "area": 0.757085020242915,
+            "delay_rt": 0.8666666666666667,
+            "volume": 0.757085020242915,
+            "active": 0.7326478149100257
+          }
+        },
+        {
+          "top": "prefix8",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9054420800187046,
+            "blocks": 1.1176470588235294,
+            "height": 0.7037037037037037,
+            "area": 1.0,
+            "delay_rt": 0.8412698412698413,
+            "volume": 0.7037037037037037,
+            "active": 1.1190082644628099
+          }
+        },
+        {
+          "top": "decode3x8",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 1.0,
+            "blocks": 1.0,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 1.0,
+            "volume": 1.0,
+            "active": 1.0
+          }
+        }
+      ]
+    },
+    "abc-binary": {
+      "ratio_geomean": {
+        "score": 0.9173100262697366,
+        "blocks": 1.0000697451230625,
+        "height": 0.8641090785737177,
+        "area": 0.9523956759921537,
+        "delay_rt": 0.9004097383634315,
+        "volume": 0.8229737500191728,
+        "active": 0.993901570784686
+      },
+      "win": 6,
+      "tie": 2,
+      "loss": 0,
+      "per_case": [
+        {
+          "top": "full_adder",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 1.0,
+            "blocks": 1.0,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 1.0,
+            "volume": 1.0,
+            "active": 1.0
+          }
+        },
+        {
+          "top": "add2",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 0.8904163031243306,
+            "blocks": 1.0857740585774058,
+            "height": 0.8947368421052632,
+            "area": 0.8,
+            "delay_rt": 0.9743589743589743,
+            "volume": 0.7157894736842105,
+            "active": 1.0593607305936072
+          }
+        },
+        {
+          "top": "add4",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 0.9223020922481749,
+            "blocks": 0.9044697633654689,
+            "height": 0.9259259259259259,
+            "area": 1.0,
+            "delay_rt": 0.8787878787878788,
+            "volume": 0.9259259259259259,
+            "active": 0.9064327485380117
+          }
+        },
+        {
+          "top": "alu",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 0.8799761357122794,
+            "blocks": 0.9615384615384616,
+            "height": 0.8947368421052632,
+            "area": 0.8461538461538461,
+            "delay_rt": 0.9583333333333334,
+            "volume": 0.757085020242915,
+            "active": 0.9606060606060606
+          }
+        },
+        {
+          "top": "mux8",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 0.8525204710625469,
+            "blocks": 0.9966044142614601,
+            "height": 0.6842105263157895,
+            "area": 1.0,
+            "delay_rt": 0.7916666666666666,
+            "volume": 0.6842105263157895,
+            "active": 0.9655172413793104
+          }
+        },
+        {
+          "top": "compare4",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 0.9726457869719697,
+            "blocks": 0.9616564417177914,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 0.9285714285714286,
+            "volume": 1.0,
+            "active": 0.976027397260274
+          }
+        },
+        {
+          "top": "prefix8",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 0.8366280195724884,
+            "blocks": 1.105603448275862,
+            "height": 0.6129032258064516,
+            "area": 1.0,
+            "delay_rt": 0.7162162162162162,
+            "volume": 0.6129032258064516,
+            "active": 1.0954692556634305
+          }
+        },
+        {
+          "top": "decode3x8",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 1.0,
+            "blocks": 1.0,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 1.0,
+            "volume": 1.0,
+            "active": 1.0
+          }
+        }
+      ]
+    },
+    "abc-best": {
+      "ratio_geomean": {
+        "score": 0.9514685380173328,
+        "blocks": 1.0319197164519949,
+        "height": 0.8914693049177771,
+        "area": 0.9657295044213768,
+        "delay_rt": 0.9498927358409237,
+        "volume": 0.8609182100451142,
+        "active": 1.0239820249496188
+      },
+      "win": 6,
+      "tie": 2,
+      "loss": 0,
+      "per_case": [
+        {
+          "top": "full_adder",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 1.0,
+            "blocks": 1.0,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 1.0,
+            "volume": 1.0,
+            "active": 1.0
+          }
+        },
+        {
+          "top": "add2",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.8904163031243306,
+            "blocks": 1.0857740585774058,
+            "height": 0.8947368421052632,
+            "area": 0.8,
+            "delay_rt": 0.9743589743589743,
+            "volume": 0.7157894736842105,
+            "active": 1.0593607305936072
+          }
+        },
+        {
+          "top": "add4",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9223020922481749,
+            "blocks": 0.9044697633654689,
+            "height": 0.9259259259259259,
+            "area": 1.0,
+            "delay_rt": 0.8787878787878788,
+            "volume": 0.9259259259259259,
+            "active": 0.9064327485380117
+          }
+        },
+        {
+          "top": "alu",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9748202832428338,
+            "blocks": 1.110260336906585,
+            "height": 1.0,
+            "area": 0.8461538461538461,
+            "delay_rt": 1.0952380952380953,
+            "volume": 0.8461538461538461,
+            "active": 1.0931034482758621
+          }
+        },
+        {
+          "top": "mux8",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9526847622186049,
+            "blocks": 1.097196261682243,
+            "height": 0.6842105263157895,
+            "area": 1.1176470588235294,
+            "delay_rt": 0.9047619047619048,
+            "volume": 0.7647058823529411,
+            "active": 1.0543933054393306
+          }
+        },
+        {
+          "top": "compare4",
+          "baseline": "abc-binary",
+          "ratio": {
+            "score": 0.9726457869719697,
+            "blocks": 0.9616564417177914,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 0.9285714285714286,
+            "volume": 1.0,
+            "active": 0.976027397260274
+          }
+        },
+        {
+          "top": "prefix8",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 0.9054420800187046,
+            "blocks": 1.1176470588235294,
+            "height": 0.7037037037037037,
+            "area": 1.0,
+            "delay_rt": 0.8412698412698413,
+            "volume": 0.7037037037037037,
+            "active": 1.1190082644628099
+          }
+        },
+        {
+          "top": "decode3x8",
+          "baseline": "abc-simple",
+          "ratio": {
+            "score": 1.0,
+            "blocks": 1.0,
+            "height": 1.0,
+            "area": 1.0,
+            "delay_rt": 1.0,
+            "volume": 1.0,
+            "active": 1.0
+          }
+        }
+      ]
+    }
+  },
+  "archive_sha256": "73fd35d02f2fa65bfacfa6d0353eeb25b73c674ed77a9ffffa707bbbf7cb71f8"
+}

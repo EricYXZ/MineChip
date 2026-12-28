@@ -1,0 +1,103 @@
+package eda;
+
+import java.io.*;
+import java.nio.file.*;
+import java.lang.management.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.server.level.ServerLevel;
+
+/** Passive server-side counters. Never cancel, redirect or schedule a game update. */
+public final class Meter {
+    /** Optional V2 stabilization monitor, independent of per-vector metrics. */
+    @FunctionalInterface public interface Change {
+        void accept(int at,BlockPos p,BlockState state);
+    }
+    private static ServerLevel monitor;
+    private static Change listener;
+    private static int latest;
+    private static long epoch;
+
+    public static void observe(ServerLevel w,int at,Change onChange) {
+        monitor=w;listener=onChange;latest=at;tick=at;epoch=0;
+    }
+    public static int lastChangeTick(){return latest;}
+    public static long epoch(){return epoch;}
+    public static boolean active(){return level!=null;}
+    private static final ThreadMXBean cpu = ManagementFactory.getThreadMXBean();
+    private static ServerLevel level;
+    private static int x0=Integer.MAX_VALUE,y0=x0,z0=x0,x1=Integer.MIN_VALUE,y1=x1,z1=x1;
+    private static int tick,begin,last,writes,dust,repeaters,comparators,torches,rails,observers,bulbs;
+    private static long neighbors,wireNeighbors,totalCpu,started,peak,prev;
+    private static PrintWriter csv;
+    private static PrintWriter events;
+    private static int minX,maxX,minZ,maxZ;
+
+    public static void init() throws IOException {
+        if(Files.exists(Path.of("watch.txt"))){
+            var bounds=Files.readString(Path.of("watch.txt")).trim().split(" ");
+            minX=Integer.parseInt(bounds[0]); maxX=Integer.parseInt(bounds[1]);
+            minZ=Integer.parseInt(bounds[2]); maxZ=Integer.parseInt(bounds[3]);
+            events=new PrintWriter(Files.newBufferedWriter(Path.of("events.txt")),true);
+        }
+        csv = new PrintWriter(Files.newBufferedWriter(Path.of("activity.csv")),true);
+        csv.println("vector,until_last_change_gt,changes,dust_changes,repeater_changes,comparator_changes,torch_changes,rail_changes,observer_changes,bulb_changes,neighbor_calls,dust_neighbor_calls,max_changes_per_gt,server_cpu_ns");
+    }
+    public static void include(BlockPos p) {
+        x0=Math.min(x0,p.getX()-2); y0=Math.min(y0,p.getY()-2); z0=Math.min(z0,p.getZ()-2);
+        x1=Math.max(x1,p.getX()+2); y1=Math.max(y1,p.getY()+2); z1=Math.max(z1,p.getZ()+2);
+    }
+    private static boolean inside(BlockPos p) {
+        return p.getX()>=x0 && p.getX()<=x1 && p.getY()>=y0 && p.getY()<=y1 && p.getZ()>=z0 && p.getZ()<=z1;
+    }
+    public static void begin(ServerLevel w,int t) {
+        tick=begin=t; last=-1;
+        writes=dust=repeaters=comparators=torches=rails=observers=bulbs=0;
+        neighbors=wireNeighbors=peak=prev=totalCpu=0;
+        level=w;
+        started=cpu.getCurrentThreadCpuTime();
+    }
+    public static void serverTick(int t) {
+        tick=t;
+        if(level!=null)started=cpu.getCurrentThreadCpuTime();
+    }
+    public static void endTick() {
+        if(level==null)return;
+        totalCpu+=cpu.getCurrentThreadCpuTime()-started;
+        peak=Math.max(peak,writes-prev);prev=writes;
+    }
+    public static void finish(int index) {
+        if(level==null)return;
+        level=null;
+        csv.println(index+","+last+","+writes+","+dust+","+repeaters+","+comparators+","+torches+","+rails+","+observers+","+bulbs+","+neighbors+","+wireNeighbors+","+peak+","+totalCpu);
+    }
+    public static void close(){
+        level=null;monitor=null;listener=null;
+        if(csv!=null)csv.close();
+        if(events!=null)events.close();
+    }
+    public static void changed(Object w,BlockPos p,BlockState s) {
+        if(monitor!=null && w==monitor && inside(p)){
+            latest=tick;
+            ++epoch;
+            if(listener!=null)listener.accept(tick,p,s);
+        }
+        if(w!=level || level==null || !inside(p))return;
+        writes++;last=tick-begin;
+        if(events!=null && p.getX()>=minX && p.getX()<=maxX && p.getZ()>=minZ && p.getZ()<=maxZ)
+            events.println(tick+" "+last+" "+p.toShortString()+" "+s);
+        if(s.is(Blocks.REDSTONE_WIRE))dust++;
+        else if(s.is(Blocks.REPEATER))repeaters++;
+        else if(s.is(Blocks.COMPARATOR))comparators++;
+        else if(s.is(Blocks.REDSTONE_TORCH)||s.is(Blocks.REDSTONE_WALL_TORCH))torches++;
+        else if(s.is(Blocks.POWERED_RAIL)||s.is(Blocks.ACTIVATOR_RAIL))rails++;
+        else if(s.is(Blocks.OBSERVER))observers++;
+        else if(s.getBlock() instanceof CopperBulbBlock)bulbs++;
+    }
+    public static void neighbor(Object w,BlockPos p,BlockState s) {
+        if(w!=level || level==null || !inside(p))return;
+        neighbors++;
+        if(s.is(Blocks.REDSTONE_WIRE))wireNeighbors++;
+    }
+}

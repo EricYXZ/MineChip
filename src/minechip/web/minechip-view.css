@@ -1,0 +1,127 @@
+/* The chamber, slots, switch faces and headers share the same two-pixel bevel. */
+:root{--bg:#272e32;--ground:#272e32;--well:#202a31;--pale:#c1c4c6;--ink:#191f23;--ink2:#293137;--sub:#384044;--soft:#3c4348;--border:#24292c;--rule:#878d8e;--line:#898e90;--ctrl:#1c2124;--on:#125531;--ok:#125531;--err:#9c1b1d;--blue:#11486b;--active:#9fc8bb;--r:0px;--metal:#c6c6c6;--light:#f5f5f5;--rim:#646a70;--dark:#121619;--slot:#343b41;--mint:#86e4cf;--face:inset 3px 3px #f5f5f5,inset -3px -3px #646a70;--raise:inset 2px 2px #e4e8e8,inset -2px -2px #545d61;--sink:inset 2px 2px #11181c,inset -2px -2px #969e9f}
+body{font:16px/1.39 MineChip,"Microsoft YaHei UI",sans-serif;background-color:#252c31;color:var(--ink);background-image:linear-gradient(90deg,#10171b29 50%,transparent 50%),linear-gradient(0deg,#191d2250 50%,transparent 50%);background-size:8px 8px,8px 8px}
+body :is(button,input,select,summary,kbd,.kv,small,.sub,.minor,.stat,a,.item,.group,label,.line,#listTitle,#hint,.num,h1,h2,h3,.header){font-family:MineChip,"Microsoft YaHei UI",sans-serif;font-weight:400;letter-spacing:0}
+body :is(button,select,input[type=number],input[type=search],.file),body .kv{font-size:15px}
+body :is(b,strong,h1,h2,h3){font-weight:400}
+body h2,body h3{font-size:17px}
+body :is(.sub,.minor,small){font-size:14px}
+body :is(button,select,summary,a,svg,span,div,canvas,input,section,kbd,dialog,pre,aside,main,i,figure,img),body .choice button:last-child,body .choice button:first-child{border-radius:0!important}
+body :focus-visible{outline:2px solid #fdd765;outline-offset:2px}
+body input[type=checkbox],body input[type=range]{accent-color:#267141;cursor:pointer}
+body,body *{scrollbar-color:#878d90 #363b3e;scrollbar-width:thin}
+::selection{color:#fcffed;background:#156454}
+body .header,body.mc-book header{color:#fff;text-shadow:2px 2px #0c1013;background:#252c31;border-bottom:2px solid #111619}
+body .header{margin-bottom:0}
+body .header h1{font-size:20px;color:white}
+body .header :is(.family,small,.stat),body.mc-book header .wide,body.mc-book header span{color:#d6dfe0}
+body .header .stat.positive{color:#a2ed81!important}
+body .header .stat.negative{color:#ff8c7a!important}
+body .header .stat:before{width:8px;height:8px;border:1px solid #151a1a;border-radius:0;box-shadow:inset 2px 2px #ffffff61}
+body .header .rule,body .header .sep{background:#596469;border-color:#596469}
+body .mc-logo{display:inline-flex;align-items:center;gap:8px;flex:none;vertical-align:middle;line-height:1}
+body .mc-logo svg,body .header .brand .mc-logo svg{display:block;stroke:none;width:32px;height:32px;fill:initial;shape-rendering:crispEdges}
+body .mc-logo svg.wordmark,body .header .brand .mc-logo svg.wordmark{width:105px;height:25px;stroke:none}
+body .surface,body .panel,body.mc-book main,body dialog,#selection,#filters,body .menu,body.drawer #rail{background:var(--metal);border:3px solid var(--dark);box-shadow:var(--face)}
+body .surface,body .panel{padding:3px}
+body .panel#rail,.mc-inspector #rail{background:var(--metal)}
+body .header button,body button:not(.line):not(.item):not(.plain),body select,body .links a,.mc-book details summary{border:2px solid var(--dark);background-color:#adb4b6;color:#101519;text-shadow:0 1px #ffffff8c;box-shadow:var(--raise);font-weight:400}
+body button:hover:not(:disabled),body .links a:hover,body select:hover:not(:disabled),body .header button:hover:not(:disabled),body .plain:hover:not(:disabled),body button.item:hover:not(:disabled){background-color:#c6d5d8;color:#11171a;border-color:#181c1e}
+body .header button.plain{background:var(--slot);box-shadow:inset 2px 2px #56636a,inset -2px -2px #1b2024;text-shadow:1px 1px #111;color:white}
+body :is(.primary,button.primary,button.primary:hover:not(:disabled)),body .links a:last-child{border:2px solid #121619!important;box-shadow:inset 2px 2px #88d27b,inset -2px -2px #1e5226!important;background:#367c3a!important;color:#fff!important;text-shadow:2px 2px #183f1e!important}
+body button.primary:hover:not(:disabled),body .links a:last-child:hover{background:#468f46!important}
+body button:active:not(:disabled),body #toolbar button[aria-pressed=true],body button[aria-pressed=true]:not(.plain),body .choice button[aria-pressed=true],body .group button[aria-pressed=true]{color:#fff!important;background:#326759!important;text-shadow:1px 2px #153a30!important;border-color:#141a1b!important;box-shadow:inset 2px 2px #1c3935,inset -2px -2px #7aa497!important}
+body :is(button,select):disabled{background:#9da3a5;color:#474d51;box-shadow:none;opacity:.75;text-shadow:none}
+body #toolbar .axisViews button{background:#b0b6b7;border:2px solid var(--dark)}
+body input:is([type=search],[type=number]),body input#clockFind,body #searchbar input,.mc-book aside input{border:2px solid var(--dark);background:#263035;box-shadow:inset 2px 2px #12191d,inset -2px -2px #586366;color:#fff}
+body input::placeholder{color:#c1c9ca}
+body #search>span,body #searchbar svg{color:#bec8cc}
+body #rail .summary,#summary{padding:13px 13px 11px;background:#c6c6c6}
+body .summary .count,#summary .heading{font-size:26px;font-weight:400;letter-spacing:0}
+body #rail .summary .count small{font-size:14px}
+body .kv{line-height:1.43}
+.mc-inspector #metrics .kv{gap:6px}
+.mc-inspector #logicMeta{font-size:13px;line-height:1.2}
+.mc-inspector #materials{padding-inline:3px;gap:4px;font-size:14px;flex:none}
+.mc-inspector .summary .between:has(#logicMeta){gap:3px}
+.framed .mc-inspector .header :is(.brand,#topName,.rule){display:none}
+.framed .mc-inspector .header{height:43px}
+.framed{--top:43px}
+@media(min-width:981px) and (max-width:1260px){
+ .mc-inspector #toolbar{padding:7px 8px;gap:5px;min-height:46px}
+ .mc-inspector #toolbar button:not(.icon){font-size:14px;padding-inline:6px;gap:4px}
+ .mc-inspector #toolbar .group{gap:2px}
+ .mc-inspector #toolbar select{max-width:110px}
+ .mc-inspector #legend{padding:3px 6px;gap:2px 3px}
+ .mc-inspector #legend button{font-size:12px;padding-inline:2px}
+ .mc-inspector #legend .meta{display:none}
+}
+@media(min-width:981px) and (max-width:1120px){
+ .mc-inspector #toolbar .axisViews button .smallHide{display:none}
+ .mc-inspector #toolbar button#critical{display:inline-flex!important}
+ .mc-inspector #toolbar button#critical[hidden]{display:none!important}
+}
+body .material-count{box-shadow:0 0 0 1px #42494c;background:#20262a;gap:1px}
+body .tabs,body #tabs{gap:3px;border-bottom:2px solid #404849;margin-bottom:0}
+body #tabs button,body .tabs button{font-size:15px;padding:3px 6px;line-height:1.2;border:2px solid #1b2023;border-bottom-width:0;height:33px;color:#202427;box-shadow:inset 2px 2px #e8e9e9,inset -2px -2px #61686b;align-self:flex-end;background:#aeb5b6}
+body #tabs button[aria-selected=true],body .tabs button[aria-selected=true]{background:#cdd3d2;height:38px;border-color:#101519;box-shadow:inset 2px 2px #fff,inset -2px 0 #7c8385;color:#14191b;font-weight:400}
+body #tabs button[aria-selected=true]:after,body .tabs button[aria-selected=true]:after{height:3px;background:#287453;bottom:0}
+body #rail #list{background:#939a9b;margin:6px;padding:4px;box-shadow:inset 2px 2px #565f64,inset -2px -2px #ededed;border:1px solid #70777b}
+body #rail #list :is(.item,.line){font-size:15px;box-shadow:none;color:#14191a;background:#b8bebe;margin-bottom:2px}
+body #rail #list :is(.line,.item):hover{background:#dbe5df}
+body #rail #list :is(.line,.item).selected{box-shadow:inset 4px 0 #12593f;color:#101a14;background:#b2dfb5}
+body :is(.item,.line) small,body .line :is(.axis,.addr),body #rail #list small{color:#2a3336;font-size:14px}
+body #toolbar{border-bottom:2px solid #151b1e;min-height:47px;align-items:center;padding:7px 10px}
+body #viewport{background-color:var(--well);background-image:linear-gradient(0deg,#78939620 1px,transparent 1px),linear-gradient(90deg,#78939620 1px,transparent 1px);background-size:24px 24px;background-position:center}
+body #legend{background:var(--metal);border-top:2px solid #1b2123;gap:4px}
+body #legend :is(small,button){color:#273034;font-size:14px}
+body #legend button{background:transparent;box-shadow:none;border:1px solid transparent;text-shadow:none;padding-inline:5px}
+body #legend button:hover{border-color:#646c71;background:#dbe1e1}
+body .swatch{border:1px solid #1f2324}
+body #trace,body #layers,body .modalHead{background:#bdc2c2}
+body #plot{background:#e3e7e4;border:2px solid #6e7474}
+body dialog{color:var(--ink);padding:3px}
+body dialog::backdrop{background:#090e11b7}
+body #selection,body #filters,body .menu{box-shadow:var(--face),4px 4px #0a0e145e}
+body #filters select{max-width:145px}
+body #tooltip,body #tip{background:#191225f5;color:#fff;box-shadow:0 0 0 2px #4a2d82,0 0 0 4px #0c0718}
+body .dataTable th,body .clockMeta{background:#c2cacb}
+body table td,body table th{border-color:#7b8589}
+body .scrollTable,body .pulsePlot{background:#e3e8e6}
+body #summary .kv,.mc-inspector #metrics .kv,body #listHead{font-size:14px}
+.mc-inspector #overlay{color:#d4e1e3;background:#202a31}
+.mc-inspector #scale,.mc-inspector #hint,.mc-inspector #zoom .percent{color:#e2ebed;font-size:14px;text-shadow:1px 1px #14191b}
+.mc-inspector #scaleBar{border-color:#b8c7cc}
+.mc-inspector #zoom .percent{color:#14191b;text-shadow:none}
+.mc-inspector #toolbar .axisViews button[aria-pressed=true]{border-bottom:2px solid #141a1b}
+.mc-macro #canvasArea,.mc-macro #diagram{background:#dde1dc}
+.mc-macro .choice button span,.mc-macro #where{color:#263337}
+.mc-macro .choice button[aria-pressed=true] span{color:#c5f5db}
+body.mc-book header{height:56px}
+body.mc-book aside{top:56px}
+body.mc-book aside :is(h3,a,#count,small){color:#e6eff0;font-size:15px}
+body.mc-book aside h3{color:#a8c2be!important}
+body.mc-book #list a{height:38px;margin:3px 0;background:#384349;border:2px solid #191f21;box-shadow:inset 2px 2px #57626a,inset -2px -2px #242d30}
+body.mc-book #list a:hover{background:#4c5c61;color:white}
+body.mc-book #list a[aria-current=true]{background:#245c46;box-shadow:inset 2px 2px #47906c,inset -2px -2px #133c30;color:white}
+body.mc-book main{height:calc(100dvh - 66px)}
+body.mc-book :is(.menu,.menu a){color:#182423;text-shadow:none;font-size:15px}
+body.mc-book .sheet{padding-top:22px}
+body.mc-book .links a,body.mc-book summary{font-size:15px;padding:7px 12px}
+body.mc-book figure{border:2px solid #13191a;background-color:#dce3dd;box-shadow:inset 3px 3px #7b8385,inset -3px -3px #f7fbfa;background-image:linear-gradient(0deg,#b8c3c457 1px,transparent 1px),linear-gradient(90deg,#b8c3c457 1px,transparent 1px);background-size:20px 20px}
+body.mc-book .title strong{font-size:19px;font-weight:400}
+body.mc-book :is(.metrics span,.facts small,.hint,figcaption,.caption,.footer,#formula){font-size:15px}
+body.mc-book .metrics b,body.mc-book h1{font-size:26px;letter-spacing:0}
+body.mc-book .metrics small,body.mc-book .status a{font-size:15px}
+body.mc-book .tabs{gap:5px;height:41px}
+body.mc-book .tabs button{padding:5px 9px}
+body.mc-book .bits button{font-size:15px;padding:4px 8px}
+body.mc-book table{background:#e1e5e4}
+body.mc-book th{background:#39454b;color:white;font-size:15px}
+body.mc-book td{font-size:15px}
+body.mc-book .truth tr.hit{background:#a9dfab}
+body.mc-book .truth tr.hit .out{color:#113c1d}
+body.mc-book :is(.status,.footer,.tabs){border-color:#616c6e}
+@media(max-width:1120px){body #toolbar button{font-size:14px;padding-inline:7px}body .header .tools{gap:4px}body .tabs button{font-size:14px;padding-inline:4px}}
+@media(max-width:760px){body .header .brand .mc-logo svg.wordmark{display:none}body .header .brand .mc-logo svg{width:26px;height:26px}body #toolbar{padding:5px 6px;min-height:43px}body #toolbar button:not(.icon){padding-inline:6px}body #toolbar select{font-size:14px}body.mc-book .tabs{gap:3px}body.mc-book .tabs button{font-size:14px;padding:3px 6px}body.mc-book main{height:auto;min-height:calc(100dvh - 56px)}body .header h1{font-size:17px}}
+@media(max-width:470px){body #legend button{font-size:12px}body.mc-book .mc-logo svg.wordmark{width:90px;height:22px}body.mc-book header{font-size:14px;gap:7px;padding:0 8px}body.mc-book .tabs button{padding:3px 4px}}

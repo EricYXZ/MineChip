@@ -1,0 +1,4894 @@
+{
+  "version": 1,
+  "frozen_sha256": "f5caa5c31f50a5982b2c24fc17cb180d1f69245116414e1a945518e37238d214",
+  "audit_sha256": {
+    "run.py": "7f1066f06e95ffb0f795d4501112ecad62eac3b3161a62d8a9ab7d653b85a8fc",
+    "audit.py": "f2a1cc22d7c69dd3c0da7921e0454de81e0a75d5cd58db530c08fa05a3c0ada2"
+  },
+  "cases": {
+    "uadd_sat3": {
+      "top": "uadd_sat3",
+      "cpu": 31,
+      "rtl_sha256": "1c04a18769b07b5f5569b8e361ee7febdd54f4b277d7aeea3329e67cfcbf8153",
+      "timing_ns": {
+        "elaboration": 6041000,
+        "native_mapping": 26711600,
+        "abc_mapping": 1280747900,
+        "other_native_mapping": 102023200,
+        "capture": 252048000,
+        "search_including_capture": 43800694500,
+        "physical": 42126762000,
+        "winner_checks": 3353285800
+      },
+      "plans": [
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 1,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-unate",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-unate",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-outer",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "select-outer",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 14,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 15,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 18,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 19,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            66,
+            67,
+            68
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            69,
+            70,
+            71
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            72,
+            73,
+            74
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            75,
+            76,
+            77
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 30,
+          "points": [
+            78,
+            79,
+            80
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 31,
+          "points": [
+            81,
+            82,
+            83
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 14,
+          "nominal": 42,
+          "unique": 42,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 42,
+          "rejected": 0,
+          "eligible_ns": 20190560400,
+          "winner": {
+            "point": 4,
+            "recipe": "select-parity",
+            "schedule": "early",
+            "producer": "select-parity",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 30,
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 407.49418,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 603,
+            "active": 266,
+            "delay_rt": 42,
+            "gates": 25,
+            "stages": 5
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 10,
+          "nominal": 42,
+          "unique": 30,
+          "deduplicated": 12,
+          "from_other_groups": 0,
+          "legal": 30,
+          "rejected": 0,
+          "eligible_ns": 15649913900,
+          "winner": {
+            "point": 40,
+            "recipe": "abc-simple-parity",
+            "schedule": "early",
+            "producer": "abc-simple-parity",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 42,
+            "size": [
+              17,
+              42,
+              11
+            ],
+            "score": 452.94783,
+            "area": 187,
+            "volume": 7854,
+            "blocks": 615,
+            "active": 274,
+            "delay_rt": 44,
+            "gates": 26,
+            "stages": 8
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 28,
+          "nominal": 96,
+          "unique": 84,
+          "deduplicated": 12,
+          "from_other_groups": 0,
+          "legal": 84,
+          "rejected": 0,
+          "eligible_ns": 42126762000,
+          "winner": {
+            "point": 64,
+            "recipe": "abc-gates-guard",
+            "schedule": "early",
+            "producer": "abc-gates-guard",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 34,
+            "size": [
+              17,
+              34,
+              11
+            ],
+            "score": 403.98371,
+            "area": 187,
+            "volume": 6358,
+            "blocks": 529,
+            "active": 241,
+            "delay_rt": 41,
+            "gates": 25,
+            "stages": 6
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "66fe110922a70af84955b64955d4de36c8924fe9a69f5f4efc81b5ba6a1db74b",
+      "proofs": {
+        "4": {
+          "status": "PROVED",
+          "checked_bits": 3,
+          "miter_sha256": "db93b9fac0cccab58630b75653825225e6a1e61b8694457301c2f9647a9bbebf",
+          "extraction_and_proof_ns": 1190042900
+        },
+        "40": {
+          "status": "PROVED",
+          "checked_bits": 3,
+          "miter_sha256": "d98459ac97e7d4b003e924ff979ebc96759c5a0a9f7d39df0c1840557a924311",
+          "extraction_and_proof_ns": 1129706600
+        },
+        "64": {
+          "status": "PROVED",
+          "checked_bits": 3,
+          "miter_sha256": "3a645599df1c07e79bf1077447d5692044818806d5db8f660c5aa82b9543c7c6",
+          "extraction_and_proof_ns": 1033536300
+        }
+      },
+      "proofs_sha256": "cd77b79608769e5021c821e1cc473d0701b9e679dab3eb500953185f2197b8b5"
+    },
+    "endian16": {
+      "top": "endian16",
+      "cpu": 31,
+      "rtl_sha256": "1c065c39db3b2f87f5947b584261622d57e130e5edcd719bcb1b4685b72420aa",
+      "timing_ns": {
+        "elaboration": 7160700,
+        "native_mapping": 92461800,
+        "abc_mapping": 1321771100,
+        "other_native_mapping": 12925700,
+        "capture": 353416200,
+        "search_including_capture": 29634410400,
+        "physical": 27841444000,
+        "winner_checks": 2901106400
+      },
+      "plans": [
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-dual",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-dual",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 2,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 12,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 12,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 24,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 5,
+          "schedules": 10,
+          "distinct_plans": 7,
+          "nominal": 30,
+          "unique": 21,
+          "deduplicated": 9,
+          "from_other_groups": 0,
+          "legal": 21,
+          "rejected": 0,
+          "eligible_ns": 20253501500,
+          "winner": {
+            "point": 8,
+            "recipe": "select-parity",
+            "schedule": "late",
+            "producer": "select-parity",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              22,
+              22,
+              0
+            ],
+            "final_grid": [
+              22,
+              22
+            ],
+            "height": 22,
+            "size": [
+              25,
+              22,
+              43
+            ],
+            "score": 1218.00574,
+            "area": 1075,
+            "volume": 23650,
+            "blocks": 1826,
+            "active": 754,
+            "delay_rt": 51,
+            "gates": 49,
+            "stages": 3
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 3,
+          "nominal": 42,
+          "unique": 9,
+          "deduplicated": 33,
+          "from_other_groups": 0,
+          "legal": 9,
+          "rejected": 0,
+          "eligible_ns": 7587942500,
+          "winner": {
+            "point": 14,
+            "recipe": "abc-simple-factor",
+            "schedule": "late",
+            "producer": "abc-simple-factor",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              22,
+              22,
+              0
+            ],
+            "final_grid": [
+              22,
+              22
+            ],
+            "height": 22,
+            "size": [
+              27,
+              22,
+              43
+            ],
+            "score": 1273.60169,
+            "area": 1161,
+            "volume": 25542,
+            "blocks": 1826,
+            "active": 754,
+            "delay_rt": 53,
+            "gates": 49,
+            "stages": 3
+          }
+        },
+        "portfolio": {
+          "recipes": 14,
+          "schedules": 28,
+          "distinct_plans": 10,
+          "nominal": 84,
+          "unique": 30,
+          "deduplicated": 54,
+          "from_other_groups": 0,
+          "legal": 30,
+          "rejected": 0,
+          "eligible_ns": 27841444000,
+          "winner": {
+            "point": 8,
+            "recipe": "select-parity",
+            "schedule": "late",
+            "producer": "select-parity",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              22,
+              22,
+              0
+            ],
+            "final_grid": [
+              22,
+              22
+            ],
+            "height": 22,
+            "size": [
+              25,
+              22,
+              43
+            ],
+            "score": 1218.00574,
+            "area": 1075,
+            "volume": 23650,
+            "blocks": 1826,
+            "active": 754,
+            "delay_rt": 51,
+            "gates": 49,
+            "stages": 3
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "ae12ce1823a3fea125196d96e1afe7feb46285022612cb88b14dc24e3dac19da",
+      "proofs": {
+        "8": {
+          "status": "PROVED",
+          "checked_bits": 16,
+          "miter_sha256": "0ab3e762cfa7b7a8ebb53aeb2b9cd6b878872b5e649f587c42e6b1d68f8b8ae9",
+          "extraction_and_proof_ns": 1693134100
+        },
+        "14": {
+          "status": "PROVED",
+          "checked_bits": 16,
+          "miter_sha256": "6edff462425790b5750e59cb7ea3d067e6db164f2724f09fb8cac020bb0bde7e",
+          "extraction_and_proof_ns": 1207972300
+        }
+      },
+      "proofs_sha256": "c62e60930d2d3490630674700e28db0f21198bbd60748a275631c65617f6e208"
+    },
+    "priority6": {
+      "top": "priority6",
+      "cpu": 31,
+      "rtl_sha256": "576081ea7eaab2d8f117748d5002dca04bfb6d61e29c43d07d25f4b7f4bd6a0c",
+      "timing_ns": {
+        "elaboration": 5501100,
+        "native_mapping": 19171900,
+        "abc_mapping": 1330910300,
+        "other_native_mapping": 6289500,
+        "capture": 125050900,
+        "search_including_capture": 47395426500,
+        "physical": 45904897400,
+        "winner_checks": 2190574100
+      },
+      "plans": [
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 18,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 19,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 26,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 30,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 31,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 13,
+          "nominal": 42,
+          "unique": 39,
+          "deduplicated": 3,
+          "from_other_groups": 0,
+          "legal": 39,
+          "rejected": 0,
+          "eligible_ns": 32880726400,
+          "winner": {
+            "point": 61,
+            "recipe": "factor",
+            "schedule": "late",
+            "producer": "factor",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 34,
+            "size": [
+              19,
+              34,
+              9
+            ],
+            "score": 358.69694,
+            "area": 171,
+            "volume": 5814,
+            "blocks": 486,
+            "active": 221,
+            "delay_rt": 33,
+            "gates": 16,
+            "stages": 6
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 6,
+          "nominal": 42,
+          "unique": 18,
+          "deduplicated": 24,
+          "from_other_groups": 0,
+          "legal": 18,
+          "rejected": 0,
+          "eligible_ns": 8679616900,
+          "winner": {
+            "point": 31,
+            "recipe": "abc-simple-factor",
+            "schedule": "early",
+            "producer": "abc-simple-factor",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 34,
+            "size": [
+              17,
+              34,
+              11
+            ],
+            "score": 363.33649,
+            "area": 187,
+            "volume": 6358,
+            "blocks": 452,
+            "active": 207,
+            "delay_rt": 32,
+            "gates": 20,
+            "stages": 6
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 22,
+          "nominal": 96,
+          "unique": 66,
+          "deduplicated": 30,
+          "from_other_groups": 0,
+          "legal": 66,
+          "rejected": 0,
+          "eligible_ns": 45904897400,
+          "winner": {
+            "point": 61,
+            "recipe": "factor",
+            "schedule": "late",
+            "producer": "factor",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 34,
+            "size": [
+              19,
+              34,
+              9
+            ],
+            "score": 358.69694,
+            "area": 171,
+            "volume": 5814,
+            "blocks": 486,
+            "active": 221,
+            "delay_rt": 33,
+            "gates": 16,
+            "stages": 6
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "a1f5234b1b4cf66eee9676a23aecc2d552fc89040e9e5ef46fc08362eb65c865",
+      "proofs": {
+        "31": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "ff35833a64a67ea6cefca0f5f73b9006ba44c0bcc5fbba99c96aa10f3a9258f6",
+          "extraction_and_proof_ns": 1103639400
+        },
+        "61": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "7fe5a2fde556a9f47d6bc61aa261025227b1ded47fa9dce29f7918e3dd8a1a38",
+          "extraction_and_proof_ns": 1086934700
+        }
+      },
+      "proofs_sha256": "de906c2f1fa0dcc1c3e564a73acbb62f87a4c7415fb92eb4b3e9a2d78a3c9eed"
+    },
+    "syndrome7": {
+      "top": "syndrome7",
+      "cpu": 31,
+      "rtl_sha256": "6a032b4d2410e062badce1ea59567cb93f02d78ed36e3ad2b4b6e49a3ab88dbf",
+      "timing_ns": {
+        "elaboration": 4719400,
+        "native_mapping": 44333200,
+        "abc_mapping": 1283370200,
+        "other_native_mapping": 4860400,
+        "capture": 350382100,
+        "search_including_capture": 54353617100,
+        "physical": 52652648500,
+        "winner_checks": 3592564300
+      },
+      "plans": [
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 1,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-sop",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-sop",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 10,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 14,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 14,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 20,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 21,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 20,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 21,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            66,
+            67,
+            68
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 11,
+          "nominal": 42,
+          "unique": 33,
+          "deduplicated": 9,
+          "from_other_groups": 0,
+          "legal": 33,
+          "rejected": 0,
+          "eligible_ns": 28045034700,
+          "winner": {
+            "point": 4,
+            "recipe": "select-cut",
+            "schedule": "early",
+            "producer": "select-cut",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 30,
+            "size": [
+              21,
+              30,
+              15
+            ],
+            "score": 655.75932,
+            "area": 315,
+            "volume": 9450,
+            "blocks": 1200,
+            "active": 518,
+            "delay_rt": 48,
+            "gates": 51,
+            "stages": 5
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 8,
+          "nominal": 42,
+          "unique": 24,
+          "deduplicated": 18,
+          "from_other_groups": 0,
+          "legal": 24,
+          "rejected": 0,
+          "eligible_ns": 17139346300,
+          "winner": {
+            "point": 28,
+            "recipe": "abc-simple-factor",
+            "schedule": "late",
+            "producer": "abc-simple-factor",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "final_grid": [
+              7,
+              7
+            ],
+            "height": 46,
+            "size": [
+              19,
+              46,
+              13
+            ],
+            "score": 656.42877,
+            "area": 247,
+            "volume": 11362,
+            "blocks": 1034,
+            "active": 466,
+            "delay_rt": 57,
+            "gates": 48,
+            "stages": 9
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 23,
+          "nominal": 96,
+          "unique": 69,
+          "deduplicated": 27,
+          "from_other_groups": 0,
+          "legal": 69,
+          "rejected": 0,
+          "eligible_ns": 52652648500,
+          "winner": {
+            "point": 4,
+            "recipe": "select-cut",
+            "schedule": "early",
+            "producer": "select-cut",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 30,
+            "size": [
+              21,
+              30,
+              15
+            ],
+            "score": 655.75932,
+            "area": 315,
+            "volume": 9450,
+            "blocks": 1200,
+            "active": 518,
+            "delay_rt": 48,
+            "gates": 51,
+            "stages": 5
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "17eb0df1cf48e0a35da197bd108b65e788c4e52720ec9e1034c79228f32fe611",
+      "proofs": {
+        "4": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "2645559510d52e9d83dcc6a175f7f6cbc80dc2873864f67ffe4614c5218d488c",
+          "extraction_and_proof_ns": 1668536400
+        },
+        "28": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "6b67e3dc51ac72fe5f86fd2153fed944f3a5e9cd5b118101494b313172686941",
+          "extraction_and_proof_ns": 1924027900
+        }
+      },
+      "proofs_sha256": "0b18a218f2e9887924313b74fece0c4eb401a4125ce19fe7fdfe65e11f87beea"
+    },
+    "minmax3": {
+      "top": "minmax3",
+      "cpu": 31,
+      "rtl_sha256": "323e4eb3c9dc60acb7979ced17a6cffa404bcf94c87ffab2fa5d83e35f0747ae",
+      "timing_ns": {
+        "elaboration": 7364900,
+        "native_mapping": 36463600,
+        "abc_mapping": 1312092800,
+        "other_native_mapping": 158098600,
+        "capture": 383028700,
+        "search_including_capture": 52294651400,
+        "physical": 50389268700,
+        "winner_checks": 2537538300
+      },
+      "plans": [
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 1,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 14,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 15,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 18,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 19,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 20,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 21,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 14,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 15,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            66,
+            67,
+            68
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            69,
+            70,
+            71
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            72,
+            73,
+            74
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            75,
+            76,
+            77
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            78,
+            79,
+            80
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            81,
+            82,
+            83
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 30,
+          "points": [
+            84,
+            85,
+            86
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 31,
+          "points": [
+            87,
+            88,
+            89
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 14,
+          "nominal": 42,
+          "unique": 42,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 42,
+          "rejected": 0,
+          "eligible_ns": 23314078100,
+          "winner": {
+            "point": 7,
+            "recipe": "select-cut",
+            "schedule": "late",
+            "producer": "select-cut",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "final_grid": [
+              7,
+              7
+            ],
+            "height": 42,
+            "size": [
+              19,
+              42,
+              13
+            ],
+            "score": 593.34715,
+            "area": 247,
+            "volume": 10374,
+            "blocks": 865,
+            "active": 384,
+            "delay_rt": 52,
+            "gates": 30,
+            "stages": 8
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 12,
+          "nominal": 42,
+          "unique": 36,
+          "deduplicated": 6,
+          "from_other_groups": 0,
+          "legal": 36,
+          "rejected": 0,
+          "eligible_ns": 19932085500,
+          "winner": {
+            "point": 43,
+            "recipe": "abc-simple-sop",
+            "schedule": "late",
+            "producer": "abc-simple-sop",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "final_grid": [
+              7,
+              7
+            ],
+            "height": 38,
+            "size": [
+              19,
+              38,
+              13
+            ],
+            "score": 558.14685,
+            "area": 247,
+            "volume": 9386,
+            "blocks": 819,
+            "active": 365,
+            "delay_rt": 48,
+            "gates": 28,
+            "stages": 7
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 30,
+          "nominal": 96,
+          "unique": 90,
+          "deduplicated": 6,
+          "from_other_groups": 0,
+          "legal": 90,
+          "rejected": 0,
+          "eligible_ns": 50389268700,
+          "winner": {
+            "point": 43,
+            "recipe": "abc-simple-sop",
+            "schedule": "late",
+            "producer": "abc-simple-sop",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "final_grid": [
+              7,
+              7
+            ],
+            "height": 38,
+            "size": [
+              19,
+              38,
+              13
+            ],
+            "score": 558.14685,
+            "area": 247,
+            "volume": 9386,
+            "blocks": 819,
+            "active": 365,
+            "delay_rt": 48,
+            "gates": 28,
+            "stages": 7
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "c450517b6b26c7b290ce4a7f3b0551f77110f20d4dfc1b26f77965bd3f98746b",
+      "proofs": {
+        "7": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "2b2f6d24bc9b35c11a7c55e5de948c0a5c3dac7e89841cb7c79f3b8cb1c12d9b",
+          "extraction_and_proof_ns": 1301070000
+        },
+        "43": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "a6abf54f1c84084d26dd610c8157d72158a3c4aa8f47f1fc8ddfd91a5712d98f",
+          "extraction_and_proof_ns": 1236468300
+        }
+      },
+      "proofs_sha256": "5c8e4bc945c882ff5c52cfae8a21224a5fe3adc1d2b7a730472e28573b28e563"
+    },
+    "mul3": {
+      "top": "mul3",
+      "cpu": 31,
+      "rtl_sha256": "ca9bc08404fac5d4bc0cbc27039e696984a475805f2b97cd122a35810a02e5e4",
+      "timing_ns": {
+        "elaboration": 16425300,
+        "native_mapping": 61867900,
+        "abc_mapping": 1512419300,
+        "other_native_mapping": 107530700,
+        "capture": 870211900,
+        "search_including_capture": 101433536100,
+        "physical": 98856177200,
+        "winner_checks": 3624947300
+      },
+      "plans": [
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 1,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-unate",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-unate",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-outer",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "select-outer",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 14,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 15,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 18,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 19,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 20,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 21,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 22,
+          "points": [
+            66,
+            67,
+            68
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 23,
+          "points": [
+            69,
+            70,
+            71
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            72,
+            73,
+            74
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            75,
+            76,
+            77
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            78,
+            79,
+            80
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            81,
+            82,
+            83
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            84,
+            85,
+            86
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            87,
+            88,
+            89
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 30,
+          "points": [
+            90,
+            91,
+            92
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 31,
+          "points": [
+            93,
+            94,
+            95
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 14,
+          "nominal": 42,
+          "unique": 42,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 42,
+          "rejected": 0,
+          "eligible_ns": 46742800600,
+          "winner": {
+            "point": 7,
+            "recipe": "select-parity",
+            "schedule": "late",
+            "producer": "select-parity",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 42,
+            "size": [
+              21,
+              42,
+              15
+            ],
+            "score": 836.83634,
+            "area": 315,
+            "volume": 13230,
+            "blocks": 1557,
+            "active": 662,
+            "delay_rt": 67,
+            "gates": 44,
+            "stages": 8
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 14,
+          "nominal": 42,
+          "unique": 42,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 42,
+          "rejected": 0,
+          "eligible_ns": 41519443300,
+          "winner": {
+            "point": 61,
+            "recipe": "abc-binary-direct",
+            "schedule": "late",
+            "producer": "abc-binary-direct",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 58,
+            "size": [
+              21,
+              58,
+              13
+            ],
+            "score": 863.53946,
+            "area": 273,
+            "volume": 15834,
+            "blocks": 1485,
+            "active": 651,
+            "delay_rt": 74,
+            "gates": 50,
+            "stages": 12
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 32,
+          "nominal": 96,
+          "unique": 96,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 96,
+          "rejected": 0,
+          "eligible_ns": 98856177200,
+          "winner": {
+            "point": 73,
+            "recipe": "abc-gates-guard",
+            "schedule": "late",
+            "producer": "abc-gates-guard",
+            "producer_schedule": "late",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 42,
+            "size": [
+              21,
+              42,
+              15
+            ],
+            "score": 835.51032,
+            "area": 315,
+            "volume": 13230,
+            "blocks": 1591,
+            "active": 672,
+            "delay_rt": 65,
+            "gates": 44,
+            "stages": 8
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "b6b66dbb6f4d23376091bf0dcd9a5937b1b6de36f6001b202f956d8a76bf6d6e",
+      "proofs": {
+        "7": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "e024ba17d782a70f113a23b9e6a60c52d3c12c81bcfae4d4d50493fe4fe3fa6c",
+          "extraction_and_proof_ns": 1247447700
+        },
+        "61": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "2c38a2f8adbe669f0977a25142a9ed44fbf0074e13673ab84969f4ae17eb0144",
+          "extraction_and_proof_ns": 1219982500
+        },
+        "73": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "1ec7a801d375be13147164a1fe147a1bf674cd3cc9914f09b71a43d000cf5e61",
+          "extraction_and_proof_ns": 1157517100
+        }
+      },
+      "proofs_sha256": "7726c181d479af6fe464c01b76ac4df4584e090b4a48add8cc6ce544f97eb404"
+    },
+    "rr4": {
+      "top": "rr4",
+      "cpu": 31,
+      "rtl_sha256": "1b83cbbea5072a46c2f81e5d53239f07c0aa44a86297822db3e25e49af212860",
+      "timing_ns": {
+        "elaboration": 8702300,
+        "native_mapping": 54459400,
+        "abc_mapping": 1349541900,
+        "other_native_mapping": 218955000,
+        "capture": 275502600,
+        "search_including_capture": 45762473700,
+        "physical": 43849578700,
+        "winner_checks": 2197282600
+      },
+      "plans": [
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 1,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-dual",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-dual",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 18,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 19,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 20,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 21,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 22,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 23,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            66,
+            67,
+            68
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            69,
+            70,
+            71
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            72,
+            73,
+            74
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            75,
+            76,
+            77
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 30,
+          "points": [
+            78,
+            79,
+            80
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 31,
+          "points": [
+            81,
+            82,
+            83
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 14,
+          "nominal": 42,
+          "unique": 42,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 42,
+          "rejected": 0,
+          "eligible_ns": 23107439700,
+          "winner": {
+            "point": 4,
+            "recipe": "select-kernel-care",
+            "schedule": "early",
+            "producer": "select-kernel-care",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 34,
+            "size": [
+              17,
+              34,
+              11
+            ],
+            "score": 404.75259,
+            "area": 187,
+            "volume": 6358,
+            "blocks": 545,
+            "active": 246,
+            "delay_rt": 40,
+            "gates": 21,
+            "stages": 6
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 10,
+          "nominal": 42,
+          "unique": 30,
+          "deduplicated": 12,
+          "from_other_groups": 0,
+          "legal": 30,
+          "rejected": 0,
+          "eligible_ns": 14017437000,
+          "winner": {
+            "point": 40,
+            "recipe": "abc-simple-cut3",
+            "schedule": "early",
+            "producer": "abc-simple-cut3",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 30,
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 377.9377,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 542,
+            "active": 240,
+            "delay_rt": 35,
+            "gates": 21,
+            "stages": 5
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 28,
+          "nominal": 96,
+          "unique": 84,
+          "deduplicated": 12,
+          "from_other_groups": 0,
+          "legal": 84,
+          "rejected": 0,
+          "eligible_ns": 43849578700,
+          "winner": {
+            "point": 40,
+            "recipe": "abc-simple-cut3",
+            "schedule": "early",
+            "producer": "abc-simple-cut3",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 30,
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 377.9377,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 542,
+            "active": 240,
+            "delay_rt": 35,
+            "gates": 21,
+            "stages": 5
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "2eb3c180e1403b9f54ffa7423f1f5c62d7ed5704988b3789b37eca8d09883caa",
+      "proofs": {
+        "4": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "09f8e09a3211e3094a687dc04c3080eeeaf5354260e4a9bfee40604b1dbb7dd7",
+          "extraction_and_proof_ns": 1066656800
+        },
+        "40": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "cc8e725054fe450ddeafb4fe309e578dcfe2ec6740067146dd93405c5ebd229a",
+          "extraction_and_proof_ns": 1130625800
+        }
+      },
+      "proofs_sha256": "caa65bc3d368419c46d08542ae92cf347e55a4390e881186bd2effa33ca9a7ef"
+    },
+    "align4": {
+      "top": "align4",
+      "cpu": 31,
+      "rtl_sha256": "4e966dc6371ac7d9260bac9ea214cfac5948c58e9250e3f319a27196d6b284e5",
+      "timing_ns": {
+        "elaboration": 8334100,
+        "native_mapping": 37340500,
+        "abc_mapping": 1234325000,
+        "other_native_mapping": 8970800,
+        "capture": 271886400,
+        "search_including_capture": 54911342200,
+        "physical": 53346550600,
+        "winner_checks": 2147775000
+      },
+      "plans": [
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-kernel-care",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 1,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-kernel",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-dual",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "select-dual",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 18,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 19,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 30,
+          "points": [
+            66,
+            67,
+            68
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 31,
+          "points": [
+            69,
+            70,
+            71
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 14,
+          "nominal": 42,
+          "unique": 42,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 42,
+          "rejected": 0,
+          "eligible_ns": 33100040200,
+          "winner": {
+            "point": 70,
+            "recipe": "factor",
+            "schedule": "early",
+            "producer": "factor",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 30,
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 424.71391,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 736,
+            "active": 323,
+            "delay_rt": 39,
+            "gates": 26,
+            "stages": 5
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 6,
+          "nominal": 42,
+          "unique": 18,
+          "deduplicated": 24,
+          "from_other_groups": 0,
+          "legal": 18,
+          "rejected": 0,
+          "eligible_ns": 11929745800,
+          "winner": {
+            "point": 34,
+            "recipe": "abc-simple-factor",
+            "schedule": "early",
+            "producer": "abc-simple-factor",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 30,
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 417.45296,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 707,
+            "active": 313,
+            "delay_rt": 38,
+            "gates": 26,
+            "stages": 5
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 24,
+          "nominal": 96,
+          "unique": 72,
+          "deduplicated": 24,
+          "from_other_groups": 0,
+          "legal": 72,
+          "rejected": 0,
+          "eligible_ns": 53346550600,
+          "winner": {
+            "point": 34,
+            "recipe": "abc-simple-factor",
+            "schedule": "early",
+            "producer": "abc-simple-factor",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "final_grid": [
+              6,
+              6
+            ],
+            "height": 30,
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 417.45296,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 707,
+            "active": 313,
+            "delay_rt": 38,
+            "gates": 26,
+            "stages": 5
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "82dfc08074bc8dc73e61420ed0e485b4a2783769f37a3f389c522f5ddcb45df7",
+      "proofs": {
+        "34": {
+          "status": "PROVED",
+          "checked_bits": 7,
+          "miter_sha256": "f837a9af0d0006ec12902f173727e75d1e75af56d8c1453a2eb86ae48655954e",
+          "extraction_and_proof_ns": 1086167500
+        },
+        "70": {
+          "status": "PROVED",
+          "checked_bits": 7,
+          "miter_sha256": "3405c9d29210f1f80072346bb0b1b71cca6a12a3d146bd6e3e1c77ff42a8cd65",
+          "extraction_and_proof_ns": 1061607500
+        }
+      },
+      "proofs_sha256": "5e440c4638c46d3c59cea0842433a9960db4a7e5e92eb196381d33103700c945"
+    },
+    "popcount8": {
+      "top": "popcount8",
+      "cpu": 31,
+      "rtl_sha256": "6149eb2c8b6acc4de52ff9645b4916c9883ac15b566de37f77c9396eccef8507",
+      "timing_ns": {
+        "elaboration": 9344000,
+        "native_mapping": 56545400,
+        "abc_mapping": 1398891700,
+        "other_native_mapping": 91504400,
+        "capture": 609633000,
+        "search_including_capture": 60665889800,
+        "physical": 58470764500,
+        "winner_checks": 2296729300
+      },
+      "plans": [
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 0,
+          "points": [
+            0,
+            1,
+            2
+          ]
+        },
+        {
+          "mode": "select-parity",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 1,
+          "points": [
+            3,
+            4,
+            5
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 2,
+          "points": [
+            6,
+            7,
+            8
+          ]
+        },
+        {
+          "mode": "select-guard",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 3,
+          "points": [
+            9,
+            10,
+            11
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 4,
+          "points": [
+            12,
+            13,
+            14
+          ]
+        },
+        {
+          "mode": "select-cut",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 5,
+          "points": [
+            15,
+            16,
+            17
+          ]
+        },
+        {
+          "mode": "select-unate",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 6,
+          "points": [
+            18,
+            19,
+            20
+          ]
+        },
+        {
+          "mode": "select-unate",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 7,
+          "points": [
+            21,
+            22,
+            23
+          ]
+        },
+        {
+          "mode": "select-outer",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 8,
+          "points": [
+            24,
+            25,
+            26
+          ]
+        },
+        {
+          "mode": "select-outer",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 9,
+          "points": [
+            27,
+            28,
+            29
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 10,
+          "points": [
+            30,
+            31,
+            32
+          ]
+        },
+        {
+          "mode": "abc-simple-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 11,
+          "points": [
+            33,
+            34,
+            35
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-simple-parity",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 14,
+          "points": [
+            42,
+            43,
+            44
+          ]
+        },
+        {
+          "mode": "abc-simple-sop",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 15,
+          "points": [
+            45,
+            46,
+            47
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 16,
+          "points": [
+            48,
+            49,
+            50
+          ]
+        },
+        {
+          "mode": "abc-simple-cut3",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 17,
+          "points": [
+            51,
+            52,
+            53
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 18,
+          "points": [
+            54,
+            55,
+            56
+          ]
+        },
+        {
+          "mode": "abc-simple-cut4d",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 19,
+          "points": [
+            57,
+            58,
+            59
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 20,
+          "points": [
+            60,
+            61,
+            62
+          ]
+        },
+        {
+          "mode": "abc-binary-direct",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 21,
+          "points": [
+            63,
+            64,
+            65
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "late",
+          "owner_plan": 12,
+          "points": [
+            36,
+            37,
+            38
+          ]
+        },
+        {
+          "mode": "abc-binary-factor",
+          "family": "standard-abc",
+          "schedule": "early",
+          "owner_plan": 13,
+          "points": [
+            39,
+            40,
+            41
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 24,
+          "points": [
+            66,
+            67,
+            68
+          ]
+        },
+        {
+          "mode": "abc-gates-guard",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 25,
+          "points": [
+            69,
+            70,
+            71
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "late",
+          "owner_plan": 26,
+          "points": [
+            72,
+            73,
+            74
+          ]
+        },
+        {
+          "mode": "abc-cmos-kernel",
+          "family": "hybrid",
+          "schedule": "early",
+          "owner_plan": 27,
+          "points": [
+            75,
+            76,
+            77
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 28,
+          "points": [
+            78,
+            79,
+            80
+          ]
+        },
+        {
+          "mode": "cut4d",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 29,
+          "points": [
+            81,
+            82,
+            83
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "late",
+          "owner_plan": 30,
+          "points": [
+            84,
+            85,
+            86
+          ]
+        },
+        {
+          "mode": "factor",
+          "family": "native",
+          "schedule": "early",
+          "owner_plan": 31,
+          "points": [
+            87,
+            88,
+            89
+          ]
+        }
+      ],
+      "groups": {
+        "native": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 14,
+          "nominal": 42,
+          "unique": 42,
+          "deduplicated": 0,
+          "from_other_groups": 0,
+          "legal": 42,
+          "rejected": 0,
+          "eligible_ns": 25564843700,
+          "winner": {
+            "point": 10,
+            "recipe": "select-guard",
+            "schedule": "early",
+            "producer": "select-guard",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 46,
+            "size": [
+              21,
+              46,
+              15
+            ],
+            "score": 808.69808,
+            "area": 315,
+            "volume": 14490,
+            "blocks": 1337,
+            "active": 581,
+            "delay_rt": 63,
+            "gates": 62,
+            "stages": 9
+          }
+        },
+        "standard-abc": {
+          "recipes": 7,
+          "schedules": 14,
+          "distinct_plans": 12,
+          "nominal": 42,
+          "unique": 36,
+          "deduplicated": 6,
+          "from_other_groups": 0,
+          "legal": 36,
+          "rejected": 0,
+          "eligible_ns": 25108295300,
+          "winner": {
+            "point": 64,
+            "recipe": "abc-binary-direct",
+            "schedule": "early",
+            "producer": "abc-binary-direct",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 46,
+            "size": [
+              21,
+              46,
+              15
+            ],
+            "score": 764.12473,
+            "area": 315,
+            "volume": 14490,
+            "blocks": 1193,
+            "active": 525,
+            "delay_rt": 57,
+            "gates": 65,
+            "stages": 9
+          }
+        },
+        "portfolio": {
+          "recipes": 16,
+          "schedules": 32,
+          "distinct_plans": 30,
+          "nominal": 96,
+          "unique": 90,
+          "deduplicated": 6,
+          "from_other_groups": 0,
+          "legal": 90,
+          "rejected": 0,
+          "eligible_ns": 58470764500,
+          "winner": {
+            "point": 64,
+            "recipe": "abc-binary-direct",
+            "schedule": "early",
+            "producer": "abc-binary-direct",
+            "producer_schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "final_grid": [
+              8,
+              8
+            ],
+            "height": 46,
+            "size": [
+              21,
+              46,
+              15
+            ],
+            "score": 764.12473,
+            "area": 315,
+            "volume": 14490,
+            "blocks": 1193,
+            "active": 525,
+            "delay_rt": 57,
+            "gates": 65,
+            "stages": 9
+          }
+        }
+      },
+      "rejects": {},
+      "points_sha256": "60b9ced49e5cd90b4c0ae018d42b1b41f3ba78b5e1d576b8b2eff04fd299d54e",
+      "proofs": {
+        "10": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "feb30fb8a7c9c50c0536c0f7748592ec5a60ca29572167169b1342418ef0f756",
+          "extraction_and_proof_ns": 1153286000
+        },
+        "64": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "fe33ccafb23b6d291bf630f2e70df5cd38ca3d8e7cfa9acb86c78e025eb1ae84",
+          "extraction_and_proof_ns": 1143443300
+        }
+      },
+      "proofs_sha256": "93a8ee70b83566733ab82ab430afef391569944f024faa284239d0243655962b"
+    }
+  },
+  "summary": {
+    "groups": {
+      "native": {
+        "recipes": 61,
+        "schedules": 122,
+        "distinct_plans": 115,
+        "nominal": 366,
+        "unique": 345,
+        "deduplicated": 21,
+        "from_other_groups": 0,
+        "legal": 345,
+        "rejected": 0,
+        "eligible_ns": 253199025300,
+        "winning_families": {
+          "native": 9
+        }
+      },
+      "standard-abc": {
+        "recipes": 63,
+        "schedules": 126,
+        "distinct_plans": 81,
+        "nominal": 378,
+        "unique": 243,
+        "deduplicated": 135,
+        "from_other_groups": 0,
+        "legal": 243,
+        "rejected": 0,
+        "eligible_ns": 161563826500,
+        "winning_families": {
+          "standard-abc": 9
+        }
+      },
+      "portfolio": {
+        "recipes": 142,
+        "schedules": 284,
+        "distinct_plans": 227,
+        "nominal": 852,
+        "unique": 681,
+        "deduplicated": 171,
+        "from_other_groups": 0,
+        "legal": 681,
+        "rejected": 0,
+        "eligible_ns": 473438091600,
+        "winning_families": {
+          "hybrid": 2,
+          "native": 3,
+          "standard-abc": 4
+        }
+      }
+    },
+    "timing_ns": {
+      "elaboration": 73592800,
+      "native_mapping": 429355300,
+      "abc_mapping": 12024070200,
+      "other_native_mapping": 711158300,
+      "capture": 3491159800,
+      "search_including_capture": 490252041700,
+      "physical": 473438091600,
+      "winner_checks": 24841803100
+    },
+    "strictly_better_than_both": [
+      "uadd_sat3",
+      "mul3"
+    ],
+    "comparisons": {
+      "native": {
+        "wins": 6,
+        "ties": 3,
+        "losses": 0,
+        "ratio_geomean": {
+          "score": 0.9765156398342507,
+          "area": 1.0,
+          "volume": 0.9889412186283966,
+          "blocks": 0.964677943860148,
+          "active": 0.9680820356794476,
+          "delay_rt": 0.9571628145869856,
+          "height": 0.9889412186283966
+        },
+        "per_case": {
+          "uadd_sat3": {
+            "score": 0.9913852266552616,
+            "area": 1.0,
+            "volume": 1.1333333333333333,
+            "blocks": 0.8772802653399668,
+            "active": 0.9060150375939849,
+            "delay_rt": 0.9761904761904762,
+            "height": 1.1333333333333333
+          },
+          "endian16": {
+            "score": 1.0,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 1.0,
+            "height": 1.0
+          },
+          "priority6": {
+            "score": 1.0,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 1.0,
+            "height": 1.0
+          },
+          "syndrome7": {
+            "score": 1.0,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 1.0,
+            "height": 1.0
+          },
+          "minmax3": {
+            "score": 0.9406750331572333,
+            "area": 1.0,
+            "volume": 0.9047619047619048,
+            "blocks": 0.9468208092485549,
+            "active": 0.9505208333333334,
+            "delay_rt": 0.9230769230769231,
+            "height": 0.9047619047619048
+          },
+          "mul3": {
+            "score": 0.9984154368821986,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0218368657675017,
+            "active": 1.0151057401812689,
+            "delay_rt": 0.9701492537313433,
+            "height": 1.0
+          },
+          "rr4": {
+            "score": 0.9337499236261836,
+            "area": 1.0,
+            "volume": 0.8823529411764706,
+            "blocks": 0.9944954128440368,
+            "active": 0.975609756097561,
+            "delay_rt": 0.875,
+            "height": 0.8823529411764706
+          },
+          "align4": {
+            "score": 0.9829039034770489,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 0.9605978260869565,
+            "active": 0.9690402476780186,
+            "delay_rt": 0.9743589743589743,
+            "height": 1.0
+          },
+          "popcount8": {
+            "score": 0.9448825821374524,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 0.8922961854899027,
+            "active": 0.9036144578313253,
+            "delay_rt": 0.9047619047619048,
+            "height": 1.0
+          }
+        }
+      },
+      "standard-abc": {
+        "wins": 5,
+        "ties": 4,
+        "losses": 0,
+        "ratio_geomean": {
+          "score": 0.9773813748502633,
+          "area": 1.0247318872175808,
+          "volume": 0.9208986677540084,
+          "blocks": 1.0156464058884755,
+          "active": 1.00832905537297,
+          "delay_rt": 0.9586737362920399,
+          "height": 0.8986727935777354
+        },
+        "per_case": {
+          "uadd_sat3": {
+            "score": 0.891898985364385,
+            "area": 1.0,
+            "volume": 0.8095238095238095,
+            "blocks": 0.8601626016260162,
+            "active": 0.8795620437956204,
+            "delay_rt": 0.9318181818181818,
+            "height": 0.8095238095238095
+          },
+          "endian16": {
+            "score": 0.9563474589924579,
+            "area": 0.9259259259259259,
+            "volume": 0.9259259259259259,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 0.9622641509433962,
+            "height": 1.0
+          },
+          "priority6": {
+            "score": 0.9872307072708275,
+            "area": 0.9144385026737968,
+            "volume": 0.9144385026737968,
+            "blocks": 1.075221238938053,
+            "active": 1.067632850241546,
+            "delay_rt": 1.03125,
+            "height": 1.0
+          },
+          "syndrome7": {
+            "score": 0.9989801635293956,
+            "area": 1.2753036437246963,
+            "volume": 0.8317197676465411,
+            "blocks": 1.1605415860735009,
+            "active": 1.111587982832618,
+            "delay_rt": 0.8421052631578947,
+            "height": 0.6521739130434783
+          },
+          "minmax3": {
+            "score": 1.0,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 1.0,
+            "height": 1.0
+          },
+          "mul3": {
+            "score": 0.9675415643426416,
+            "area": 1.1538461538461537,
+            "volume": 0.8355437665782494,
+            "blocks": 1.0713804713804713,
+            "active": 1.032258064516129,
+            "delay_rt": 0.8783783783783784,
+            "height": 0.7241379310344828
+          },
+          "rr4": {
+            "score": 1.0,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 1.0,
+            "height": 1.0
+          },
+          "align4": {
+            "score": 1.0,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 1.0,
+            "height": 1.0
+          },
+          "popcount8": {
+            "score": 1.0,
+            "area": 1.0,
+            "volume": 1.0,
+            "blocks": 1.0,
+            "active": 1.0,
+            "delay_rt": 1.0,
+            "height": 1.0
+          }
+        }
+      }
+    },
+    "distinct_winners": 20
+  },
+  "csv_sha256": "cbec326de342c67015cc1a73655556d80274a94203d9d4f69ec639e6bd021b6f"
+}

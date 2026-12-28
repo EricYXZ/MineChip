@@ -1,0 +1,76 @@
+{
+  "game": {
+    "measured": {
+      "dust_count": 0,
+      "footprint": 899,
+      "materials": {
+        "blue_concrete": 391,
+        "blue_stained_glass": 368,
+        "comparator": 8,
+        "cyan_concrete": 360,
+        "cyan_stained_glass": 321,
+        "iron_trapdoor": 8,
+        "lever": 7,
+        "lime_concrete": 30,
+        "lime_stained_glass": 30,
+        "magenta_concrete": 120,
+        "magenta_stained_glass": 112,
+        "observer": 368,
+        "orange_concrete": 245,
+        "red_concrete": 103,
+        "red_stained_glass": 109,
+        "redstone_lamp": 8,
+        "redstone_torch": 420,
+        "redstone_wall_torch": 124,
+        "repeater": 966,
+        "waxed_copper_bulb": 8,
+        "yellow_concrete": 106
+      },
+      "non_terrain": 4212,
+      "size_xyz": [
+        29,
+        54,
+        31
+      ],
+      "volume": 48546
+    },
+    "placed": {
+      "complete_sequences": 1,
+      "including_hold_checks": 496,
+      "output_bit_checks": 160,
+      "result": "PASS",
+      "rising_edges": 20,
+      "samples": 62
+    },
+    "reduction_pct": {
+      "serial_2d": {
+        "blocks_vs_peer_without_entire_stone_slab": 64.572,
+        "dust_count": 100.0,
+        "footprint": 91.338,
+        "non_terrain": 81.085,
+        "volume": 74.015
+      },
+      "serial_3d": {
+        "blocks_vs_peer_without_entire_stone_slab": 61.13,
+        "dust_count": 100.0,
+        "footprint": 79.357,
+        "non_terrain": 72.273,
+        "volume": 73.459
+      }
+    },
+    "reloaded": {
+      "complete_sequences": 1,
+      "including_hold_checks": 496,
+      "output_bit_checks": 160,
+      "result": "PASS",
+      "rising_edges": 20,
+      "samples": 62
+    }
+  },
+  "independent_iverilog": {
+    "edges": 20,
+    "output_bit_checks": 160,
+    "result": "PASS",
+    "sv_sha256": "c0deb7c49875e70a7440858676c52c10754ea293d4099842c781c08ca29eec71"
+  }
+}

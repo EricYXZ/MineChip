@@ -1,0 +1,5 @@
+top,state_bits,compared_bits,formal,vectors,rising_edges,writes,readback,yosys_replayed,icarus_replayed,bad_d_pin,miter_sha256
+sram_4x4,16,20,PROVED,120,28,24,4,124,124,COUNTEREXAMPLE,553236ef5de7de64af085999195ba0a53f0fd43e405f2349e1c3760e45ea9844
+sram_8x8,64,72,PROVED,240,56,48,8,248,248,,ae9396ada5cc01b3211342f35e241c458bb7f8f3e050c8ccc3c6f5bddc8367fa
+sram_16x8,128,136,PROVED,416,96,80,16,432,432,,b4257fc8a54b9309fd13dd22c4e5ca71fa0b64985c929a8c814616cde8df4ca1
+sram_32x8,256,264,PROVED,768,176,144,32,800,800,,3d10731fd0f2a48ec05b0e7ce386be8da56473bf0fe287cf065572cc5b957078

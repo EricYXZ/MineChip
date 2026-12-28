@@ -1,0 +1,41 @@
+{
+  "cases": {
+    "uadd_sat3": {
+      "vectors": 64,
+      "output_sha256": "f79cb031423a062d0789553ff969e0462748cd0566d62473f283bb997903bb31"
+    },
+    "endian16": {
+      "vectors": 131072,
+      "output_sha256": "65d5990d674f86ec07f91c40781c4d7f7d984f3792ebd0eeae4f6d4175837569"
+    },
+    "priority6": {
+      "vectors": 64,
+      "output_sha256": "a5dcd0dc4ec4f9ef9adb096f4e89a41def0780a63a2d4c4b60cb3da5946dfa55"
+    },
+    "syndrome7": {
+      "vectors": 128,
+      "output_sha256": "c51752bb76e7ed7be8806500773a0231d9bae72055c742e4583383b91c87a06a"
+    },
+    "minmax3": {
+      "vectors": 64,
+      "output_sha256": "2f998e4b0877346f0b99db3373ef622c3a62d10b2ffdec3603ac4f27e7bb82db"
+    },
+    "mul3": {
+      "vectors": 64,
+      "output_sha256": "d2404a4add96c0ea1231bee7527064938bb12d7f0d1ceccc5edf07ccfa744618"
+    },
+    "rr4": {
+      "vectors": 64,
+      "output_sha256": "3f87c1c240734e268702e9dea36951f2d13fa925a8bd2ac77d12ee6ec671ed5f"
+    },
+    "align4": {
+      "vectors": 64,
+      "output_sha256": "76cee614de8b1f71207b75840b91217bed24d62a9b693a80961757ecb0809720"
+    },
+    "popcount8": {
+      "vectors": 256,
+      "output_sha256": "df7b43d5d94331aa558573f3c2532efb13d889f35db49fd0330b91e1618ebdb8"
+    }
+  },
+  "vectors": 131840
+}

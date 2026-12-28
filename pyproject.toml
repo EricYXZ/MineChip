@@ -1,0 +1,73 @@
+[build-system]
+requires = ["hatchling>=1.27,<2"]
+build-backend = "hatchling.build"
+
+[project]
+name = "minechip"
+version = "2.1.0"
+description = "Compile SystemVerilog into verifiable multi-layer redstone circuits for Minecraft Java Edition."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "pyslang==12.3.0",
+    "nbtlib==2.0.4",
+    "z3-solver>=4.12",
+    "python-sat>=1.8.dev13",
+    "numpy>=1.24",
+    "lz4>=4.3",
+    "xxhash>=3.4",
+]
+
+[project.scripts]
+minechip = "minechip.cli:main"
+
+[project.urls]
+Repository = "https://github.com/EricYXZ/MineChip"
+Issues = "https://github.com/EricYXZ/MineChip/issues"
+
+[project.optional-dependencies]
+test = ["pytest>=8"]
+browser = ["playwright>=1.48"]
+bench = ["psutil>=6"]
+
+[dependency-groups]
+dev = ["pytest>=8", "ruff>=0.11", "psutil>=6"]
+
+[tool.hatch.build.targets.wheel]
+include = [
+    "src/minechip/**",
+    "src/rededa/**",
+    "examples/*.sv",
+    "examples/clocked/*.sv",
+    "examples/reference/*.sv",
+    "examples/processor/*.sv",
+    "examples/macros/rtl/*.sv",
+    "examples/memory/rom/*.sv",
+    "examples/memory/sram/*.sv",
+]
+sources = { "src" = "", "examples" = "minechip/templates" }
+
+[tool.hatch.build.targets.sdist]
+include = [
+    "/src", "/tests", "/tools", "/benchmarks", "/docs", "/examples",
+    "/MineChip.cmd", "/打开设计台.cmd", "/README.md", "/CONTRIBUTING.md",
+    "/THIRD_PARTY_NOTICES.md", "/requirements.txt", "/.gitattributes", "/.gitignore",
+]
+exclude = ["**/__pycache__/**", "**/*.pyc", "**/*.vvp", "**/regfile-wall.zip"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", "benchmarks/reference", "benchmarks/activity", "benchmarks/holdout", "benchmarks/portfolio", "benchmarks/native_refine"]
+pythonpath = ["src", "."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["src", "tools"]
+extend-exclude = ["build", "dist", "src/minechip/templates", "benchmarks/compaction/isa"]
+
+[tool.ruff.lint]
+select = ["F"]
+
+[tool.ruff.lint.per-file-ignores]
+# These imports are part of the original frozen mapper configuration.
+"src/rededa/fabric.py" = ["F401"]

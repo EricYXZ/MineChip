@@ -1,0 +1,17 @@
+[
+  {"kind":"sram", "depth":5, "width":3},
+  {"kind":"sram", "depth":8, "width":4},
+  {"kind":"sram", "depth":13, "width":7},
+  {"kind":"sram", "depth":16, "width":8},
+  {"kind":"sram", "depth":32, "width":16},
+  {"kind":"sram", "depth":64, "width":8},
+  {"kind":"sram_1r1w", "depth":5, "width":3},
+  {"kind":"sram_1r1w", "depth":8, "width":8},
+  {"kind":"sram_1r1w", "depth":16, "width":8},
+  {"kind":"sram_2r1w", "depth":5, "width":3},
+  {"kind":"sram_2r1w", "depth":8, "width":8},
+  {"kind":"sram_2r1w", "depth":13, "width":4},
+  {"kind":"rom", "depth":5, "width":3, "words":[1,7,3,6,5]},
+  {"kind":"rom", "depth":10, "width":7, "name":"rom_digit_segments", "words":[63,6,91,79,102,109,125,7,127,111]},
+  {"kind":"rom", "depth":16, "width":17, "name":"rom_scanner", "words":["0x10001","0x10101","0x102f8","0x02040","0x04340","0x01060","0x08000","0x08244","0x00843","0x104ff","0x10508","0x085b0","0x046a0","0x087d0","0x010e0","0x008ab"]}
+]

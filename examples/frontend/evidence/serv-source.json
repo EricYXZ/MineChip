@@ -1,0 +1,25 @@
+{
+  "repo": "https://github.com/olofk/serv",
+  "revision": "f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8",
+  "top": "serv_top",
+  "license": "ISC",
+  "source_sha256": {
+    "rtl/serv_bufreg.v": "c992638d7f4110cc37fd721d8e2b164ae7222c306ae6f4ec69364523c0c53fe3",
+    "rtl/serv_bufreg2.v": "d2e7be0ac4df69015278a57b65315719fc0805a4bc2ddd7a2825aa03a6ee9a2d",
+    "rtl/serv_alu.v": "aae9981557751661a5b06cfd0e75aa61e3f687b1e0ddb21368c3e980cc2bff16",
+    "rtl/serv_csr.v": "e8d4603628e15f3c8520a8dd0fae535e9ec62195af6766a100e07ffda88dab40",
+    "rtl/serv_ctrl.v": "67f3cf031b76e79e6f42b6feb87fd8442bb45992a8cde370c76bfeb3aeda868f",
+    "rtl/serv_decode.v": "2e930978bb65c16ae57741cf96c9e26a862663ac19195b3149111ca86b7e6549",
+    "rtl/serv_immdec.v": "6ca9153721d24761b5524cb91095bd6c6574791c852fcc971695c346c8b85d0c",
+    "rtl/serv_mem_if.v": "ba9873575853d4ca7b6c1477721d1613b1c9e681b09bbf972e11d76713840436",
+    "rtl/serv_rf_if.v": "5c85de52958cf1f9aec7bb69ff844458447d6a72d5e277742642dc5329a68d24",
+    "rtl/serv_rf_ram_if.v": "928b8acc5f2e65132532a0dcfcb08bfa7e74e0130e1ba742a869fa3f645895b2",
+    "rtl/serv_rf_ram.v": "c7a46325631f3a8e2e3aeb88fd320f9e83554b3143804cc1ba230b069b8852ae",
+    "rtl/serv_state.v": "ccd267cb91d656b6c911c1d974f376e864b8b912c5dfa70f525ad67dc6a49ddf",
+    "rtl/serv_debug.v": "9ef0c3655f140a31aae2f08237625c27534237d3b14eca765a026f38e7013059",
+    "rtl/serv_top.v": "786fe8f82048d7750252c08f5276b394847fecd107f8a1a8909ab2201f4e2995",
+    "rtl/serv_rf_top.v": "0e7965826af4421a69f8e712bc163ace5de725afc11e06a3760ecb7014f400cc",
+    "rtl/serv_aligner.v": "ae5d4c0bd879c090db8bb062328b2d4fe173f7465b9e430679e4dcff002c6432",
+    "rtl/serv_compdec.v": "8fca5efe1004ef496dc67619ade20850b8c92a435d56a1db5b6986016c7a0597"
+  }
+}

@@ -1,0 +1,2307 @@
+{
+  "schema": 1,
+  "source_list": "3e2ad92c6642d70309086af4af833dd06b9c2218d6bb15e90e9f3a1610b3e683",
+  "cases": {
+    "uadd_sat3": {
+      "groups": {
+        "default": {
+          "points": 54,
+          "legal": 54,
+          "physical_ns": 33519524600,
+          "winner": {
+            "point": 4,
+            "mapper": "select-parity",
+            "gates": 25,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 407.49418,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 603,
+            "active": 266,
+            "delay_rt": 42
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 13617105600,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-2",
+            "gates": 24,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 380.82936,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 528,
+            "active": 238,
+            "delay_rt": 37
+          }
+        },
+        "expanded": {
+          "points": 66,
+          "legal": 66,
+          "physical_ns": 47136630200,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-2",
+            "gates": 24,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 380.82936,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 528,
+            "active": 238,
+            "delay_rt": 37
+          }
+        },
+        "capped": {
+          "points": 54,
+          "legal": 54,
+          "physical_ns": 38070972500,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-2",
+            "gates": 24,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 380.82936,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 528,
+            "active": 238,
+            "delay_rt": 37
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "1c04a18769b07b5f5569b8e361ee7febdd54f4b277d7aeea3329e67cfcbf8153",
+      "mapping_cpu_ns": {
+        "default": 72916666,
+        "extra": 328125000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "4": {
+          "status": "PROVED",
+          "checked_bits": 3,
+          "miter_sha256": "db93b9fac0cccab58630b75653825225e6a1e61b8694457301c2f9647a9bbebf"
+        },
+        "64": {
+          "status": "PROVED",
+          "checked_bits": 3,
+          "miter_sha256": "e6b9c1518da6064a6d8245284015165d76bdc4c1c28630f9736dae806fe95285"
+        }
+      },
+      "points_sha256": "192634078697bdeebac869728898309907dae97c9dc46a5a2d823dd986281ae1",
+      "proofs_sha256": "ff99011cd072574f725960059c0d05e230b25cf6c1f50b78935bedf2979d6a1c"
+    },
+    "endian16": {
+      "groups": {
+        "default": {
+          "points": 21,
+          "legal": 21,
+          "physical_ns": 22412253100,
+          "winner": {
+            "point": 8,
+            "mapper": "select-parity",
+            "gates": 49,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              22,
+              22,
+              0
+            ],
+            "size": [
+              25,
+              22,
+              43
+            ],
+            "score": 1218.00574,
+            "area": 1075,
+            "volume": 23650,
+            "blocks": 1826,
+            "active": 754,
+            "delay_rt": 51
+          }
+        },
+        "extra": {
+          "points": 0,
+          "legal": 0,
+          "physical_ns": 0,
+          "winner": null
+        },
+        "expanded": {
+          "points": 21,
+          "legal": 21,
+          "physical_ns": 22412253100,
+          "winner": {
+            "point": 8,
+            "mapper": "select-parity",
+            "gates": 49,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              22,
+              22,
+              0
+            ],
+            "size": [
+              25,
+              22,
+              43
+            ],
+            "score": 1218.00574,
+            "area": 1075,
+            "volume": 23650,
+            "blocks": 1826,
+            "active": 754,
+            "delay_rt": 51
+          }
+        },
+        "capped": {
+          "points": 21,
+          "legal": 21,
+          "physical_ns": 22412253100,
+          "winner": {
+            "point": 8,
+            "mapper": "select-parity",
+            "gates": 49,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              22,
+              22,
+              0
+            ],
+            "size": [
+              25,
+              22,
+              43
+            ],
+            "score": 1218.00574,
+            "area": 1075,
+            "volume": 23650,
+            "blocks": 1826,
+            "active": 754,
+            "delay_rt": 51
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "1c065c39db3b2f87f5947b584261622d57e130e5edcd719bcb1b4685b72420aa",
+      "mapping_cpu_ns": {
+        "default": 88541666,
+        "extra": 0
+      },
+      "recipes": {
+        "default": 8,
+        "extra": 0
+      },
+      "proofs": {
+        "8": {
+          "status": "PROVED",
+          "checked_bits": 16,
+          "miter_sha256": "0ab3e762cfa7b7a8ebb53aeb2b9cd6b878872b5e649f587c42e6b1d68f8b8ae9"
+        }
+      },
+      "points_sha256": "0a4a0d8d9cd5878de1b6e850e2550baf1726d2b491fd373e60db1a723873d5c7",
+      "proofs_sha256": "f8f0d1146dfce2e369e17c07449adc1d9c338e3b451964bdaf5cd9415b568c85"
+    },
+    "priority6": {
+      "groups": {
+        "default": {
+          "points": 45,
+          "legal": 45,
+          "physical_ns": 39487118700,
+          "winner": {
+            "point": 28,
+            "mapper": "factor",
+            "gates": 16,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              19,
+              34,
+              9
+            ],
+            "score": 358.69694,
+            "area": 171,
+            "volume": 5814,
+            "blocks": 486,
+            "active": 221,
+            "delay_rt": 33
+          }
+        },
+        "extra": {
+          "points": 6,
+          "legal": 6,
+          "physical_ns": 11342873700,
+          "winner": {
+            "point": 49,
+            "mapper": "refine-2",
+            "gates": 14,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              19,
+              22,
+              13
+            ],
+            "score": 361.99347,
+            "area": 247,
+            "volume": 5434,
+            "blocks": 468,
+            "active": 205,
+            "delay_rt": 29
+          }
+        },
+        "expanded": {
+          "points": 51,
+          "legal": 51,
+          "physical_ns": 50829992400,
+          "winner": {
+            "point": 28,
+            "mapper": "factor",
+            "gates": 16,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              19,
+              34,
+              9
+            ],
+            "score": 358.69694,
+            "area": 171,
+            "volume": 5814,
+            "blocks": 486,
+            "active": 221,
+            "delay_rt": 33
+          }
+        },
+        "capped": {
+          "points": 45,
+          "legal": 45,
+          "physical_ns": 46399219300,
+          "winner": {
+            "point": 28,
+            "mapper": "factor",
+            "gates": 16,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              19,
+              34,
+              9
+            ],
+            "score": 358.69694,
+            "area": 171,
+            "volume": 5814,
+            "blocks": 486,
+            "active": 221,
+            "delay_rt": 33
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "576081ea7eaab2d8f117748d5002dca04bfb6d61e29c43d07d25f4b7f4bd6a0c",
+      "mapping_cpu_ns": {
+        "default": 31250000,
+        "extra": 140625000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "28": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "29244e05e00d78ff8eee7d46cabb8db9641b718d9606dd626ef316e17e7bf908"
+        },
+        "49": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "3c1ed81c29d061c67fc63cdb8eeaa543af292060c9dd5a65c3faac4f0719378c"
+        }
+      },
+      "points_sha256": "7463b938df5385000c6607bc36043b1e7bd04d144266ef740e9c02f73090cef0",
+      "proofs_sha256": "bf7ccdf38c41aa8b40bbcfbac82ae5d60e85b5c6d82e0e8c9403ef36a8eb628a"
+    },
+    "syndrome7": {
+      "groups": {
+        "default": {
+          "points": 42,
+          "legal": 42,
+          "physical_ns": 38839358300,
+          "winner": {
+            "point": 4,
+            "mapper": "select-cut",
+            "gates": 51,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "size": [
+              21,
+              30,
+              15
+            ],
+            "score": 655.75932,
+            "area": 315,
+            "volume": 9450,
+            "blocks": 1200,
+            "active": 518,
+            "delay_rt": 48
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 18607804700,
+          "winner": {
+            "point": 46,
+            "mapper": "refine-1",
+            "gates": 42,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "size": [
+              21,
+              38,
+              15
+            ],
+            "score": 659.16266,
+            "area": 315,
+            "volume": 11970,
+            "blocks": 1005,
+            "active": 441,
+            "delay_rt": 47
+          }
+        },
+        "expanded": {
+          "points": 54,
+          "legal": 54,
+          "physical_ns": 57447163000,
+          "winner": {
+            "point": 4,
+            "mapper": "select-cut",
+            "gates": 51,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "size": [
+              21,
+              30,
+              15
+            ],
+            "score": 655.75932,
+            "area": 315,
+            "volume": 9450,
+            "blocks": 1200,
+            "active": 518,
+            "delay_rt": 48
+          }
+        },
+        "capped": {
+          "points": 42,
+          "legal": 42,
+          "physical_ns": 45526528700,
+          "winner": {
+            "point": 4,
+            "mapper": "select-cut",
+            "gates": 51,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "size": [
+              21,
+              30,
+              15
+            ],
+            "score": 655.75932,
+            "area": 315,
+            "volume": 9450,
+            "blocks": 1200,
+            "active": 518,
+            "delay_rt": 48
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "6a032b4d2410e062badce1ea59567cb93f02d78ed36e3ad2b4b6e49a3ab88dbf",
+      "mapping_cpu_ns": {
+        "default": 62500000,
+        "extra": 718750000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "4": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "407272c83967492ddbb9ba3bfb184f2a4eaa41ddd2a718873955d009dac13be4"
+        },
+        "46": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "3b514c8c946774edad8e56c215fd89462b6c120dc90cac24203f29aa958376ab"
+        }
+      },
+      "points_sha256": "50f4873156cac80a6b22f2d9fcf48874eb536a8b2e2e376d0400cba60b716335",
+      "proofs_sha256": "c7637eb1688298e663de6f3075bb72037e9c344f8978df06812cf8371a50dae5"
+    },
+    "minmax3": {
+      "groups": {
+        "default": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 51022270000,
+          "winner": {
+            "point": 49,
+            "mapper": "cut3",
+            "gates": 30,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              42,
+              13
+            ],
+            "score": 593.06868,
+            "area": 247,
+            "volume": 10374,
+            "blocks": 853,
+            "active": 376,
+            "delay_rt": 53
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 19438623300,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 28,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              38,
+              11
+            ],
+            "score": 500.34093,
+            "area": 187,
+            "volume": 7106,
+            "blocks": 794,
+            "active": 353,
+            "delay_rt": 54
+          }
+        },
+        "expanded": {
+          "points": 72,
+          "legal": 72,
+          "physical_ns": 70460893300,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 28,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              38,
+              11
+            ],
+            "score": 500.34093,
+            "area": 187,
+            "volume": 7106,
+            "blocks": 794,
+            "active": 353,
+            "delay_rt": 54
+          }
+        },
+        "capped": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 63458290000,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 28,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              38,
+              11
+            ],
+            "score": 500.34093,
+            "area": 187,
+            "volume": 7106,
+            "blocks": 794,
+            "active": 353,
+            "delay_rt": 54
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "323e4eb3c9dc60acb7979ced17a6cffa404bcf94c87ffab2fa5d83e35f0747ae",
+      "mapping_cpu_ns": {
+        "default": 109375000,
+        "extra": 552083333
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "49": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "bbedbd4993bd77617321f085a195d2935dc3b390fef116963099ee508cd1a181"
+        },
+        "64": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "bd46f39c616849428b252303df967d94d1687375682431b3f8707eb053acea22"
+        }
+      },
+      "points_sha256": "07d423c4a88fa8f5aef2cfce7069aaf5ea0d6ab78eab4f96c916b4cca9bc2af1",
+      "proofs_sha256": "4af95eb4b05aaf9e047c19b03f8dc77e35ec452f806262b9c0d0f5b26d41c417"
+    },
+    "mul3": {
+      "groups": {
+        "default": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 105151259700,
+          "winner": {
+            "point": 7,
+            "mapper": "select-parity",
+            "gates": 44,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "size": [
+              21,
+              42,
+              15
+            ],
+            "score": 836.83634,
+            "area": 315,
+            "volume": 13230,
+            "blocks": 1557,
+            "active": 662,
+            "delay_rt": 67
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 26959852800,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 43,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              9,
+              9,
+              0
+            ],
+            "size": [
+              23,
+              34,
+              17
+            ],
+            "score": 810.50571,
+            "area": 391,
+            "volume": 13294,
+            "blocks": 1398,
+            "active": 589,
+            "delay_rt": 56
+          }
+        },
+        "expanded": {
+          "points": 72,
+          "legal": 72,
+          "physical_ns": 132111112500,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 43,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              9,
+              9,
+              0
+            ],
+            "size": [
+              23,
+              34,
+              17
+            ],
+            "score": 810.50571,
+            "area": 391,
+            "volume": 13294,
+            "blocks": 1398,
+            "active": 589,
+            "delay_rt": 56
+          }
+        },
+        "capped": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 98793094100,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 43,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              9,
+              9,
+              0
+            ],
+            "size": [
+              23,
+              34,
+              17
+            ],
+            "score": 810.50571,
+            "area": 391,
+            "volume": 13294,
+            "blocks": 1398,
+            "active": 589,
+            "delay_rt": 56
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "ca9bc08404fac5d4bc0cbc27039e696984a475805f2b97cd122a35810a02e5e4",
+      "mapping_cpu_ns": {
+        "default": 119791666,
+        "extra": 1046875000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "7": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "96409d61360ea84258c7442fcd0dde6fa751661c80f2b5f2e197d0bf13bcbfc8"
+        },
+        "64": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "c51c16496d989a3a11d0b3f5fbf7a2b38a633446523382050798406b1ffff571"
+        }
+      },
+      "points_sha256": "9f17370f4b59ae4a9cc2c1f18623999dd5782a0b080ee5ce8d7b4b1503d866a6",
+      "proofs_sha256": "15a6f59bda535c14f4f3b7327905a74a0006f150da78cd8c6ec883eb2f50505a"
+    },
+    "rr4": {
+      "groups": {
+        "default": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 50608454600,
+          "winner": {
+            "point": 4,
+            "mapper": "select-kernel-care",
+            "gates": 21,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              34,
+              11
+            ],
+            "score": 404.75259,
+            "area": 187,
+            "volume": 6358,
+            "blocks": 545,
+            "active": 246,
+            "delay_rt": 40
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 17687185800,
+          "winner": {
+            "point": 61,
+            "mapper": "refine-1",
+            "gates": 19,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              26,
+              11
+            ],
+            "score": 376.56763,
+            "area": 187,
+            "volume": 4862,
+            "blocks": 584,
+            "active": 254,
+            "delay_rt": 37
+          }
+        },
+        "expanded": {
+          "points": 72,
+          "legal": 72,
+          "physical_ns": 68295640400,
+          "winner": {
+            "point": 61,
+            "mapper": "refine-1",
+            "gates": 19,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              26,
+              11
+            ],
+            "score": 376.56763,
+            "area": 187,
+            "volume": 4862,
+            "blocks": 584,
+            "active": 254,
+            "delay_rt": 37
+          }
+        },
+        "capped": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 60054107600,
+          "winner": {
+            "point": 61,
+            "mapper": "refine-1",
+            "gates": 19,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              26,
+              11
+            ],
+            "score": 376.56763,
+            "area": 187,
+            "volume": 4862,
+            "blocks": 584,
+            "active": 254,
+            "delay_rt": 37
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "1b83cbbea5072a46c2f81e5d53239f07c0aa44a86297822db3e25e49af212860",
+      "mapping_cpu_ns": {
+        "default": 161458333,
+        "extra": 312500000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "4": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "55d46673b895e192b0bfb5ca5c8129470ea6d8715e4208d6aec30b13a6b14952"
+        },
+        "61": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "0042647b2e1f9709c2b1e3c96e3116d09296cfac3567f1391c014c07ce2f9e98"
+        }
+      },
+      "points_sha256": "9f2851134bb2e42c23af69a4059f98b9b30cba56c1d67bb19a71321a304c98b8",
+      "proofs_sha256": "d1b36aa7cc84db1ddcf2b1f7758f96237ca40a2ff0400efc5bd2e5c0e8ed49cd"
+    },
+    "align4": {
+      "groups": {
+        "default": {
+          "points": 48,
+          "legal": 48,
+          "physical_ns": 38297401500,
+          "winner": {
+            "point": 34,
+            "mapper": "factor",
+            "gates": 26,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 424.71391,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 736,
+            "active": 323,
+            "delay_rt": 39
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 16632012700,
+          "winner": {
+            "point": 52,
+            "mapper": "refine-1",
+            "gates": 26,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 408.44424,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 653,
+            "active": 294,
+            "delay_rt": 38
+          }
+        },
+        "expanded": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 54929414200,
+          "winner": {
+            "point": 52,
+            "mapper": "refine-1",
+            "gates": 26,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 408.44424,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 653,
+            "active": 294,
+            "delay_rt": 38
+          }
+        },
+        "capped": {
+          "points": 48,
+          "legal": 48,
+          "physical_ns": 47072341300,
+          "winner": {
+            "point": 52,
+            "mapper": "refine-1",
+            "gates": 26,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 408.44424,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 653,
+            "active": 294,
+            "delay_rt": 38
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "4e966dc6371ac7d9260bac9ea214cfac5948c58e9250e3f319a27196d6b284e5",
+      "mapping_cpu_ns": {
+        "default": 62500000,
+        "extra": 484375000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "34": {
+          "status": "PROVED",
+          "checked_bits": 7,
+          "miter_sha256": "3405c9d29210f1f80072346bb0b1b71cca6a12a3d146bd6e3e1c77ff42a8cd65"
+        },
+        "52": {
+          "status": "PROVED",
+          "checked_bits": 7,
+          "miter_sha256": "255461fe917b640ad10a12acde58a2da5c8676e78d13f8619500dd4dad8ff2b2"
+        }
+      },
+      "points_sha256": "ea496b95deb2ea1e940077bca9431a4edd010959bf80b1d8f097bb161bab730b",
+      "proofs_sha256": "60e0ee94ffbc7c1b99f456574980edea31132fdee8deba1bdda0b1c13c245426"
+    },
+    "popcount8": {
+      "groups": {
+        "default": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 39658142300,
+          "winner": {
+            "point": 10,
+            "mapper": "select-guard",
+            "gates": 62,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "size": [
+              21,
+              46,
+              15
+            ],
+            "score": 808.69808,
+            "area": 315,
+            "volume": 14490,
+            "blocks": 1337,
+            "active": 581,
+            "delay_rt": 63
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 13169442800,
+          "winner": {
+            "point": 70,
+            "mapper": "refine-2",
+            "gates": 60,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              42,
+              13
+            ],
+            "score": 680.32322,
+            "area": 247,
+            "volume": 10374,
+            "blocks": 1274,
+            "active": 559,
+            "delay_rt": 57
+          }
+        },
+        "expanded": {
+          "points": 72,
+          "legal": 72,
+          "physical_ns": 52827585100,
+          "winner": {
+            "point": 70,
+            "mapper": "refine-2",
+            "gates": 60,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              42,
+              13
+            ],
+            "score": 680.32322,
+            "area": 247,
+            "volume": 10374,
+            "blocks": 1274,
+            "active": 559,
+            "delay_rt": 57
+          }
+        },
+        "capped": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 41791369300,
+          "winner": {
+            "point": 70,
+            "mapper": "refine-2",
+            "gates": 60,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              42,
+              13
+            ],
+            "score": 680.32322,
+            "area": 247,
+            "volume": 10374,
+            "blocks": 1274,
+            "active": 559,
+            "delay_rt": 57
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "6149eb2c8b6acc4de52ff9645b4916c9883ac15b566de37f77c9396eccef8507",
+      "mapping_cpu_ns": {
+        "default": 135416666,
+        "extra": 1541666666
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "10": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "1e6af3de2f2cd0b47d117641d6ba63545d2ee55b226753445cbe2116243f51c0"
+        },
+        "70": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "3149f02b18e0a9129fcd0687f9e5b8aeb2a9669e21213e0cd54580b1db3e945b"
+        }
+      },
+      "points_sha256": "ebd5403f509a025c7c0938856247d1c368effe56a4b6d6d5e85073510e94bf17",
+      "proofs_sha256": "9fb65c1daaa85738537f94db02209a253fd7910051143d6063db12b6030d8bf3"
+    },
+    "ecc4": {
+      "groups": {
+        "default": {
+          "points": 51,
+          "legal": 51,
+          "physical_ns": 74033499100,
+          "winner": {
+            "point": 19,
+            "mapper": "select-kernel",
+            "gates": 36,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              46,
+              11
+            ],
+            "score": 542.03604,
+            "area": 187,
+            "volume": 8602,
+            "blocks": 840,
+            "active": 375,
+            "delay_rt": 57
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 15419909700,
+          "winner": {
+            "point": 52,
+            "mapper": "refine-1",
+            "gates": 28,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 399.42225,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 612,
+            "active": 269,
+            "delay_rt": 38
+          }
+        },
+        "expanded": {
+          "points": 63,
+          "legal": 63,
+          "physical_ns": 89453408800,
+          "winner": {
+            "point": 52,
+            "mapper": "refine-1",
+            "gates": 28,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 399.42225,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 612,
+            "active": 269,
+            "delay_rt": 38
+          }
+        },
+        "capped": {
+          "points": 51,
+          "legal": 51,
+          "physical_ns": 57829522200,
+          "winner": {
+            "point": 52,
+            "mapper": "refine-1",
+            "gates": 28,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 399.42225,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 612,
+            "active": 269,
+            "delay_rt": 38
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "a67cea905bfacb778c2fe0bcd779f898ca9b34c34234554a141209a25f7d6b7a",
+      "mapping_cpu_ns": {
+        "default": 46875000,
+        "extra": 458333333
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "19": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "7fa4f0644fd5ff804deb9a2a4e107459dbe08662c5a84accbc1d9dccd0bf0cd6"
+        },
+        "52": {
+          "status": "PROVED",
+          "checked_bits": 4,
+          "miter_sha256": "b863059559bf8212db16f380d12c5e98c83616565faf4a39706f7ecf12e43637"
+        }
+      },
+      "points_sha256": "676def87273b185116262643e60bfb03fda6ce215628ca594f57582612331f47",
+      "proofs_sha256": "2d29933d5cfb63b79b03f11889f0d1e249ff5ab062c955735099024fb9c07223"
+    },
+    "inc_gray4": {
+      "groups": {
+        "default": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 98002201000,
+          "winner": {
+            "point": 40,
+            "mapper": "parity",
+            "gates": 34,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              38,
+              11
+            ],
+            "score": 465.80364,
+            "area": 187,
+            "volume": 7106,
+            "blocks": 722,
+            "active": 323,
+            "delay_rt": 45
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 17942022900,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 25,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              8,
+              8,
+              0
+            ],
+            "size": [
+              21,
+              22,
+              15
+            ],
+            "score": 475.90135,
+            "area": 315,
+            "volume": 6930,
+            "blocks": 697,
+            "active": 298,
+            "delay_rt": 35
+          }
+        },
+        "expanded": {
+          "points": 72,
+          "legal": 72,
+          "physical_ns": 115944223900,
+          "winner": {
+            "point": 40,
+            "mapper": "parity",
+            "gates": 34,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              38,
+              11
+            ],
+            "score": 465.80364,
+            "area": 187,
+            "volume": 7106,
+            "blocks": 722,
+            "active": 323,
+            "delay_rt": 45
+          }
+        },
+        "capped": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 97464201100,
+          "winner": {
+            "point": 40,
+            "mapper": "parity",
+            "gates": 34,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              38,
+              11
+            ],
+            "score": 465.80364,
+            "area": 187,
+            "volume": 7106,
+            "blocks": 722,
+            "active": 323,
+            "delay_rt": 45
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "6ea6462f8329bea9c9b02f71c68316a687f86ae6309ad34ee5a4e0a938f79cbd",
+      "mapping_cpu_ns": {
+        "default": 57291666,
+        "extra": 526041666
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "40": {
+          "status": "PROVED",
+          "checked_bits": 5,
+          "miter_sha256": "72abc5d82121823be1e1556ebf109c938de5e2e982532c33e842b0f46eb1a5f5"
+        },
+        "64": {
+          "status": "PROVED",
+          "checked_bits": 5,
+          "miter_sha256": "7ef3859869055e9256dc96ccd83fa3d50ddf55f532795a6c3f21ce611d48be5e"
+        }
+      },
+      "points_sha256": "5913a917baa0cffa138fa9f9cd867b70c4b8cc81b9aaa14ef2fa890f2135fb75",
+      "proofs_sha256": "84f12c9fd90fb904b6e7cbdad75c76f0e3b68864d19c5a6e1ae2332db9d62324"
+    },
+    "mux_pair": {
+      "groups": {
+        "default": {
+          "points": 42,
+          "legal": 42,
+          "physical_ns": 52989757600,
+          "winner": {
+            "point": 10,
+            "mapper": "select-parity",
+            "gates": 14,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              5,
+              5,
+              0
+            ],
+            "size": [
+              15,
+              30,
+              9
+            ],
+            "score": 272.67525,
+            "area": 135,
+            "volume": 4050,
+            "blocks": 319,
+            "active": 146,
+            "delay_rt": 32
+          }
+        },
+        "extra": {
+          "points": 6,
+          "legal": 6,
+          "physical_ns": 7436185800,
+          "winner": {
+            "point": 46,
+            "mapper": "refine-1",
+            "gates": 12,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              22,
+              11
+            ],
+            "score": 318.92679,
+            "area": 187,
+            "volume": 4114,
+            "blocks": 425,
+            "active": 185,
+            "delay_rt": 33
+          }
+        },
+        "expanded": {
+          "points": 48,
+          "legal": 48,
+          "physical_ns": 60425943400,
+          "winner": {
+            "point": 10,
+            "mapper": "select-parity",
+            "gates": 14,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              5,
+              5,
+              0
+            ],
+            "size": [
+              15,
+              30,
+              9
+            ],
+            "score": 272.67525,
+            "area": 135,
+            "volume": 4050,
+            "blocks": 319,
+            "active": 146,
+            "delay_rt": 32
+          }
+        },
+        "capped": {
+          "points": 42,
+          "legal": 42,
+          "physical_ns": 52193878900,
+          "winner": {
+            "point": 10,
+            "mapper": "select-parity",
+            "gates": 14,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              5,
+              5,
+              0
+            ],
+            "size": [
+              15,
+              30,
+              9
+            ],
+            "score": 272.67525,
+            "area": 135,
+            "volume": 4050,
+            "blocks": 319,
+            "active": 146,
+            "delay_rt": 32
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "83f86ad2a41e45cb024ee8c85e07a59ed91eeab94b573690382dbbf60b0af2c2",
+      "mapping_cpu_ns": {
+        "default": 26041666,
+        "extra": 130208333
+      },
+      "recipes": {
+        "default": 9,
+        "extra": 1
+      },
+      "proofs": {
+        "10": {
+          "status": "PROVED",
+          "checked_bits": 2,
+          "miter_sha256": "061017db2dadb5ba32e2f10ec8f8a018f1118eb9e4aea69a309dd046b159abcc"
+        },
+        "46": {
+          "status": "PROVED",
+          "checked_bits": 2,
+          "miter_sha256": "86f5e3401576ec30fda0d64f131a6b250b7c606d572c33ecec96eca743fc6274"
+        }
+      },
+      "points_sha256": "06fcf7d080b78834a3592072213079d57481db703d7cdd4e0b4723928d6c6564",
+      "proofs_sha256": "4f8de87f888c5ca826ab4f5debd98efac28ccd4bfc529861ad35b9f295e94287"
+    },
+    "negabs5": {
+      "groups": {
+        "default": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 54995900600,
+          "winner": {
+            "point": 16,
+            "mapper": "select-guard",
+            "gates": 20,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 385.25033,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 576,
+            "active": 257,
+            "delay_rt": 35
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 10796516100,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 18,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 377.11144,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 523,
+            "active": 235,
+            "delay_rt": 36
+          }
+        },
+        "expanded": {
+          "points": 72,
+          "legal": 72,
+          "physical_ns": 65792416700,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 18,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 377.11144,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 523,
+            "active": 235,
+            "delay_rt": 36
+          }
+        },
+        "capped": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 54831219600,
+          "winner": {
+            "point": 64,
+            "mapper": "refine-1",
+            "gates": 18,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 377.11144,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 523,
+            "active": 235,
+            "delay_rt": 36
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "ed3977b0702c303a2f16e156cf111a238a57b84813e3209216c14821b0d1c8bc",
+      "mapping_cpu_ns": {
+        "default": 36458333,
+        "extra": 328125000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "16": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "5d01da51bb1807232abc26eeb912e8b721fbfd0578c8c322baa8c706d85d9afc"
+        },
+        "64": {
+          "status": "PROVED",
+          "checked_bits": 6,
+          "miter_sha256": "4ebbabd8f75a3e82e802c9b930ed67b75e4de2150e1b421b3d39ca9cadce2e4f"
+        }
+      },
+      "points_sha256": "1bd4f80bad1e855d57a8a7b9bbaac7f587335c454f3b67776ce9b9bdc6aa6c09",
+      "proofs_sha256": "2dfb54fe2257bd8344dcb9ec73e65ced7c6be2048371d462713555db7400bcc1"
+    },
+    "rot5": {
+      "groups": {
+        "default": {
+          "points": 42,
+          "legal": 42,
+          "physical_ns": 58999357100,
+          "winner": {
+            "point": 28,
+            "mapper": "factor",
+            "gates": 32,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              30,
+              13
+            ],
+            "score": 494.59614,
+            "area": 247,
+            "volume": 7410,
+            "blocks": 781,
+            "active": 344,
+            "delay_rt": 40
+          }
+        },
+        "extra": {
+          "points": 9,
+          "legal": 9,
+          "physical_ns": 14746368300,
+          "winner": {
+            "point": 46,
+            "mapper": "refine-1",
+            "gates": 32,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              30,
+              13
+            ],
+            "score": 535.08729,
+            "area": 247,
+            "volume": 7410,
+            "blocks": 857,
+            "active": 369,
+            "delay_rt": 50
+          }
+        },
+        "expanded": {
+          "points": 51,
+          "legal": 51,
+          "physical_ns": 73745725400,
+          "winner": {
+            "point": 28,
+            "mapper": "factor",
+            "gates": 32,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              30,
+              13
+            ],
+            "score": 494.59614,
+            "area": 247,
+            "volume": 7410,
+            "blocks": 781,
+            "active": 344,
+            "delay_rt": 40
+          }
+        },
+        "capped": {
+          "points": 42,
+          "legal": 42,
+          "physical_ns": 62817764900,
+          "winner": {
+            "point": 28,
+            "mapper": "factor",
+            "gates": 32,
+            "schedule": "early",
+            "topology": "grid",
+            "grid": [
+              7,
+              7,
+              0
+            ],
+            "size": [
+              19,
+              30,
+              13
+            ],
+            "score": 494.59614,
+            "area": 247,
+            "volume": 7410,
+            "blocks": 781,
+            "active": 344,
+            "delay_rt": 40
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "cdf16995a66790f81e5aa06e6246d811cce6bbdb332bdb843dd43089e7518b14",
+      "mapping_cpu_ns": {
+        "default": 57291666,
+        "extra": 552083333
+      },
+      "recipes": {
+        "default": 9,
+        "extra": 2
+      },
+      "proofs": {
+        "28": {
+          "status": "PROVED",
+          "checked_bits": 5,
+          "miter_sha256": "ffd7bc72bb71a3a08f5e5d7fb7d54810b3b28d9c0c1c30497e9fce61f695958f"
+        },
+        "46": {
+          "status": "PROVED",
+          "checked_bits": 5,
+          "miter_sha256": "abb386cca9edb8f087157388b294ac88fef22e3f8af13d06af3ad479c849f572"
+        }
+      },
+      "points_sha256": "0b9786cbc41b9653b463966891becfae260e83ad6f3fb61514c67615d7ec9dc1",
+      "proofs_sha256": "4d4969ebcfe6ede3a46dee2bdcf7e2403d56db8f4520cb407ede8e4ed0681b77"
+    },
+    "window5": {
+      "groups": {
+        "default": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 38708550800,
+          "winner": {
+            "point": 55,
+            "mapper": "cut4d",
+            "gates": 23,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              34,
+              11
+            ],
+            "score": 429.10739,
+            "area": 187,
+            "volume": 6358,
+            "blocks": 642,
+            "active": 284,
+            "delay_rt": 42
+          }
+        },
+        "extra": {
+          "points": 12,
+          "legal": 12,
+          "physical_ns": 14513123800,
+          "winner": {
+            "point": 67,
+            "mapper": "refine-2",
+            "gates": 18,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 370.64165,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 486,
+            "active": 215,
+            "delay_rt": 37
+          }
+        },
+        "expanded": {
+          "points": 72,
+          "legal": 72,
+          "physical_ns": 53221674600,
+          "winner": {
+            "point": 67,
+            "mapper": "refine-2",
+            "gates": 18,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 370.64165,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 486,
+            "active": 215,
+            "delay_rt": 37
+          }
+        },
+        "capped": {
+          "points": 60,
+          "legal": 60,
+          "physical_ns": 43991189800,
+          "winner": {
+            "point": 67,
+            "mapper": "refine-2",
+            "gates": 18,
+            "schedule": "late",
+            "topology": "grid",
+            "grid": [
+              6,
+              6,
+              0
+            ],
+            "size": [
+              17,
+              30,
+              11
+            ],
+            "score": 370.64165,
+            "area": 187,
+            "volume": 5610,
+            "blocks": 486,
+            "active": 215,
+            "delay_rt": 37
+          }
+        }
+      },
+      "shared": 0,
+      "rtl_sha256": "60b0749f4ea6cb00ab266fd4d0f0752b4ad5803bfcfc3c7a388dd3ce8498fcb8",
+      "mapping_cpu_ns": {
+        "default": 57291666,
+        "extra": 312500000
+      },
+      "recipes": {
+        "default": 10,
+        "extra": 2
+      },
+      "proofs": {
+        "55": {
+          "status": "PROVED",
+          "checked_bits": 3,
+          "miter_sha256": "bb6221d1200403f1c371a0b1943d80cb73a7de3d45c52b186ad9d5a709f88bae"
+        },
+        "67": {
+          "status": "PROVED",
+          "checked_bits": 3,
+          "miter_sha256": "252e9ca534525c288023a8a2a2de50c6023236becee2ed7a2bafe97991ccd31a"
+        }
+      },
+      "points_sha256": "8afacd9af8d2cc41c212a7a49d70432870845add4a5e7bba501b849637343579",
+      "proofs_sha256": "24b5e6491f68b764b43c3201ae5b5a3d771c3c3476df0cc91081b278dafd4405"
+    }
+  },
+  "summary": {
+    "regression": {
+      "default": {
+        "points": 450,
+        "legal": 450,
+        "physical_ns": 418995782800,
+        "n": 9,
+        "wins": 0,
+        "ties": 9,
+        "losses": 0,
+        "geomean_pct": {
+          "score": 0.0,
+          "area": 0.0,
+          "volume": 0.0,
+          "blocks": 0.0,
+          "active": 0.0,
+          "delay_rt": 0.0
+        }
+      },
+      "extra": {
+        "points": 90,
+        "legal": 90,
+        "physical_ns": 137454901400,
+        "n": 8,
+        "wins": 6,
+        "ties": 0,
+        "losses": 2,
+        "geomean_pct": {
+          "score": -6.5207,
+          "area": 0.783,
+          "volume": -9.5972,
+          "blocks": -7.5278,
+          "active": -7.5491,
+          "delay_rt": -7.7078
+        }
+      },
+      "expanded": {
+        "points": 540,
+        "legal": 540,
+        "physical_ns": 556450684200,
+        "n": 9,
+        "wins": 6,
+        "ties": 3,
+        "losses": 0,
+        "geomean_pct": {
+          "score": -5.9674,
+          "area": -3.3356,
+          "volume": -10.2767,
+          "blocks": -4.4642,
+          "active": -4.2605,
+          "delay_rt": -5.3138
+        }
+      },
+      "capped": {
+        "points": 450,
+        "legal": 450,
+        "physical_ns": 463578175900,
+        "n": 9,
+        "wins": 6,
+        "ties": 3,
+        "losses": 0,
+        "geomean_pct": {
+          "score": -5.9674,
+          "area": -3.3356,
+          "volume": -10.2767,
+          "blocks": -4.4642,
+          "active": -4.2605,
+          "delay_rt": -5.3138
+        }
+      },
+      "mapping_cpu_ns": {
+        "default": 843749997,
+        "extra": 5124999999
+      },
+      "distinct_proofs": 17
+    },
+    "new": {
+      "default": {
+        "points": 315,
+        "legal": 315,
+        "physical_ns": 377729266200,
+        "n": 6,
+        "wins": 0,
+        "ties": 6,
+        "losses": 0,
+        "geomean_pct": {
+          "score": 0.0,
+          "area": 0.0,
+          "volume": 0.0,
+          "blocks": 0.0,
+          "active": 0.0,
+          "delay_rt": 0.0
+        }
+      },
+      "extra": {
+        "points": 63,
+        "legal": 63,
+        "physical_ns": 80854126600,
+        "n": 6,
+        "wins": 3,
+        "ties": 0,
+        "losses": 3,
+        "geomean_pct": {
+          "score": -3.5412,
+          "area": 15.1674,
+          "volume": -8.9415,
+          "blocks": -5.6201,
+          "active": -7.5913,
+          "delay_rt": -8.0177
+        }
+      },
+      "expanded": {
+        "points": 378,
+        "legal": 378,
+        "physical_ns": 458583392800,
+        "n": 6,
+        "wins": 3,
+        "ties": 3,
+        "losses": 0,
+        "geomean_pct": {
+          "score": -7.5827,
+          "area": 0.0,
+          "volume": -8.7987,
+          "blocks": -10.8868,
+          "active": -11.0124,
+          "delay_rt": -8.0576
+        }
+      },
+      "capped": {
+        "points": 315,
+        "legal": 315,
+        "physical_ns": 369127776500,
+        "n": 6,
+        "wins": 3,
+        "ties": 3,
+        "losses": 0,
+        "geomean_pct": {
+          "score": -7.5827,
+          "area": 0.0,
+          "volume": -8.7987,
+          "blocks": -10.8868,
+          "active": -11.0124,
+          "delay_rt": -8.0576
+        }
+      },
+      "mapping_cpu_ns": {
+        "default": 281249997,
+        "extra": 2307291665
+      },
+      "distinct_proofs": 12
+    },
+    "all": {
+      "default": {
+        "points": 765,
+        "legal": 765,
+        "physical_ns": 796725049000,
+        "n": 15,
+        "wins": 0,
+        "ties": 15,
+        "losses": 0,
+        "geomean_pct": {
+          "score": 0.0,
+          "area": 0.0,
+          "volume": 0.0,
+          "blocks": 0.0,
+          "active": 0.0,
+          "delay_rt": 0.0
+        }
+      },
+      "extra": {
+        "points": 153,
+        "legal": 153,
+        "physical_ns": 218309028000,
+        "n": 14,
+        "wins": 9,
+        "ties": 0,
+        "losses": 5,
+        "geomean_pct": {
+          "score": -5.2552,
+          "area": 6.7136,
+          "volume": -9.3168,
+          "blocks": -6.715,
+          "active": -7.5672,
+          "delay_rt": -7.8408
+        }
+      },
+      "expanded": {
+        "points": 918,
+        "legal": 918,
+        "physical_ns": 1015034077000,
+        "n": 15,
+        "wins": 9,
+        "ties": 6,
+        "losses": 0,
+        "geomean_pct": {
+          "score": -6.6169,
+          "area": -2.015,
+          "volume": -9.6884,
+          "blocks": -7.087,
+          "active": -7.0207,
+          "delay_rt": -6.421
+        }
+      },
+      "capped": {
+        "points": 765,
+        "legal": 765,
+        "physical_ns": 832705952400,
+        "n": 15,
+        "wins": 9,
+        "ties": 6,
+        "losses": 0,
+        "geomean_pct": {
+          "score": -6.6169,
+          "area": -2.015,
+          "volume": -9.6884,
+          "blocks": -7.087,
+          "active": -7.0207,
+          "delay_rt": -6.421
+        }
+      },
+      "mapping_cpu_ns": {
+        "default": 1124999994,
+        "extra": 7432291664
+      },
+      "distinct_proofs": 29
+    }
+  },
+  "table_sha256": "c1816f458613c31b6ef846c79862a5b31ba324d3fde2db71db3c7b931557bfc8"
+}

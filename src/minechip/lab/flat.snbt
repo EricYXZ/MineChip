@@ -1,0 +1,57 @@
+{
+  game_rules: {
+    "minecraft:advance_time": 0b,
+    "minecraft:advance_weather": 0b,
+    "minecraft:random_tick_speed": 0,
+    "minecraft:command_blocks_work": 0b,
+    "minecraft:fire_spread_radius_around_player": 0,
+    "minecraft:fall_damage": 0b,
+    "minecraft:block_drops": 0b,
+    "minecraft:entity_drops": 0b,
+    "minecraft:mob_griefing": 0b,
+    "minecraft:spawn_mobs": 0b,
+    "minecraft:spawn_patrols": 0b,
+    "minecraft:spawn_wandering_traders": 0b,
+    "minecraft:send_command_feedback": 0b,
+    "minecraft:show_advancement_messages": 0b,
+    "minecraft:locator_bar": 0b,
+    "minecraft:respawn_radius": 0
+  },
+  world_gen_settings: {
+    bonus_chest: 0b,
+    seed: 281996L,
+    generate_structures: 0b,
+    dimensions: {
+      "minecraft:overworld": {
+        type: "minecraft:overworld",
+        generator: {
+          type: "minecraft:flat",
+          settings: {
+            features: 0b,
+            biome: "minecraft:plains",
+            layers: [
+              {block: "minecraft:bedrock", height: 1},
+              {block: "minecraft:white_concrete", height: 122}
+            ],
+            structure_overrides: [],
+            lakes: 0b
+          }
+        }
+      },
+      "minecraft:the_nether": {
+        type: "minecraft:the_nether",
+        generator: {
+          type: "minecraft:noise", settings: "minecraft:nether",
+          biome_source: {preset: "minecraft:nether", type: "minecraft:multi_noise"}
+        }
+      },
+      "minecraft:the_end": {
+        type: "minecraft:the_end",
+        generator: {
+          type: "minecraft:noise", settings: "minecraft:end",
+          biome_source: {type: "minecraft:the_end"}
+        }
+      }
+    }
+  }
+}

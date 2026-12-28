@@ -1,0 +1,16 @@
+root = true
+
+[*]
+charset = utf-8
+indent_style = space
+end_of_line = lf
+insert_final_newline = true
+
+[*.{py,ps1,cpp,java,sv}]
+indent_size = 4
+
+[*.{json,md,html,css,yml,yaml}]
+indent_size = 2
+
+[*.cmd]
+end_of_line = crlf

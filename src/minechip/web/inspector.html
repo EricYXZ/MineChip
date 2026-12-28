@@ -1,0 +1,2319 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data: blob:; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>__TITLE__ · MineChip</title>
+<!-- __LICENSE__ -->
+<style>
+@font-face{font-family:MineChip;src:url(data:font/woff2;base64,__FONT__) format("woff2");font-weight:400 800;font-display:swap}
+:root{--bg:#f7f8f9;--well:#eef1f4;--ink:#17191b;--sub:#5e656c;--rule:#e9ebee;--border:#dfe2e6;--ctrl:#cdd2d8;--active:#edf0f2;--ink2:#363b41;--blue:#175baf;--ok:#186040;--err:#a12724;--gap:12px;--r:8px;--rail:254px;--top:54px;--unit:34px}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden}
+body{background:var(--bg);color:var(--ink);font:14px/1.45 MineChip,"Microsoft YaHei UI","Microsoft YaHei","PingFang SC",sans-serif;font-variant-numeric:tabular-nums;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit;font-size:13px}
+button,input,select,a{outline-offset:3px;accent-color:var(--ink);-webkit-tap-highlight-color:transparent}
+button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible{outline:2px solid #38699e}
+button,select,.file{height:var(--unit);border:1px solid var(--ctrl);background:white;border-radius:6px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:500;white-space:nowrap;padding:0 12px;line-height:1.2}
+select{padding:0 6px}button:hover:not(:disabled),.file:hover,select:hover{background:#f2f4f6;border-color:#b9c0c8}button:active:not(:disabled){background:var(--active)}
+button:disabled,select:disabled{cursor:default;background:#f6f6f6;color:var(--sub);border-color:var(--rule)}
+button.primary,button.primary:hover:not(:disabled){background:#17191b;color:white;border-color:#17191b}
+button.icon{padding:0;width:var(--unit);flex-shrink:0}
+button.plain{padding:0 6px;background:transparent;border-color:transparent}
+button.plain:hover:not(:disabled){border-color:transparent;background:var(--active)}
+button[aria-pressed=true]{background:#e8ebee;border-color:#afb6bd;color:var(--ink)}
+button[aria-pressed=true]:hover:not(:disabled){background:#e0e4e8}
+button svg,.ico{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;display:block}
+strong,b{font-weight:550}h1,h2,h3,p{margin:0}h1{font-size:16px;font-weight:550;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:30px}
+h2,h3{font-size:15px;font-weight:550;line-height:22px}small,.sub{font-size:12px;color:var(--sub);line-height:1.5}
+[hidden]{display:none!important}.flex,.between,.tools,.group,.tabs,.brand{display:flex;align-items:center;gap:8px}.between{justify-content:space-between}.grow{flex:1;min-width:0}.auto{margin-left:auto}
+.group{gap:0;border-radius:6px}.group>*{border-radius:0;margin-left:-1px}.group>*:first-child{margin-left:0;border-radius:6px 0 0 6px}.group>*:last-child{border-radius:0 6px 6px 0}.group>:hover,.group>[aria-pressed=true]{position:relative}
+.ellipsis{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.header{height:var(--top);display:flex;align-items:center;gap:14px;padding:0 16px}
+.brand{font-size:17px;letter-spacing:-.6px;font-weight:600;gap:8px;flex:none}.brand svg{width:26px;height:26px;fill:none;stroke:var(--ink);stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.rule{width:1px;height:20px;background:var(--ctrl);flex-shrink:0}
+.stat{display:inline-flex;align-items:center;gap:5px;font-size:12px;white-space:nowrap;font-weight:500;color:var(--sub)}
+.stat:before{content:"";width:6px;height:6px;border-radius:50%;background:#9ba2aa;flex:none}
+.positive{color:var(--ok)!important}.negative{color:var(--err)!important}.stat.positive:before,.stat.negative:before{background:currentColor}
+header .tools{gap:6px}
+main{display:grid;grid-template-columns:var(--rail) minmax(0,1fr);gap:var(--gap);padding:0 10px 10px;height:calc(100dvh - var(--top))}
+/* At W=1440, 10 + 254 + 12 + 1154 + 10. Both panes end on the same line. */
+.surface{border:1px solid var(--border);background:#fff;border-radius:14px;overflow:hidden;min-height:0;min-width:0}
+aside,.content,.sidelist,.view{display:flex;flex-direction:column}
+aside{position:relative}aside .summary{padding:17px 16px 14px;border-bottom:1px solid var(--border)}
+.summary .count{font-size:29px;line-height:1.3;font-weight:500;letter-spacing:-1px;margin:3px 0 9px}
+.count small{margin-left:5px;letter-spacing:0;font-size:13px}
+.kv{display:flex;justify-content:space-between;align-items:center;min-height:27px;gap:10px;font-size:13px}
+.kv>span:first-child{color:var(--sub)}.kv>span:last-child{text-align:right;overflow-wrap:anywhere}
+.material-count{display:flex;align-items:center;gap:3px;height:7px;margin:11px 0 12px;overflow:hidden;border-radius:2px}
+.material-count span{height:100%;min-width:1px}
+#evidence{padding:12px 16px;border-top:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+#evidence button{height:28px}
+.sidelist{flex:1;min-height:0}.tabs{gap:0;height:44px;flex:none;margin:0 12px;border-bottom:1px solid var(--border)}
+.tabs button{flex:1;height:100%;border:none;border-radius:0;padding:0 6px;color:var(--sub);background:none;font-size:14px;position:relative}
+.tabs [aria-selected=true]{color:var(--ink)}.tabs [aria-selected=true]:after{content:"";position:absolute;height:2px;background:var(--ink);left:8px;right:8px;bottom:-1px}
+#searchbar{margin:12px 12px 4px;position:relative}#searchbar input{width:100%;height:34px;padding:0 10px 0 33px;border:1px solid var(--ctrl);border-radius:6px;font-size:13px}
+#searchbar svg{position:absolute;top:9px;left:10px;color:var(--sub)}
+::placeholder{color:var(--sub)}
+#listTitle{padding:8px 16px 4px;display:flex;justify-content:space-between}
+#list{flex:1;min-height:0;overflow:auto;padding:3px 8px 10px}
+*{scrollbar-width:thin;scrollbar-color:#c9cdd1 transparent}
+*:hover{scrollbar-color:#b3b9bf transparent}
+.line{border:0;border-radius:6px;display:flex;align-items:center;width:100%;justify-content:space-between;padding:0 9px;min-height:36px;font-weight:400;gap:6px}
+.line:hover{background:var(--bg)}.line.selected{background:var(--active);font-weight:550}.line .num{text-align:right;white-space:nowrap;flex:none}
+.line .qty{min-width:42px}.line .axis{font-size:12px;color:var(--sub);min-width:17px;text-align:left}
+.line .extent{width:60px;text-align:left;flex:none}.line small{min-width:0;flex:none;font-size:12px}
+.lane{flex:1;display:flex;align-items:center;height:8px;min-width:8px;justify-content:flex-start}.lane i{display:block;height:6px;border-radius:1px}
+.swatch{display:inline-block;width:9px;height:9px;flex:none;border-radius:2px;vertical-align:middle}
+.line .port{font-size:13px;min-width:22px;text-align:right}.line .addr{font-size:12px}
+.line .signal{font-size:13px;color:var(--blue);width:16px}
+#scopeTools{padding:8px 12px 1px;display:flex;gap:5px}
+#scopeTools button{min-width:0;flex:1;height:29px;font-size:12px;padding:0 3px}
+.clockList{padding:0 9px 9px;border-bottom:1px solid var(--rule);margin-bottom:5px}
+.clockList .kv{font-size:12px;min-height:24px}
+.clockList .jump{margin-top:4px;width:100%}
+.clockList .jump small{margin-left:auto}
+#list .padRow{height:48px;justify-content:flex-start}
+.padRow .caption{text-align:left;display:flex;flex-direction:column;gap:3px;line-height:1.15;flex:1;min-width:0}
+.padRow small{line-height:1.2;text-align:left}
+.clockCanvas{width:100%;height:156px;display:block;touch-action:pan-y;cursor:crosshair}
+.clockDetails{display:flex;flex-wrap:wrap;align-items:center;gap:9px;margin:6px 0 12px}
+.clockDetails input{flex:1;min-width:70px}
+.clockDetails button{width:30px;height:29px;padding:0}
+.clockDetails span{font-variant-numeric:tabular-nums}
+.scrollTable{overflow:auto;max-height:384px}
+.scrollTable table{min-width:580px}
+.scrollTable th{position:sticky;top:0;background:#fff}
+.scrollTable tr[data-current]{background:var(--active)}
+.scrollTable td button{max-width:100%;font-size:13px;height:auto;min-height:24px;text-align:left}
+.bits{font-variant-numeric:tabular-nums;word-break:break-all;overflow-wrap:anywhere}
+#clockDetail .kv span:nth-child(2){max-width:67%;white-space:normal;word-break:break-all}
+#clockFind{min-width:0;max-width:68%;padding:5px 9px;border:1px solid var(--ctrl);border-radius:6px;background:white;font:inherit}
+#clockTable button{display:inline-flex;max-width:100%;vertical-align:middle}.sampleCell{font-variant-numeric:tabular-nums;font-weight:550}
+.clockBits{display:flex;gap:4px 9px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.clockBits button{font-size:12px;height:27px;min-width:42px;padding:0 7px;gap:5px;max-width:190px}
+.clockBits button i{width:8px;height:8px;border-radius:2px;background:#c2ccd3;display:inline-block;flex:none}
+.clockBits button[data-high="1"] i{background:#cf681f}
+.pulsePlot{overflow:auto;max-height:300px;border:1px solid var(--border);border-radius:7px;background:#fafbfc;margin:9px 0}
+.pulsePlot svg{display:block;width:100%;font:13px MineChip,"Microsoft YaHei",sans-serif}
+#pulsePane{border-top:1px solid var(--rule);padding-top:12px;margin:14px 0 17px}
+#pulsePane .between{gap:8px;flex-wrap:wrap}
+#pulsePane .dataTable,#clockTable.aperture .dataTable{table-layout:auto}
+#pulsePane .dataTable td,#clockTable.aperture .dataTable td{white-space:nowrap}
+#pulsePane .scrollTable{max-height:230px}
+#clockFind{width:220px}
+#clockJumps{flex-wrap:wrap}
+#treeLayers .kv>select{width:148px;min-width:0}
+#treeLayers .flags{display:grid;grid-template-columns:1fr 1fr;gap:0 6px}
+#treeLayers .flags label{white-space:nowrap}
+#regionList{border-bottom:1px solid var(--rule);padding-bottom:5px;margin:0 0 5px}
+#regionList .line small{max-width:46%;overflow:hidden;text-overflow:ellipsis}
+#regionList .line .grow{text-align:left}
+#scopeTools.pulseScopes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+#scopeTools.pulseScopes button{min-width:0}
+#captureTable table{table-layout:auto}
+#pulseSpread{font-size:13px;line-height:1.65;display:flex;flex-wrap:wrap;gap:2px 17px}
+.tempGroup{border-bottom:1px solid var(--rule);margin:5px 0 7px;padding-bottom:4px}
+.tempGroup>small{display:block;padding:3px 9px}
+#regionList .tempItem{padding-left:20px}
+.empty{color:var(--sub);font-size:13px;line-height:1.6;padding:14px 8px}
+#loadMore{justify-content:center;color:var(--sub);border-top:1px solid var(--rule);border-radius:0}
+.content{position:relative;background:var(--well)}
+#toolbar{min-height:54px;padding:10px 14px 4px;display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap;position:relative;z-index:2}
+#toolbar button,.dash button{padding:0 11px}.dash button.icon,#toolbar button.icon{padding:0}
+#toolbar .axisViews [aria-pressed=true]{background:#fff;border-color:#aeb5bc;border-bottom:2px solid #202428}
+#toolbar .axisViews button{background:#fafbfc;color:var(--ink2)}
+#toolbar .axisViews button[aria-pressed=true]{color:var(--ink)}
+#canvasArea{position:relative;min-height:0;flex:1;overflow:hidden;isolation:isolate}
+#viewport{position:absolute;inset:0}#viewport canvas{width:100%;height:100%;position:absolute;inset:0;display:block}
+#model{cursor:grab;touch-action:none;outline-offset:-2px}#model.drag{cursor:grabbing}#model.pan{cursor:move}#dims{pointer-events:none}
+#overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:var(--sub);background:var(--well);font-size:14px;padding:24px;text-align:center;pointer-events:none}
+#tooltip{position:absolute;z-index:5;pointer-events:none;background:#1e2227;color:white;border-radius:7px;padding:9px 11px;max-width:275px;overflow-wrap:anywhere;font-size:13px;line-height:1.6}
+#tooltip .sub{color:#d4d8dc}
+#selection{position:absolute;top:6px;right:14px;width:245px;border:1px solid #d4d8dd;background:white;border-radius:10px;padding:13px 14px;max-height:calc(100% - 15px);overflow:auto;z-index:3}
+#selection .main{font-size:15px;font-weight:550;overflow-wrap:anywhere;line-height:1.4}
+#selection h3{font-size:13px;margin-top:9px;border-top:1px solid var(--rule);padding-top:8px}
+#selection .radio{flex-wrap:wrap;gap:5px}.radio button{font-size:12px;height:28px;padding:0 8px}
+#selection .line{min-height:28px;height:28px;padding:0 2px}
+#selection #unselect{width:26px;height:26px;flex:none}
+#selection .coords{margin-bottom:4px;color:var(--sub);overflow-wrap:anywhere;font-size:12px}
+#selection .jump{border:0;width:100%;padding:0 4px;margin-top:3px;height:28px;font-size:13px;justify-content:space-between}
+#selection .netList{max-height:126px;overflow:auto}
+#selection .kv{align-items:baseline;margin:2px 0}.kv>span:first-child{flex:none}.addr{font-weight:400}
+#zoom{position:absolute;right:15px;bottom:9px;gap:5px;display:flex;align-items:center}
+#zoom .percent{min-width:61px;justify-content:center;font-size:12px}
+#zoom button{height:31px}.zoomVal{font-weight:400}
+#scale{position:absolute;left:15px;bottom:10px;font-size:12px;display:flex;align-items:center;gap:7px;pointer-events:none}
+#scaleBar{display:inline-block;height:6px;border:1px solid #5e666d;border-top:0}
+#hint{font-size:12px;line-height:1.4;position:absolute;bottom:15px;left:160px;right:240px;white-space:nowrap;text-align:center;color:var(--sub);pointer-events:none}
+#legend{display:flex;align-items:center;flex-wrap:wrap;gap:3px 8px;min-height:43px;padding:5px 14px 7px}
+#legend button{padding:0 4px;font-size:12px;gap:5px;height:28px;background:none;border-color:transparent}
+#legend button:hover,#legend [aria-pressed=true]{background:white;border-color:var(--ctrl)}
+#legend .off{text-decoration:line-through;color:var(--sub)}#legend .off i{opacity:.35}
+#legend .meta{margin-left:auto;white-space:nowrap}
+#trace{background:white;border-top:1px solid var(--border);padding:12px 16px 10px;flex:none}
+#trace h2{font-size:14px}.traceBar{display:flex;align-items:center;gap:12px;min-height:32px}
+#trace .dash{display:flex;align-items:center;gap:4px}
+#trace button{height:30px}#trace button.icon{width:30px}#trace select{height:30px;max-width:125px}
+#trace .group button{font-size:12px;padding:0 9px}
+#trace input[type=range]{width:100%;height:16px;margin:0;flex:1;cursor:pointer}
+#plot{display:block;width:100%;height:110px;touch-action:none;cursor:crosshair;margin:3px 0}
+#readout{font-size:13px;line-height:22px;display:flex;align-items:center;gap:14px;white-space:nowrap;overflow:hidden}
+#readout .obs{color:#1459a6}#readout span{display:flex;align-items:center;min-width:0;gap:6px}#readout b{font-weight:500}
+#trace.compact #plot,#trace.compact #readout{display:none}
+#trace.compact{padding-top:8px;padding-bottom:8px}
+#filters{position:absolute;top:53px;right:14px;z-index:6;width:278px;padding:14px 16px;background:white;border:1px solid var(--ctrl);border-radius:9px;max-height:calc(100% - 60px);overflow:auto}
+#filters label{display:flex;align-items:center;gap:8px;font-size:13px;line-height:32px}
+#filters input[type=range]{margin:0;flex:1;width:95px}
+#filters .kv{gap:8px}
+fieldset{border:0;padding:10px 0 0;margin:10px 0 0;border-top:1px solid var(--rule)}
+legend{font-weight:550;padding:0 10px 2px 0}
+input[type=checkbox]{margin:0;width:15px;height:15px}
+dialog{background:#fff;border:1px solid var(--ctrl);border-radius:14px;padding:0;width:min(830px,calc(100vw - 40px));max-height:calc(100dvh - 60px);color:var(--ink);position:fixed;overflow:auto}
+dialog::backdrop{background:rgba(28,35,41,.28)}
+.modalHead{padding:14px 22px;background:white;position:sticky;top:0;border-bottom:1px solid var(--border);z-index:3}
+.modalHead h2{font-size:17px}.modalBody{padding:16px 22px 22px;overflow-wrap:anywhere}
+.modalBody p{color:var(--sub);margin:8px 0;line-height:1.6;font-size:13px}
+.modalBody section+section{border-top:1px solid var(--border);margin-top:18px;padding-top:15px}
+.modalGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:26px;padding-bottom:12px}
+.modalGrid h3{margin-bottom:6px}.modalGrid .kv{font-size:13px}
+.dataTable{width:100%;border-collapse:collapse;font-size:13px;table-layout:fixed}
+.dataTable th{color:var(--sub);font-weight:400;font-size:12px}
+.dataTable th,.dataTable td{padding:9px 5px;border-bottom:1px solid var(--rule);text-align:right;overflow-wrap:anywhere}
+.dataTable th:first-child,.dataTable td:first-child{text-align:left}
+.dataTable td:first-child .swatch{margin-right:8px}
+#fileError{color:var(--err)}
+.schema{position:relative;background:#f5f7f8;border:1px solid var(--border);border-radius:8px;padding:12px}
+.schema svg{display:block;width:100%}.schema svg [data-tag]{cursor:pointer}
+.schema svg [data-tag]:hover rect,.schema svg [data-tag]:focus rect{stroke:#212a33;stroke-width:2}
+.schematicList{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:8px}
+.schematicList .jump{border:0;width:100%;background:none;justify-content:space-between;height:31px;font-size:13px;padding:0 6px}
+.schematicList .netList{overflow:auto;max-height:155px}.schematicList h3{font-size:13px}
+.activity{background:#f6f8f9;border-radius:8px;padding:8px 12px;margin-top:8px}
+.activity canvas{display:block;width:100%;height:148px;cursor:crosshair}
+.activity .kv>span{white-space:normal}
+pre{margin:0;white-space:pre;overflow:auto;font:13px/1.65 ui-monospace,Consolas,monospace;tab-size:4}
+kbd{font:13px MineChip;border-radius:4px;border:1px solid var(--ctrl);padding:1px 6px;background:var(--bg)}
+.mobile{display:none}#scrim{display:none}
+@media(min-width:1050px){#canvasArea.picked #viewport{right:263px}#canvasArea.picked #zoom{right:271px}#canvasArea.picked #hint{display:none}}
+@media(max-width:1120px){:root{--rail:228px}#toolbar button{padding:0 8px}#hint{display:none}#legend{gap:2px 4px}.hideNarrow{display:none!important}#selection{right:9px;width:224px}#trace{padding:10px 12px}.traceBar{gap:8px}}
+@media(max-width:980px){
+.header{gap:9px;padding:0 12px}.mobile{display:inline-flex}.wide{display:none!important}main{grid-template-columns:minmax(0,1fr);padding:0 8px 8px}
+aside.surface{display:none}body.menu aside.surface{display:flex;position:fixed;z-index:12;inset:8px auto 8px 8px;width:min(320px,calc(100vw - 40px))}
+body.menu #scrim{display:block;position:fixed;inset:0;background:rgba(24,30,35,.22);z-index:11}
+#selection{width:222px}#toolbar{padding:8px 10px;min-height:45px;gap:6px}#plot{height:100px}
+}
+@media(max-height:760px){aside .summary{padding:12px 15px 9px}.summary .count{font-size:24px;margin:1px 0 5px}.kv{min-height:24px}.material-count{margin:8px 0}#plot{height:86px}#trace{padding:9px 13px}#legend{min-height:36px;padding:2px 9px 6px}}
+@media(max-width:680px){
+:root{--top:50px;--unit:36px}.header{gap:7px;padding:0 8px}.header .brand{font-size:14px;gap:4px}.brand svg{width:21px;height:21px}
+.header .tools{gap:4px}.header .rule,.smallHide{display:none!important}.mobileOnly{display:inline-flex!important}.header h1{font-size:14px}.header button.primary{padding:0 9px;font-size:13px}
+main{padding:0 5px 5px}.surface{border-radius:12px}
+#toolbar{padding:7px 8px 2px;gap:6px;align-items:center;flex-wrap:nowrap}#toolbar select{font-size:13px;max-width:116px;flex:1}
+#toolbar .axisViews button{width:35px;padding:0}
+#legend{gap:0 3px;padding:2px 9px 6px;min-height:35px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+#legend button{font-size:12px;height:29px;gap:4px;justify-content:flex-start;padding:0 3px}
+#legend .meta{display:none}#legend .swatch{width:8px;height:8px}
+#legend small{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#zoom{right:8px;bottom:8px}
+#scale{left:10px;bottom:12px}
+#trace{padding:8px 10px}.traceBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}#trace .dash{gap:2px}
+#trace h2{font-size:14px}#stepText{font-size:12px}#trace .dash button{width:32px;padding:0}#seek{grid-column:1/-1;grid-row:2}
+#plot{height:116px}#readout{font-size:13px;gap:8px}#readout small{font-size:12px;flex:none}
+#readout .checkText{display:none}#selection{inset:auto 8px 6px 8px;width:auto;max-height:48%;padding:8px 12px}
+#canvasArea.picked #zoom,#canvasArea.picked #scale{display:none}
+#selection .kv{min-height:23px}#selection .main{font-size:14px}#selection .radio button{font-size:13px;height:32px}
+#selection .netList{max-height:unset}#selection .netList button{height:36px}
+#selection .coords{font-size:13px}#filters{right:8px;top:48px}
+dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 20px)}.modalHead{padding:10px 14px}.modalBody{padding:12px 14px 16px}
+.modalGrid{grid-template-columns:1fr;gap:15px}.dataTable th,.dataTable td{padding:9px 3px}.dataTable td{font-size:13px}
+#viewport canvas{touch-action:none}.line{min-height:43px}.tabs{height:46px}#searchbar input{height:40px}
+}
+@media(max-height:550px){#trace #plot,#trace #readout,#legend{display:none}#trace{padding:5px 10px}#zoom{bottom:5px}#hint{display:none}}
+@media(max-height:480px){aside .summary{padding:2px 13px}aside .summary>:not(:first-child),#evidence{display:none}#scopeTools,#searchbar{margin-top:3px}.tabs{height:34px}}
+@media(max-height:315px){#zoom .group,#scale{display:none}#zoom #fit{width:28px;height:28px}}
+.mobileOnly{display:none}
+@media(min-width:681px) and (max-width:870px){#gameState{display:none}}
+@media(max-width:520px){#modalBody .dataTable tr>:first-child{width:30%}.dataTable td,.dataTable th{padding:8px 1px}}
+@media(max-width:620px){
+ #pulsePane .scrollTable{max-height:290px}
+ #pulsePane table,#pulsePane tbody{display:block;min-width:0}
+ #pulsePane thead{display:none}
+ #pulsePane tr{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+ #pulsePane .staticSources tr{grid-template-columns:1.45fr 1fr 1fr}
+ #modalBody #pulsePane .dataTable td{padding:4px 0 7px;width:auto;text-align:left}
+ #modalBody #pulsePane td:first-child{grid-column:1/-1;border:0;padding:8px 0 0}
+ #pulsePane td[data-caption]:before{display:block;content:attr(data-caption);color:var(--sub);font-size:12px;margin-bottom:2px}
+}
+@media(max-width:370px){.brand{font-size:0!important;gap:0!important}#toolbar{gap:4px}#toolbar button{padding:0 8px}#toolbar select{min-width:70px}}
+.preview body>header,.preview main>:not(.content),.preview .content>:not(#canvasArea),.preview #hint,.preview #selection,.preview #zoom,.preview #scale,.preview #tooltip,.preview #dims{display:none!important}
+.preview main,.preview .content,.preview #canvasArea{position:absolute!important;display:block!important;inset:0!important;width:100%!important;height:100%!important;min-height:0!important;padding:0!important;margin:0!important;border:0!important;border-radius:0!important}
+
+__MC_SKIN__
+</style><link rel="icon" type="image/svg+xml" href="__MC_ICON__">
+<script>if(location.hash==='#preview')document.documentElement.classList.add('preview');else if(window.self!==window.top)document.documentElement.classList.add('framed');</script>
+</head>
+<body class="mc-inspector">
+<header class="header">
+  <button id="menu" class="plain icon mobile" aria-label="图层与网络" title="图层与网络" data-icon="menu"></button>
+  <div class="brand">__MC_BRAND__</div>
+  <div class="rule"></div><h1 id="topName">__TITLE__</h1>
+  <span id="formalState" class="stat smallHide"></span><span id="gameState" class="stat smallHide"></span>
+  <div class="tools auto">
+    <button id="help" data-icon="help" class="plain icon smallHide" title="快捷键与读图说明" aria-label="快捷键与读图说明"></button>
+    <button id="savePNG" data-icon="camera" class="plain icon smallHide" title="导出当前视图" aria-label="导出当前视图"></button>
+    <button id="source" data-icon="code" class="smallHide">RTL</button>
+    <button id="openReport" data-icon="report" class="primary"><span class="smallHide">对比报告</span><span class="mobileOnly">报告</span></button>
+  </div>
+</header>
+<div id="scrim"></div>
+<main>
+  <aside id="rail" class="surface" aria-label="版图检查">
+    <div class="summary">
+      <div class="between"><h2>物理版图</h2><small id="format"></small><button data-icon="close" class="plain mobile icon" id="closeRail" aria-label="关闭图层栏"></button></div>
+      <div class="count"><span id="blocks">—</span><small>方块</small></div>
+      <div id="metrics"></div>
+      <div class="material-count" id="mix" aria-label="按用途统计方块数"></div>
+      <div class="between"><small id="logicMeta"></small><button class="plain" data-icon="palette" id="materials" style="height:26px">材料</button></div>
+    </div>
+    <div class="sidelist">
+      <div class="tabs" role="tablist" aria-label="浏览对象">
+        <button data-tab="layer" aria-selected="true" role="tab">图层</button>
+        <button data-tab="net" role="tab" aria-selected="false">网络</button>
+        <button data-tab="pin" role="tab" aria-selected="false">引脚</button>
+        <button data-tab="clock" id="clockTab" role="tab" aria-selected="false" hidden>时钟</button>
+      </div>
+      <div id="scopeTools" hidden></div>
+      <div id="searchbar" hidden><span data-icon="search"></span><input type="search" aria-label="查找网络或引脚" id="query" placeholder="查找网络、门或引脚"></div>
+      <small id="listTitle"></small>
+      <div id="list"></div>
+    </div>
+    <div id="evidence"><small id="sideNote"></small><button class="plain" id="sideAction" data-icon="report">签核</button></div>
+  </aside>
+  <section class="surface content" aria-label="三维电路与信号">
+    <div id="toolbar">
+      <div class="axisViews group" aria-label="投影视角">
+        <button data-icon="cube" data-pose="iso" aria-pressed="true" title="三维视图" aria-label="三维视图"><span class="smallHide">三维</span></button>
+        <button data-icon="plan" data-pose="top" aria-pressed="false" title="俯视图 · XZ" aria-label="俯视图"><span class="smallHide">俯视</span></button>
+        <button data-icon="front" data-pose="front" aria-pressed="false" title="正视图 · XY" aria-label="正视图"><span class="smallHide">正视</span></button>
+      </div>
+      <select id="stage" title="选择逻辑层" aria-label="选择逻辑层"><option value="-1">全部图层</option></select>
+      <button id="explode" title="分开展示逻辑层" data-icon="levels" aria-label="分开展示逻辑层" aria-pressed="false"><span class="smallHide">分层展开</span></button>
+      <button id="outlineQuick" title="切换芯片外框、核心、宏和引脚标记" data-icon="frame" class="smallHide" aria-label="层次边界" aria-pressed="false" hidden><span class="hideNarrow">边界</span></button>
+      <div class="grow"></div>
+      <button id="critical" title="报告中的关键元件" data-icon="route" aria-pressed="false" class="hideNarrow" hidden>关键路径</button>
+      <button id="cex" title="求解器给出的物理输入锥" class="negative hideNarrow" data-icon="cross" aria-pressed="false" hidden>反例</button>
+      <button id="modeQuick" data-icon="logic" class="smallHide" aria-pressed="false">仅逻辑</button>
+      <button id="toggleFilters" title="显示选项" data-icon="filter" aria-pressed="false" aria-label="显示选项"><span class="hideNarrow">显示</span></button>
+      <button id="full" class="icon smallHide" aria-label="全屏查看" data-icon="full" title="全屏查看" aria-pressed="false"></button>
+    </div>
+    <div id="filters" hidden>
+      <div class="between"><h2>显示选项</h2><button class="icon plain" id="closeFilters" data-icon="close" aria-label="关闭显示选项"></button></div>
+      <div class="kv"><label for="scheme">配色依据</label><select id="scheme"><option value="purpose">电路用途</option><option value="material">游戏材料</option><option id="senseOption" value="sample">探针采样</option></select></div>
+      <div class="kv"><label for="scope">可见范围</label><select id="scope"><option value="all">所有方块</option><option value="logic">逻辑单元</option><option value="device">红石器件</option><option value="wire">水平布线</option><option value="seq">时序与反馈</option><option value="io">输入与输出</option><option value="pads">实体引脚</option><option value="clock">时钟树</option><option value="oscillator">自运行时钟</option><option id="pathOption" value="path">关键元件</option><option id="cexOption" value="witness">反例输入锥</option></select></div>
+      <label><input id="dimensionToggle" type="checkbox" checked>包围盒尺寸</label>
+      <label><input id="annotations" type="checkbox" checked>架构标注</label>
+      <label><input id="flow" type="checkbox" checked>器件传输方向</label>
+      <fieldset id="treeLayers" hidden><legend>芯片层次</legend>
+        <div class="kv"><label for="regionFilter">实体范围</label><select id="regionFilter"></select></div>
+        <label><input id="showFrames" type="checkbox">显示层次边界</label>
+        <div class="flags" id="outlineFlags"></div>
+      </fieldset>
+      <div class="kv"><label for="spread">展开间隔</label><input id="spread" min="0" max="16" step="1" type="range" value="0"><small id="spreadValue">0 格</small></div>
+      <fieldset><legend>按世界高度切片</legend><label><input type="checkbox" id="sliceMode">仅查看一层方块</label>
+        <div class="kv"><span>Y</span><input id="sliceY" aria-label="世界高度" type="range" disabled><span id="yNumber"></span></div>
+      </fieldset>
+      <fieldset><legend>用途筛选</legend><div id="roleToggles"></div></fieldset>
+      <button id="resetFilter" style="width:100%;margin-top:8px">恢复全部显示</button>
+    </div>
+    <div id="canvasArea">
+      <div id="viewport"><canvas id="model" tabindex="0" aria-label="三维红石版图。拖动旋转，按住 Shift 拖动平移，滚轮缩放，单击方块检查网络"></canvas><canvas id="dims" aria-hidden="true"></canvas></div>
+      <div id="overlay" role="status">正在读取本地版图…</div>
+      <div id="tooltip" hidden></div>
+      <div id="selection" hidden></div>
+      <div id="scale"><i id="scaleBar"></i><span id="scaleValue"></span></div>
+      <div id="hint">拖动旋转 · Shift 拖动平移 · 单击方块追踪网络</div>
+      <div id="zoom">
+        <div class="group"><button data-icon="minus" class="icon" id="zoomOut" aria-label="缩小" title="缩小"></button>
+          <button class="percent" id="zoomPct" title="恢复 100% 缩放">100%</button>
+          <button data-icon="plus" class="icon" id="zoomIn" aria-label="放大" title="放大"></button></div>
+        <button class="icon" id="fit" title="适配当前范围（F）" data-icon="fit" aria-label="适配当前范围"></button>
+      </div>
+    </div>
+    <div id="legend" aria-label="用途图例"></div>
+    <div id="trace">
+      <div class="traceBar">
+        <h2 id="traceName">采样记录</h2><small id="stepText"></small>
+        <input id="seek" type="range" min="0" value="0" aria-label="选择采样点">
+        <select id="bank" title="波形通道" aria-label="波形通道" class="smallHide"></select>
+        <div class="dash">
+          <button id="prev" class="icon plain" data-icon="prev" title="上一组" aria-label="上一组"></button>
+          <button id="play" class="icon" data-icon="play" title="按采样顺序回放" aria-label="按采样顺序回放"></button>
+          <button id="next" class="icon plain" data-icon="next" title="下一组" aria-label="下一组"></button>
+          <button id="collapse" class="icon plain" data-icon="down" title="收起采样" aria-label="收起采样" aria-expanded="true"></button>
+        </div>
+      </div>
+      <canvas id="plot" aria-label="离散样本的输入输出通道"></canvas>
+      <div id="readout"></div>
+    </div>
+  </section>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div class="modalHead between"><h2 id="modalTitle"></h2><button class="icon plain" id="closeModal" data-icon="close" title="关闭" aria-label="关闭"></button></div><div id="modalBody" class="modalBody"></div></dialog>
+<noscript>请在允许 JavaScript 的浏览器中打开此离线文件。</noscript>
+<script id="dataset" type="application/json">__DATA__</script>
+<script id="voxels" type="application/octet-stream">__VOXELS__</script>
+<script>
+'use strict';
+const $=id=>document.getElementById(id),all=sel=>Array.from(document.querySelectorAll(sel));
+const symbols={
+ menu:'M3 6h18M3 12h18M3 18h18',help:'M22 12A10 10 0 1 1 2 12a10 10 0 0 1 20 0M9 9a3 3 0 1 1 4 3c-1 .5-1 1-1 2m0 3h.01',
+ camera:'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 0 1 8 0',
+ code:'m7 7-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+ report:'M4 3h11l5 5v13H4zM14 3v6h6M8 13h8M8 17h5',
+ palette:'M3 4h7v7H3zM14 4h7v7h-7zM14 15h7v6h-7zM3 15h7v6H3z',
+ close:'M6 6l12 12M6 18 18 6',search:'M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0m-2 5 6 6',
+ cube:'M3 7l9-5 9 5v10l-9 5-9-5zM3 7l9 5 9-5m-9 5v10',
+ frame:'M3 3h18v18H3zM6 6h12v12H6zM9 9h3v3H9zM12 12h3v3h-3z',
+ plan:'M3 3h18v18H3zM9 3v18m6-18v18M3 9h18M3 15h18',
+ front:'M3 3h18v18H3zM3 9h18M3 15h18m-12-6v6m6-12v6m0 6v6',
+ filter:'M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 0 1 4 0m6 10a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+ levels:'m3 6 9-4 9 4-9 4zM3 12l9 4 9-4M3 18l9 4 9-4',
+ logic:'M6 6h12v12H6zM9 3v3m6-3v3M9 18v3m6-3v3M3 9h3m-3 6h3m12-6h3m-3 6h3M10 10h4v4h-4z',
+ route:'M6 5a2 2 0 1 1-4 0 2 2 0 0 1 4 0m16 14a2 2 0 1 1-4 0 2 2 0 0 1 4 0M6 5h12v7H6v7h12',
+ full:'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5',fit:'M3 8V3h5m8 0h5v5M3 16v5h5m8 0h5v-5M8 8h8v8H8z',
+ plus:'M5 12h14M12 5v14',minus:'M5 12h14',play:'m7 4 13 8-13 8z',pause:'M8 5v14M16 5v14',next:'m9 5 7 7-7 7',prev:'m15 5-7 7 7 7',
+ down:'m5 9 7 7 7-7',up:'m5 15 7-7 7 7',arrow:'M5 12h14m-6-6 6 6-6 6',cross:'M12 2v5m0 10v5M2 12h5m10 0h5M18 12a6 6 0 1 1-12 0 6 6 0 0 1 12 0',
+ ok:'m4 12 5 5L20 6',reset:'M3 11a9 9 0 1 1 3 8m-3-8V4m0 7h7'
+};
+function icon(id){return '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="'+symbols[id]+'"/></svg>'}
+all('[data-icon]').forEach(e=>e.insertAdjacentHTML('afterbegin',icon(e.dataset.icon)));
+window.addEventListener('error',e=>{ $('overlay').hidden=false;$('overlay').textContent='版图加载失败 · '+e.message; });
+const S=JSON.parse($('dataset').textContent),L=S.layout,R=S.report,T=S.trace.lines,real=S.trace.real,C=L.cells;
+const $html=(id,s)=>$(id).innerHTML=s,$txt=(id,s)=>$(id).textContent=s;
+const esc=s=>String(s).replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[x]));
+function opt(v,s){return '<option value="'+esc(v)+'">'+esc(s)+'</option>'}
+const missing='—';
+const num=(x,d=0)=>x==null||!Number.isFinite(+x)?missing:Number(x).toLocaleString('en-US',{minimumFractionDigits:d,maximumFractionDigits:d});
+const short=(x,m=26)=>String(x).length>m?String(x).slice(0,m-1)+'…':String(x);
+const kv=(a,b,cls='')=>'<div class="kv"><span>'+esc(a)+'</span><span class="'+cls+'">'+esc(b??missing)+'</span></div>';
+const clamp=(n,a,b)=>Math.max(a,Math.min(n,b));
+const toggle=(id,b)=>$(id).setAttribute('aria-pressed',String(!!b));
+const roleData={
+ x:['X 布线','#19bccb'],z:['Z 布线','#5d8be3'],join:['汇集','#ea8433'],gate:['逻辑门','#e5ad28'],
+ input:['输入','#75ab48'],output:['输出','#9d6a36'],clock:['时钟','#eb5340'],register:['寄存器','#c76eac'],
+ oscillator:['振荡器','#7554aa'],pad_in:['输入端子','#47c28b'],pad_out:['输出端子','#ef974b'],
+ return:['反馈','#80919d'],other:['其他','#939ba5']
+};
+const roleKey=k=>roleData[k]||[k||'其他','#939ba5'];
+const helpText='拖动旋转 · Shift 拖动平移 · 单击方块追踪网络';
+
+// Immutable block records. A selected owner is a physical routing segment.
+// Connectivity comes from the real inter-stage vias, not geometric proximity.
+const B=(()=>{
+ const byteString=atob($('voxels').textContent.trim()), bytes=new Uint8Array(byteString.length);
+ for(let i=0;i<bytes.length;i++)bytes[i]=byteString.charCodeAt(i);
+ $('voxels').remove();$('dataset').remove();
+ return new Int32Array(bytes.buffer);
+})();
+if(B.length!==6*L.n)throw Error('体素数量与布局不一致');
+const coord=i=>[B[6*i],B[6*i+1],B[6*i+2]],tid=i=>B[i*6+4],owner=i=>L.tags[tid(i)],role=i=>L.roles[B[6*i+5]],state=i=>states[B[i*6+3]];
+const key=(x,y,z)=>(x-L.low[0])+L.size[0]*((z-L.low[2])+L.size[2]*(y-L.low[1]));
+const coords=new Map(),tagIndex=new Map(L.tags.map((s,i)=>[s,i]));
+const stageDefs=(L.stages.length?L.stages:[{stage:0,axis:'X',y:L.high[1]}]).slice().sort((a,b)=>a.y-b.y);
+const stageIndex=new Int32Array(L.high[1]-L.low[1]+1);
+stageIndex.forEach((_,j)=>{let s=stageDefs.findIndex(t=>t.y>=L.low[1]+j);stageIndex[j]=s<0?stageDefs.length-1:s});
+const groupY=i=>stageIndex[B[6*i+1]-L.low[1]];
+const matNames={
+ repeater:'中继器',comparator:'比较器',lever:'拉杆',redstone_torch:'红石火把',redstone_wall_torch:'墙上红石火把',redstone_lamp:'红石灯',
+ redstone_block:'红石块',redstone_wire:'红石粉',observer:'侦测器',powered_rail:'动力铁轨',activator_rail:'激活铁轨',waxed_copper_bulb:'涂蜡铜灯',copper_bulb:'铜灯',
+ iron_trapdoor:'铁活板门',deepslate_brick_wall:'深板岩砖墙',polished_deepslate:'磨制深板岩',smooth_quartz:'平滑石英',stone:'石头',glass:'玻璃',polished_blackstone_wall:'磨制黑石墙',
+ gray_concrete:'灰色混凝土',black_terracotta:'黑色陶瓦',white_terracotta:'白色陶瓦',black_concrete:'黑色混凝土'
+};
+const mats={lime:'#82b94c',red:'#c84040',magenta:'#bc5192',yellow:'#edb52a',orange:'#ea8433',cyan:'#1697a8',blue:'#3e69b1',white:'#ebebe9',light_blue:'#7bb4d1',light_gray:'#adb3b8',black:'#353940',gray:'#5a656f',green:'#568246',green_stained:'#65a46b',purple:'#94528d',pink:'#da7a9a',brown:'#855738'};
+const cn={lime:'黄绿',red:'红',magenta:'品红',orange:'橙',yellow:'黄',cyan:'青',blue:'蓝',white:'白',light_blue:'浅蓝',light_gray:'淡灰',black:'黑',gray:'灰',green:'绿',purple:'紫',pink:'粉红',brown:'棕'};
+const partColor={
+ repeater:'#d4d6d5',comparator:'#d3d5d3',lever:'#42505e',redstone_torch:'#de3932',redstone_wall_torch:'#de3932',
+ redstone_lamp:'#9d6534',redstone_wire:'#c8322c',redstone_block:'#c8322c',observer:'#5d6771',powered_rail:'#d1a24a',activator_rail:'#c15f39',
+ waxed_copper_bulb:'#b66038',iron_trapdoor:'#bec6cb',deepslate_brick_wall:'#4a5360',polished_deepslate:'#505965',smooth_quartz:'#d3d3d3',glass:'#b9cdd4'
+};
+const codes={repeater:1,comparator:2,redstone_torch:3,redstone_wall_torch:4,lever:5,redstone_lamp:6,waxed_copper_bulb:7,copper_bulb:7,observer:8,powered_rail:9,activator_rail:9,redstone_wire:10,iron_trapdoor:11,deepslate_brick_wall:12,redstone_block:14};
+const facing={east:[1,0,0],west:[-1,0,0],north:[0,0,-1],south:[0,0,1],up:[0,1,0],down:[0,-1,0]};
+const compass={east:'东 +X',west:'西 −X',north:'北 −Z',south:'南 +Z',up:'上 +Y',down:'下 −Y'};
+const opposite={east:'west',west:'east',north:'south',south:'north',up:'down',down:'up'};
+const rgb=h=>[parseInt(h.slice(1,3),16)/255,parseInt(h.slice(3,5),16)/255,parseInt(h.slice(5,7),16)/255];
+function decodeState(full){
+ let name=full.split('[')[0],f=/facing=(\w+)/.exec(full)?.[1],shape=/shape=(\w+)/.exec(full)?.[1],delay=/delay=(\d+)/.exec(full)?.[1];
+ let code=codes[name]??(name.endsWith('glass')?13:name.endsWith('_wall')?12:0);
+ let material=/^(.+)_(concrete|stained_glass|terracotta)$/.exec(name);
+ let color=partColor[name]||mats[material?.[1]]||'#818a93',title=matNames[name]||name;
+ if(material&&cn[material[1]])title=cn[material[1]]+'色'+({concrete:'混凝土',stained_glass:'玻璃',terracotta:'陶瓦'})[material[2]];
+ let direction=[1,2,8].includes(code)?opposite[f]:f,dir=facing[direction]||(shape==='north_south'?[0,0,1]:[1,0,0]);
+ let note=direction?([1,2,8].includes(code)?'输出朝':'朝向')+' '+compass[direction]:'';
+ if(shape)note=shape==='east_west'?'东西向':shape==='north_south'?'南北向':shape;
+ if(delay)note+=' · '+delay+' RT';
+ return {full,name,code,color,title,note,dir,vec:rgb(color),device:!!code&&code!==13&&code!==12};
+}
+const states=L.states.map(decodeState);
+const rolePalette=L.roles.map(k=>rgb(roleKey(k)[1]));
+const stats=L.roles.map(()=>0),counts=stageDefs.map(()=>0);
+const nets=L.tags.map((name,j)=>({name,j,n:0,first:-1,cell:-1,pins:[],ins:new Set(),outs:new Set(),key:name.toLowerCase()}));
+for(let i=0;i<L.n;i++){
+ let k=i*6;coords.set(key(B[k],B[k+1],B[k+2]),i);
+ stats[B[k+5]]++;counts[groupY(i)]++;
+ let t=nets[tid(i)];t.n++;if(t.first===-1||(!state(t.first).device&&state(i).device))t.first=i;
+}
+if(coords.size!==L.n)throw Error('同一坐标包含多项方块记录');
+const at=p=>Array.isArray(p)&&p.length>=3&&p.slice(0,3).every((v,i)=>v>=L.low[i]&&v<=L.high[i])?coords.get(key(...p)):undefined;
+const pinSet=new Map(),pins=[];
+for(const [kind,port] of [['输入',L.inputs],['输出',L.outputs]]){
+ Object.entries(port).forEach(([name,p],bit)=>{
+  const i=at(p);if(i===undefined)return;
+  const pin={kind:kind==='输入'&&name===L.clock?'时钟':kind,name,p,bit,isOut:kind==='输出',i,index:pins.length};
+  if(!pinSet.has(i))pinSet.set(i,[]);
+  pinSet.get(i).push(pin);pins.push(pin);
+  nets[tid(i)].pins.push(pin);nets[tid(i)].key+=' '+name.toLowerCase();
+ });
+}
+const osc=L.oscillator||{},cts=R.cts||{},auto=R.autonomous||{};
+const runs=S.clockTrace?.edges||[],branches=S.clockTrace?.branches||{};
+const roleOfPad={input:'pad_in',output:'pad_out',clock:'clock',run:'oscillator'};
+const padName={input:'输入',output:'输出',clock:'手动时钟',run:'启动'};
+const pinByName=new Map(pins.map(p=>[p.name,p]));
+const padSet=new Map(),pads=(L.pads||[]).map((p,index)=>{
+ const pin=pinByName.get(p.name);
+ const i=at(p.contact)??(p.kind==='run'?at(osc.run):pin?.i);
+ const pad={...p,index,i,pin};
+ if(i!=null)padSet.set(i,pad);
+ const socket=at(p.socket);if(socket!=null)padSet.set(socket,pad);
+ if(pin){padSet.set(pin.i,pad);pin.pad=pad}
+ return pad;
+});
+const rootAt=at(osc.root),runAt=at(osc.run),clkAt=at(L.inputs[L.clock]);
+const regions=S.regions||[],macros=regions.filter(r=>r.type==='macro');
+const regionColor=r=>r.type==='die'?'#263542':r.type==='core'?'#566f94':r.kind==='rom'?'#9b6425':r.kind==='sram_2r1w'?'#67509d':r.kind==='sram_1r1w'?'#167465':r.kind==='sram'?'#0a748a':'#6955a3';
+const regionDim=r=>r.high.map((v,i)=>v-r.low[i]+1);
+const macroAt=new Int32Array(L.n).fill(-1),macroCounts=macros.map(()=>0);
+let peripheral=L.n;
+if(macros.length)for(let i=0;i<L.n;i++){
+ const x=B[i*6],y=B[i*6+1],z=B[i*6+2];
+ for(let j=0;j<macros.length;j++){
+  const m=macros[j],a=m.low,b=m.high;
+  if(x<a[0]||x>b[0]||y<a[1]||y>b[1]||z<a[2]||z>b[2])continue;
+  macroAt[i]=j;macroCounts[j]++;peripheral--;break;
+ }
+}
+const aperture=S.clockTrace?.mode==='aperture',pulseData=S.clockTrace?.pulses;
+const clockRef=cts.manual_to_root_rt??0,refName=rootAt==null?'手动 CLK':'时钟根';
+const fromRoot=value=>value==null?null:value-clockRef;
+const captureNames=Object.keys(L.captures||{}),twoPhase=captureNames.length>0;
+const captureTags=new Map(),captureAt=new Map(),captureColor='#09786d',commitColor='#a15a25';
+const capRGB=rgb(captureColor),commitRGB=rgb(commitColor);
+for(const name of captureNames){
+ for(const tag of [name,'FF.'+name,'$d.'+name,'$q.'+name]){
+  const id=tagIndex.get(tag);if(id!=null)captureTags.set(id,name);
+ }
+ for(const p of Object.values(L.captures[name])){
+  const i=at(p);if(i!=null)captureAt.set(i,name);
+ }
+}
+const captureOf=i=>captureAt.get(i)??captureTags.get(tid(i));
+const samePoint=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===3&&a.every((x,k)=>x===b[k]);
+const probes=(cts.pulse_sources||[]).map((src,j)=>{
+ const i=at(src.position),measured=pulseData?.sources[j],tag=i==null?'':owner(i);
+ const target=i!=null&&macroAt[i]>=0?macros[macroAt[i]].name:tag==='CLK.CTRL'?'外围控制':tag||'脉冲源';
+ const name=measured?.name||'P'+j;
+ const sample=twoPhase&&samePoint(src.position,cts.sample_source);
+ const label=twoPhase?(sample?'临时采样':target==='外围控制'?'外围写回':target+' 写回'):target;
+ return {...src,i,index:j,name,measured,sample,title:name+' · '+label};
+});
+const orderedProbes=twoPhase?[...probes].sort((a,b)=>Number(b.sample)-Number(a.sample)||a.open_rt-b.open_rt):probes;
+const pulseAt=new Map(probes.filter(p=>p.i!=null).map(p=>[p.i,p]));
+const pulseTags=new Set(Array.from(pulseAt.keys(),tid));
+const phaseDistribution=S.clockTrace.distribution;
+const sampleClock=new Set((phaseDistribution?.sample||[]).flat());
+const commitClock=new Set((phaseDistribution?.commit||[]).flat());
+const sampleArea=i=>sampleClock.has(i)||macroAt[i]<0&&(captureOf(i)!=null||!!pulseAt.get(i)?.sample);
+const clockPhase=i=>sampleClock.has(i)?(commitClock.has(i)?'共用主干':'先采样'):commitClock.has(i)?'后写回':null;
+const receivers=new Map();
+for(const [name,v] of Object.entries(L.registers)){
+ const taps=aperture?[['lock','锁线端'],['q','Q 存储端']]:[['master','主锁存'],['slave','从锁存']];
+ for(const [pin,label] of taps){
+  const i=at(v[pin]);if(i!=null)receivers.set(i,{name,label});
+ }
+}
+for(const name of captureNames){
+ const reg=L.captures[name];
+ for(const [pin,label] of [['lock','临时锁线'],['q','临时采样端'],['d','临时输入']]){
+  const i=at(reg[pin]);if(i!=null)receivers.set(i,{name,label,temporary:true});
+ }
+}
+const hasClock=!!(L.roles.includes('clock')||clkAt!=null||receivers.size||rootAt!=null);
+const hasOsc=!!(L.roles.includes('oscillator')||rootAt!=null||runAt!=null);
+const hasPads=!!(pads.length||L.roles.includes('pad_in')||L.roles.includes('pad_out'));
+let branchY=Infinity;
+for(const i of receivers.keys())branchY=Math.min(branchY,B[i*6+1]-2);
+const clockStatus={PASS:'自运行通过',NOT_RUN:'尚未实测',RUNNING:'自运行测试中',FAILED:'自运行失败',FAIL:'自运行失败',UNCONFIRMED:'记录待核查'};
+const autoName=pulseData&&['NOT_RUN','RUNNING'].includes(auto.status)?'记录已核 · 待签核':clockStatus[auto.status]||(runs.length?'有边沿记录':'尚未实测');
+const timing=(v,unit='GT')=>v==null?missing:num(v)+' '+unit;
+const padPos=p=>Array.isArray(p)?p.slice(0,3).join(' '):missing;
+const compassName=p=>compass[p?.facing]||missing;
+const toTag=(d,n)=>tagIndex.get('L'+d+'.'+n);
+C.forEach((cell,j)=>{
+ let id=toTag(cell.stage,cell.id)??(at(cell.pos)!==undefined?tid(at(cell.pos)):undefined);
+ if(id!=null){nets[id].cell=j;nets[id].key+=' '+cell.kind.toLowerCase();if(at(cell.pos)!=null)nets[id].first=at(cell.pos)}
+});
+function connect(i,j){
+ if(i==null||j==null||i===j)return;
+ nets[i].outs.add(j);nets[j].ins.add(i);
+}
+if(S.connections){
+ for(const [from,to] of S.connections.arcs)connect(from,to);
+}else{
+for(const v of L.vias){
+ const p=at(v.start),q=at(v.end);
+ let src=p==null?toTag(v.stage-1,v.src):tid(p),dst=q==null?toTag(v.stage,v.dst):tid(q);
+ connect(src,dst);
+}
+for(let i=0;i<L.n;i++){
+ // Source positions move in folded grids. Read the rear contact of an L0
+ // repeater instead of assuming its driver lies on the outermost X edge.
+ if(B[6*i+1]!==stageDefs[0].y||!owner(i).startsWith('L0.'))continue;
+ const s=state(i);if(s.code!==1&&s.code!==2)continue;
+ const p=coord(i),j=at(p.map((v,k)=>v-s.dir[k]));
+ if(j!=null&&tid(j)!==tid(i))connect(tid(j),tid(i));
+}
+for(const [name,q] of Object.entries(L.registers)){
+ const j=tagIndex.get('FF.'+name);if(j==null||!q.d)continue;
+ // The D pin on a packed bank may be two inverters above the source.
+ for(let down=0;down<=4;down++){
+  const i=at([q.d[0],q.d[1]-down,q.d[2]]);
+  if(i!=null&&tid(i)!==j&&owner(i).startsWith('L')){connect(tid(i),j);break}
+ }
+}
+}
+// The source for the labels is the actual extremal device of each class.
+const markers=[];
+for(const [k,r] of L.roles.entries()){
+ let title=({clock:'时钟分配',oscillator:'自运行时钟',pad_in:'输入端子',pad_out:'输出端子',return:L.events.some(e=>e.kind==='column')?'侦测器反馈柱':'反馈链路',
+  input:L.events.some(e=>e.kind==='rail')?'铁轨输入':'输入拉杆',output:'输出灯',join:'跨层汇集'})[r];
+ if(!title)continue;
+ let candidates=[],sum=[0,0,0];
+ for(let i=0;i<L.n;i++)if(B[i*6+5]===k){
+  const kind=state(i).code;
+  if((r==='input'&&kind!==5)||(r==='clock'&&kind!==1)||(r==='output'&&kind!==6)||(r==='return'&&kind!==8&&kind!==12))continue;
+  candidates.push(i);sum[0]+=B[i*6];sum[1]+=B[i*6+1];sum[2]+=B[i*6+2];
+ }
+ if(!candidates.length)continue;
+ const mid=sum.map(x=>x/candidates.length);
+ let best=Infinity,anchor=0;
+ for(const i of candidates){
+  const x=B[i*6]-mid[0],y=B[i*6+1]-mid[1],z=B[i*6+2]-mid[2],value=x*x+y*y+z*z;
+  if(value<best){best=value;anchor=i}
+ }
+ markers.push({i:anchor,r,title});
+}
+const critical=new Set();
+for(const entry of R.critical_path||[]){
+ const i=at(Array.isArray(entry)?entry:(entry.pos||entry.coord));if(i!=null)critical.add(i);
+}
+const witness=new Map();
+for(const record of R.formal.counterexample?.trace?.nodes||[]){
+ const i=at(record.position);if(i!=null)witness.set(i,record);
+}
+const recips=Object.keys(L.registers),nin=Object.keys(L.inputs).length,nout=Object.keys(L.outputs).length;
+const tracePower=real&&T.some(t=>t[4].length>0);
+const proofNames={PROVED:'形式等价通过',COUNTEREXAMPLE:'发现反例',UNKNOWN:'等价性未定',SKIPPED:'未执行形式验证'};
+const gameNames={PASS:'重载验证通过',RUNNING:'游戏测试中',NOT_RUN:'未运行游戏',FAILED:'游戏验证失败',FAIL:'游戏验证失败',UNCONFIRMED:'重载记录待核查'};
+const statusClass=s=>['PASS','PROVED'].includes(s)?'positive':['COUNTEREXAMPLE','FAILED','FAIL','UNCONFIRMED'].includes(s)?'negative':'';
+const gui={
+ stage:-1,scope:'all',scheme:'purpose',disabled:new Set(),slice:null,spread:0,tab:'layer',showN:120,
+ frames:!!macros.length,flags:new Set(['die','core','macro','pads']),zone:-1,
+ select:-1,focus:'context',pose:'iso',az:2.31,el:.40,zoom:1,pan:[0,0],dims:true,flow:true,annotate:true,
+ step:0,tracePage:0,compact:false,dragging:false,dirty:true,modal:'',compare:S.baseline
+};
+const view=$('viewport'),can=$('model'),dim=$('dims'),plot=$('plot'),axisCtx=dim.getContext('2d');
+const visible=new Uint32Array(L.n);
+const visibleRoles=new Uint32Array(L.roles.length);
+let showN=0,bounds={lo:[0,0,0],hi:[0,0,0]},focusSet=null,renderer=null,scheduled=false,cam=null,moved=false;
+function members(id,mode){
+ const found=new Set([id]),queue=[id];
+ if(mode==='net')return found;
+ for(let p=0;p<queue.length;p++){
+   const n=nets[queue[p]];
+   if(p>0&&n.name.startsWith('FF.'))continue;
+   const next=mode==='fanout'?n.outs:n.ins;
+   for(const t of next)if(!found.has(t)){found.add(t);queue.push(t)}
+ }
+ return found;
+}
+function visibleGate(i){
+ const t=role(i),info=state(i);
+ if(gui.zone>=0&&macroAt[i]!==gui.zone||gui.zone===-2&&macroAt[i]>=0)return false;
+ if(gui.stage>=0&&groupY(i)!==gui.stage)return false;
+ if(gui.slice!=null&&coordY(i)!==gui.slice)return false;
+ if(gui.disabled.has(t))return false;
+ if(focusSet&&!focusSet.has(tid(i)))return false;
+ switch(gui.scope){
+  case 'logic':return t==='gate'||t==='join'||t==='output';
+  case 'device':return info.device;
+  case 'seq':return t==='clock'||t==='oscillator'||t==='register'||t==='return';
+  case 'io':return t==='input'||t==='output'||t==='pad_in'||t==='pad_out'||pinSet.has(i)||padSet.has(i);
+  case 'pads':return pads.length?padSet.has(i):t==='pad_in'||t==='pad_out';
+  case 'clock':return t==='clock'||receivers.has(i)||pulseAt.has(i)||sampleClock.has(i)||commitClock.has(i)||i===clkAt||i===rootAt||padSet.get(i)?.kind==='clock';
+  case 'branches':return receivers.has(i)||(t==='clock'&&coordY(i)>=branchY);
+  case 'pulses':return pulseAt.has(i)||i===rootAt||i===clkAt||t==='clock'&&pulseTags.has(tid(i));
+  case 'captures':return sampleArea(i);
+  case 'commits':return pulseAt.has(i)&&!pulseAt.get(i).sample||receivers.has(i)&&!receivers.get(i).temporary||
+    commitClock.has(i);
+  case 'oscillator':return t==='oscillator'||i===rootAt||i===runAt||i===clkAt||padSet.get(i)?.kind==='run';
+  case 'wire':return t==='x'||t==='z';
+  case 'path':return critical.has(i);
+  case 'witness':return witness.has(i);
+  default:return true;
+ }
+}
+const coordY=i=>B[6*i+1],explodedY=i=>coordY(i)+groupY(i)*gui.spread;
+function filter(){
+ showN=0;focusSet=gui.select<0||gui.focus==='context'?null:members(tid(gui.select),gui.focus);
+ visibleRoles.fill(0);
+ let lo=[Infinity,Infinity,Infinity],hi=[-Infinity,-Infinity,-Infinity];
+ for(let i=0;i<L.n;i++)if(visibleGate(i)){
+  let k=6*i,x=B[k],y=explodedY(i),z=B[k+2];
+  visible[showN++]=i;
+  visibleRoles[B[k+5]]++;
+  lo[0]=Math.min(x,lo[0]);lo[1]=Math.min(y,lo[1]);lo[2]=Math.min(z,lo[2]);
+  hi[0]=Math.max(x,hi[0]);hi[1]=Math.max(y,hi[1]);hi[2]=Math.max(z,hi[2]);
+ }
+ bounds=showN?{lo,hi}:{lo:[0,0,0],hi:[1,1,1]};
+ gui.dirty=true;
+ $('overlay').hidden=!!showN;
+ if(!showN)$html('overlay','<div>当前筛选范围内没有方块<br><button id="emptyReset" style="margin-top:10px;pointer-events:auto">显示全部</button></div>');
+ if(!showN)$('emptyReset').onclick=()=>resetAll();
+}
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+function camera(){
+ const az=gui.az,el=gui.el,cs=Math.cos(az),sn=Math.sin(az),ct=Math.cos(el),st=Math.sin(el);
+ const right=[cs,0,-sn],up=[-sn*st,ct,-cs*st],toward=[sn*ct,st,cs*ct];
+ const W=Math.max(2,view.clientWidth),H=Math.max(2,view.clientHeight);
+ const {lo,hi}=bounds,center=lo.map((v,i)=>(v+hi[i])*.5),extent=lo.map((v,i)=>hi[i]-v+1);
+ const projected=axis=>dot(axis.map(Math.abs),extent);
+ const dx=projected(right),dy=projected(up);
+ const preview=document.documentElement.classList.contains('preview');
+ const labels=!preview&&gui.dims&&W>470&&H>240;
+ const padX=preview?45:labels?110:26,padY=preview?56:labels?91:H<165?12:64;
+ const scale=Math.max(.001,Math.min(95,Math.max(8,W-padX)/dx,Math.max(8,H-padY)/dy)*gui.zoom);
+ const cx=W*.5+gui.pan[0],cy=H*.5+gui.pan[1]-(H<165||preview?0:15);
+ function project(p){
+  const x=p[0]-center[0],y=p[1]-center[1],z=p[2]-center[2];
+  return [cx+scale*(x*right[0]+y*right[1]+z*right[2]),cy-scale*(x*up[0]+y*up[1]+z*up[2]),
+   x*toward[0]+y*toward[1]+z*toward[2]];
+ }
+ const dpr=Math.min(devicePixelRatio||1,2);
+ return {W,H,dpr,center,right,up,toward,scale,cx,cy,project,labels,extent,range:projected(toward)+6};
+}
+function request(){if(!scheduled){scheduled=true;requestAnimationFrame(render)}}
+function resetZoom(){gui.pan=[0,0];gui.zoom=1;request()}
+function refresh(){
+ filter();resetZoom();syncToolbar();sidebar();legend();selection();
+}
+function pinVal(pin,j=gui.step){
+ if(!T.length)return null;
+ const row=T[j],s=pin.isOut?(real?row[2]:row[1]):row[0];return s?.[pin.bit]??null;
+}
+function sensed(i){
+ let n=nets[tid(i)],cell=n.cell;
+ if(!real||!T.length)return null;
+ if(pinSet.has(i))return pinVal(pinSet.get(i)[0])==='1'?15:0;
+ if(cell>=0&&T[gui.step][4]?.[cell]!=null&&at(C[cell].pos)===i)return parseInt(T[gui.step][4][cell],16);
+ return null;
+}
+function color(i){
+ const b=state(i),id=tid(i),ownerRole=role(i);
+ if(gui.select>=0&&gui.select===i)return [1,.37,.12];
+ if(gui.scope==='witness')return witness.get(i)?.value?[.91,.24,.12]:[.23,.3,.37];
+ if(gui.select>=0&&gui.focus==='context'&&id!==tid(gui.select)){
+  if(!nets[tid(gui.select)].ins.has(id)&&!nets[tid(gui.select)].outs.has(id))return [.82,.85,.87];
+  return [.5,.66,.75];
+ }
+ if(gui.scheme==='sample'){
+  const v=sensed(i);
+  return v==null?[.82,.85,.88]:v>0?[.91,.24,.12]:[.23,.3,.37];
+ }
+ if(b.code===6&&pinSet.has(i)&&pinVal(pinSet.get(i)[0])==='1')return [1,.75,.27];
+ if(gui.scheme==='material')return b.vec;
+ if(twoPhase&&['captures','commits','pulses','clock'].includes(gui.scope)){
+  const source=pulseAt.get(i);
+  if(source)return source.sample?capRGB:commitRGB;
+  if(captureOf(i)!=null)return capRGB;
+  if(sampleClock.has(i)&&!commitClock.has(i)||gui.scope==='captures'&&sampleClock.has(i))return capRGB;
+  if(commitClock.has(i)&&!sampleClock.has(i))return commitRGB;
+  if(gui.scope==='commits')return commitRGB;
+ }
+ if(b.code>0&&b.code!==13&&b.code!==12)return b.vec;
+ return rolePalette[B[i*6+5]];
+}
+function muted(i){return gui.select>=0&&gui.focus==='context'&&tid(i)!==tid(gui.select)}
+function worldPos(i){return [B[i*6],explodedY(i),B[i*6+2]]}
+</script>
+<script id="vertex" type="x-shader/x-vertex">#version 300 es
+precision highp float;
+layout(location=0) in vec3 world;
+layout(location=1) in vec3 color;
+layout(location=2) in vec4 faceAndKind;
+layout(location=3) in vec2 indexAndMode;
+uniform vec3 origin, rightV, upV, eyeV;
+uniform vec2 viewport, offset;
+uniform float zoom, span;
+uniform int coarse;
+flat out vec3 shade, halfExtent, forward;
+flat out float depth, ident, highlight;
+flat out int kind;
+out vec2 uv;
+void main(){
+    vec3 dp=world-origin; kind=int(faceAndKind.w+.5); forward=faceAndKind.xyz;
+    shade=color; ident=indexAndMode.x; highlight=indexAndMode.y;
+    vec3 halfSize=vec3(.489);
+    if(kind==1||kind==2){halfSize.y=.128;dp.y-=.37;}
+    if(kind==3||kind==4){
+        halfSize=vec3(.145,.403,.145);
+        if(kind==3)dp.y-=.09;
+        if(kind==4){dp-=forward*.19;halfSize+=abs(forward)*.117;}
+    }
+    if(kind==5){halfSize=vec3(.215,.31,.215);}
+    if(kind==9||kind==10||kind==11){
+        halfSize=vec3(.49,kind==11?.094:.044,.49);dp.y-=.499-halfSize.y;
+    }
+    if(kind==12)halfSize=vec3(.255,.496,.495);
+    halfExtent=halfSize;
+    depth=dot(dp,eyeV);
+    vec2 center=zoom*vec2(dot(dp,rightV),dot(dp,upV))+offset;
+    vec2 radius=vec2(dot(abs(rightV),halfSize),dot(abs(upV),halfSize));
+    // Use pixel-space impostors with analytical depth rather than six meshes.
+    vec2 sign2=vec2((gl_VertexID&1)==0?-1.:1.,(gl_VertexID&2)==0?-1.:1.);
+    uv=sign2*max(radius+.01,vec2(.49/zoom));
+    gl_Position=vec4((center+uv*zoom)*2./viewport,0.,1.);
+}
+</script>
+<script id="fragment" type="x-shader/x-fragment">#version 300 es
+precision highp float;
+precision highp int;
+flat in vec3 shade, halfExtent, forward;
+flat in float depth, ident, highlight;
+flat in int kind;
+in vec2 uv;
+uniform vec3 rightV,upV,eyeV;
+uniform float zoom,span;
+uniform int arrows, coarse, power;
+layout(location=0) out vec4 frag;
+layout(location=1) out vec4 pick;
+void main(){
+    vec3 q=rightV*uv.x+upV*uv.y;
+    vec3 d=eyeV+mix(vec3(.0000004),vec3(0.),greaterThan(abs(eyeV),vec3(.0000001)));
+    vec3 start=(-halfExtent-q)/d,finish=(halfExtent-q)/d;
+    vec3 nearV=max(start,finish),farV=min(start,finish);
+    float front=min(min(nearV.x,nearV.y),nearV.z);
+    float back=max(max(farV.x,farV.y),farV.z);
+    if(front<back)discard;
+    vec3 n=sign(d)*step(nearV,vec3(front));
+    vec3 p=q+d*front, c=shade;
+    vec3 gap=halfExtent-abs(p);
+    float edge=max(min(gap.x,gap.y),min(max(gap.x,gap.y),gap.z));
+    if(coarse==0&&highlight>-.5){
+        bool top=n.y>.5;
+        vec2 along=forward.xz;
+        vec2 perp=vec2(along.y,-along.x);
+        float a=dot(p.xz,along), b=dot(p.xz,perp);
+        if(power==0){
+            if(kind==1||kind==2){
+                if(top&&zoom>5.){
+                    c*=.96;
+                    if(abs(b)<.056&&abs(a)<.36)c=vec3(.54,.25,.20);
+                    if((abs(a+.19)<.069&&abs(b)<.106)||(abs(a-.17)<.073&&abs(b)<.09))c=vec3(.82,.17,.12);
+                    if(kind==2&&abs(a+.22)<.07&&abs(abs(b)-.19)<.07)c=vec3(.72,.2,.1);
+                }else if(!top)c*=.78;
+            }else if(kind==3||kind==4){
+                if(p.y<.08)c=vec3(.53,.29,.16);
+                else if(top)c=vec3(1.,.44,.16);
+            }else if(kind==5){
+                if(p.y>.0)c=vec3(.71,.53,.31);
+            }else if(kind==6||kind==7){
+                vec2 z=abs(n.x)>.5?p.yz:abs(n.y)>.5?p.xz:p.xy;
+                if(max(abs(z.x),abs(z.y))>.394||min(abs(z.x),abs(z.y))<.046)c*=.48;
+                if(kind==7&&abs(abs(z.x)-abs(z.y))<.075)c*=.74;
+            }else if(kind==8){
+                if(dot(n,forward)>.5&&length(gap-halfExtent-abs(n)*.489)<.17)c=vec3(.85,.24,.18);
+                if(dot(n,forward)<-.5 && (abs(p.x)>.13&&abs(p.x)<.32)&&abs(p.z)<.12)c*=.22;
+            }else if(kind==9){
+                if(top){if(abs(b)>.25&&abs(b)<.36)c=vec3(.94,.72,.23);
+                else if(abs(a)>.32||abs(a)<.07)c=vec3(.46,.3,.19);else c=vec3(.61,.24,.12);}
+            }else if(kind==13){
+                c=mix(c,vec3(.95,.97,.985),.43);
+                if(edge<.04)c*=.84;
+            }
+        }
+        if(arrows==1&&zoom>8.&&top&&(kind==1||kind==2||kind==8)&&length(along)>.01){
+            if(abs(a+.98*abs(b)-.32)<.055&&abs(b)<.26)c=vec3(.12,.16,.19);
+        }
+    }
+    float bright=dot(abs(n),vec3(.75,1.0,.855));
+    if(n.y<-.5)bright=.56;
+    c*=clamp(bright,.5,1.);
+    if(coarse==0&&zoom>4.){
+        float aa=smoothstep(.0,min(.09,.6/zoom),edge);
+        c*=.83+.17*aa;
+        if(highlight>1.5&&edge<min(.15,1.5/zoom))c=vec3(.98,.97,.65);
+    }
+    if(highlight<-.5)c=mix(c,vec3(.125,.165,.19),.77);
+    float shift=highlight>1.5?.55:highlight>.5?.4:.0;
+    gl_FragDepth=clamp(.74-(depth+front)*.42/span-shift,.0001,.9999);
+    frag=vec4(c,1.);
+    uint id=uint(ident+.5);
+    pick=vec4(float(id&255u),float((id>>8u)&255u),float((id>>16u)&255u),255.)/255.;
+}
+</script>
+<script>
+function webRenderer(){
+ const gl=can.getContext('webgl2',{alpha:true,antialias:false,depth:true,preserveDrawingBuffer:true,powerPreference:'high-performance'});
+ if(!gl)return null;
+ const prog=gl.createProgram();
+ for(const [id,kind] of [['vertex',gl.VERTEX_SHADER],['fragment',gl.FRAGMENT_SHADER]]){
+  const shader=gl.createShader(kind);gl.shaderSource(shader,$(id).textContent);gl.compileShader(shader);
+  if(!gl.getShaderParameter(shader,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(shader));
+  gl.attachShader(prog,shader);
+ }
+ gl.linkProgram(prog);
+ if(!gl.getProgramParameter(prog,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(prog));
+ gl.useProgram(prog);
+ const u={};for(const s of ['origin','rightV','upV','eyeV','viewport','offset','zoom','span','arrows','coarse','power'])u[s]=gl.getUniformLocation(prog,s);
+ const gpuSize=gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),stride=12;
+ const buffer=gl.createBuffer(),raw=new Float32Array(L.n*stride);
+ gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+ for(const [j,n,off] of [[0,3,0],[1,3,3],[2,4,6],[3,2,10]]){
+  gl.enableVertexAttribArray(j);gl.vertexAttribPointer(j,n,gl.FLOAT,false,stride*4,off*4);gl.vertexAttribDivisor(j,1);
+ }
+ const frame=gl.createFramebuffer();
+ const tex=[gl.createTexture(),gl.createTexture()],zbuf=gl.createRenderbuffer();
+ let w=0,h=0;
+ function resize(width,height){
+  if(width===w&&height===h)return;
+  can.width=w=width;can.height=h=height;gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+  for(let i=0;i<tex.length;i++){
+   gl.bindTexture(gl.TEXTURE_2D,tex[i]);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);
+   gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA8,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+   gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0+i,gl.TEXTURE_2D,tex[i],0);
+  }
+  gl.bindRenderbuffer(gl.RENDERBUFFER,zbuf);
+  gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,zbuf);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+  if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw Error('无法创建 GPU 绘图缓冲区');
+ }
+ function upload(){
+   const selectedTag=gui.select<0?-1:tid(gui.select);
+   let j=0;
+   for(let n=0;n<showN;n++){
+    const i=visible[n],s=state(i),rgb=color(i),d=s.dir;
+    raw[j++]=B[i*6];raw[j++]=explodedY(i);raw[j++]=B[i*6+2];
+    raw[j++]=rgb[0];raw[j++]=rgb[1];raw[j++]=rgb[2];
+    raw[j++]=d[0];raw[j++]=d[1];raw[j++]=d[2];raw[j++]=s.code;raw[j++]=i+1;
+    raw[j++]=i===gui.select?2:tid(i)===selectedTag?1:muted(i)?-1:0;
+   }
+   gl.bindBuffer(gl.ARRAY_BUFFER,buffer);gl.bufferData(gl.ARRAY_BUFFER,raw.subarray(0,j),gl.DYNAMIC_DRAW);
+   gui.dirty=false;
+ }
+ const bg=new Float32Array([0,0,0,0]),zero=new Float32Array([0,0,0,0]);
+ function draw(c){
+  let q=gui.dragging&&showN>25000?.85:Math.min(2,Math.max(c.dpr,(showN<32000?1.6:1)));
+  q=Math.min(q,gpuSize/c.W,gpuSize/c.H);
+  resize(Math.round(c.W*q),Math.round(c.H*q));
+  gl.bindFramebuffer(gl.FRAMEBUFFER,frame);
+  gl.viewport(0,0,w,h);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LESS);gl.disable(gl.BLEND);gl.disable(gl.DITHER);
+  gl.clearBufferfv(gl.COLOR,0,bg);gl.clearBufferfv(gl.COLOR,1,zero);
+  gl.clear(gl.DEPTH_BUFFER_BIT);
+  if(gui.dirty)upload();
+  gl.uniform3fv(u.origin,c.center);gl.uniform3fv(u.rightV,c.right);gl.uniform3fv(u.upV,c.up);gl.uniform3fv(u.eyeV,c.toward);
+  gl.uniform2f(u.viewport,c.W,c.H);gl.uniform2f(u.offset,c.cx-c.W*.5,c.H*.5-c.cy);
+  gl.uniform1f(u.zoom,c.scale);gl.uniform1f(u.span,c.range);
+  gl.uniform1i(u.arrows,Number(gui.flow));gl.uniform1i(u.coarse,Number(gui.dragging&&showN>25000||c.scale<2.4));gl.uniform1i(u.power,Number(gui.scheme==='sample'||gui.scope==='witness'));
+  gl.drawArraysInstanced(gl.TRIANGLE_STRIP,0,4,showN);
+  gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER,null);gl.readBuffer(gl.COLOR_ATTACHMENT0);
+  gl.blitFramebuffer(0,0,w,h,0,0,w,h,gl.COLOR_BUFFER_BIT,gl.NEAREST);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);
+ }
+ const px=new Uint8Array(4);
+ function pick(x,y){
+  if(!w||!h)return -1;
+  gl.bindFramebuffer(gl.READ_FRAMEBUFFER,frame);gl.readBuffer(gl.COLOR_ATTACHMENT1);
+  gl.readPixels(clamp(Math.floor(x*w/can.clientWidth),0,w-1),clamp(h-1-Math.floor(y*h/can.clientHeight),0,h-1),1,1,gl.RGBA,gl.UNSIGNED_BYTE,px);
+  gl.readBuffer(gl.COLOR_ATTACHMENT0);gl.bindFramebuffer(gl.READ_FRAMEBUFFER,null);
+  return px[0]+256*px[1]+65536*px[2]-1;
+ }
+ return {draw,pick,kind:'WebGL2'};
+}
+// CPU fallback for systems with WebGL disabled. It uses the same coordinates
+// and filters. During a large drag it renders an inexpensive projection.
+function canvasRenderer(){
+ const ctx=can.getContext('2d'),touched=[];
+ function draw(c){
+  const {W,H,dpr,project,scale:s}=c;
+  can.width=Math.round(W*dpr);can.height=Math.round(H*dpr);ctx.scale(dpr,dpr);
+  ctx.clearRect(0,0,W,H);
+  const stack=[];
+  const jump=gui.dragging&&showN>30000?Math.ceil(showN/30000):1;
+  for(let j=0;j<showN;j+=jump){
+   const i=visible[j],p=worldPos(i),code=state(i).code;
+   const h=[1,2,9,10,11].includes(code)?.24:.98,w=[3,4,5].includes(code)?.31:.98;
+   p[1]-=(.98-h)*.5;
+   let [x,y,z]=project(p);
+   if(x<-s||x>W+s||y<-s||y>H+s)continue;
+   if(gui.select>=0&&tid(i)===tid(gui.select))z+=c.range;
+   stack.push([x,y,z,i,w,h]);
+  }
+  stack.sort((a,b)=>a[2]-b[2]);touched.length=0;
+  for(const [x,y,z,i,w,h] of stack){
+   let col=color(i);
+   if(muted(i))col=col.map(v=>.11+.24*v);
+   const fill=k=>'rgb('+col.map(v=>Math.round(v*k)).join(',')+')';
+   if(s<3.5||jump>1){ctx.fillStyle=fill(235);ctx.fillRect(x-s*.5,y-s*.5,s,s);touched.push([x,y,i,s]);continue}
+   const pos=(a,b,d)=>[x+(a*c.right[0]+d*c.right[2])*s,y-(a*c.up[0]+b*c.up[1]+d*c.up[2])*s];
+   const X=w*(c.toward[0]<0?-.5:.5),Z=w*(c.toward[2]<0?-.5:.5),Y=h*(c.toward[1]<0?-.5:.5);
+   function quad(pts,k){ctx.beginPath();for(const q of pts)ctx.lineTo(...q);ctx.closePath();ctx.fillStyle=fill(k);ctx.fill();ctx.strokeStyle='rgba(23,30,42,.18)';ctx.lineWidth=.5;ctx.stroke()}
+   quad([pos(X,-Y,-Z),pos(X,-Y,Z),pos(X,Y,Z),pos(X,Y,-Z)],188);
+   quad([pos(X,-Y,Z),pos(-X,-Y,Z),pos(-X,Y,Z),pos(X,Y,Z)],215);
+   quad([pos(X,Y,Z),pos(-X,Y,Z),pos(-X,Y,-Z),pos(X,Y,-Z)],255);
+   if(gui.flow&&s>=9&&[1,2,8].includes(state(i).code)&&Math.abs(c.toward[1])>.15){
+     const [a,b,d]=state(i).dir;
+     ctx.beginPath();for(const side of [-1,1]){
+       ctx.moveTo(...pos(a*.32,Y,d*.32));ctx.lineTo(...pos(-a*.08-d*.23*side,Y,-d*.08+a*.23*side))}
+     ctx.strokeStyle='#282e36';ctx.lineWidth=1.25;ctx.stroke();
+   }
+   touched.push([x,y,i,s*.66]);
+  }
+ }
+ function pick(x,y){for(let q=touched.length-1;q>=0;q--){let [a,b,i,r]=touched[q];if(Math.hypot(x-a,y-b)<=Math.max(r,3))return i}return -1}
+ return {draw,pick,kind:'Canvas 2D'};
+}
+function outlines(c,ctx,segment,taken){
+ if(!gui.frames||!regions.length||gui.focus!=='context'&&gui.select>=0)return;
+ if(!['all','clock','pulses','io','seq'].includes(gui.scope))return;
+ const {project,W,H}=c;
+ const ySpan=gui.slice!=null?[gui.slice,gui.slice]:gui.stage<0?null:stageRange(gui.stage);
+ const scaleY=y=>y+gui.spread*stageIndex[clamp(y-L.low[1],0,stageIndex.length-1)];
+ const callouts=[];
+ ctx.save();ctx.lineJoin='round';
+ for(const r of regions){
+  if(!gui.flags.has(r.type))continue;
+  if(gui.zone>=0&&r!==macros[gui.zone])continue;
+  const low=r.low.slice(),high=r.high.slice();
+  if(ySpan){low[1]=Math.max(low[1],ySpan[0]);high[1]=Math.min(high[1],ySpan[1]);if(low[1]>high[1])continue}
+  low[1]=scaleY(low[1]);high[1]=scaleY(high[1]);
+  const corners=[];
+  for(let j=0;j<8;j++)corners.push(project(low.map((v,k)=>j>>k&1?high[k]+.5:v-.5)));
+  const macro=r.type==='macro',col=macro?regionColor(r):r.type==='die'?'#a8c7cd':'#8eb6ff',tip=corners.reduce((a,b)=>a[2]>b[2]?a:b);
+  ctx.setLineDash(macro?[]:r.type==='die'?[7,5]:[3,4]);
+  const edges=[];
+  for(let j=0;j<8;j++)for(let k=0;k<3;k++){
+   if(j>>k&1)continue;
+   const a=corners[j],b=corners[j|(1<<k)];
+   if(Math.hypot(a[0]-b[0],a[1]-b[1])<2)continue;
+   edges.push([a,b,(a[2]+b[2])/2]);
+  }
+  edges.sort((a,b)=>a[2]-b[2]);
+  for(const [a,b,z] of edges){
+   ctx.globalAlpha=(z>=tip[2]-(tip[2]-edges[0][2])*.58?1:.60)*(macro?.92:.72);
+   segment(a,b,col,macro?1.65:1.1);
+  }
+  if(gui.annotate&&!gui.dragging&&gui.select<0&&gui.scope==='all'&&W>420&&H>150&&gui.zoom<1.8){
+   const middle=project(low.map((v,k)=>(v+high[k])/2));
+   const side=macro?(middle[0]<c.cx?-1:1):r.type==='die'?-1:1;
+   const score=p=>p[0]*side-.4*p[1]+p[2]*.05;
+   const end=corners.reduce((a,b)=>score(a)>score(b)?a:b);
+   const dims=regionDim(r).join('×');
+   const title=macro?short(r.name,20):r.name;
+   const subtitle=macro?[r.kind==='sram_2r1w'?'SRAM 2R1W':r.kind==='sram_1r1w'?'SRAM 1R1W':String(r.kind||'').toUpperCase(),r.depth&&r.width?r.depth+'×'+r.width:'',r.orient||''].filter(Boolean).join(' · '):dims;
+   callouts.push({end,side,col,title,subtitle,macro});
+  }
+ }
+ ctx.setLineDash([]);ctx.globalAlpha=1;
+ for(const item of callouts.sort((a,b)=>Number(b.macro)-Number(a.macro))){
+  const {end,side,col,title,subtitle,macro}=item;
+  if(!macro&&W<720)continue;
+  ctx.font='550 13px MineChip,Microsoft YaHei,sans-serif';
+  const tw=ctx.measureText(title).width;
+  ctx.font='12px MineChip,Microsoft YaHei,sans-serif';
+  const w=Math.ceil(Math.max(tw,ctx.measureText(subtitle).width))+18,h=36;
+  const span=dot(c.right.map(Math.abs),c.extent)*c.scale/2;
+  const indent=Math.max(30,Math.min(W/2-w-8,span+34));
+  const tx=c.cx+(side<0?-indent-w:indent);
+  if(tx<4||tx+w>W-4||Math.abs(tx+(side<0?w:0)-end[0])<10)continue;
+  const y=clamp(end[1]-24,6,H-h-48);
+  for(const shift of [0,44,-44,88,-88]){
+   const ty=y+shift;if(ty<3||ty+h>H-42)continue;
+   if(taken.some(([a,b,u,v])=>tx+w+6>a&&tx<a+u+6&&ty+h+4>b&&ty<b+v+4))continue;
+   taken.push([tx,ty,w,h]);
+   const edge=[tx+(side<0?w:0),ty+h*.5],elbow=[edge[0]-side*14,edge[1]];
+   segment(end,elbow,col,.96);segment(elbow,edge,col,.96);
+   ctx.fillStyle=col;ctx.beginPath();ctx.arc(end[0],end[1],2.5,0,2*Math.PI);ctx.fill();
+   ctx.fillStyle='rgba(255,255,255,.95)';ctx.fillRect(tx,ty,w,h);
+   ctx.fillStyle=col;ctx.fillRect(tx+(side<0?w-2:0),ty,2,h);
+   ctx.textAlign='left';ctx.textBaseline='middle';ctx.font='550 13px MineChip,Microsoft YaHei,sans-serif';
+   ctx.fillStyle='#243445';ctx.fillText(title,tx+9,ty+10);
+   ctx.font='12px MineChip,Microsoft YaHei,sans-serif';ctx.fillStyle=macro?col:col==='#a8c7cd'?'#27424d':'#30548a';ctx.fillText(subtitle,tx+9,ty+26);
+   break;
+  }
+ }
+ if(gui.flags.has('pads')&&gui.scope==='all'){
+  for(const pad of pads){
+   const i=pad.i;if(i==null||!visibleGate(i))continue;
+   const a=project(worldPos(i)),socket=at(pad.socket),col=roleKey(roleOfPad[pad.kind])[1];
+   if(socket!=null&&socket!==i&&visibleGate(socket)){
+    const q=project(worldPos(socket));
+    if(Math.hypot(a[0]-q[0],a[1]-q[1])>6){
+     segment(a,q,col,1.3);ctx.fillStyle='#fff';ctx.fillRect(q[0]-2.5,q[1]-2.5,5,5);
+     ctx.strokeStyle=col;ctx.lineWidth=1.2;ctx.strokeRect(q[0]-2.5,q[1]-2.5,5,5);
+    }
+   }
+   ctx.beginPath();ctx.arc(a[0],a[1],pad.kind==='run'||pad.kind==='clock'?4.4:3,0,Math.PI*2);
+   ctx.fillStyle=col;ctx.fill();ctx.lineWidth=1.2;ctx.strokeStyle='white';ctx.stroke();
+  }
+ }
+ ctx.restore();
+}
+function annotations(c){
+ const ctx=axisCtx,{W,H,dpr,project,extent,toward}=c;
+ dim.width=Math.round(W*dpr);dim.height=Math.round(H*dpr);ctx.scale(dpr,dpr);
+ if(!showN)return;
+ function segment(a,b,colour,width=1){ctx.strokeStyle=colour;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a[0],a[1]);ctx.lineTo(b[0],b[1]);ctx.stroke()}
+ const frameLabels=[];
+ outlines(c,ctx,segment,frameLabels);
+ if(phaseDistribution&&gui.flow&&['captures','commits'].includes(gui.scope)){
+  const early=gui.scope==='captures',edges=early?phaseDistribution.sample:phaseDistribution.commit;
+  const col=early?captureColor:commitColor;
+  ctx.save();ctx.globalAlpha=.75;
+  for(const [source,destination] of edges){
+   if(!visibleGate(source)||!visibleGate(destination))continue;
+   const a=project(worldPos(source)),b=project(worldPos(destination));
+   const dx=b[0]-a[0],dy=b[1]-a[1],len=Math.hypot(dx,dy);
+   if(len<2)continue;
+   segment(a,b,col,1.3);
+   if(len<18||gui.dragging)continue;
+   const u=dx/len,v=dy/len,m=[(a[0]+b[0])/2,(a[1]+b[1])/2];
+   for(const sign of [-1,1])segment(m,[m[0]-4*u+sign*3*v,m[1]-4*v-sign*3*u],col,1.45);
+  }
+  ctx.restore();
+ }
+ const lo=bounds.lo.map(v=>v-.5),hi=bounds.hi.map(v=>v+.5);
+ if(c.labels&&gui.zoom<1.7){
+   const labels=[];
+   for(let k=0;k<3;k++){
+     let candidates=[];
+     for(let t=0;t<4;t++){
+       const a=lo.slice();for(let j=0,b=0;j<3;j++)if(j!==k)a[j]=t>>b++&1?hi[j]:lo[j];
+       const end=a.slice();end[k]=hi[k];
+       let p=project(a),q=project(end),dx=q[0]-p[0],dy=q[1]-p[1],len=Math.hypot(dx,dy);
+       if(len<44)continue;
+       let nx=-dy/len,ny=dx/len;
+       const midx=(p[0]+q[0])/2,midy=(p[1]+q[1])/2;
+       if((midx-c.cx)*nx+(midy-c.cy)*ny<0){nx=-nx;ny=-ny}
+       const distance=(midx-c.cx)*nx+(midy-c.cy)*ny;
+       const weight=distance+(k===1?-nx*3:ny*4);
+       candidates.push({p,q,nx,ny,len,weight,midx,midy});
+     }
+     if(!candidates.length)continue;
+     candidates.sort((a,b)=>b.weight-a.weight);
+     const {p,q,nx,ny,midx,midy,len}=candidates[0];
+     const off=(v,n)=>[v[0]+n*nx,v[1]+n*ny],size=k===1&&gui.spread>0?'展开':'XYZ'[k]+' '+Math.round(extent[k]);
+     let tx=midx+nx*24,ty=midy+ny*24;
+     if(tx<24||tx>W-24||ty<10||ty>H-40||labels.some(([x,y])=>Math.abs(x-tx)<52&&Math.abs(y-ty)<18)||frameLabels.some(([x,y,w,h])=>tx>x-28&&tx<x+w+28&&ty>y-11&&ty<y+h+11))continue;
+     segment(off(p,6),off(p,14),'#a0aab4');segment(off(q,6),off(q,14),'#a0aab4');segment(off(p,10),off(q,10),'#aeb7bf',.85);
+     labels.push([tx,ty]);ctx.fillStyle='#55616c';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='12px MineChip, sans-serif';
+     const tw=ctx.measureText(size).width;ctx.fillStyle='#eef1f4';ctx.fillRect(tx-tw*.5-3,ty-8,tw+6,16);
+     ctx.fillStyle='#59626a';ctx.fillText(size,tx,ty);
+   }
+ }
+ // Compass orientation is derived from the same orthographic frame.
+ if(W>410&&H>210){
+  const ox=55,oy=H-77;
+  ctx.font='500 12px MineChip';ctx.textAlign='center';ctx.textBaseline='middle';
+  for(const k of [0,1,2].sort((a,b)=>toward[a]-toward[b])){
+   let dx=c.right[k],dy=-c.up[k];
+   if(Math.hypot(dx,dy)<.17)continue;
+   const col=['#79e3d8','#e0ebec','#81b4ff'][k];
+   segment([ox,oy],[ox+dx*26,oy+dy*26],col,1.65);
+   ctx.fillStyle=col;ctx.fillText('XYZ'[k],ox+dx*36,oy+dy*36);
+  }
+ }
+ if(gui.select>=0&&visibleGate(gui.select)){
+   const [x,y]=project(worldPos(gui.select)),r=clamp(c.scale*.98,7,35);
+   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();ctx.lineWidth=1.5;ctx.strokeStyle='#1e2934';ctx.stroke();
+ }
+ if(gui.scope==='path'&&critical.size&&gui.stage===-1&&gui.slice==null){
+   const nodes=[...critical].filter(visibleGate).map(i=>project(worldPos(i)));
+   for(let j=1;j<nodes.length;j++)segment(nodes[j-1],nodes[j],'#334e73',1.4);
+   ctx.font='500 12px MineChip, sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
+   nodes.forEach((p,j)=>{
+    if(j!==0&&j!==nodes.length-1)return;
+    ctx.fillStyle='#162f56';ctx.beginPath();ctx.arc(p[0],p[1],4,0,Math.PI*2);ctx.fill();
+    const a=j?'终点':'起点',x=p[0]+12,y=p[1]+(p[1]<H*.5?-16:18);
+    ctx.fillStyle='#eef1f4';ctx.fillRect(x-3,y-9,31,18);ctx.fillStyle='#162f56';ctx.fillText(a,x,y);
+   });
+ }
+ if(gui.annotate&&!gui.dragging&&['clock','pulses','branches','captures','commits','oscillator','pads','io'].includes(gui.scope)){
+  const taken=[];
+  ctx.font='500 12px MineChip, Microsoft YaHei, sans-serif';ctx.textBaseline='middle';
+  function label(i,text,col,socket){
+   if(i==null||!visibleGate(i))return;
+   const p=worldPos(i),pos=project(p),[x,y]=pos;
+   if(x<0||x>W||y<0||y>H-42)return;
+   const end=Array.isArray(socket)?project([socket[0],socket[1]+groupY(i)*gui.spread,socket[2]]):null;
+   if(end&&gui.flow&&Math.hypot(x-end[0],y-end[1])>8){
+    segment(pos,end,col,1.3);
+    ctx.strokeStyle=col;ctx.lineWidth=1.5;ctx.strokeRect(end[0]-3.5,end[1]-3.5,7,7);
+   }
+   const s=short(text,22),w=ctx.measureText(s).width+12,h=18;
+   const external=gui.scope==='clock'&&gui.zoom<1.4;
+   const goLeft=end?end[0]<x:external?x<c.cx:x>W/2;
+   const indent=external?Math.min(W/2-5-w,Math.max(60,dot(c.right.map(Math.abs),extent)*c.scale*.5+20)):0;
+   const side=goLeft?-1:1;
+   for(let j=0;j<8;j++){
+    const k=j<4?side:-side,off=[-28,28,-53,53][j%4];
+    const tx=external?c.cx+(k<0?-w-indent:indent):x+(k<0?-w-23:23),ty=y+off-h*.5;
+    if(tx<5||ty<3||ty+h>H-37||tx+w>W-5)continue;
+    if(taken.some(([a,b,u])=>tx+w+6>a&&tx<a+u+6&&ty+h+3>b&&ty<b+h+3))continue;
+    taken.push([tx,ty,w]);
+    const edge=tx+(k<0?w:0);
+    segment(pos,[edge,ty+h*.5],col,1);
+    ctx.fillStyle=col;ctx.beginPath();ctx.arc(x,y,3,0,Math.PI*2);ctx.fill();ctx.strokeStyle='white';ctx.stroke();
+    ctx.fillStyle='rgba(255,255,255,.94)';ctx.fillRect(tx,ty,w,h);
+    ctx.fillStyle=col;ctx.fillRect(tx+(k<0?w-2:0),ty,2,h);
+    ctx.fillStyle='#253343';ctx.textAlign='left';ctx.fillText(s,tx+6,ty+h*.5);
+    break;
+   }
+  }
+  if(gui.scope==='pads'||gui.scope==='io'){
+   const selected=padSet.get(gui.select);
+   const showPad=d=>label(d.i,d.name,roleKey(roleOfPad[d.kind])[1],d.socket);
+   if(selected)showPad(selected);
+   for(const p of pads)if(p!==selected&&taken.length<48)showPad(p);
+   if(!pads.length)for(const pin of pins)if(taken.length<32)label(pin.i,pin.name,roleKey(pin.isOut?'output':'input')[1]);
+  }else{
+   label(runAt,'RUN · 启动',roleKey('oscillator')[1]);
+   label(rootAt,'时钟根',roleKey('clock')[1]);
+   label(clkAt,L.clock||'CLK',roleKey('clock')[1]);
+   if(['clock','pulses','branches','captures','commits'].includes(gui.scope)){
+    if(aperture)for(const p of orderedProbes)if(taken.length<18)label(p.i,p.title,p.sample?captureColor:commitColor);
+    const register=receivers.get(gui.select);
+    if(register)label(gui.select,register.name+' · '+register.label,register.temporary?captureColor:roleKey('register')[1]);
+    if(gui.scope==='captures')for(const name of captureNames){
+     const i=at(L.captures[name].q);
+     if(i!==gui.select&&taken.length<16)label(i,name+' · 临时位',captureColor);
+    }
+    const cap=gui.scope==='clock'?4:8,step=Math.max(1,Math.ceil(recips.length/cap));
+    let k=0;
+    for(const name of ['pulses','captures'].includes(gui.scope)?[]:recips){
+     if(k++%step!==0)continue;
+     const reg=L.registers[name],i=at(aperture?reg.lock:(k-1)/step%2===0?reg.master:reg.slave);
+     if(i!=null&&i!==gui.select)label(i,name+' · '+receivers.get(i).label,roleKey('register')[1]);
+    }
+   }
+  }
+ }
+ if(!frameLabels.length&&gui.annotate&&!gui.dragging&&W>755&&H>290&&gui.pose==='iso'&&gui.zoom<1.25&&gui.stage===-1&&gui.slice==null&&gui.scope==='all'&&gui.select<0&&!gui.disabled.size&&gui.scheme==='purpose'){
+   const halfWidth=Math.min(W*.5-116,dot(c.right.map(Math.abs),extent)*c.scale*.5+60);
+   const text=markers.filter(m=>visibleGate(m.i)).map(m=>({...m,pos:project(worldPos(m.i))})).sort((a,b)=>a.pos[1]-b.pos[1]);
+   let left=0,right=0;
+   ctx.font='500 13px MineChip, Microsoft YaHei, sans-serif';ctx.textBaseline='middle';
+   for(let j=0;j<text.length;j++){
+    const {i,r,title,pos}=text[j],x=pos[0],y=pos[1];
+    const side=r==='join'?-1:r==='return'?1:x>c.cx?1:-1;
+    const endX=c.cx+halfWidth*side,prev=side<0?left:right;
+    let ty=Math.max(28,prev+38,Math.min(y-12,H-72));
+    if(Math.abs(ty-c.cy)<34)ty=c.cy+43;
+    if(ty>H-66||x<0||x>W||endX<96||endX>W-96||Math.abs(endX-x)<30||y<0||y>H-60)continue;
+    if(side<0)left=ty;else right=ty;
+    const bend=[endX-18*side,ty];
+    segment([x,y],bend,'#8596a5',.9);segment(bend,[endX,ty],'#8596a5',.9);
+    ctx.beginPath();ctx.arc(x,y,3.5,0,Math.PI*2);ctx.fillStyle=roleKey(r)[1];ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.4;ctx.stroke();
+    ctx.fillStyle='#4b5660';ctx.textAlign=side<0?'right':'left';
+    ctx.fillText(title,endX+side*7,ty);
+   }
+ }
+}
+function render(){
+ scheduled=false;
+ if(!renderer)return;
+ cam=camera();renderer.draw(cam);annotations(cam);
+ $txt('zoomPct',Math.round(gui.zoom*100)+'%');
+ let factor=1;
+ for(const k of [1,2,5,10,20,50,100,200,500,1000,2000])if(cam.scale*k<85)factor=k;
+ $('scaleBar').style.width=clamp(cam.scale*factor,2,90)+'px';
+ $('scale').hidden=cam.scale>90||!showN;$txt('scaleValue',factor+' 格');
+}
+
+
+// The left rail is a navigator, not a second copy of the model.
+let roleSolo=null;
+function status(id,name,code){const e=$(id);e.textContent=name;e.className='stat smallHide '+statusClass(code)}
+function initStats(){
+ const [x,y,z]=L.size;
+ $('topName').title=S.top;document.title=S.top+' · MineChip';
+ status('formalState',proofNames[R.formal.status]||'未执行形式验证',R.formal.status);
+ status('gameState',gameNames[R.game.status]||'未运行游戏',R.game.status);
+ $txt('format',L.format==='weave/2'?'Weave 2':L.format||'Java');
+ $txt('blocks',num(L.n));
+ $html('metrics',kv('尺寸 X·Y·Z',L.size.join('×'))+kv('水平投影',num(x*z)+' 格²')+kv('包围体积',num(x*y*z)+' 格³')+kv('红石粉',num(L.materials.redstone_wire||0)+' 格')+
+  (twoPhase?kv('RTL / 临时位',num(recips.length)+' / '+num(captureNames.length)+' 位'):kv('逻辑层 / 寄存位',num(Math.max(0,stageDefs.length-1))+' / '+num(recips.length))));
+ $html('mix',L.roles.map((r,j)=>'<span style="flex:'+stats[j]+';background:'+roleKey(r)[1]+'" title="'+esc(roleKey(r)[0])+' · '+num(stats[j])+' 块"></span>').join(''));
+ $txt('logicMeta',String(C.length)+' 单元 · '+String(L.vias.length)+' 跨层');
+ $txt('sideNote',R.delay_rt!=null?'静态延迟 '+num(R.delay_rt)+' RT':num(nin)+' 入 · '+num(nout)+' 出');
+ $('source').disabled=!S.rtl;
+ $('clockTab').hidden=!(hasClock||hasOsc);
+ if(receivers.size)$('scope').querySelector('option[value=clock]').insertAdjacentHTML('afterend',opt('branches',aperture?'锁线与存储位':'锁存端分支'));
+ if(probes.length)$('scope').querySelector('option[value=clock]').insertAdjacentHTML('afterend',opt('pulses','脉冲源'));
+ if(twoPhase)$('scope').querySelector('option[value=clock]').insertAdjacentHTML('afterend',opt('captures','临时采样级')+opt('commits','写回时钟'));
+ if(regions.length){
+  $('outlineQuick').hidden=$('treeLayers').hidden=false;
+  $html('regionFilter',opt(-1,'整片')+(macros.length?opt(-2,'外围与布线'):'')+macros.map((r,j)=>opt(j,r.name)).join(''));
+  const flags=[['die','芯片外框'],['core','核心边界'],['macro','存储宏'],['pads','端子标记']];
+  $html('outlineFlags',flags.filter(([k])=>k==='pads'?hasPads:regions.some(r=>r.type===k)).map(([k,title])=>'<label><input type="checkbox" data-frame="'+k+'" checked>'+title+'</label>').join(''));
+ }
+ for(const [k,b] of Object.entries({clock:hasClock,oscillator:hasOsc,pads:hasPads})){
+  $('scope').querySelector('option[value='+k+']').disabled=!b;
+ }
+ $('scope').querySelector('option[value=seq]').disabled=!recips.length&&!L.roles.includes('clock');
+ $('critical').hidden=!critical.size;$('pathOption').disabled=!critical.size;
+ $('cex').hidden=!witness.size;$('cexOption').disabled=!witness.size;
+ $('senseOption').disabled=!real;
+ $('stage').insertAdjacentHTML('beforeend',stageDefs.map((d,j)=>opt(j,'L'+d.stage+' · Y '+d.y)).join(''));
+ $('sliceY').min=L.low[1];$('sliceY').max=L.high[1];$('sliceY').value=stageDefs[0].y;
+ $html('roleToggles',L.roles.map((r,j)=>'<label><input type="checkbox" data-role-index="'+j+'" checked><i class="swatch" style="background:'+roleKey(r)[1]+'"></i>'+esc(roleKey(r)[0])+'<small class="auto">'+num(stats[j])+'</small></label>').join(''));
+ if(!tracePower)$('senseOption').textContent='引脚采样';
+}
+function stageRange(j){return [j?stageDefs[j-1].y+1:L.low[1],j===stageDefs.length-1?L.high[1]:stageDefs[j].y]}
+function sectionControls(tab){
+ const viewButton=(key,label)=>'<button data-scope="'+key+'" aria-pressed="'+(gui.scope===key)+'">'+label+'</button>';
+ let items='';
+ if(tab==='clock'){
+  items=(hasClock?viewButton('clock','时钟树'):'')+(probes.length?viewButton('pulses','脉冲源'):'')+
+    (twoPhase?viewButton('captures','临时采样')+viewButton('commits','写回时钟'):'')+
+    (receivers.size?viewButton('branches',aperture?'锁线与 Q':'分支'):'')+(hasOsc?viewButton('oscillator','振荡器'):'')+
+    (aperture&&hasOsc?'':viewButton('seq','时序'));
+ }else if(tab==='pin'){
+  items=(hasPads?viewButton('pads','实体端子'):'')+viewButton('io','输入输出')+(pads.length?'<button data-modal="pads">接线表</button>':'');
+ }
+ $('scopeTools').hidden=!items;
+ $('scopeTools').classList.toggle('pulseScopes',tab==='clock'&&aperture&&!!probes.length);
+ $html('scopeTools',items);
+}
+function clockLines(){
+ let text='<div class="clockList">'+(twoPhase?kv('RTL / 临时位',num(recips.length)+' / '+num(captureNames.length)):kv('寄存位',num(recips.length)))+
+  kv(aperture?'最迟开锁':'插入延迟',timing(cts.insertion_rt,'RT'))+kv(aperture?'静态锁线到达差':'树偏斜',timing(cts.skew_rt??R.clock_skew_rt,'RT'));
+ if(pulseData)text+=twoPhase?kv('实测采样至写回',timing(pulseData.phaseGap))+kv('实测写回偏斜',timing(pulseData.commitSkew)):kv('实测脉冲上升偏斜',timing(pulseData.riseSkew));
+ if(hasOsc)text+=kv('设计周期',timing(osc.period_gt))+kv('自运行验证',autoName,statusClass(auto.status));
+ text+='<button class="jump" data-modal="clock">'+icon('route')+'时钟报告<small>'+(runs.length?num(runs.length)+' 拍':'')+'</small>'+icon('arrow')+'</button></div>';
+ for(const [i,label,kind] of [[runAt,'RUN · 启动','oscillator'],[rootAt,'时钟根','clock'],[clkAt,L.clock||'手动时钟','clock']]){
+  if(i==null)continue;
+  text+='<button class="line '+(gui.select===i?'selected':'')+'" data-locate="'+i+'" data-channel="'+(kind==='oscillator'?'oscillator':'clock')+'"><i class="swatch" style="background:'+roleKey(kind)[1]+'"></i><span class="grow ellipsis" style="text-align:left">'+esc(label)+'</span><small>'+coord(i).join(' ')+'</small></button>';
+ }
+ return text;
+}
+function sidebar(){
+ const tab=gui.tab,q=$('query').value.trim().toLowerCase();
+ all('[data-tab]').forEach(e=>e.setAttribute('aria-selected',e.dataset.tab===tab));
+ sectionControls(tab);
+ $('searchbar').hidden=tab==='layer';
+ let body='',label='',value='',total=0;
+ if(tab==='layer'){
+  let layerCounts=counts;
+  if(gui.zone!==-1||gui.scope==='captures'){
+   layerCounts=counts.map(()=>0);
+   for(let i=0;i<L.n;i++)if(gui.scope==='captures'?sampleArea(i):macroAt[i]===(gui.zone===-2?-1:gui.zone))layerCounts[groupY(i)]++;
+  }
+  const peak=Math.max(...layerCounts,1);
+  label='世界高度 Y';value='方块数';
+  if(macros.length){
+   const row=(j,title,count,color,tip)=>'<button class="line '+(gui.zone===j&&gui.scope!=='captures'?'selected':'')+'" data-region="'+j+'" title="'+esc(tip)+'"><i class="swatch" style="background:'+color+'"></i><span class="ellipsis grow">'+esc(title)+'</span><small>'+num(count)+' 块</small></button>';
+   body+='<div id="regionList">'+row(-1,'整片',L.n,'#263542','全部实体方块')+
+     macros.map((r,j)=>row(j,r.name,macroCounts[j],regionColor(r),(r.master||r.kind)+' · '+regionDim(r).join(' × '))).join('')+
+     row(-2,'外围与布线',peripheral,'#6b7987','不在任何宏边界内的实体方块')+
+     (twoPhase?'<button class="line tempItem '+(gui.scope==='captures'?'selected':'')+'" data-scope="captures"><i class="swatch" style="background:'+captureColor+'"></i><span class="grow">临时采样级</span><small>'+num(captureNames.length)+' 位</small></button>':'')+'</div>';
+  }
+  body+='<button class="line '+(gui.stage===-1&&gui.slice==null&&!macros.length?'selected':'')+'" data-stage="-1">'+icon('levels')+'<span class="grow" style="text-align:left">全部图层</span><span class="num">'+num(layerCounts.reduce((a,b)=>a+b,0))+'</span></button>';
+  for(let j=stageDefs.length-1;j>=0;j--){
+   const d=stageDefs[j],range=stageRange(j),dir=String(d.axis||'X').toUpperCase();
+   const rangeText=range[0]===range[1]?String(range[1]):range.join('–');
+   body+='<button class="line '+(gui.stage===j&&gui.slice==null?'selected':'')+'" data-stage="'+j+'" title="层 '+d.stage+' · '+esc(dir)+' 方向 · Y '+rangeText+' · '+num(layerCounts[j])+' 方块"><span class="num" style="width:24px;text-align:left">L'+d.stage+'</span><small class="extent">'+rangeText+'</small><span class="lane"><i style="width:'+(100*layerCounts[j]/peak)+'%;background:'+roleKey(dir.toLowerCase())[1]+'"></i></span><span class="num qty">'+num(layerCounts[j])+'</span></button>';
+  }
+ }else if(tab==='net'){
+  label='布线分段';$('query').placeholder='搜索网络、引脚或门类型';
+  for(const n of nets){
+   if(q&&!n.key.includes(q))continue;
+   if(++total>gui.showN)continue;
+   const cell=n.cell>=0?C[n.cell]:null;
+   body+='<button class="line '+(gui.select>=0&&tid(gui.select)===n.j?'selected':'')+'" data-jump="'+n.first+'" title="'+esc(n.name)+' · '+num(n.n)+' 块"><i class="swatch" style="background:'+roleKey(role(n.first))[1]+'"></i><span class="ellipsis grow" style="text-align:left">'+esc(n.name)+'</span><small>'+(cell?esc(cell.kind):esc(roleKey(role(n.first))[0]))+'</small><span class="num" style="min-width:29px">'+num(n.n)+'</span></button>';
+  }
+  value=num(total)+' 段';
+ }else if(tab==='clock'){
+  label='时钟分配';value=num(recips.length)+(twoPhase?' 位 RTL':' 位');
+  $('query').placeholder=aperture?'查找脉冲源或存储位':'查找寄存器';
+  if(!q)body=clockLines();
+  for(const p of orderedProbes){
+   if(p.i==null||q&&!p.title.toLowerCase().includes(q))continue;
+   const time=p.measured?timing(p.measured.delay_gt):timing(p.open_rt,'RT');
+   body+='<button class="line '+(p.i===gui.select?'selected':'')+'" data-locate="'+p.i+'" data-channel="pulses" title="'+esc(p.title+' · '+coord(p.i).join(' '))+'"><i class="swatch" style="background:'+(p.sample?captureColor:commitColor)+'"></i><span class="grow ellipsis" style="text-align:left">'+esc(p.title)+'</span><small>'+time+'</small></button>';
+  }
+  const temporary=captureNames.filter(name=>!q||(name+' 临时采样 外围').toLowerCase().includes(q));
+  if(temporary.length){
+   body+='<div class="tempGroup"><small>临时采样位 · 不计入 RTL 状态</small>';
+   for(const name of temporary){
+    const i=at(L.captures[name].q);if(i==null||++total>gui.showN)continue;
+    const t=timing(fromRoot(R.capture_paths?.[name]?.open_rt),'RT');
+    body+='<button class="line '+(captureOf(gui.select)===name?'selected':'')+'" data-locate="'+i+'" data-channel="captures" title="'+esc(name)+' · 临时采样端"><i class="swatch" style="background:'+captureColor+'"></i><span class="grow ellipsis" style="text-align:left">'+esc(name)+'</span><small>'+esc(t)+'</small></button>';
+   }
+   body+='</div>';
+  }
+  for(const name of recips){
+   if(q&&!name.toLowerCase().includes(q))continue;
+   const reg=L.registers[name],i=at(aperture?reg.lock:reg.master)??at(reg.slave);
+   if(i==null||++total>gui.showN)continue;
+   const path=R.clock_paths?.[name];
+   const t=aperture?timing(fromRoot(path?.open_rt),'RT'):path?.master_rt!=null?timing(path.master_rt,'RT'):coord(i).join(' ');
+   body+='<button class="line '+(receivers.get(gui.select)?.name===name?'selected':'')+'" data-locate="'+i+'" data-channel="clock" title="'+esc(name)+' · '+(aperture?'锁线端':'主锁存')+'"><i class="swatch" style="background:'+roleKey('register')[1]+'"></i><span class="ellipsis grow" style="text-align:left">'+esc(name)+'</span><small>'+esc(t)+'</small></button>';
+  }
+ }else{
+  label=pads.length?'实体端子与端口':'端口坐标 X Y Z';$('query').placeholder='按名称、类型或朝向查找';
+  for(const pad of pads){
+   const name=pad.name,pin=pad.pin;
+   const kind=padName[pad.kind]||pad.kind,desc=kind+' · '+compassName(pad)+' · '+padPos(pad.contact);
+   if(q&&!(name+' '+desc+' '+pad.facing).toLowerCase().includes(q))continue;
+   if(++total>gui.showN)continue;
+   const badge=pin?'<span class="port" data-pin="'+pin.index+'">'+esc(pinVal(pin)??missing)+'</span>':'<small>RUN</small>';
+   const link=pad.i==null?'disabled':'data-locate="'+pad.i+'" data-channel="pads"';
+   body+='<button class="line padRow '+(gui.select===pad.i?'selected':'')+'" '+link+' title="'+esc(name+' · '+desc)+'"><i class="swatch" style="background:'+roleKey(roleOfPad[pad.kind])[1]+'"></i><span class="caption"><span class="ellipsis">'+esc(name)+'</span><small class="ellipsis">'+esc(desc)+'</small></span>'+badge+'</button>';
+  }
+  const include=[...pins];
+  for(const pin of include){
+   if(pin.pad)continue;
+   if(q&&!((pin.name+' '+pin.kind).toLowerCase().includes(q)))continue;
+   if(++total>gui.showN)continue;
+   const col=roleKey(pin.kind==='时钟'?'clock':pin.isOut?'output':'input')[1];
+   const bit=pinVal(pin);
+   body+='<button class="line '+(gui.select===pin.i?'selected':'')+'" data-jump="'+pin.i+'" title="'+esc(pin.kind+' '+pin.name+' · '+pin.p.join(' '))+'"><i class="swatch" style="background:'+col+'"></i><span class="ellipsis grow" style="text-align:left">'+esc(pin.name)+'</span><small class="num addr">'+pin.p.join(' ')+'</small><span class="port" data-pin="'+pin.index+'">'+esc(bit??missing)+'</span></button>';
+  }
+  value=real?'采样':'期望';
+ }
+ if(total>gui.showN)body+='<button id="loadMore" class="line">再显示 '+num(Math.min(120,total-gui.showN))+' 项</button>';
+ $html('listTitle','<span>'+label+'</span><span>'+value+'</span>');
+ $html('list',body||'<p class="empty">没有匹配项，请修改搜索条件。</p>');
+}
+function legend(){
+ let items='';
+ if(gui.scope==='witness'){
+  items='<small><i class="swatch" style="background:#e83d1f"></i> 反例值 1</small><small><i class="swatch" style="background:#3b4d5e"></i> 反例值 0</small>';
+ }else if(gui.scheme==='sample'){
+  items='<small><i class="swatch" style="background:#e83d1f"></i> 高电平</small><small><i class="swatch" style="background:#3b4d5e"></i> 低电平</small><small><i class="swatch" style="background:#d1d9e0"></i> 未采样</small>';
+ }else if(gui.scheme==='material'){
+  const allStates=Object.keys(L.materials).sort((a,b)=>L.materials[b]-L.materials[a]);
+  items=allStates.slice(0,5).map(k=>{let s=decodeState(k);return '<small><i class="swatch" style="background:'+s.color+'"></i> '+esc(s.title)+'</small>'}).join('');
+  items+='<button id="matLink">材料明细 '+icon('arrow')+'</button>';
+ }else if(twoPhase&&['captures','commits'].includes(gui.scope)){
+  const early=gui.scope==='captures';
+  items='<small><i class="swatch" style="background:'+(early?captureColor:commitColor)+'"></i> '+(early?'外围采样和回送':'写回时钟与锁线端')+'</small>';
+ }else{
+  const sorted=Object.keys(roleData).filter(k=>L.roles.includes(k)&&(gui.scope==='all'||visibleRoles[L.roles.indexOf(k)]||gui.disabled.has(k)));
+  for(const r of sorted){
+   const i=L.roles.indexOf(r);
+   items+='<button data-solo="'+i+'" class="'+(gui.disabled.has(r)?'off':'')+'" aria-pressed="'+(roleSolo===i)+'" title="单独显示'+esc(roleKey(r)[0])+'，再次点击还原"><i class="swatch" style="background:'+roleKey(r)[1]+'"></i>'+esc(roleKey(r)[0])+'</button>';
+  }
+ }
+ const region=(gui.zone>=0?macros[gui.zone].name:gui.zone===-2?'外围':null)||({clock:'时钟树',pulses:'脉冲源',captures:'外围采样',commits:'写回时钟',branches:aperture?'锁线与 Q':'锁存端分支',oscillator:'振荡器',pads:'实体端子',seq:'时序',io:'输入输出',logic:'逻辑单元',path:'关键路径'})[gui.scope];
+ const txt=gui.slice!=null?'Y '+gui.slice:gui.stage<0?region||'全片':'L'+stageDefs[gui.stage].stage;
+ $html('legend',items+'<small class="meta">'+esc(txt)+' · '+num(showN)+' 块可见</small>');
+ if($('matLink'))$('matLink').onclick=materials;
+}
+function syncToolbar(){
+ $('stage').value=String(gui.stage);$('scheme').value=gui.scheme;$('scope').value=gui.scope;
+ $('sliceMode').checked=gui.slice!=null;$('sliceY').disabled=gui.slice==null;
+ if(gui.slice!=null)$('sliceY').value=gui.slice;
+ $txt('yNumber',$('sliceY').value);$('spread').value=gui.spread;$txt('spreadValue',gui.spread+' 格');
+ $('flow').checked=gui.flow;$('dimensionToggle').checked=gui.dims;$('annotations').checked=gui.annotate;
+ $('showFrames').checked=gui.frames;toggle('outlineQuick',gui.frames);
+ $('regionFilter').value=String(gui.zone);
+ all('[data-frame]').forEach(e=>e.checked=gui.flags.has(e.dataset.frame));
+ toggle('cex',gui.scope==='witness');
+ const hints={path:'连线依次连接关键器件，未逐格描线',witness:'反例中的相关节点。颜色对应求解模型，不代表游戏实测。',
+  pads:'实心点为端子接点 · 方框为接线方块',clock:'时钟分配与主从锁存端 · 选中寄存器查看延迟',branches:'从最低锁存端下方两格开始显示时钟分支',oscillator:'启动拉杆、振荡器和时钟根 · 单击查看参数'};
+ if(aperture)Object.assign(hints,{clock:'单击脉冲源、锁线端或存储位查看时序',branches:'锁线端和 Q 的静态时序 · 逐位选择查看开关窗口',pulses:'单击脉冲源查看位置与脉宽',captures:'外围临时采样位和回送线路 · 不计入 RTL 状态',commits:'写回时钟与功能锁线端 · 不含临时采样源'});
+ $txt('hint',hints[gui.scope]||helpText);
+ toggle('modeQuick',gui.scope==='logic');toggle('critical',gui.scope==='path');toggle('explode',gui.spread>0);
+ all('[data-pose]').forEach(e=>e.setAttribute('aria-pressed',String(e.dataset.pose===gui.pose)));
+ all('[data-role-index]').forEach(e=>e.checked=!gui.disabled.has(L.roles[+e.dataset.roleIndex]));
+}
+function netLinks(label,members){
+ if(!members.size)return '';
+ const ids=Array.from(members),cap=80;
+ return '<h3>'+label+' · '+num(members.size)+'</h3><div class="netList">'+ids.slice(0,cap).map(n=>{
+  const t=nets[n];let txt=t.name;if(t.pins.length)txt+=' · '+t.pins[0].name;
+  return '<button class="jump" data-jump="'+t.first+'"><span class="ellipsis">'+esc(txt)+'</span>'+icon('arrow')+'</button>'
+ }).join('')+(members.size>cap?'<small>其余 '+num(members.size-cap)+' 个分段可用网络搜索定位。</small>':'')+'</div>';
+}
+function selection(){
+ const i=gui.select,picked=i>=0;
+ $('selection').hidden=!picked;$('canvasArea').classList.toggle('picked',picked);
+ if(!picked)return;
+ const n=nets[tid(i)],cell=C[n.cell],s=state(i),names=pinSet.get(i)?.map(p=>p.name).join(' · ');
+ const v=sensed(i),sample=n.cell>=0?T[gui.step]?.[4]?.[n.cell]:null,
+ vText=v!=null?num(v):sample!=null?'门输出 '+parseInt(sample,16):'未采样';
+ const pad=padSet.get(i),receiver=receivers.get(i),probe=pulseAt.get(i);
+ const temporary=captureOf(i);
+ const p=coord(i),k=groupY(i),title=pad?.name||names||probe?.title||receiver?.name||n.name;
+ const modes=[['context','关联'],['net','仅本段'],['fanin','上游'],['fanout','下游']];
+ let info='<div class="between"><div class="main">'+esc(title)+'</div><button id="unselect" class="icon plain" data-clear title="取消选择" aria-label="取消选择">'+icon('close')+'</button></div>'+
+ '<div class="coords">L'+stageDefs[k].stage+'　X '+p[0]+'　Y '+p[1]+'　Z '+p[2]+'</div>'+
+ (macros.length?kv('所属区域',temporary?'外围 · 临时采样级':macros[macroAt[i]]?.name||'外围与布线'):'')+
+ kv('材料',s.title)+kv('用途',temporary?receiver?.label||'临时回送':roleKey(role(i))[0])+(s.note?kv('方向',s.note):'')+
+ (witness.has(i)?kv('反例逻辑值',witness.get(i).value):'')+
+ (cell?kv('单元',cell.kind+' · '+cell.pins.length+' 输入'):'')+
+ (real?'<div class="kv"><span>探针强度</span><span id="pickedPower">'+esc(vText)+'</span></div>':'')+
+ '<small style="display:block;margin:5px 0 9px">'+esc(s.full)+'</small>'+
+ '<div class="flex radio">'+modes.map(([v,t])=>'<button data-focus="'+v+'" aria-pressed="'+(gui.focus===v)+'">'+t+'</button>').join('')+'</div>'+
+ '<div class="sub" style="margin-top:7px">'+esc(n.name)+' · '+num(n.n)+' 块</div>'+
+ '<button id="netGraph" class="jump">'+icon('route')+'分段连接图'+icon('arrow')+'</button>';
+ if(pad){
+  info+='<h3>实体引脚</h3>'+kv('类型',padName[pad.kind]||pad.kind)+kv('端子朝向',compassName(pad))+
+   kv('接点 X Y Z',padPos(pad.contact))+kv('接线方块 X Y Z',padPos(pad.socket))+
+   '<button class="jump" data-modal="pads">打开接线表'+icon('arrow')+'</button>';
+ }
+ if(role(i)==='clock'||role(i)==='oscillator'||i===rootAt||i===runAt||i===clkAt||receiver||probe||temporary||clockPhase(i)){
+  info+='<h3>时钟网络</h3>';
+  if(twoPhase){
+   if(clockPhase(i)||probe||temporary||receiver)info+=kv('相位',clockPhase(i)||(temporary||probe?.sample?'先采样':'后写回'));
+   info+=kv('写回源静态偏斜',timing(cts.commit_skew_rt,'RT'));
+   if(pulseData)info+=kv('采样至写回实测',timing(pulseData.phaseGap));
+  }else info+=kv(aperture?'静态锁线到达差':'插入 / 偏斜',aperture?timing(cts.skew_rt,'RT'):timing(cts.insertion_rt,'RT')+' / '+timing(cts.skew_rt??R.clock_skew_rt,'RT'));
+  if(probe){
+   info+=kv('静态开启 / 脉宽',timing(probe.open_rt,'RT')+' / '+timing(probe.width_rt,'RT'));
+   if(probe.measured)info+=kv('实测延迟 / 脉宽',timing(probe.measured.delay_gt)+' / '+timing(probe.measured.width_gt));
+  }
+  if(hasOsc)info+=kv('设计周期',timing(osc.period_gt))+kv('自运行',autoName,statusClass(auto.status));
+  info+='<button class="jump" data-modal="clock">时钟报告'+icon('arrow')+'</button>';
+ }
+ if(n.name.startsWith('FF.')||receiver||temporary){
+  const regName=temporary||receiver?.name||n.name.slice(3),reg=temporary?L.captures[regName]:L.registers[regName];
+  if(reg){
+   const clockInfo=temporary?R.capture_paths?.[regName]:R.clock_paths?.[regName];
+   if(temporary)info+='<p class="sub">该位仅暂存写回数据或使能，不占 RTL 状态位。</p>';
+   if(clockInfo)info+='<h3>时钟与保持</h3>'+(aperture?
+    kv('开启 / 关闭',timing(fromRoot(clockInfo.open_rt),'RT')+' / '+timing(fromRoot(clockInfo.close_rt),'RT'))+kv('静态参考',refName):
+    kv('主 / 从时钟',num(clockInfo.master_rt)+' / '+num(clockInfo.slave_rt)+' RT'))+kv('保持余量',clockInfo.hold_rt!=null?num(clockInfo.hold_rt)+' RT':missing);
+   if(branches[regName]){
+    const [m,s,d]=branches[regName].rise;
+    info+='<h3>上升沿实测</h3>'+kv('主锁存',rangeGT(m))+kv('从锁存',rangeGT(s))+kv('从 − 主',rangeGT(d));
+   }
+   info+='<h3>'+(temporary?'临时采样端子':'寄存器引脚')+'</h3><div class="netList">'+Object.entries(reg).map(([name,p])=>{
+    const x=at(p);if(x==null||aperture&&name==='slave')return '';
+    const action=temporary?'data-locate="'+x+'" data-channel="captures"':'data-jump="'+x+'"';
+    return '<button class="jump" '+action+'><span>'+esc(({master:'主锁存',slave:'从锁存',lock:'锁线端',d:'D 输入',q:temporary?'临时输出':'Q 输出'})[name]||name)+'</span><small>'+p.join(' ')+'</small></button>';
+   }).join('')+'</div>';
+  }
+ }
+ info+=netLinks('驱动分段',n.ins)+netLinks('负载分段',n.outs);
+ $html('selection',info);
+}
+function select(i,jump=false){
+ const old=gui.select;gui.select=i;gui.focus='context';
+ if(jump&&i>=0){
+  gui.stage=-1;gui.slice=null;gui.scope='all';gui.zone=-1;gui.disabled.clear();roleSolo=null;
+  if(gui.tab==='pin'&&pinSet.has(i))gui.focus=pinSet.get(i)[0].isOut?'fanin':'fanout';
+  if(gui.tab==='net')gui.focus='net';
+ }
+ filter();sidebar();selection();syncToolbar();legend();
+ if(jump||i<0||old<0)resetZoom();else request();
+}
+function toggleRole(j){
+ gui.disabled.clear();if(roleSolo===j)roleSolo=null;
+ else{roleSolo=j;L.roles.forEach((r,k)=>{if(k!==j)gui.disabled.add(r)})}
+ gui.select=-1;gui.scope='all';refresh();
+}
+function setLayer(j){
+ gui.select=-1;gui.stage=j;gui.slice=null;refresh();
+ if(window.innerWidth<=980)closeMenu();
+}
+function setRegion(zone){
+ gui.zone=zone;gui.stage=-1;gui.slice=null;gui.scope='all';gui.select=-1;gui.focus='context';
+ gui.disabled.clear();roleSolo=null;refresh();
+}
+function setScope(id){
+ if(['path','witness','clock','branches','pulses','captures','commits','oscillator','pads','io','seq'].includes(id)){gui.stage=-1;gui.zone=-1;gui.slice=null;gui.disabled.clear();roleSolo=null}
+ gui.select=-1;gui.scope=id;refresh();
+}
+function resetAll(){
+ Object.assign(gui,{stage:-1,scope:'all',zone:-1,frames:!!macros.length,flags:new Set(['die','core','macro','pads']),slice:null,select:-1,spread:0,scheme:'purpose',focus:'context'});
+ gui.disabled.clear();roleSolo=null;refresh();
+}
+function closeMenu(){document.body.classList.remove('menu')}
+function closeFilters(){$('filters').hidden=true;toggle('toggleFilters',false)}
+function locate(i,scope){
+ if(i==null||i<0||i>=L.n)return;
+ stop();closeMenu();closeFilters();
+ if($('modal').open)$('modal').close();
+ gui.stage=-1;gui.zone=-1;gui.slice=null;gui.select=i;gui.focus='context';gui.scope=scope||'all';roleSolo=null;gui.disabled.clear();focusSet=null;
+ if(!visibleGate(i))gui.scope='all';
+ refresh();
+ let c=camera();
+ gui.zoom=clamp(29/c.scale,1,18);
+ c=camera();
+ const p=c.project(worldPos(i));
+ gui.pan=[c.W*(c.W>700?.39:.48)-p[0],c.H*.43-p[1]];
+ request();
+}
+function inlineAction(e){
+ const el=e.target.closest('button');if(!el)return;
+ if(el.dataset.scope!=null){setScope(el.dataset.scope);closeMenu()}
+ if(el.dataset.locate!=null)locate(+el.dataset.locate,el.dataset.channel);
+ if(el.dataset.modal==='clock')clockModal();
+ if(el.dataset.modal==='pads')padModal();
+ if(el.dataset.stage!=null)setLayer(+el.dataset.stage);
+ if(el.dataset.region!=null){setRegion(+el.dataset.region);closeMenu()}
+ if(el.dataset.jump!=null){select(+el.dataset.jump,true);closeMenu()}
+ if(el.dataset.clear!=null)select(-1);
+ if(el.id==='netGraph')graphModal();
+ if(el.dataset.focus!=null){gui.focus=el.dataset.focus;refresh()}
+ if(el.id==='loadMore'){gui.showN+=120;sidebar()}
+}
+$('list').onclick=inlineAction;$('selection').onclick=inlineAction;$('scopeTools').onclick=inlineAction;
+$('legend').addEventListener('click',e=>{const el=e.target.closest('button[data-solo]');if(el)toggleRole(+el.dataset.solo)});
+all('[data-tab]').forEach(e=>e.onclick=()=>{
+ const old=gui.tab;
+ gui.tab=e.dataset.tab;gui.showN=120;$('query').value='';$('list').scrollTop=0;
+ if(gui.tab==='clock')setScope(hasClock?'clock':'oscillator');
+ else if(gui.tab==='pin'&&hasPads)setScope('pads');
+ else if((old==='clock'||old==='pin')&&['clock','branches','pulses','captures','commits','oscillator','pads','io','seq'].includes(gui.scope))setScope('all');
+ else sidebar();
+});
+$('query').oninput=()=>{gui.showN=120;$('list').scrollTop=0;sidebar()};
+$('menu').onclick=()=>document.body.classList.add('menu');$('scrim').onclick=$('closeRail').onclick=closeMenu;
+$('toggleFilters').onclick=()=>{$('filters').hidden=!$('filters').hidden;toggle('toggleFilters',!$('filters').hidden)};
+$('closeFilters').onclick=closeFilters;
+document.addEventListener('pointerdown',e=>{if(!e.target.closest('#filters,#toggleFilters'))closeFilters()});
+$('stage').onchange=e=>setLayer(+e.target.value);
+$('scheme').onchange=e=>{gui.scheme=e.target.value;gui.dirty=true;legend();request()};
+$('scope').onchange=e=>setScope(e.target.value);
+$('critical').onclick=()=>setScope(gui.scope==='path'?'all':'path');
+$('cex').onclick=()=>setScope(gui.scope==='witness'?'all':'witness');
+$('modeQuick').onclick=()=>setScope(gui.scope==='logic'?'all':'logic');
+$('flow').onchange=e=>{gui.flow=e.target.checked;request()};
+$('dimensionToggle').onchange=e=>{gui.dims=e.target.checked;request()};
+$('annotations').onchange=e=>{gui.annotate=e.target.checked;request()};
+$('regionFilter').onchange=e=>setRegion(+e.target.value);
+$('showFrames').onchange=e=>{gui.frames=e.target.checked;syncToolbar();request()};
+$('outlineQuick').onclick=()=>{gui.frames=!gui.frames;syncToolbar();request()};
+$('outlineFlags').onchange=e=>{
+ const key=e.target.dataset.frame;if(!key)return;
+ if(e.target.checked){gui.flags.add(key);gui.frames=true}else gui.flags.delete(key);
+ syncToolbar();request();
+};
+$('spread').oninput=e=>{gui.spread=+e.target.value;refresh()};
+$('explode').onclick=()=>{gui.spread=gui.spread?0:4;refresh()};
+$('sliceMode').onchange=e=>{gui.slice=e.target.checked?+$('sliceY').value:null;gui.stage=-1;gui.select=-1;refresh()};
+$('sliceY').oninput=e=>{gui.slice=+e.target.value;refresh()};
+$('roleToggles').onchange=e=>{
+ const role=L.roles[+e.target.dataset.roleIndex];if(!role)return;
+ roleSolo=null;if(e.target.checked)gui.disabled.delete(role);else gui.disabled.add(role);gui.select=-1;refresh()
+};
+$('resetFilter').onclick=()=>{resetAll();closeFilters()};
+function pose(name){
+ gui.pose=name;[gui.az,gui.el]=({iso:[2.31,.40],top:[0,Math.PI/2],front:[0,0]})[name];syncToolbar();resetZoom();
+}
+all('[data-pose]').forEach(b=>b.onclick=()=>pose(b.dataset.pose));
+$('fit').onclick=resetZoom;$('zoomPct').onclick=resetZoom;
+function zoom(f,x=0,y=0){
+ const old=gui.zoom;
+ gui.zoom=clamp(gui.zoom*f,.08,100);
+ const gain=gui.zoom/old;
+ gui.pan=[x+(gui.pan[0]-x)*gain,y+(gui.pan[1]-y)*gain];request();
+}
+$('zoomIn').onclick=()=>zoom(1.25);$('zoomOut').onclick=()=>zoom(.8);
+$('full').onclick=async()=>{
+ try{if(document.fullscreenElement)await document.exitFullscreen();else await document.documentElement.requestFullscreen()}
+ catch{can.focus()}
+};
+document.onfullscreenchange=()=>toggle('full',!!document.fullscreenElement);
+const contacts=new Map();
+let initial=[],dist=0,lastHover=0,canPan=false,space=false;
+function offset(e){const r=can.getBoundingClientRect();return [e.clientX-r.left,e.clientY-r.top]}
+function distance(){const [p,q]=Array.from(contacts.values());return !q?0:Math.hypot(p[0]-q[0],p[1]-q[1])}
+function tooltip(e){
+ if(e.pointerType==='touch'||!renderer||performance.now()-lastHover<45)return;
+ lastHover=performance.now();
+ const [x,y]=offset(e),i=renderer.pick(x,y);
+ const tip=$('tooltip');tip.hidden=i<0;
+ if(i<0)return;
+ const s=state(i),n=nets[tid(i)];
+ let t=pulseAt.get(i)?.title||pinSet.get(i)?.map(p=>p.name).join(' · ')||n.name;
+ if(captureOf(i)!=null)t=captureOf(i)+' · '+(receivers.get(i)?.label||'临时回送');
+ else if(clockPhase(i)&&!pulseAt.has(i))t+=' · '+clockPhase(i);
+ $html('tooltip','<b>'+esc(t)+'</b> · '+esc(s.title)+'<div class="sub">'+esc(coord(i).join('  '))+(s.note?'　'+esc(s.note):'')+'</div>');
+ tip.style.left=Math.max(5,Math.min(view.clientWidth-tip.offsetWidth-5,x+13))+'px';
+ tip.style.top=Math.max(5,y>tip.offsetHeight+20?y-tip.offsetHeight-12:y+15)+'px';
+}
+can.onpointerdown=e=>{
+ if(e.button!==0&&e.button!==1&&e.button!==2)return;
+ can.focus({preventScroll:true});can.setPointerCapture(e.pointerId);
+ contacts.set(e.pointerId,offset(e));initial=offset(e);dist=distance();moved=contacts.size>1;
+ canPan=e.button>0||e.shiftKey||space||gui.pose!=='iso';$('tooltip').hidden=true;
+ can.classList.add(canPan?'pan':'drag');
+};
+can.oncontextmenu=e=>e.preventDefault();
+can.onpointermove=e=>{
+ const prior=contacts.get(e.pointerId);
+ if(!prior){tooltip(e);return}
+ let p=offset(e),dx=p[0]-prior[0],dy=p[1]-prior[1];contacts.set(e.pointerId,p);
+ if(!moved&&Math.hypot(p[0]-initial[0],p[1]-initial[1])<3)return;
+ moved=true;gui.dragging=true;
+ if(contacts.size>1){
+  const d=distance();if(dist>1)zoom(d/dist);dist=d;
+  gui.pan[0]+=dx*.5;gui.pan[1]+=dy*.5;
+ }else if(canPan||e.shiftKey||space){
+  gui.pan[0]+=dx;gui.pan[1]+=dy;
+ }else{
+  gui.az-=dx*.008;gui.el=clamp(gui.el+dy*.007,-1.52,1.52);
+ }
+ request();
+};
+can.onpointerup=can.onpointercancel=e=>{
+ if(!contacts.has(e.pointerId))return;
+ contacts.delete(e.pointerId);
+ if(!contacts.size){
+  gui.dragging=false;can.classList.remove('drag','pan');
+  if(e.type==='pointerup'&&!moved&&e.button===0){const i=renderer.pick(...offset(e));select(i)}
+  request();
+ }
+};
+can.onpointerleave=()=>$('tooltip').hidden=true;
+let wheelTimer;
+can.onwheel=e=>{
+ e.preventDefault();$('tooltip').hidden=true;
+ const [x,y]=offset(e);
+ gui.dragging=true;zoom(Math.exp(-clamp(e.deltaY,-300,300)*.00155),x-cam.W*.5,y-cam.H*.5+15);
+ clearTimeout(wheelTimer);wheelTimer=setTimeout(()=>{gui.dragging=false;request()},100);
+};
+
+
+// A sample is an observation after settling, never an interpolated transition.
+let timer=null,pages=[],chartBounds=null;
+function banks(){
+ const clock=pins.find(v=>v.kind==='时钟');
+ const data=pins.filter(v=>!v.isOut&&v!==clock),out=pins.filter(v=>v.isOut);
+ let visible=[...(clock?[clock]:[]),...data.slice(0,clock?1:2),...out.slice(0,2)];
+ for(const p of [...data,...out])if(visible.length<4&&!visible.includes(p))visible.push(p);
+ const list=[['主要引脚',visible]];
+ for(const [label,set] of [['输入',pins.filter(p=>!p.isOut)],['输出',out]]){
+  for(let j=0;j<set.length;j+=4){
+    const part=set.slice(j,j+4);
+    list.push([label+(set.length>4?' '+(j+1)+'–'+(j+part.length):''),part]);
+  }
+ }
+ pages=list;
+ $html('bank',pages.map(([n],i)=>opt(i,n)).join(''));
+ $('bank').onchange=e=>{gui.tracePage=+e.target.value;wave()};
+ $('seek').max=Math.max(0,T.length-1);
+ $('seek').disabled=T.length<=1;$('play').disabled=T.length<=1;
+ $('trace').hidden=!T.length;
+ $txt('traceName',real?'实机采样':'RTL 向量');
+ $('traceName').title=real?'重载后的实际读数，末行可能是归零检查':'仅显示输入数据与期望结果，未取得可核实的实机轨迹';
+}
+function wave(){
+ if(!T.length||gui.compact)return;
+ const ctx=plot.getContext('2d'),W=plot.clientWidth,H=plot.clientHeight;
+ if(!W||!H)return;
+ const dpr=Math.min(2,devicePixelRatio||1);plot.width=Math.round(W*dpr);plot.height=Math.round(H*dpr);
+ ctx.scale(dpr,dpr);ctx.textBaseline='middle';
+ const narrow=W<600;
+ let channels=pages[gui.tracePage][1].slice();
+ if(gui.select>=0&&gui.tracePage===0){
+   let selectedPins=pinSet.get(gui.select),n=nets[tid(gui.select)];
+   if(selectedPins&&!channels.includes(selectedPins[0]))channels[channels.length-1]=selectedPins[0];
+   else if(!selectedPins&&tracePower&&n.cell>=0)channels[channels.length-1]={name:n.name,probe:n.cell};
+ }
+ if(!channels.length)return;
+ const left=narrow?84:126,right=12,span=W-left-right;
+ if(span<1)return;
+ const rows=channels.length,rh=(H-22)/rows;
+ const count=Math.min(T.length,Math.max(1,Math.floor(span/(narrow?8:6)))),from=clamp(gui.step-Math.floor(count/2),0,T.length-count),end=from+count;
+ const width=span/count,x=j=>left+(j-from+.5)*width,at=gui.step;
+ chartBounds={from,count,width,left,end};
+ const ctxLine=(x1,y1,x2,y2,lineColor,size=1)=>{
+  ctx.beginPath();ctx.strokeStyle=lineColor;ctx.lineWidth=size;ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+ };
+ const current=x(at);
+ ctx.fillStyle='#e8f1fc';ctx.fillRect(current-Math.min(width*.5,14),1,Math.min(width,28),H-22);
+ const gt=j=>real?T[j][3]:j+1;
+ const rawStep=Math.max(1,Math.ceil((narrow?60:90)/width));
+ const step=Math.max(1,Math.ceil(rawStep/Math.pow(10,Math.floor(Math.log10(rawStep))))*Math.pow(10,Math.floor(Math.log10(rawStep))));
+ ctx.font='12px MineChip, sans-serif';ctx.textAlign='center';
+ let last=-Infinity;
+ for(let j=from;j<end;j++){
+  if(j!==from&&j%step!==0)continue;
+  const str=num(gt(j)),px=x(j),tw=ctx.measureText(str).width,tx=clamp(px,left+tw/2,W-tw/2-2);
+  if(tx-tw/2<last+12)continue;
+  ctx.fillStyle='#58646c';ctx.fillText(str,tx,H-8);last=tx+tw/2;
+ }
+ ctx.textAlign='left';ctx.fillStyle='#5f666c';ctx.fillText(real?'游戏刻 GT':'向量序号',1,H-8);
+ for(let r=0;r<rows;r++){
+  const pin=channels[r],y=r*rh+rh/2;
+  const value=j=>pin.probe!==undefined?(T[j][4][pin.probe]!=null?+!!parseInt(T[j][4][pin.probe],16):null):pinVal(pin,j);
+  const level=b=>y+(+b?-.27:.27)*rh;
+  ctxLine(left,r*rh+rh,W-right,r*rh+rh,'#edf0f3');
+  ctx.font='500 13px MineChip, sans-serif';ctx.fillStyle='#313a43';ctx.textAlign='left';
+  let name=pin.name;
+  while(ctx.measureText(name).width>left-34&&name.length>3)name=name.slice(0,-2)+'…';
+  ctx.fillText(name,1,y);
+  ctx.fillStyle='#165ba8';ctx.textAlign='right';ctx.fillText(value(at)??missing,left-14,y);
+  ctx.beginPath();ctx.strokeStyle=pin.isOut||pin.probe!=null?'#1d5fbf':'#445663';ctx.lineWidth=1.6;ctx.lineJoin='round';
+  let prev=null;
+  for(let j=from;j<end;j++){
+   const b=value(j);if(b==null){prev=null;continue}
+   const x0=x(j)-width*.5,x1=x(j)+width*.5;
+   if(prev==null)ctx.moveTo(x0,level(b));else if(prev!==b)ctx.lineTo(x0,level(b));
+   ctx.lineTo(x1,level(b));prev=b;
+  }
+  ctx.stroke();
+  if(value(at)!=null){
+    ctx.fillStyle='#175baf';ctx.beginPath();ctx.arc(current,level(value(at)),2.5,0,Math.PI*2);ctx.fill();
+  }
+ }
+ ctxLine(current,1,current,H-22,'#175baf',1);
+}
+function moveTo(step){
+ if(!T.length)return;
+ const idx=gui.step=clamp(step,0,T.length-1),entry=T[idx];
+ $('seek').value=idx;$('prev').disabled=idx===0;$('next').disabled=idx===T.length-1;
+ const gt=real?' · '+num(entry[3])+' GT':'';
+ $txt('stepText',num(idx+1)+' / '+num(T.length)+(S.trace.restore&&idx===T.length-1?' · 归零':gt));
+ const segment=(label,b,css='')=>'<span class="'+css+'"><small>'+esc(label)+'</small><b class="ellipsis" title="'+esc(b)+'">'+esc(b)+'</b></span>';
+ $html('readout',segment('输入',entry[0]||missing)+segment('RTL',entry[1])+(real?segment('读取',entry[2],'obs'):'')+
+   '<small class="auto checkText">'+(real?'重载后稳定读数':'仅期望结果')+' · 各总线低位在前</small>');
+ all('[data-pin]').forEach(e=>e.textContent=pinVal(pins[+e.dataset.pin])??missing);
+ if(gui.select>=0&&$('pickedPower')){
+  let n=nets[tid(gui.select)],v=sensed(gui.select);
+  const gate=T[idx][4]?.[n.cell];
+  $txt('pickedPower',v!=null?num(v):gate!=null?'门输出 '+parseInt(gate,16):'未采样');
+ }
+ gui.dirty=true;request();wave();
+}
+function stop(){if(timer!=null)clearInterval(timer);timer=null;$html('play',icon('play'));$('play').title='按采样顺序回放';$('play').setAttribute('aria-label',$('play').title)}
+$('play').onclick=()=>{
+ if(timer!=null){stop();return}
+ if(gui.step===T.length-1)moveTo(0);
+ $html('play',icon('pause'));$('play').title='暂停';$('play').setAttribute('aria-label','暂停');
+ timer=setInterval(()=>{moveTo(gui.step+1);if(gui.step===T.length-1)stop()},480);
+};
+$('prev').onclick=()=>{stop();moveTo(gui.step-1)};
+$('next').onclick=()=>{stop();moveTo(gui.step+1)};
+$('seek').oninput=e=>{stop();moveTo(+e.target.value)};
+$('collapse').onclick=()=>{
+ gui.compact=!gui.compact;$('trace').classList.toggle('compact',gui.compact);
+ $('collapse').title=gui.compact?'展开采样':'收起采样';$('collapse').setAttribute('aria-expanded',String(!gui.compact));
+ $html('collapse',icon(gui.compact?'up':'down'));wave();request();
+};
+function seekPlot(e){
+ if(!chartBounds)return;
+ let {from,count,width,left,end}=chartBounds;
+ let rect=plot.getBoundingClientRect(),k=Math.floor((e.clientX-rect.left-left)/width);
+ if(e.clientX-rect.left<left){
+   const p=pages[gui.tracePage][1],j=Math.floor((e.clientY-rect.top)/((rect.height-22)/p.length));
+   if(p[j])select(p[j].i,true);
+   return;
+ }
+ stop();moveTo(from+clamp(k,0,count-1));
+}
+plot.onpointerdown=seekPlot;
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+function showModal(title,content){
+ stop();closeFilters();closeMenu();$txt('modalTitle',title);$html('modalBody',content);
+ if(!$('modal').open)$('modal').showModal();
+ $('modal').scrollTop=0;
+}
+$('closeModal').onclick=()=>$('modal').close();
+$('modal').onclick=e=>{if(e.target===$('modal')){
+ const r=e.target.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)e.target.close()
+}};
+function table(head,rows){return '<table class="dataTable"><thead><tr>'+head.map(t=>'<th>'+esc(t)+'</th>').join('')+'</tr></thead><tbody>'+rows.map(cols=>'<tr>'+cols.map(x=>'<td>'+x+'</td>').join('')+'</tr>').join('')+'</tbody></table>'}
+function jumpLink(i,scope,text){
+ if(i==null)return esc(text);
+ return '<button class="plain" data-locate="'+i+'" data-channel="'+scope+'" title="'+esc(text)+'"><span class="ellipsis">'+esc(text)+'</span>'+icon('arrow')+'</button>';
+}
+function padModal(){
+ const rows=pads.map(p=>[
+  jumpLink(p.i,'pads',p.name),esc(padName[p.kind]||p.kind),esc(compassName(p)),esc(padPos(p.contact)),esc(padPos(p.socket))
+ ]);
+ showModal('外部接线 · '+S.top,'<section><div class="between"><h3>'+num(pads.length)+' 个实体端子</h3><button id="mapPads">在版图中查看</button></div>'+
+  '<p>坐标按 X Y Z 排列。接点是拉杆或输出灯，接线方块负责传递信号。两列坐标相同时，输出灯本身就是接线方块。点击名称可在三维视图中定位。</p>'+
+  (pads.some(p=>p.kind==='run')?'<p>RUN 控制本地振荡器，独立于 RTL 数据输入与手动时钟。</p>':'')+
+  '<div class="scrollTable" id="padTable">'+table(['引脚','类型','端子朝向','接点','接线方块'],rows)+'</div></section>');
+ $('padTable').onclick=inlineAction;
+ $('mapPads').onclick=()=>{$('modal').close();$('query').value='';gui.tab='pin';setScope('pads')};
+}
+function rangeGT(pair){
+ if(!pair||pair[0]==null)return missing;
+ return (pair[0]===pair[1]?num(pair[0]):num(pair[0])+' ~ '+num(pair[1]))+' GT';
+}
+function spanGT(key){
+ let lo=Infinity,hi=-Infinity;
+ for(const r of runs)if(r[key]!=null){lo=Math.min(lo,r[key]);hi=Math.max(hi,r[key])}
+ return lo===Infinity?missing:rangeGT([lo,hi]);
+}
+function clockSummary(){
+ const hint=S.clockTrace.issues.map(t=>'<p class="negative">'+esc(t)+'</p>').join('');
+ const hold=S.clockTrace.hold;
+ if(aperture){
+  const info=(twoPhase?kv('RTL 状态 / 临时采样',num(recips.length)+' / '+num(captureNames.length)+' 位')+
+   kv('写回源偏斜',timing(cts.commit_skew_rt,'RT'))+kv('采样锁线最晚关闭',timing(fromRoot(cts.last_sample_close_rt),'RT'))+
+   kv('写回锁线最早开启',timing(fromRoot(cts.first_commit_rt),'RT'))+kv('最小写回建立余量',timing(cts.min_commit_setup_rt,'RT')):
+   kv('脉冲源 / 存储位',num(probes.length)+' / '+num(recips.length))+kv('基准',refName)+kv('脉冲源上升偏斜',timing(cts.bank_skew_rt,'RT')))+
+   kv(twoPhase?'功能锁线到达差':'锁线开启到达差',timing(cts.skew_rt,'RT'))+kv('最迟开启 / 关闭',timing(cts.insertion_rt,'RT')+' / '+timing(fromRoot(cts.last_close_rt),'RT'))+
+   (cts.min_interbank_hold_rt==null?'':kv('最小保持余量',timing(cts.min_interbank_hold_rt,'RT')));
+  const measured=twoPhase&&pulseData?kv('采样至首个写回',timing(pulseData.phaseGap))+
+   kv('写回上升 / 下降偏斜',timing(pulseData.commitSkew)+' / '+timing(pulseData.commitFallSkew))+
+   kv('全源上升 / 下降跨度',timing(pulseData.riseSkew)+' / '+timing(pulseData.fallSkew)):
+   pulseData?kv('脉冲源上升偏斜',timing(pulseData.riseSkew))+kv('脉冲源下降偏斜',timing(pulseData.fallSkew)):
+   '<p>没有通过核对的脉冲源实测数据。</p>';
+  const live=hasOsc||runs.length?kv('自运行验证',autoName,statusClass(auto.status))+
+   kv('设计 / 实测周期',timing(osc.period_gt)+' / '+(runs.length?spanGT('period'):missing))+
+   kv('根上升沿 / 脉冲数',num(runs.length||null)+' / '+num(pulseData?.count))+measured+
+   (hold?kv('暂停保持',timing(hold.duration)+' · '+num(hold.samples)+' 次采样','positive'):''):
+   '<p>手动 CLK 驱动，未采集自运行脉冲。</p>';
+  return '<div class="modalGrid"><div><h3>'+(twoPhase?'采样与写回':'字线与脉冲源')+' · 静态提取</h3>'+info+'</div>'+
+   '<div><h3>自运行时钟 · 实测</h3>'+live+'</div></div>'+hint;
+ }
+ const clockInfo=kv('寄存位',num(recips.length))+kv('时钟插入延迟',timing(cts.insertion_rt,'RT'))+
+   kv('时钟树偏斜',timing(cts.skew_rt??R.clock_skew_rt,'RT'))+kv('手动输入',L.clock||missing)+
+   (cts.sinks!=null?kv('时钟接收端',num(cts.sinks)):'')+(cts.devices!=null?kv('分配器件',num(cts.devices)):'');
+ const live=kv('自运行验证',autoName,statusClass(auto.status))+kv('设计周期',timing(osc.period_gt))+
+  kv('实测周期',runs.length?spanGT('period'):timing(auto.period_gt))+
+  kv('上升沿数',runs.length?num(runs.length):num(auto.edges))+
+  (S.clockTrace.spread_gt!=null?kv('最大到达时间差',timing(S.clockTrace.spread_gt))+kv('最大主从间隔绝对值',timing(S.clockTrace.pair_gt)):auto.skew_gt!=null?kv('报告偏斜',timing(auto.skew_gt)):'')+
+  (hold?kv('暂停保持',timing(hold.duration)+' · '+num(hold.samples)+' 次采样','positive'):'');
+ return '<div class="modalGrid"><div><h3>时钟树 · 静态估计</h3>'+clockInfo+'</div>'+
+  '<div><h3>自运行时钟</h3>'+(hasOsc||runs.length?live:'<p>电路由外部时钟驱动。</p>')+'</div></div>'+hint;
+}
+function pulseSection(){
+ if(!probes.length)return '';
+ if(!pulseData){
+  const rows=orderedProbes.map(p=>[jumpLink(p.i,'pulses',p.title),esc(padPos(p.position)),timing(p.open_rt,'RT'),timing(p.width_rt,'RT')]);
+  return '<section id="pulsePane"><h3>脉冲源 · 静态提取</h3><p>开启时间从'+refName+'起算。表中没有实测记录。</p><div class="scrollTable staticSources">'+table(['脉冲源','坐标 X Y Z','开启','脉宽'],rows)+'</div></section>';
+ }
+ return '<section id="pulsePane"><div class="between"><h3>'+(twoPhase?'采样与写回':'各脉冲源')+' · 实测窗口</h3><small id="pulseRef"></small></div>'+
+   '<div id="pulseGraphic" class="pulsePlot"></div><div class="between"><div id="pulseSpread"></div><small>横轴为相对根上升沿的游戏刻</small></div>'+
+   '<div class="scrollTable" id="pulseTable"></div><p>表格中的上升、下降均为绝对游戏刻。点源名称可在三维版图中定位。'+
+   (twoPhase?'相位间隔从采样上升沿量到首个写回上升沿。写回偏斜只比较晚相位各源，全源跨度包含两相之间的设计延迟。':'偏斜取同一拍各源对应边沿的最大时刻减最小时刻。')+'</p></section>';
+}
+function pulseCaptions(){
+ const heads=all('#pulsePane th').map(el=>el.textContent);
+ for(const tr of all('#pulsePane tbody tr')){
+  for(let i=1;i<tr.cells.length;i++)tr.cells[i].dataset.caption=heads[i];
+ }
+}
+function showPulses(j){
+ if(!pulseData||!$('pulseGraphic'))return;
+ const stamps=pulseData.samples[j],root=runs[j].rise;
+ const rise=stamps.map(pair=>pair[0]),fall=stamps.map(pair=>pair[1]);
+ const start=Math.min(...rise),end=Math.max(...fall),spread=a=>Math.max(...a)-Math.min(...a);
+ $txt('pulseRef','第 '+num(j+1)+' 拍 · 根上升 '+timing(root));
+ const early=pulseData.sampleIndex;
+ const writeRises=twoPhase?rise.filter((v,i)=>i!==early):rise;
+ const writeFalls=twoPhase?fall.filter((v,i)=>i!==early):fall;
+ const firstWrite=Math.min(...writeRises),gap=firstWrite-rise[early];
+ const values=twoPhase?[['相位间隔',gap],['写回上升偏斜',spread(writeRises)],['写回下降偏斜',spread(writeFalls)],['全源上升跨度',spread(rise)]]:
+   [['上升偏斜',spread(rise)],['下降偏斜',spread(fall)]];
+ $html('pulseSpread',values.map(([title,n])=>'<span>'+title+' <b>'+timing(n)+'</b></span>').join(''));
+ // Magnify just the measured gate interval. All rows use one linear GT scale.
+ const pad=Math.max(2,Math.ceil((end-start)*.15)),lo=start-pad,hi=end+pad;
+ const w=Math.max(270,$('pulseGraphic').clientWidth),small=w<540;
+ const h=45+stamps.length*43+(twoPhase?25:0),left=small?Math.min(110,w*.33):160,right=small?8:18;
+ const x=t=>left+(w-left-right)*(t-lo)/(hi-lo);
+ const legend=twoPhase?[start,firstWrite]:small?[start,end]:[lo,start,end,hi];
+ let svg='<svg role="img" aria-label="同拍各脉冲源上升与下降沿，横轴以根上升沿为零" viewBox="0 0 '+w+' '+h+'">';
+ if(!twoPhase&&(end-start)>22)legend.push(Math.floor((end+start)/2));
+ for(const t of legend){
+  const xx=x(t),anchor=t===hi?'end':t===lo?'start':'middle';
+  svg+='<path d="M'+xx+' 29V'+(h-12)+'" stroke="#ccd4dd" stroke-dasharray="3,3"/>'+
+   '<text x="'+xx+'" y="19" fill="#526578" text-anchor="'+anchor+'">+'+num(t-root)+'</text>';
+ }
+ svg+='<text x="14" y="19" fill="#526578">脉冲源</text>';
+ if(twoPhase){
+  const x0=x(rise[early]),x1=x(firstWrite),y=h-19;
+  svg+='<path d="M'+x0+' '+(y-5)+'v10m0 -5H'+x1+'m0 -5v10" stroke="#637789" stroke-width="1.1" fill="none"/>';
+  if(x1-x0>74)svg+='<rect x="'+((x0+x1)/2-34)+'" y="'+(y-10)+'" width="68" height="20" fill="#fafbfc"/>'+
+   '<text x="'+((x0+x1)/2)+'" y="'+(y+4)+'" text-anchor="middle" fill="#334f66">'+num(gap)+' GT</text>';
+ }
+ const rows=orderedProbes.map((p,i)=>{
+  const [a,b]=stamps[p.index],xa=x(a),xb=x(b),y=55+i*43;
+  const col=twoPhase?(p.sample?captureColor:commitColor):['#147681','#3762a2','#865899','#a96728'][i%4];
+  svg+='<g><title>'+esc(p.title)+' · '+num(a)+' → '+num(b)+' GT</title>'+
+   '<text x="10" y="'+(y-5)+'" fill="'+col+'">'+esc(small&&twoPhase&&!p.sample&&p.title.length>11?p.name+' · 宏写回':short(p.title,small?11:17))+'</text>'+
+   '<rect x="'+xa+'" y="'+(y-21)+'" width="'+(xb-xa)+'" height="21" fill="'+col+'" fill-opacity=".11"/>'+
+   '<path d="M'+left+' '+y+'H'+xa+'v-21H'+xb+'v21H'+(w-right)+'" fill="none" stroke="'+col+'" stroke-width="1.9"/>'+
+   '<circle cx="'+xa+'" cy="'+(y-21)+'" r="3.5" fill="'+col+'"/><circle cx="'+xb+'" cy="'+y+'" r="3.5" fill="'+col+'"/></g>';
+  if(xb-xa>80)svg+='<text x="'+((xa+xb)/2)+'" y="'+(y-6)+'" text-anchor="middle" fill="'+col+'">'+num(b-a)+' GT</text>';
+  return [jumpLink(p.i,'pulses',p.title),num(a),num(b),num(a-root),num(b-a)];
+ });
+ $html('pulseGraphic',svg+'</svg>');
+ $html('pulseTable',table(['源 / 区域','上升 GT','下降 GT','延迟 GT','脉宽 GT'],rows));
+ pulseCaptions();
+}
+function captureSection(){
+ if(!twoPhase)return '';
+ const rows=captureNames.map(name=>{
+  const p=R.capture_paths?.[name]||{},reg=L.captures[name];
+  return [jumpLink(at(reg.q),'captures',name),jumpLink(at(reg.lock),'captures',padPos(reg.lock)),
+   timing(fromRoot(p.open_rt),'RT'),timing(fromRoot(p.close_rt),'RT'),timing(p.hold_rt,'RT')];
+ });
+ return '<section id="capturePane"><div class="between"><h3>外围临时采样级 · 静态提取</h3><small>'+num(captureNames.length)+' 位</small></div>'+
+  '<p>临时中继器先锁住写回数据或使能，稍后才允许功能位更新。开关时刻以'+refName+'为基准。临时位不计入 RTL 状态，也未列入自运行 Q 采样位串。</p>'+
+  '<div id="captureTable" class="scrollTable">'+table(['采样位','锁线端 X Y Z','开启','关闭','保持余量'],rows)+'</div></section>';
+}
+function clockModal(){
+ const note='RT 为红石刻，GT 为游戏刻。'+(aperture?(pulseData?'实测偏斜取自各路脉冲发生器。锁线开启时间由静态提取计算，未在实机逐位采集。':'脉冲源和锁线的时序均为静态提取值，缺少可核对的逐拍脉冲读数。'):'时钟树的静态估计与根时钟的逐拍实测分别列出。');
+ const tree='<section>'+clockSummary()+'<p>'+note+'</p>'+
+  '<div class="flex" id="clockJumps">'+(hasClock?'<button id="treeJump">定位时钟树</button>':'')+
+  (runAt!=null?jumpLink(runAt,'oscillator','RUN 拉杆'):'')+(rootAt!=null?jumpLink(rootAt,'clock','时钟根'):'')+
+  (probes.length?'<button id="pulseJump">查看脉冲源</button>':'')+
+  (twoPhase?'<button id="captureJump">临时采样级</button>':'')+'</div></section>';
+ const content=runs.length?'<section><div class="between"><h3>根时钟 · 实测脉冲</h3><small>高电平 '+spanGT('high')+' · 低电平 '+spanGT('low')+'</small></div>'+
+  '<canvas id="clockWave" class="clockCanvas" aria-label="根时钟上升沿、下降沿及采样时刻"></canvas>'+
+  '<div class="clockDetails"><button id="edgeBack" aria-label="上一拍">'+icon('prev')+'</button><span id="edgeLabel"></span>'+
+  '<input id="edgeIndex" aria-label="选择实测上升沿" type="range" value="0" min="0" max="'+(runs.length-1)+'">'+
+  '<button id="edgeNext" aria-label="下一拍">'+icon('next')+'</button></div>'+pulseSection()+'<div id="clockDetail"></div>'+
+  '<p>横轴为游戏刻。波形只连接同一次运行的边沿。灰带表示两段运行之间的间隔，蓝点为采样时刻。位串保留实测文件的顺序。</p>'+
+  (S.clockTrace.hold?'<p>从第 '+num(S.clockTrace.hold.start)+' GT 起，暂停期间逐刻检查了 '+num(S.clockTrace.hold.samples)+' 次。RUN、手动输入和时钟根均为低电平，Q 与输出保持不变。</p>':'')+'</section>':
+  '<section><h3>根时钟记录</h3><p>没有可核对的逐拍数据。手动输入测试不计入自运行时钟的实测结果。</p></section>'+pulseSection();
+ const haveSkew=Object.keys(branches).length>0;
+ const qIndex=new Map((S.clockTrace.qOrder||[]).map((name,i)=>[name,i]));
+ const haveQ=runs.length>0&&qIndex.size===recips.length;
+ let map=[],edge=0;
+ const lines=recips.length?'<section><div class="between"><h3>'+(aperture?'各存储位锁线 · 静态提取':'寄存器时钟分支')+'</h3>'+
+  (haveSkew?'<select id="edgePhase" aria-label="选择分支延迟相位"><option value="rise">实测上升沿</option><option value="fall">实测下降沿</option></select>':'')+
+  '</div><p>'+(aperture?'点击位名定位锁线端。开启与关闭相对'+refName+'计算，单位为 RT。'+(clockRef?'已扣除手动 CLK 到时钟根的 '+num(clockRef)+' RT。':'')+(haveQ?'本拍 Q 为采样结果。':''):haveSkew?'每一行汇总该位在全部采样边沿的延迟范围。主从间隔取从锁存到达时刻减去主锁存到达时刻，保留符号。':'点击寄存器名称定位主锁存端。没有完整的分支实测时，仅列出可用的静态估计。')+
+  '</p>'+(recips.length>8||haveQ?'<div class="clockDetails"><input id="clockFind" type="search" placeholder="按寄存器名查找" aria-label="按寄存器名查找"><small id="clockCount"></small></div>':'')+
+  '<div class="scrollTable '+(aperture?'aperture':'')+'" id="clockTable"></div></section>':'';
+ showModal('时钟分析 · '+S.top,tree+content+captureSection()+lines);
+ $('clockJumps').onclick=inlineAction;
+ if($('pulsePane')){$('pulsePane').onclick=inlineAction;pulseCaptions()}
+ if($('pulseJump'))$('pulseJump').onclick=()=>$('pulsePane').scrollIntoView({block:'center'});
+ if($('captureJump')){
+  $('captureJump').onclick=()=>$('capturePane').scrollIntoView({block:'center'});
+  $('captureTable').onclick=inlineAction;
+ }
+ if($('treeJump'))$('treeJump').onclick=()=>{$('modal').close();$('query').value='';gui.tab='clock';setScope('clock')};
+ function updateBits(){
+  if(!haveQ)return;
+  const entry=runs[edge];
+  for(const el of all('#clockTable [data-q]')){
+    const j=+el.dataset.q,value=entry.q[j];
+    el.textContent=value??missing;
+    el.className='sampleCell '+(value!==entry.expected_q[j]?'negative':value==='1'?'positive':'');
+  }
+ }
+ function branchesTable(){
+   const phase=$('edgePhase')?.value||'rise';
+   const query=$('clockFind')?.value.trim().toLowerCase()||'';
+   const rows=recips.filter(name=>name.toLowerCase().includes(query)).map(name=>{
+    const reg=L.registers[name],first=jumpLink(at(aperture?reg.lock:reg.master),'clock',name);
+    const left=haveQ?[first,'<span data-q="'+qIndex.get(name)+'"></span>']:[first];
+    if(haveSkew)return [...left,...branches[name][phase].map(rangeGT)];
+    const path=R.clock_paths?.[name]||{};
+    if(aperture)return [...left,timing(fromRoot(path.open_rt),'RT'),timing(fromRoot(path.close_rt),'RT'),timing(path.hold_rt,'RT')];
+    return [...left,timing(path.master_rt,'RT'),timing(path.slave_rt,'RT'),timing(path.hold_rt,'RT')];
+   });
+   $html('clockTable',table([aperture?'存储位':'寄存器',...(haveQ?['本拍 Q']:[]),aperture?'开启':'主锁存',aperture?'关闭':'从锁存',haveSkew?'主从间隔':'保持余量'],rows));
+   if($('clockCount'))$txt('clockCount',num(rows.length)+' / '+num(recips.length)+' 位');
+   updateBits();
+ }
+ if(recips.length){branchesTable();$('clockTable').onclick=inlineAction;if(haveSkew)$('edgePhase').onchange=branchesTable}
+ if($('clockFind'))$('clockFind').oninput=branchesTable;
+ if(!runs.length)return;
+ const wave=$('clockWave'),slider=$('edgeIndex');
+ function draw(){
+  if(!wave.isConnected||!$('modal').open)return;
+  const ctx=wave.getContext('2d'),ratio=Math.min(2,devicePixelRatio||1),w=wave.clientWidth,h=wave.clientHeight;
+  wave.width=w*ratio;wave.height=h*ratio;ctx.scale(ratio,ratio);
+  const windowSize=w<520?15:37;
+  const a=Math.min(runs.length-1,Math.max(0,edge-Math.floor(windowSize/2)));
+  const end=Math.min(runs.length,a+windowSize),start=Math.max(0,end-windowSize);
+  const first=runs[start],last=runs[end-1];
+  const min=first.rise,max=Math.max(last.fall,last.sample),x=t=>Math.round((w-42)*(t-min)/Math.max(1,max-min))+21;
+  ctx.font='12px MineChip, Microsoft YaHei, sans-serif';ctx.textBaseline='middle';
+  ctx.fillStyle='#f1f4f6';ctx.fillRect(0,14,w,112);
+  ctx.lineWidth=1;ctx.strokeStyle='#d9dfe4';
+  for(const y of [38,94]){ctx.beginPath();ctx.moveTo(15,y+.5);ctx.lineTo(w-14,y+.5);ctx.stroke()}
+  ctx.fillStyle='#697887';ctx.textAlign='right';ctx.fillText('1',12,38);ctx.fillText('0',12,94);
+  ctx.textAlign='left';ctx.fillText(num(min)+' GT',13,141);
+  ctx.textAlign='right';ctx.fillText(num(max)+' GT',w-11,141);
+  map=[];
+  for(let i=start;i<end;i++){
+   const row=runs[i],prev=i>start?runs[i-1]:null,tx=x(row.rise),fx=x(row.fall),sx=x(row.sample);
+   const live=i===edge,col=live?'#ba432f':'#394653';
+   if(prev&&prev.segment!==row.segment){
+    ctx.fillStyle='#dce2e7';ctx.fillRect(x(prev.fall),15,tx-x(prev.fall),110);
+   }
+   if(live){ctx.fillStyle='rgba(198,69,65,.12)';ctx.fillRect(tx-1,26,Math.max(3,fx-tx+1),80)}
+   ctx.strokeStyle=col;ctx.lineWidth=live?2:1.25;
+   ctx.beginPath();if(prev&&prev.segment===row.segment)ctx.moveTo(x(prev.fall),94);else ctx.moveTo(tx,94);
+   ctx.lineTo(tx,94);ctx.lineTo(tx,38);ctx.lineTo(fx,38);ctx.lineTo(fx,94);ctx.stroke();
+   ctx.fillStyle='#3169aa';ctx.beginPath();ctx.arc(sx,114,live?3.7:2.3,0,2*Math.PI);ctx.fill();
+   map.push([tx,i]);
+  }
+ }
+ function choose(j){
+  edge=clamp(j,0,runs.length-1);slider.value=edge;
+  $('edgeBack').disabled=!edge;$('edgeNext').disabled=edge===runs.length-1;
+  const s=runs[edge],segment=({run:'启动',resume:'恢复'})[s.segment]||s.segment;
+  const lamps=nout>0&&nout<=24?'<div class="clockBits">'+pins.filter(pin=>pin.isOut).map(pin=>{
+   const bit=s.observed[pin.bit]??missing;
+   return '<button data-high="'+esc(bit)+'" data-locate="'+pin.i+'" data-channel="io" title="'+esc(pin.name)+' · '+esc(bit)+'"><i></i><span class="ellipsis">'+esc(pin.name)+'</span><b>'+esc(bit)+'</b></button>';
+  }).join('')+'</div>':'';
+  $txt('edgeLabel',segment+' · 第 '+num(edge+1)+' / '+num(runs.length)+' 拍');
+  $html('clockDetail','<div class="modalGrid"><div>'+kv('上升 / 下降',num(s.rise)+' / '+num(s.fall)+' GT')+
+    kv('周期',timing(s.period))+kv('高 / 低电平',timing(s.high)+' / '+timing(s.low))+
+    kv('采样时刻',timing(s.sample))+kv('RUN / CLK / 根',[s.run,s.clock,s.root].map(v=>v??missing).join(' / '))+
+    '</div><div>'+kv('采样比对',s.ok?'通过':'未通过',s.ok?'positive':'negative')+
+    kv('输入',s.inputs||missing)+kv('实际输出',s.observed||missing)+(!s.ok?kv('期望输出',s.expected):'')+
+    (haveQ&&s.q.length>24?kv('Q 高电平',num(s.q.split('1').length-1)+' / '+num(s.q.length)+' 位'):kv('实际 Q',s.q||missing))+
+    (!s.ok?kv('期望 Q',s.expected_q):'')+'</div></div>'+lamps+
+    (haveQ&&s.q.length>24?'<details><summary>查看全部 Q 位串</summary><p class="bits">'+esc(s.q)+'</p></details>':''));
+  $('clockDetail').onclick=inlineAction;
+  showPulses(edge);
+  updateBits();
+  draw();
+ }
+ $('edgeBack').onclick=()=>choose(edge-1);$('edgeNext').onclick=()=>choose(edge+1);
+ slider.oninput=()=>choose(+slider.value);
+ wave.onpointerdown=e=>{
+  const tx=e.clientX-wave.getBoundingClientRect().left;
+  if(map.length)choose(map.reduce((a,b)=>Math.abs(a[0]-tx)<Math.abs(b[0]-tx)?a:b)[1]);
+ };
+ const obs=new ResizeObserver(()=>{if(!wave.isConnected)obs.disconnect();else{draw();showPulses(edge)}});
+ obs.observe(wave);$('modal').addEventListener('close',()=>obs.disconnect(),{once:true});
+ choose(0);
+}
+function graphModal(){
+ const j=tid(gui.select),center=nets[j],first=Array.from(center.ins),last=Array.from(center.outs);
+ const m=innerWidth<600,cap=m?6:10,width=m?318:756,qw=m?91:184;
+ const inset=m?4:12,imgHeight=104+Math.max(1,Math.min(Math.max(first.length,last.length),cap))*(m?55:63);
+ const h=m?42:48,cx=width/2,cy=imgHeight/2+12,border='#cad2d8';
+ const points=[],paths=[];
+ function block(id,x,y,selected){
+   let node=nets[id],c=C[node.cell],name=node.pins[0]?.name||node.name;
+   const note=c?c.kind+' · '+num(node.n)+' 块':roleKey(role(node.first))[0]+' · '+num(node.n);
+   const ink=selected?'#fff':'#1a2430',sub=selected?'#dee6ef':'#586976';
+   points.push('<g data-tag="'+id+'" tabindex="0" role="button" aria-label="'+esc(name)+'"><title>'+esc(node.name)+'</title><rect x="'+(x-qw/2)+'" y="'+(y-h/2)+'" width="'+qw+'" height="'+h+'" rx="6" fill="'+(selected?'#1a2732':'#fff')+'" stroke="'+border+'"/><text x="'+x+'" y="'+(y-3)+'" fill="'+ink+'" font-weight="500" font-size="'+(m?12:14)+'">'+esc(short(name,m?10:21))+'</text><text x="'+x+'" y="'+(y+14)+'" fill="'+sub+'" font-size="'+(m?11:12)+'">'+esc(note)+'</text></g>');
+ }
+ for(const [arr,side] of [[first,-1],[last,1]]){
+  const shown=arr.slice(0,cap);
+  const x=side<0?inset+qw/2:width-inset-qw/2;
+  for(let k=0;k<shown.length;k++){
+    const y=cy+(k-(shown.length-1)/2)*(m?55:63);
+    block(shown[k],x,y,false);
+    const x0=side===-1?x+qw/2:cx+qw/2,x1=side===-1?cx-qw/2:x-qw/2,y0=side===-1?y:cy,y1=side===-1?cy:y;
+    const mid=(x0+x1)*.5;
+    paths.push('<path d="M'+x0+' '+y0+' H'+mid+' V'+y1+' H'+(x1-3)+'" fill="none" stroke="#6d8395" stroke-width="1.25" marker-end="url(#arr)"/>');
+  }
+  if(!shown.length)points.push('<text x="'+x+'" y="'+cy+'" fill="#61717a" font-size="12">'+(side<0?'无驱动分段':'无负载分段')+'</text>');
+ }
+ block(j,cx,cy,true);
+ const titles=['驱动 '+num(first.length),'已选分段','负载 '+num(last.length)].map((s,i)=>'<text x="'+[inset+qw/2,cx,width-inset-qw/2][i]+'" y="20" fill="#485863" font-size="'+(m?12:13)+'">'+s+'</text>');
+ const pic='<div class="schema"><svg viewBox="0 0 '+width+' '+imgHeight+'" text-anchor="middle" role="img" aria-label="当前分段及其直接驱动与负载"><defs><marker id="arr" markerWidth="6" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0L5 2.5L0 5Z" fill="#6d8395"/></marker></defs>'+titles.join('')+paths.join('')+points.join('')+'</svg></div>';
+ const provenance=S.connections?'根据方块提取网表，合并同一布线分段内的器件。':'按设计中的跨层接点和端口归属整理。';
+ const clipped=first.length>cap||last.length>cap;
+ showModal('连接图 · '+center.name,'<p>'+provenance+'只显示直接数据连接，时钟锁定关系可在寄存器引脚中检查。单击节点可定位方块。</p>'+pic+(clipped?'<p>每侧最多显示 '+cap+' 项，余下连接见列表。</p>':'')+'<div class="schematicList"><div>'+netLinks('驱动分段',center.ins)+'</div><div>'+netLinks('负载分段',center.outs)+'</div></div>');
+ const jump=e=>{
+  const el=e.target.closest('[data-tag],[data-jump]');if(!el)return;
+  const i=el.dataset.tag!=null?nets[+el.dataset.tag].first:+el.dataset.jump;
+  $('modal').close();select(i,true);
+ };
+ $('modalBody').querySelector('.schema').onclick=jump;
+ $('modalBody').querySelector('.schema').onkeydown=e=>{if(e.key==='Enter'||e.key===' ')jump(e)};
+ $('modalBody').querySelector('.schematicList').onclick=jump;
+}
+function activityPlot(){
+ const rows=S.activityRows,c=$('actPlot');if(!rows||!c)return;
+ const ctx=c.getContext('2d'),W=c.clientWidth,H=c.clientHeight,dpr=Math.min(2,devicePixelRatio||1);
+ const kind=+$('actChoice').value,values=rows.map(r=>r[kind]),peak=values.reduce((a,b)=>Math.max(a,b),0);
+ const idx=values.indexOf(peak),column=clamp(Number(c.dataset.row??idx),0,values.length-1);
+ const factor=Math.pow(10,Math.floor(Math.log10(Math.max(peak/3,1)))),step=Math.max(1,Math.ceil((peak+1)/3/factor)*factor);
+ const left=String(step*3).length*8+15,top=10,span=W-left-6,h=H-top-25,sw=span/values.length;
+ c.width=W*dpr;c.height=H*dpr;ctx.scale(dpr,dpr);
+ ctx.font='12px MineChip';ctx.textBaseline='middle';ctx.textAlign='right';ctx.fillStyle='#53636e';
+ for(let j=0;j<=3;j++){
+  let y=top+h-j*h/3;ctx.fillText(num(j*step),left-7,y);
+  ctx.fillStyle='#dfe5e9';ctx.fillRect(left,y,span,1);ctx.fillStyle='#53636e';
+ }
+ // Every sample contributes. Very long traces take the max at each screen
+ // column, avoiding the loss of a single update peak to downsampling.
+ const columns=Math.min(values.length,Math.max(1,Math.floor(span))),bins=new Float64Array(columns);
+ values.forEach((v,j)=>{const bin=Math.floor(j*columns/values.length);bins[bin]=Math.max(v,bins[bin])});
+ const bar=span/columns;
+ for(let i=0;i<columns;i++){
+   const y=bins[i]*h/(3*step);
+   ctx.fillStyle=i===Math.floor(idx*columns/values.length)?'#1d5fbf':'#90a1b0';
+   ctx.fillRect(left+i*bar,top+h-y,Math.max(1,bar-1),y);
+ }
+ ctx.fillStyle='#283542';ctx.fillRect(left+(column+.5)*sw,top,1,h);ctx.textAlign='center';
+ const every=Math.max(1,Math.ceil(51/sw));
+ for(let i=0;i<values.length;i+=every)ctx.fillText(num(i+1),clamp(left+(i+.5)*sw,left+4,W-18),H-9);
+ $txt('actSummary','第 '+num(column+1)+' 组为 '+num(values[column])+' · 峰值 '+num(peak)+'（第 '+num(idx+1)+' 组）');
+ c.onpointermove=e=>{c.dataset.row=clamp(Math.floor((e.offsetX-left)/sw),0,rows.length-1);activityPlot()};
+ c.onclick=e=>{const target=clamp(Math.floor((e.offsetX-left)/sw),0,rows.length-1);$('modal').close();moveTo(target)};
+ $('actChoice').onchange=()=>{delete c.dataset.row;activityPlot()};
+ $('actPeak').onclick=()=>{$('modal').close();moveTo(idx)};
+}
+function materials(){
+ const rows=Object.entries(L.materials).sort((a,b)=>b[1]-a[1]).map(([k,v])=>{
+  const s=decodeState(k);return ['<span title="'+esc(k)+'"><i class="swatch" style="background:'+s.color+'"></i>'+esc(s.title)+'</span>',num(v),num(v/L.n*100,1)+'%']
+ });
+ showModal('材料清单 · '+S.top,'<p>'+num(rows.length)+' 种材料，共 '+num(L.n)+' 个方块。按游戏中的方块类型统计。</p>'+table(['材料','方块数','占比'],rows));
+}
+$('materials').onclick=materials;
+function source(){
+ showModal('RTL · '+S.top,'<pre id="rawSource"></pre>');$txt('rawSource',S.rtl||'未找到本地 RTL 文件。');
+}
+$('source').onclick=source;
+function help(){
+ showModal('检查版图',[
+  '<section><h3>视角与选择</h3><p>单击一个方块，查看坐标、传输方向和所属布线分段。选择「仅本段」隔离该段，「上游」或「下游」追踪连接，遇到下一个寄存器时停止。设备属性中的朝向与中继器输出方向相反，界面会分开标注。</p>',
+  '<p>拖动旋转，按住 Shift 或鼠标右键拖动平移，滚轮向指针处缩放。触摸屏支持双指缩放和平移。</p></section>',
+  '<section><h3>图层与探针</h3><p>图层包含前一条布线平面以上到当前平面的所有方块。分层展开只改变显示间隔。单层切片用世界 Y 坐标。图例可隔离用途，再点同一项还原。</p>',
+  '<p>探针模式只着色有实机采样值的方块。下方的记录是每组向量稳定后的离散观察，阶梯连线不表示两次采样间的准确翻转时间。点击波形选择一组输入。输入与输出字符串以引脚栏顺序为准。</p></section>',
+  (hasPads||hasClock?'<section><h3>外接与时钟</h3><p>「引脚」页按端子类型和朝向定位接点。「接线表」给出各接点与接线方块的世界坐标。橙色为选中方块，接点旁的方框标出接线方块。</p><p>「时钟」页可单独显示时钟树或振荡器，切换到时序视图可一起检查反馈。若构建记录了自主振荡，打开时钟报告可检查高低电平时长、暂停恢复和各寄存器的到达时刻。下方的普通向量回放与自运行边沿分别记录。</p></section>':''),
+  '<section><h3>快捷键</h3>'+kv('F','适配当前范围')+kv('1 / 2 / 3','三维、俯视、正视')+kv('[ / ]','前一层、后一层')+kv('← / →','前一组、后一组')+kv('/','搜索网络')+kv('Esc','逐级返回')+'</section>'
+ ].join(''));
+}
+$('help').onclick=help;
+function compareTable(){
+ const b=gui.compare,[x,y,z]=L.size;
+ const rows=[['水平面积 · 格²',x*z,b?.area],['包围体积 · 格³',x*y*z,b?.volume],['方块总数',L.n,b?.blocks],['红石粉',L.materials.redstone_wire||0,b?.dust],['逻辑层',stageDefs.length-1,b?.stages]];
+ if(R.delay_rt!=null&&(!b||R.timing_scope===b.timing_scope))rows.push(['组合延迟 · RT',R.delay_rt,b?.delay_rt]);
+ if(R.activity&&b?.activity&&R.activity.tests===b.activity.tests){
+  rows.push(['方块变化',R.activity.changes,b.activity.changes],['邻居更新',R.activity.neighbor_calls,b.activity.neighbor_calls]);
+ }
+ const result=rows.map(([k,a,b])=>{
+  let change=missing,cls='';
+  if(a!=null&&b!=null){
+   if(a===b)change='0%';
+   else if(b>0){change=(a>b?'+':'−')+num(Math.abs(a/b-1)*100,1)+'%';cls=k==='逻辑层'?'':(a<b?'positive':'negative')}
+   else if(a>0)change='+'+num(a);
+  }
+  return [esc(k),num(a),num(b),'<span class="'+cls+'">'+change+'</span>'];
+ });
+ return table(['指标','当前','基线','变化'],result);
+}
+function report(){
+ const b=gui.compare,a=R.activity||{},f=R.formal;
+ const proof=proofNames[f.status]||'未运行',game=gameNames[R.game.status]||'未运行';
+ const inputsEqual=b?.source_equal;
+ const summary='<div class="modalGrid"><div><h3>物理检查</h3>'+
+  kv('工艺',S.pdk.process||L.format)+kv('尺寸 X × Y × Z',L.size.join(' × '))+
+  kv('引脚数',nin+' 入 · '+nout+' 出')+kv('逻辑单元 / 跨层',num(C.length)+' / '+num(L.vias.length))+
+  (twoPhase?kv('RTL 状态 / 临时采样',num(recips.length)+' / '+num(captureNames.length)+' 位')+kv('事件链',num(L.events.length)):kv('寄存位 / 事件链',num(recips.length)+' / '+num(L.events.length)))+kv('静态延迟估计',R.delay_rt!=null?num(R.delay_rt)+' RT':missing)+
+  kv('提取节点',num(S.connections?.devices??f.physical_nodes))+(recips.length?kv(aperture?'静态功能锁线到达差':'时钟偏斜',R.clock_skew_rt!=null?num(R.clock_skew_rt)+' RT':missing):'')+'</div>'+
+  '<div><h3>等价性与游戏</h3>'+kv('形式验证',proof,statusClass(f.status))+kv('游戏验证',game,statusClass(R.game.status))+
+  kv('已核对方块',num(R.game.blocks_checked))+kv('实机采样数',real?num(T.length):missing)+kv('测试间隔',R.period_gt!=null?num(R.period_gt)+' GT':missing)+
+  kv('求解耗时',f.elapsed_ms!=null?num(f.elapsed_ms,1)+' ms':missing)+kv('稳定预算',R.settle_gt!=null?num(R.settle_gt)+' GT':missing)+'</div></div>';
+ const evidence=(S.trace.issues||[]).map(v=>'<p class="negative">'+esc(v)+'</p>').join('');
+ const formalNote=f.reason?'<p>'+esc(f.reason)+'</p>':'';
+ const scope=f.scope==='single_clock_induction'?'单时钟归纳。假设起始状态一致，每步发生一个同步上升沿。':f.scope==='combinational'?'组合逻辑。覆盖全部二值输入。':'';
+ const proofDetail=f.status==='PROVED'&&scope?'<p>'+esc(scope)+'在工艺提取有效且电平稳定的条件下，比对 '+num(f.checked_bits??f.output_bits)+' 位，'+num(f.symbolic_variables)+' 个符号变量。'+esc(f.solver||'')+'</p>':'';
+ const bad=f.counterexample?.mismatches||[];
+ const counter=f.counterexample?'<section><div class="between"><h3 class="negative">发现 '+num(bad.length)+' 个不一致端点</h3>'+
+  (witness.size?'<button id="witnessBtn">定位反例</button>':'')+'</div>'+
+  table(['端点','RTL','实体提取','节点'],bad.slice(0,12).map(v=>[esc(v.name),num(v.rtl),num(v.physical),num(v.node)]))+
+  '<details><summary>反例输入与追踪记录</summary><pre>'+esc(JSON.stringify(f.counterexample,null,2))+'</pre></details></section>':'';
+ const baseline='<section><div class="between"><h3>物理指标</h3><div class="flex"><button id="baselineReset" '+(!b?'disabled':'')+'>清除</button><button id="pickReport">导入基线</button><input type="file" id="baselineFile" accept=".json,application/json" hidden></div></div>'+
+  '<p id="fileError" role="status" hidden></p><p>'+(b?'基线为 '+esc(b.label)+(b.public_trace?'。两轮实机均复现了公开的 20 边、8 灯记录。此处比较相同工作负载，双方 RTL 和游戏版本不同。':inputsEqual?'，RTL 源文件逐字节一致。':'。本地选择的报告，请确认输入和配置一致。')+(b.panel?' 基线含前置面板。':''):'选择其他构建目录中的 report.json，仅在本页内比较。')+'</p>'+
+  (b?.public_trace?'<p>基线含完整石板。若把这层底板全部扣除，基线剩 '+num(b.without_floor)+' 块。当前电路共 '+num(L.n)+' 块。</p>':'')+
+  compareTable()+'<p>面积和体积按电路包围盒计算，变化相对于基线。不同工艺的静态延迟估算未必具有相同口径。方块数量不能直接折算为服务器耗时。</p></section>';
+ const bars=S.activityRows?'<div class="activity"><div class="between"><select id="actChoice" aria-label="更新计数类型"><option value="0">方块状态变化</option><option value="1">邻居更新</option><option value="2">红石粉变化</option><option value="3">单刻峰值</option></select><button id="actPeak">定位峰值</button></div><canvas id="actPlot" aria-label="按向量排序的更新计数"></canvas><small id="actSummary"></small></div>':'';
+ const activity='<section><h3>实机活动</h3>'+(a.changes!=null?
+  '<div class="modalGrid"><div>'+kv('方块状态变化',num(a.changes))+kv('红石粉变化',num(a.dust_changes))+'</div><div>'+kv('邻居更新调用',num(a.neighbor_calls))+kv('单刻峰值',num(a.peak))+'</div></div><p>共 '+num(a.tests)+' 组实测。只有核对输入轨迹一致时才比较更新次数。</p>':'<p>本次构建没有提供实机活动计数。</p>')+bars+'</section>';
+ const clockSection=hasClock||hasOsc?'<section>'+clockSummary()+'<div class="flex"><button id="clockReport">查看时钟分析</button>'+(pads.length?'<button id="padReport">外部接线表</button>':'')+'</div></section>':
+  pads.length?'<section><button id="padReport">外部接线表</button></section>':'';
+ showModal('对比报告 · '+S.top,'<section>'+summary+evidence+formalNote+proofDetail+'</section>'+counter+clockSection+baseline+activity+
+ '<section class="flex"><button id="detailMat">材料清单</button><button id="detailSrc" '+(!S.rtl?'disabled':'')+'>RTL</button><button id="detailHelp">查看说明</button></section>');
+ $('pickReport').onclick=()=>$('baselineFile').click();
+ if($('clockReport'))$('clockReport').onclick=clockModal;
+ if($('padReport'))$('padReport').onclick=padModal;
+ if($('witnessBtn'))$('witnessBtn').onclick=()=>{$('modal').close();setScope('witness')};
+ if(S.activityRows)requestAnimationFrame(activityPlot);
+ $('baselineReset').onclick=()=>{gui.compare=null;report()};
+ $('detailMat').onclick=materials;$('detailSrc').onclick=source;$('detailHelp').onclick=help;
+ $('baselineFile').onchange=async e=>{
+  try{
+   const file=e.target.files[0];if(!file)return;
+   if(file.size>16*1024*1024)throw Error('报告超过 16 MB');
+   const json=JSON.parse(await file.text()),size=json.size;
+   if(!Array.isArray(size)||size.length!==3||size.some(v=>!Number.isSafeInteger(v)||v<1)||!Number.isSafeInteger(json.blocks)||json.blocks<1)throw Error('请选择包含 size 与 blocks 的 report.json');
+   const [x,y,z]=size;
+   gui.compare={label:String(json.top||file.name),area:x*z,volume:x*y*z,blocks:json.blocks,dust:json.materials?json.materials.redstone_wire??0:null,
+    panel:!!json.panel,stages:json.stages,delay_rt:json.delay_rt,timing_scope:json.timing_scope};
+   report();
+  }catch(err){$('fileError').hidden=false;$txt('fileError','导入失败 · '+err.message)}
+ };
+}
+$('openReport').onclick=$('sideAction').onclick=report;
+$('savePNG').onclick=()=>{
+ render();
+ const out=document.createElement('canvas'),ctx=out.getContext('2d');
+ out.width=can.width;out.height=can.height;
+ ctx.fillStyle='#202a31';ctx.fillRect(0,0,out.width,out.height);
+ ctx.fillStyle='#2b383e';
+ const pitch=Math.max(1,Math.round(24*out.width/Math.max(1,can.clientWidth)));
+ for(let x=(out.width/2)%pitch;x<out.width;x+=pitch)ctx.fillRect(Math.round(x),0,1,out.height);
+ for(let y=(out.height/2)%pitch;y<out.height;y+=pitch)ctx.fillRect(0,Math.round(y),out.width,1);
+ ctx.drawImage(can,0,0);ctx.drawImage(dim,0,0,out.width,out.height);
+ out.toBlob(blob=>{if(!blob)return;const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+ a.download=S.top+'-'+(gui.stage<0?'layout':'L'+gui.stage)+'.png';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)});
+};
+document.addEventListener('keydown',e=>{
+ if($('modal').open)return;
+ if(e.key==='Escape'){
+  if(document.body.classList.contains('menu'))closeMenu();
+  else if(!$('filters').hidden)closeFilters();
+  else if(gui.select>=0)select(-1);
+  else resetAll();
+  return;
+ }
+ if(e.metaKey||e.ctrlKey||e.altKey||['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName))return;
+ const k=e.key.toLowerCase();
+ if(k==='f')resetZoom();
+ else if(k===' ')space=true;
+ else if(['1','2','3'].includes(k))pose(['iso','top','front'][Number(k)-1]);
+ else if(k==='['||k===']')setLayer(clamp(gui.stage+(k==='['?-1:1),-1,stageDefs.length-1));
+ else if(k==='arrowleft'||k==='arrowright'){stop();moveTo(gui.step+(k==='arrowleft'?-1:1))}
+ else if(k==='+'||k==='=')zoom(1.25);else if(k==='-')zoom(.8);
+ else if(k==='/'){
+   if(innerWidth<=980)document.body.classList.add('menu');
+   document.querySelector('[data-tab=net]').click();$('query').focus();
+ }else return;
+ if(k!==' '||e.target===can)e.preventDefault();
+});
+document.addEventListener('keyup',e=>{if(e.key===' ')space=false});
+window.addEventListener('blur',()=>{space=false;stop()});
+function start(){
+ initStats();banks();
+ try{renderer=webRenderer()||canvasRenderer()}catch(e){
+  $('overlay').hidden=false;$txt('overlay','显卡初始化失败 · '+e.message);throw e
+ }
+ refresh();moveTo(0);render();
+ const resize=new ResizeObserver(()=>{request();wave()});resize.observe(view);resize.observe(plot);
+ document.fonts.ready.then(()=>{request();wave()});
+ can.addEventListener('webglcontextlost',e=>{e.preventDefault();$('overlay').hidden=false;$txt('overlay','图形上下文已中断，等待浏览器恢复。')});
+ can.addEventListener('webglcontextrestored',()=>{renderer=webRenderer();filter();request()});
+}
+start();
+</script>
+</body></html>
