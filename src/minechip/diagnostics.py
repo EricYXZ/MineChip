@@ -38,6 +38,8 @@ def explain(exc, args):
     if source:
         location = ":".join(value for value in source.groups() if value)
         detail = detail[source.end() :] or detail
+    elif "anvil audit failed" in lower:
+        return Diagnostic("Anvil", detail, "核对 audit.json 的方块坐标、材料和初态，再按端口连接检查实际存档。")
     elif "incremental build" in lower:
         return Diagnostic(
             "--reuse-macros", detail, "核对原工程、工艺、实例名和宏尺寸。需要移动宏时移除复用参数再编译。"

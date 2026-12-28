@@ -6,7 +6,7 @@ import pytest
 
 from minechip import cli
 from minechip.circuit_sim import Circuit
-from rededa import closure, weave
+from rededa import anvil, closure, weave
 from rededa.verify import community
 
 
@@ -41,6 +41,23 @@ def test_cell_round_trip_rebinds_labels_and_rederives_arcs(sample, tmp_path):
     assert read(out / "closure.json")["status"] == "LAYOUT_PROVED"
     assert read(out / "report.json")["game"]["status"] == "NOT_RUN"
     assert read(out / "report.json")["materials"]["purple_wool"] == 2
+    layout = read(out / "layout.json")
+    blocks = {tuple(row[:3]): row[3] for row in layout["blocks"]}
+    errors = []
+
+    def check_controls():
+        anvil._controls(
+            layout,
+            lambda q: anvil._parse(blocks.get(q, "air")),
+            lambda key, *rest, **kw: errors.append(key),
+        )
+
+    check_controls()
+    assert errors == []
+    contact = next(p for p in layout["pads"] if p["kind"] == "input")
+    blocks[tuple(contact["socket"])] = "black_terracotta"
+    check_controls()
+    assert errors == ["socket_material"]
     assert read(out / "signoff.json")["bindings"]["submitted-cell.json"]
     assert Circuit.load(out).evaluate({"a": 1})["outputs"] == {"y": 1}
     assert read(out / "submitted-cell.json") == data

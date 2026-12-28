@@ -664,7 +664,7 @@ def _controls(layout, at, issue):
         socket = _pos(pad["socket"])
         b = at(socket)[0]
         if not (
-            b.endswith(("_terracotta", "_concrete"))
+            b.endswith(("_terracotta", "_concrete", "_wool")) and b != "black_terracotta"
             or b in ("polished_deepslate", "smooth_quartz", "redstone_lamp")
         ):
             issue("socket_material", socket, "conductive pad", b)
