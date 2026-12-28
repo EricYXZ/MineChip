@@ -49,6 +49,8 @@ uv run minechip signoff build/bcd
 
 在桌面端打开 `build/bcd` 检查多层版图，在「签核」或 `closure.json` 查看验证范围。再次运行时请换一个空的输出目录，或省略 `--out` 自动分配。使用 pip 的安装方法见[从源码生成世界](docs/reproduce.md)。
 
+可在[标准单元图鉴](docs/cells.md)查看原生全加器与选择器，也可以[导入自定义物理单元](docs/community-pdk.md)或[复用上一次构建的存储宏](docs/macro-export.md)。
+
 ### 生成独立世界
 
 先准备本机 Java Edition 26.4、Fabric Loader 0.20.1、对应的 Fabric API、JDK 25 和 PowerShell 7。游戏目录与实例分开时，请按[环境配置](docs/runtime.md)指定路径。仅编译可信的本地 RTL。

@@ -52,18 +52,23 @@ def recognize(graph):
 class Cell(Geometry):
     """Expose one isolated restoring diode and lamp at every observed output."""
 
-    def __init__(self, graph, match, process, base):
+    def __init__(self, graph, match, process, base, submitted=None):
         super().__init__(base=base, pdk=process)
         self.die = None
         self.name, self.arguments, self.results = match
         self.tag = self.name
         self.role = "gate"
-        if self.name in ("XOR2", "XNOR2", "HA", "FA"):
+        if submitted is not None:
+            from ..verify.community import populate
+
+            populate(self, submitted, process, base)
+        elif self.name in ("XOR2", "XNOR2", "HA", "FA"):
             self.adder()
         elif self.name in ("GT1", "MUX2"):
             self.selector()
         else:
             self.collector()
+        self.fit_chunk()
         self.inputs = {k: self.inputs[k] for k in graph.inputs}
         self.outputs = {k: self.outputs[k] for k in graph.outputs}
         self.refresh()
@@ -74,6 +79,35 @@ class Cell(Geometry):
         ]
         self.plan = SimpleNamespace(c=self)
         self.state = {}
+
+    def fit_chunk(self):
+        """Use the same translated origin for all contacts and active devices."""
+        xs, _, zs = zip(*self.blocks)
+
+        def offset(axis):
+            width = max(axis) - min(axis) + 1
+            return max(0, (16 - width) // 2) - min(axis)
+
+        dx, dz = offset(xs), offset(zs)
+        if not dx and not dz:
+            return
+
+        def move(q):
+            return q[0] + dx, q[1], q[2] + dz
+
+        for group in (self.blocks, self.tags, self.classes):
+            shifted = {move(q): value for q, value in group.items()}
+            group.clear()
+            group.update(shifted)
+        for ports in (self.inputs, self.outputs):
+            ports.update({key: move(q) for key, q in ports.items()})
+        for pin in self.pads:
+            for key in ("socket", "contact"):
+                pin[key] = move(pin[key])
+        for row in self.cells:
+            row["pos"] = move(row["pos"])
+        for key, paths in self.nets.items():
+            self.nets[key] = [tuple(move(q) for q in path) for path in paths]
 
     def as_dict(self):
         nodes = {name: i for i, name in enumerate(self.inputs, 1)}
@@ -281,7 +315,10 @@ def candidate(graph, process, options, rows):
     )
     rows.append(row)
     try:
-        chip = Cell(graph, match, process, options.base)
+        submitted = getattr(options, "submitted_cell", None)
+        if submitted is not None:
+            row["cell_sha256"] = constraints._digest(submitted)
+        chip = Cell(graph, match, process, options.base, submitted)
         physical = lvs.extract(vars(chip), chip.blocks)
         chip.pad_result = padcheck.verify(vars(chip), physical)
         stats = physical.stats

@@ -122,11 +122,15 @@ public partial class MainWindow
             _rtl.SelectSource(1);
             string snapshot=Path.Combine(reportDir,"counter_panel.minechip");
             _rtl.SetOption("--reuse-macros",test);
+            _rtl.SetOption("--pdk",Path.Combine(test,"local-pdk.json"));
+            _rtl.SetOption("--cell",Path.Combine(test,"local-cell.json"));
+            _rtl.SetOption("--library",Path.Combine(test,"local-library.json"));
             _rtl.SaveProjectFile(snapshot);
             Check(!File.ReadAllText(snapshot).Contains("--reuse-macros"),"local macro path leaked into project");
             await NewProject();
             await OpenPathAsync(snapshot);
-            Check(_rtl.GetOption("--reuse-macros")=="","unexpected parent after portable reopen");
+            Check(new[]{"--reuse-macros","--pdk","--cell","--library"}.All(key=>_rtl.GetOption(key)==""),
+                "unexpected local build input after portable reopen");
             Check(_rtl.Top=="counter_panel" && _rtl.GetOption("--clock-source")=="ring" &&
                 _rtl.SourceNames.SequenceEqual(["bcd_counter.sv","counter_panel.v"]) && _rtl.ActiveIndex==1 &&
                 _rtl.Code.Source.Replace("\r\n","\n")==wrapper,"incomplete project snapshot");

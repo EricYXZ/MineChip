@@ -74,6 +74,9 @@ internal sealed class RtlOptions : Grid
         TextField(0,"-I","头文件目录","自动搜索源文件所在目录。额外目录使用完整路径，多个目录用分号分隔。",browse:ChooseInclude);
         Hint(0,"参数示例  WIDTH=4 DEPTH=16");
 
+        TextField(1,"--pdk","工艺文件","可选的 Weave 工艺 JSON。留空使用内置工艺。",browse:()=>ChooseJson("--pdk","选择 Weave 工艺"));
+        TextField(1,"--cell","固定单元","接入经过校验的物理单元 JSON。仅适用于匹配的独立组合模块。",browse:()=>ChooseJson("--cell","选择物理单元"));
+        TextField(1,"--library","存储宏库","选择存储器规格清单、library.json 或单个主单元的 manifest.json。",browse:()=>ChooseJson("--library","选择存储宏清单"));
         TextField(1,"--reuse-macros","复用存储宏","选择已签核的工程目录，保留相同存储宏的引脚、坐标和证明。留空重新布局。",browse:ChooseParent);
         Choice(1,"--topology","布局拓扑","矩阵或折叠网格。指定网格尺寸时将采用网格布局。",
             ("auto","自动"),("matrix","矩阵"),("grid","折叠网格"));
@@ -179,6 +182,14 @@ internal sealed class RtlOptions : Grid
         if(dialog.ShowDialog(Window.GetWindow(this))==true)Set("--trace",dialog.FileName);
     }
 
+    private void ChooseJson(string key,string title)
+    {
+        var dialog=new OpenFileDialog{Title=title,Filter="JSON 文件|*.json"};
+        if(dialog.ShowDialog(Window.GetWindow(this))==true)Set(key,dialog.FileName);
+    }
+
+    private static bool LocalOnly(string key) => key is "-I" or "--reuse-macros" or "--pdk" or "--cell" or "--library";
+
     private void ChooseParent()
     {
         var dialog=new OpenFolderDialog{Title="选择包含 signoff.json 和 library.json 的已有构建"};
@@ -234,7 +245,7 @@ internal sealed class RtlOptions : Grid
 
     // Absolute paths are machine-local. Only portable option values are kept in the project.
     internal Dictionary<string,string> Snapshot() =>
-        _fields.Keys.Where(key=>key is not ("-I" or "--reuse-macros")).ToDictionary(key=>key,key=>Get(key));
+        _fields.Keys.Where(key=>!LocalOnly(key)).ToDictionary(key=>key,key=>Get(key));
 
     internal void Restore(JsonElement recipe,JsonElement desktop,string? folder)
     {
@@ -253,7 +264,7 @@ internal sealed class RtlOptions : Grid
             if(key=="-P" && recipe.Get("parameters") is {ValueKind:JsonValueKind.Object} parameters)
                 value=string.Join(" ",parameters.EnumerateObject().Select(p=>p.Name+"="+p.Value));
             if(key=="-D")value=string.Join(" ",recipe.List("defines"));
-            if(key is "-I" or "--reuse-macros")value="";
+            if(LocalOnly(key))value="";
             else value=saved.Text(key,value);
             if(field.Keys!=null&&!field.Keys.Contains(value))value=field.Initial;
             if(field.Editor is CheckBox&&!bool.TryParse(value,out _))value=field.Initial;
@@ -319,6 +330,15 @@ internal sealed class RtlOptions : Grid
         foreach(var dir in IncludeDirs())
             if(!Path.IsPathFullyQualified(dir)||!Directory.Exists(dir))
                 throw Error("-I","头文件目录需要使用存在的完整路径。");
+        foreach(var key in new[]{"--pdk","--cell","--library"})
+        {
+            string path=Get(key);
+            if(path!=""&&(!Path.IsPathFullyQualified(path)||!File.Exists(path)||!Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase)))
+                throw Error(key,"请选择本机存在的 JSON 文件。");
+        }
+        if(Get("--cell")!=""&&(Get("--mapper") is not ("auto" or "compound")||Get("--macro") is not ("auto" or "logic")||
+            Get("--library")!=""||Get("--reuse-macros")!=""))
+            throw Error("--cell","固定单元需要独立组合逻辑和自动或复合单元映射，请清空存储宏选项。");
         if(Get("--reuse-macros") is {Length:>0} parent)
         {
             if(!Path.IsPathFullyQualified(parent)||new[]{"closure.json","signoff.json","library.json","floorplan.json"}

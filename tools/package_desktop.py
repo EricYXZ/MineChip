@@ -218,7 +218,7 @@ def _sources():
         part = file.relative_to(examples)
         if any(p.startswith((".", "__")) or p in ("evidence", "web", "traces") for p in part.parts):
             continue
-        if part.parent.as_posix() == "snake" and part.suffix == ".json":
+        if part.parent.as_posix() in ("snake", "pdk") and part.suffix == ".json":
             yield "examples/" + part.as_posix()
         elif part.name == "__init__.py" or (
             part.suffix in {".sv", ".svh", ".v", ".S", ".hex", ".mem", ".asm"}

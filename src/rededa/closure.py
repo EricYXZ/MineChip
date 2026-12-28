@@ -292,6 +292,7 @@ def _bindings(out):
         "physical.json",
         "library.json",
         "incremental.json",
+        "submitted-cell.json",
         "pin-map.json",
         "osc.json",
         "cold-program.json",
@@ -489,6 +490,9 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         "samples_per_load": r["vectors"] + int(r.get("return_to_initial", r["return_to_zero"])),
         "bindings": _bindings(out),
     }
+    if "cell" in recipe.get("physical", {}) or "cell_sha256" in r.get("core", {}) or (out / "submitted-cell.json").exists():
+        from .verify import community
+        contract["submitted_cell"] = community.audit(out, layout, r, recipe)
     if "reuse" in recipe or "incremental" in r or (out / "incremental.json").exists() or (out / "reuse").exists():
         from .pnr.incremental import audit
         contract["incremental"] = audit(out, layout, r, recipe)

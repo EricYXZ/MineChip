@@ -94,6 +94,17 @@ def validate_process(process):
         or process["palette"].keys() != stock["palette"].keys()
     ):
         raise ValueError("missing or unexpected Weave palette entries")
+    from .export.transform import GLASS, SOLIDS
+
+    if (not isinstance(process.get("process"), str) or not process["process"].strip()
+            or len(process["process"])>128 or not process["process"].isprintable()):
+        raise ValueError("invalid Weave process name")
+    solids = SOLIDS | {"polished_deepslate","smooth_quartz"}
+    for key, block in process["palette"].items():
+        original = stock["palette"][key]
+        family = GLASS if original in GLASS else solids if original in solids else {original}
+        if not isinstance(block, str) or block not in family:
+            raise ValueError(f"invalid Weave palette.{key} or changed electrical role")
     return process
 
 

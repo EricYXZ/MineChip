@@ -32,6 +32,7 @@ def test_cellbook_truth_and_physical_transitions_agree(tmp_path, name):
     if name == "MUX2":
         assert r["blocks"] < 45 and r["delay_rt"] <= 12
     layout = read(out / "layout.json")
+    assert {(x // 16, z // 16) for x, _, z, *_ in layout["blocks"]} == {(0, 0)}
     graph = lvs.extract(layout)
     model = Circuit.load(out)
     audit = evidence_audit.Circuit(layout)
