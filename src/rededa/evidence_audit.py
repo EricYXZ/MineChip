@@ -105,7 +105,7 @@ class Circuit:
         self.masters = {p["master"]: p["q"] for p in self.paths if "master" in p}
         self.probes = [tuple(c["pos"]) for c in layout["cells"]]
         self.taps = [
-            p["q"] if "lock" in p else extract.rec[p.get("receiver", p["q"])][0]
+            p["q"] if "lock" in p or p.get("storage")=="copper_bulb" else extract.rec[p.get("receiver", p["q"])][0]
             for p in self.paths
         ]
         taps = set(self.taps)
@@ -132,7 +132,9 @@ class Circuit:
         """
         v = dict(zip(self.inputs, drives, strict=True))
         for p, state in zip(self.paths, states, strict=True):
-            v[p["q"]] = v[p["slave"]] = state
+            v[p["q"]] = state
+            if "slave" in p:
+                v[p["slave"]] = state
         if during_write:
             v.update(dict.fromkeys(self.pulses, mask))
         if captured is not None:
@@ -196,6 +198,14 @@ class Prediction:
                 not (old ^ new) & ~grant,
                 f"Q probe {n} changed without a physical write",
             )
+        self.copper_power={}
+        for n,path in enumerate(circuit.paths):
+            if path.get("storage")=="copper_bulb":
+                setup = circuit.levels(drives, before, mask)
+                grant = self.rising & ~setup[path["mask"]] if "mask" in path else self.rising
+                _require(grant == before[n] ^ states[n], f"Q probe {n} differs from copper gate")
+                power = _hold(grant, self.rising, mask, 0) & high
+                self.copper_power[n] = (power, (power ^ (power << 1)) & mask)
         settled = circuit.levels(drives, states, mask, captured=captured)
         readings = [
             format(settled[p], f"0{count}b")[::-1].replace("1", "f")
@@ -220,8 +230,14 @@ class Prediction:
 
         if circuit.clock and old[0][-1] != new[0][-1]:
             add(0, "clock", circuit.clock, powered=_boolean(new[0][-1] == "1"))
+        for n,(power,change) in self.copper_power.items():
+            if change & (1 << i):
+                add(2*circuit.paths[n]["gate_rt"], f"Q{n}",circuit.taps[n],
+                    powered=_boolean(power & (1 << i)),lit=_boolean(new[2][n]=="1"))
         if self.rising & (1 << i):
             for n, path in enumerate(circuit.paths):
+                if n in self.copper_power:
+                    continue
                 if not (self.unlocks[n] & (1 << i)):
                     continue
                 pos = circuit.taps[n]

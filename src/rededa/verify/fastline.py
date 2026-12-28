@@ -1,0 +1,142 @@
+"""Extract, isolate and pulse-check cascaded, level-restoring input lines."""
+
+from __future__ import annotations
+
+from .. import lvs
+
+
+def decode(e, reader, sensor):
+    """Trace from the bulb towards the external lever, ignoring route metadata."""
+    back = e.facing(sensor)
+    check = lvs.expect
+    check(
+        back in lvs.SIDE.values() and back == e.dirs[reader],
+        "RAIL.FACE",
+        sensor,
+        "linear input requires an in-line receiver",
+    )
+    shape = "east_west" if back[0] else "north_south"
+    sections = []
+    while True:
+        p = lvs.shift(sensor, back)
+        rails = []
+        drivers = set()
+        while e.kind(p) == lvs.RAIL:
+            check(
+                e.prop(p, "shape", "north_south") == shape
+                and e.prop(p, "powered", "false") == "false"
+                and e.prop(p, "waterlogged", "false") == "false",
+                "RAIL.SHAPE",
+                p,
+                "each segment must be a straight, dry, idle line",
+            )
+            check(p not in e.rails, "RAIL.SHARE", p, "rail feeds multiple receivers")
+            e.rails.add(p)
+            rails.append(p)
+            drivers.update(e.power(p))
+            p = lvs.shift(p, back)
+        check(2 <= len(rails) <= 9, "RAIL.RANGE", sensor, "expected two to nine powered rails")
+        driver = lvs.shift(p, back)
+        check(
+            lvs.conductor(e.kind(p)) and e.driven[p] == [driver] and drivers == {driver},
+            "RAIL.SOURCE",
+            p,
+            "one strong input per segment required",
+        )
+        check(
+            e.prop(sensor, "powered", "false") == "false",
+            "RAIL.PULSE",
+            sensor,
+            "an observer must not be active at rest",
+        )
+        sections.append(dict(rails=list(reversed(rails)), observer=sensor, socket=p, driver=driver))
+        if e.kind(driver) == "lever":
+            check(
+                driver in e.inputs and e.inputs[driver] != e.clock,
+                "RAIL.PIN",
+                driver,
+                "level-restoring lines only accept external data levers",
+            )
+            break
+        check(
+            e.kind(driver) == "observer" and e.facing(driver) == back and driver not in e.observers,
+            "RAIL.CASCADE",
+            driver,
+            "missing or shared pulse repeater",
+        )
+        e.observers.add(driver)
+        sensor = driver
+    bulb, _ = e.rec[reader]
+    check(
+        e.prop(bulb, "lit", "false") == e.prop(bulb, "powered", "false") == "false",
+        "RAIL.PHASE",
+        bulb,
+        "receiver must be clear at rest",
+    )
+    e.inputs_by_device[reader] = (driver,)
+    e.delay[reader] = len(sections) + 1
+    e.rail_links[e.inputs[driver]] = dict(
+        source=driver,
+        reader=reader,
+        bulb=bulb,
+        destination=lvs.shift(reader, back, -1),
+        segments=list(reversed(sections)),
+        delay_rt=e.delay[reader],
+    )
+
+
+def guard(e, period, span):
+    """Verify in the GT engine that each source edge makes one pulse per stage."""
+    from .ticks import Device, Network
+    from .levels import rail_sources
+
+    checks = {}
+    for name, link in e.rail_links.items():
+        source, bulb, reader = (link[k] for k in ("source", "bulb", "reader"))
+        actual = sum(abs(a - b) for a, b in zip(source, link["destination"]))
+        lvs.expect(actual == span, "RAIL.SPAN", source, "input span mismatch")
+        devices = {source: Device("source")}
+        sensors = []
+        for stage in link["segments"]:
+            for p in stage["rails"]:
+                devices[p] = Device("rail", rail_sources(e, p))
+            sensor = stage["observer"]
+            sensors.append(sensor)
+            devices[sensor] = Device("observer", (stage["rails"][-1],))
+        devices[bulb] = Device("bulb", (sensors[-1],))
+        devices[reader] = Device("compare", (bulb,))
+        watch = {i: p for i, p in enumerate([*sensors, bulb, reader])}
+        net = Network(devices, probes=watch)
+        t = 2 * link["delay_rt"]
+        drives = [(i * period + 1, source, 15 if i % 2 == 0 else 0) for i in range(4)]
+        result = net.run(drives, 4 * period)
+        lvs.expect(
+            not result["warning_counts"] and period > t,
+            "RAIL.WINDOW",
+            source,
+            "in-flight pulse at next manual input",
+        )
+        frames = result["samples"]
+        for i, p in watch.items():
+            got = [
+                (b["gt"], b["signals"][i])
+                for a, b in zip(frames, frames[1:])
+                if a["signals"][i] != b["signals"][i]
+            ]
+            if p in sensors:
+                expected = [
+                    (time + 2 * (i + 1) + offset, v)
+                    for time, _, _ in drives
+                    for offset, v in ((0, 15), (2, 0))
+                ]
+            else:
+                expected = [(time + (t if p == reader else t - 2), v) for time, _, v in drives]
+            lvs.expect(got == expected, "RAIL.PULSE", p, "wrong count, width or recovery time")
+        checks[name] = dict(
+            span=actual,
+            segments=len(sensors),
+            delay_rt=link["delay_rt"],
+            predicted_changes=result["predicted_changes"],
+            predicted_peak=result["peak_changes_per_gt"],
+        )
+    return dict(status="PASS", scope="offline-gt", pulses=4, width_gt=2, links=checks)

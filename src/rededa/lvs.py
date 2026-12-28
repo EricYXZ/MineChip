@@ -116,8 +116,10 @@ class Extractor:
         self.dirs={}
         self.locks={}
         self.subtract={}
+        self.bulb_reads={}
         self.rec={}
         self.rails=set()
+        self.rail_links={}
         self.wall_uses=set()
         self.memory_walls=set()
         self.observers=set()
@@ -245,6 +247,9 @@ class Extractor:
         expect(self.driven[pin]==[p],'EDGE.SHORT',pin,'receiver has another driver')
         self.rec[p]=(b,obs)
         if self.kind(target)==RAIL:
+            if self.facing(obs)!=DOWN:
+                from .verify.fastline import decode
+                return decode(self,p,obs)
             # No cycle, branch or feedback allowed in edge transport.
             expect(self.facing(obs)==DOWN,'EDGE.SENSE',obs,'expected downward observer')
             taps=set()
@@ -379,7 +384,12 @@ class Extractor:
                        'SIG.SUBTRACT',p,'rear port must carry a single full-strength signal')
                 self.inputs_by_device[p]=(source[0],self.subtract[p])
             elif b=='comparator':
-                self.decode_receiver(p)
+                rear=shift(p,self.dirs[p])
+                if rear in self.qpins and self.kind(rear)==BULB:
+                    self.bulb_reads[p]=rear
+                    self.inputs_by_device[rear]=()
+                    self.inputs_by_device[p]=(rear,)
+                else:self.decode_receiver(p)
             elif b in TORCH|{'repeater',LAMP}:
                 self.inputs_by_device[p]=self.pin(p)
             elif b in ('lever',TIE):
@@ -388,6 +398,9 @@ class Extractor:
 
     def extract(self):
         self.trace_devices()
+        if self.bulb_reads:
+            from .verify import bulb
+            return bulb.extract(self)
         if self.layout.get('sram') or self.layout.get('memories'):
             from .wordcells import extract
             if self.oscillator:self.clock_source()
@@ -531,8 +544,12 @@ class Extractor:
                and all(type(v) is int and v==initial.get(k,0) for k,v in idle.items()),
                'FF.INIT',None,'invalid or inconsistent power-on state')
         for name,r in self.reg.items():
-            bulb=self.rec[r.get('receiver',r['q'])][0]
             expected='true' if idle[name] else 'false'
+            if r.get('storage')=='copper_bulb':
+                expect(self.prop(r['q'],'lit','false')==expected and self.prop(r['q'],'powered','false')=='false',
+                       'FF.INIT',r['q'],f'{name} bulb must start at {idle[name]}')
+                continue
+            bulb=self.rec[r.get('receiver',r['q'])][0]
             expect(self.prop(r['slave'],'powered','false')==expected
                    and self.prop(bulb,'lit','false')==expected
                    and self.prop(bulb,'powered','false')=='false',
@@ -568,15 +585,23 @@ class Extractor:
             if op=='NOT' and len(args)>1:
                 args=[alloc(shift(p,self.dirs[p]),'OR',args)]
             ids[p]=alloc(p,op,args)
+        def d_pin(r):
+            if r.get('storage')=='copper_bulb':
+                from .verify.bulb import next_bit
+                return next_bit(r,ids,alloc)
+            return ids[r['d']]
         graph=dict(nodes=nodes,positions=positions,clock=self.clock,
             inputs={n:ids[p] for p,n in self.inputs.items() if n!=self.clock},
             outputs={n:ids[p] for n,p in self.outputs.items()},
             state={n:ids[r['q']] for n,r in self.reg.items()},
-            next={n:ids[r['d']] for n,r in self.reg.items()})
+            next={n:d_pin(r) for n,r in self.reg.items()})
+        if self.rail_links:
+            graph['rail_paths']=self.rail_links
         if 'initial_state' in self.layout:
             graph['initial_state']=self.presets()
         rt=max(self.arr.values())
-        locks=[r[port+'_rt'] for r in self.reg.values() for port in ('master','slave')]
+        locks=([r['gate_rt'] for r in self.reg.values()] if self.bulb_reads else
+               [r[port+'_rt'] for r in self.reg.values() for port in ('master','slave')])
         insertion=self.arr[tuple(self.oscillator['root'])] if self.oscillator else 0
         tree=dict(insertion_rt=max(locks,default=0)-insertion,skew_rt=max(locks,default=0)-min(locks,default=0),
                   sinks=len(locks),devices=len(self.clocks),source=self.osc_stats)
@@ -597,7 +622,7 @@ class Extractor:
             devices=len(self.order),max_dust=0,settle_gt=rt*2+4,
             materials=dict(Counter(self.kinds.values())),blocks=len(self.b),
             clocked_bits=len(self.reg),edge_receivers=len(self.rec),rail_blocks=len(self.rails),
-            clock_paths=self.reg,clock_skew_rt=max((r['master_rt'] for r in self.reg.values()),default=0)-
+            clock_paths=self.reg,clock_skew_rt=0 if self.bulb_reads else max((r['master_rt'] for r in self.reg.values()),default=0)-
                 min((r['master_rt'] for r in self.reg.values()),default=0))
         return Result(graph,stats,tuple(nodes),deps,ids)
 

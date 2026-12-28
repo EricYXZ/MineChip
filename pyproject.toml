@@ -36,6 +36,8 @@ include = [
     "src/minechip/**",
     "src/rededa/**",
     "examples/*.sv",
+    "examples/long_input.csv",
+    "examples/clocked/board-run.json",
     "examples/clocked/*.sv",
     "examples/peripherals/*.sv",
     "examples/pdk/*.json",

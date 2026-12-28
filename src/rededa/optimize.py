@@ -57,6 +57,8 @@ class Options:
     router:str='adaptive'
     shrink_passes:int|None=None
     cycle:str='settled'
+    clock_gating:bool=False
+    input_span:int|None=None
 
 
 def score(row,objective):
@@ -242,7 +244,7 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
         from .breakout import base_height
         base=max(74 if ring else 68,base_height(place)) if opt.io=='pads' and not front else 72 if front else opt.base
         if opt.lamp_panel:base=max(110 if opt.lamp_panel in ('8x16','16x16') else 78,base)
-        p=Chip(place,pdk,opt.io,max(base,opt.base),half)
+        p=Chip(place,pdk,opt.io,max(base,opt.base),half,input_span=opt.input_span)
         if p.packed and p.clock and return_path in ('wall','critical'):
             from . import wallgrid
             selected=None
@@ -314,6 +316,15 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
 
 
 def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
+    if opt.input_span is not None:
+        from dataclasses import replace
+        if type(opt.input_span) is not int or not 7<=opt.input_span<=256:
+            raise ValueError('input span must be between 7 and 256 blocks')
+        if (not g.inputs or opt.io not in ('rail','pads') or opt.topology=='grid' or opt.grid
+                or opt.mapper in ('bulb','compound') or opt.clock_gating or opt.floorplan
+                or opt.clock_source=='ring' or opt.console or opt.lamp_panel):
+            raise ValueError('long inputs require a matrix with rail or pad data inputs and no ring')
+        opt=replace(opt,topology='matrix')
     if type(opt.wall_phases) is not int or not 1<=opt.wall_phases<=4:
         raise ValueError('wall phase count must be 1..4')
     if opt.wall_phases>1 and (not opt.activity_edges or return_path!='critical' or opt.clock_source!='ring'):
@@ -355,6 +366,9 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         raise ValueError('the balanced clock tree requires the folded grid')
     if opt.shrink_passes is not None and not 0<=opt.shrink_passes<=64:
         raise ValueError('shrink passes must be between 0 and 64')
+    if opt.mapper=='bulb' or opt.clock_gating:
+        from .pnr import bulb
+        return bulb.candidate(g,pdk,opt,rows)
     large=len(g.nodes)>500
     choices={}
     if opt.mapper not in ('auto','refine'):modes=[opt.mapper]
@@ -387,7 +401,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         choices.update(extra)
         modes.extend(extra)
     from .pnr.compound import candidate
-    best=candidate(g,pdk,opt,rows)
+    best=candidate(g,pdk,opt,rows) if opt.input_span is None else None
     if opt.mapper=='compound':
         pareto(rows)
         best[0]['selected']=True

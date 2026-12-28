@@ -13,11 +13,12 @@ def add(p,dx=0,dy=0,dz=0):
 
 class Chip:
     """Only physical primitives are written here. Each voxel has a unique owner."""
-    def __init__(self,placement,pdk,io='local',base=64,half_rt=150):
+    def __init__(self,placement,pdk,io='local',base=64,half_rt=150,*,input_span=None):
         self.pdk=pdk
         self.palette=pdk['palette']
         self.base=base
         self.io=io
+        self.input_span=input_span
         self.plan=plan=placement.plan
         self.pack=placement
         self.packed=hasattr(placement,'sites')
@@ -100,6 +101,14 @@ class Chip:
             self.role='input'
             root=2*self.pack.spans[0,v].launch,self.base,z
             self.solid(root,'input')
+            if self.clock and self.input_span is not None:
+                # Pass underneath the neighboring wall returns and their
+                # output pickup torches. Restore the level with two inverters.
+                root=add(root,dy=-4)
+                self.solid(root,'input')
+                self.put(add(root,dy=1),TORCH)
+                self.solid(add(root,dy=2),'input')
+                self.put(add(root,dy=3),TORCH)
             if self.front or self.io=='pads':
                 continue
             if self.packed:
@@ -107,7 +116,10 @@ class Chip:
                 self.put(p,'lever[face=ceiling,facing=west]')
                 self.inputs[name]=p
             elif self.io=='rail':
-                self.rail(root,name)
+                if self.input_span is not None:
+                    from .pnr.fastline import route
+                    route(self,root,name,self.input_span)
+                else:self.rail(root,name)
             else:
                 p=add(root,-1)
                 self.put(p,'lever[face=wall,facing=west]')

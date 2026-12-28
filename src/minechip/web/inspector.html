@@ -504,6 +504,7 @@ if(macros.length)for(let i=0;i<L.n;i++){
   macroAt[i]=j;macroCounts[j]++;peripheral--;break;
  }
 }
+const copper=Object.values(L.registers).some(r=>r.storage==='copper_bulb');
 const aperture=S.clockTrace?.mode==='aperture',pulseData=S.clockTrace?.pulses;
 const clockRef=cts.manual_to_root_rt??0,refName=rootAt==null?'手动 CLK':'时钟根';
 const fromRoot=value=>value==null?null:value-clockRef;
@@ -538,7 +539,7 @@ const sampleArea=i=>sampleClock.has(i)||macroAt[i]<0&&(captureOf(i)!=null||!!pul
 const clockPhase=i=>sampleClock.has(i)?(commitClock.has(i)?'共用主干':'先采样'):commitClock.has(i)?'后写回':null;
 const receivers=new Map();
 for(const [name,v] of Object.entries(L.registers)){
- const taps=aperture?[['lock','锁线端'],['q','Q 存储端']]:[['master','主锁存'],['slave','从锁存']];
+ const taps=copper?[['gate','写入脉冲'],['q','铜灯存储'],['read','比较器读出']]:aperture?[['lock','锁线端'],['q','Q 存储端']]:[['master','主锁存'],['slave','从锁存']];
  for(const [pin,label] of taps){
   const i=at(v[pin]);if(i!=null)receivers.set(i,{name,label});
  }
@@ -1217,7 +1218,7 @@ function annotations(c){
     let k=0;
     for(const name of ['pulses','captures'].includes(gui.scope)?[]:recips){
      if(k++%step!==0)continue;
-     const reg=L.registers[name],i=at(aperture?reg.lock:(k-1)/step%2===0?reg.master:reg.slave);
+     const reg=L.registers[name],i=at(copper?reg.q:aperture?reg.lock:(k-1)/step%2===0?reg.master:reg.slave);
      if(i!=null&&i!==gui.select)label(i,name+' · '+receivers.get(i).label,roleKey('register')[1]);
     }
    }
@@ -1379,11 +1380,11 @@ function sidebar(){
   }
   for(const name of recips){
    if(q&&!name.toLowerCase().includes(q))continue;
-   const reg=L.registers[name],i=at(aperture?reg.lock:reg.master)??at(reg.slave);
+   const reg=L.registers[name],i=at(copper?reg.q:aperture?reg.lock:reg.master)??at(reg.slave);
    if(i==null||++total>gui.showN)continue;
    const path=R.clock_paths?.[name];
-   const t=aperture?timing(fromRoot(path?.open_rt),'RT'):path?.master_rt!=null?timing(path.master_rt,'RT'):coord(i).join(' ');
-   body+='<button class="line '+(receivers.get(gui.select)?.name===name?'selected':'')+'" data-locate="'+i+'" data-channel="clock" title="'+esc(name)+' · '+(aperture?'锁线端':'主锁存')+'"><i class="swatch" style="background:'+roleKey('register')[1]+'"></i><span class="ellipsis grow" style="text-align:left">'+esc(name)+'</span><small>'+esc(t)+'</small></button>';
+   const t=copper?timing(path?.gate_rt,'RT'):aperture?timing(fromRoot(path?.open_rt),'RT'):path?.master_rt!=null?timing(path.master_rt,'RT'):coord(i).join(' ');
+   body+='<button class="line '+(receivers.get(gui.select)?.name===name?'selected':'')+'" data-locate="'+i+'" data-channel="clock" title="'+esc(name)+' · '+(copper?'铜灯存储':aperture?'锁线端':'主锁存')+'"><i class="swatch" style="background:'+roleKey('register')[1]+'"></i><span class="ellipsis grow" style="text-align:left">'+esc(name)+'</span><small>'+esc(t)+'</small></button>';
   }
  }else{
   label=pads.length?'实体端子与端口':'端口坐标 X Y Z';$('query').placeholder='按名称、类型或朝向查找';
@@ -1447,7 +1448,7 @@ function syncToolbar(){
  all('[data-frame]').forEach(e=>e.checked=gui.flags.has(e.dataset.frame));
  toggle('cex',gui.scope==='witness');
  const hints={path:'连线依次连接关键器件，未逐格描线',witness:'反例中的相关节点。颜色对应求解模型，不代表游戏实测。',
-  pads:'实心点为端子接点 · 方框为接线方块',clock:'时钟分配与主从锁存端 · 选中寄存器查看延迟',branches:'从最低锁存端下方两格开始显示时钟分支',oscillator:'启动拉杆、振荡器和时钟根 · 单击查看参数'};
+  pads:'实心点为端子接点 · 方框为接线方块',clock:copper?'外部时钟 · 单击铜灯查看写入与读出端':'时钟分配与主从锁存端 · 选中寄存器查看延迟',branches:'从最低锁存端下方两格开始显示时钟分支',oscillator:'启动拉杆、振荡器和时钟根 · 单击查看参数'};
  if(aperture)Object.assign(hints,{clock:'单击脉冲源、锁线端或存储位查看时序',branches:'锁线端和 Q 的静态时序 · 逐位选择查看开关窗口',pulses:'单击脉冲源查看位置与脉宽',captures:'外围临时采样位和回送线路 · 不计入 RTL 状态',commits:'写回时钟与功能锁线端 · 不含临时采样源'});
  $txt('hint',hints[gui.scope]||helpText);
  toggle('modeQuick',gui.scope==='logic');toggle('critical',gui.scope==='path');toggle('explode',gui.spread>0);
@@ -1508,7 +1509,8 @@ function selection(){
   if(reg){
    const clockInfo=temporary?R.capture_paths?.[regName]:R.clock_paths?.[regName];
    if(temporary)info+='<p class="sub">该位仅暂存写回数据或使能，不占 RTL 状态位。</p>';
-   if(clockInfo)info+='<h3>时钟与保持</h3>'+(aperture?
+   if(clockInfo)info+='<h3>时钟与保持</h3>'+(copper?
+    kv('铜灯写入',timing(clockInfo.gate_rt,'RT'))+kv('掩码锁定',timing(clockInfo.mask_lock_rt,'RT')):aperture?
     kv('开启 / 关闭',timing(fromRoot(clockInfo.open_rt),'RT')+' / '+timing(fromRoot(clockInfo.close_rt),'RT'))+kv('静态参考',refName):
     kv('主 / 从时钟',num(clockInfo.master_rt)+' / '+num(clockInfo.slave_rt)+' RT'))+kv('保持余量',clockInfo.hold_rt!=null?num(clockInfo.hold_rt)+' RT':missing);
    if(branches[regName]){
@@ -1516,9 +1518,9 @@ function selection(){
     info+='<h3>上升沿实测</h3>'+kv('主锁存',rangeGT(m))+kv('从锁存',rangeGT(s))+kv('从 − 主',rangeGT(d));
    }
    info+='<h3>'+(temporary?'临时采样端子':'寄存器引脚')+'</h3><div class="netList">'+Object.entries(reg).map(([name,p])=>{
-    const x=at(p);if(x==null||aperture&&name==='slave')return '';
+    if(!Array.isArray(p))return '';const x=at(p);if(x==null||aperture&&name==='slave')return '';
     const action=temporary?'data-locate="'+x+'" data-channel="captures"':'data-jump="'+x+'"';
-    return '<button class="jump" '+action+'><span>'+esc(({master:'主锁存',slave:'从锁存',lock:'锁线端',d:'D 输入',q:temporary?'临时输出':'Q 输出'})[name]||name)+'</span><small>'+p.join(' ')+'</small></button>';
+    return '<button class="jump" '+action+'><span>'+esc(({gate:'写入脉冲',read:'比较器读出',master:'主锁存',slave:'从锁存',lock:'锁线端',d:'D 输入',q:temporary?'临时输出':'Q 输出'})[name]||name)+'</span><small>'+p.join(' ')+'</small></button>';
    }).join('')+'</div>';
   }
  }
@@ -2000,7 +2002,7 @@ function clockModal(){
  let map=[],edge=0;
  const lines=recips.length?'<section><div class="between"><h3>'+(aperture?'各存储位锁线 · 静态提取':'寄存器时钟分支')+'</h3>'+
   (haveSkew?'<select id="edgePhase" aria-label="选择分支延迟相位"><option value="rise">实测上升沿</option><option value="fall">实测下降沿</option></select>':'')+
-  '</div><p>'+(aperture?'点击位名定位锁线端。开启与关闭相对'+refName+'计算，单位为 RT。'+(clockRef?'已扣除手动 CLK 到时钟根的 '+num(clockRef)+' RT。':'')+(haveQ?'本拍 Q 为采样结果。':''):haveSkew?'每一行汇总该位在全部采样边沿的延迟范围。主从间隔取从锁存到达时刻减去主锁存到达时刻，保留符号。':'点击寄存器名称定位主锁存端。没有完整的分支实测时，仅列出可用的静态估计。')+
+  '</div><p>'+(copper?'点击位名定位铜灯。写入与掩码锁定延迟以外部 STEP 为参考，单位为 RT。':aperture?'点击位名定位锁线端。开启与关闭相对'+refName+'计算，单位为 RT。'+(clockRef?'已扣除手动 CLK 到时钟根的 '+num(clockRef)+' RT。':'')+(haveQ?'本拍 Q 为采样结果。':''):haveSkew?'每一行汇总该位在全部采样边沿的延迟范围。主从间隔取从锁存到达时刻减去主锁存到达时刻，保留符号。':'点击寄存器名称定位主锁存端。没有完整的分支实测时，仅列出可用的静态估计。')+
   '</p>'+(recips.length>8||haveQ?'<div class="clockDetails"><input id="clockFind" type="search" placeholder="按寄存器名查找" aria-label="按寄存器名查找"><small id="clockCount"></small></div>':'')+
   '<div class="scrollTable '+(aperture?'aperture':'')+'" id="clockTable"></div></section>':'';
  showModal('时钟分析 · '+S.top,tree+content+captureSection()+lines);
@@ -2025,14 +2027,15 @@ function clockModal(){
    const phase=$('edgePhase')?.value||'rise';
    const query=$('clockFind')?.value.trim().toLowerCase()||'';
    const rows=recips.filter(name=>name.toLowerCase().includes(query)).map(name=>{
-    const reg=L.registers[name],first=jumpLink(at(aperture?reg.lock:reg.master),'clock',name);
+    const reg=L.registers[name],first=jumpLink(at(copper?reg.q:aperture?reg.lock:reg.master),'clock',name);
     const left=haveQ?[first,'<span data-q="'+qIndex.get(name)+'"></span>']:[first];
     if(haveSkew)return [...left,...branches[name][phase].map(rangeGT)];
     const path=R.clock_paths?.[name]||{};
+    if(copper)return [...left,timing(path.gate_rt,'RT'),timing(path.mask_lock_rt,'RT'),timing(path.hold_rt,'RT')];
     if(aperture)return [...left,timing(fromRoot(path.open_rt),'RT'),timing(fromRoot(path.close_rt),'RT'),timing(path.hold_rt,'RT')];
     return [...left,timing(path.master_rt,'RT'),timing(path.slave_rt,'RT'),timing(path.hold_rt,'RT')];
    });
-   $html('clockTable',table([aperture?'存储位':'寄存器',...(haveQ?['本拍 Q']:[]),aperture?'开启':'主锁存',aperture?'关闭':'从锁存',haveSkew?'主从间隔':'保持余量'],rows));
+   $html('clockTable',table([aperture?'存储位':'寄存器',...(haveQ?['本拍 Q']:[]),copper?'写入':aperture?'开启':'主锁存',copper?'掩码锁定':aperture?'关闭':'从锁存',haveSkew?'主从间隔':'保持余量'],rows));
    if($('clockCount'))$txt('clockCount',num(rows.length)+' / '+num(recips.length)+' 位');
    updateBits();
  }

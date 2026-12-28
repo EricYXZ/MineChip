@@ -308,6 +308,10 @@ def prepare(files, top, out, request, kwargs, options):
         and not any(kwargs.get(k) for k in ("cell", "libraries", "reuse_macros")),
         "only ordinary logic can be pipelined",
     )
+    _require(
+        options.mapper not in ("bulb", "compound") and not options.clock_gating,
+        "fixed cells and local clock gating cannot be pipelined",
+    )
     folder = out / "pipeline"
     _require(not folder.exists() and not (out / "report.json").exists(), "use a fresh --out")
     config = dict(

@@ -61,12 +61,13 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     first,presets,late=[],[],[]
     # Raise preset slaves only after the clock locks settle. Their startup
     # pulses must finish before the retained bulbs and the D paths arrive.
-    seed={p.registers[k]['slave'] for k,v in data.get('initial_state',{}).items() if v}
+    seed={p.registers[k]['slave'] for k,v in data.get('initial_state',{}).items() if v and 'slave' in p.registers[k]}
     # The clock and both lock phases must be at rest before any D signal
     # can reach a master. A powered/slave-at-boot would put a toggle receiver
     # one transition out of phase even if its initial lamp appeared dark.
     enable_last=set()
     for reg in [*p.registers.values(),*data.get('captures',{}).values()]:
+        if reg.get('storage')=='copper_bulb':continue
         if 'sram' in data or 'memories' in data:
             enable_last.add(reg['slave'])
             continue
@@ -88,7 +89,7 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     if p.clock:
         tasks.append('clock '+xyz(p.inputs[p.clock]))
         receivers={e['destination']:e['receiver'] for e in p.events if e['kind'] in ('column','wall')}
-        tasks+=['state '+xyz(p.registers[k]['q'] if 'sram' in data or 'memories' in data else receivers[p.registers[k]['q']]) for k in p.plan.c.state]
+        tasks+=['state '+xyz(p.registers[k]['q'] if 'sram' in data or 'memories' in data or p.registers[k].get('storage')=='copper_bulb' else receivers[p.registers[k]['q']]) for k in p.plan.c.state]
     if 'initial_state' in data:
         tasks.append('init '+''.join(str(data['idle_state'][k]) for k in p.plan.c.state))
     for i,(a,b) in enumerate(vectors):

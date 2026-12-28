@@ -1527,7 +1527,7 @@ function showSignoff(){
       kv('手动测试',isDone?fmt(s.loads)+' 次加载 × '+fmt(s.samples_per_load)+' 组':fmt(s.samples_per_load)+' 组待运行')+
       field('自动上升沿',c?.edges,v=>fmt(v)+' 拍')+field('写后重载',s.cold_reload?.vectors??s.retention?.readback,v=>fmt(v)+' 组只读检查')+
       '<p class="note">'+(r.registers?'在二值稳态、初态相同、单个同步上升沿的条件下证明每一步。':'针对稳定二值输入，逐位比较提取电路与 RTL。')+'此证明采用工艺的器件语义。实机采样另行核对游戏更新和存档状态。</p></section>';
- const model=({sample_commit:'采样与写回双相',aperture:'脉冲写窗口',master_slave:'主从寄存器',combinational:'组合逻辑'})[t.clock_model]||t.clock_model;
+ const model=({copper_bulb:'铜灯边沿触发',sample_commit:'采样与写回双相',aperture:'脉冲写窗口',master_slave:'主从寄存器',combinational:'组合逻辑'})[t.clock_model]||t.clock_model;
  const timing='<section class="sheet"><h2>时序检查</h2>'+kv('模型',model)+kv('手动等待 / 收敛上界',ticks(t.sample_gt)+' / '+ticks(t.settle_gt))+
    kv('手动采样裕量',ticks(t.sample_slack_gt))+(t.clock_sinks?kv('已约束时钟接收点',fmt(t.clock_sinks)+' 个'):'')+
    field('最小写回建立时间',t.min_commit_setup_rt,rt)+field('最小反馈保持裕量',t.min_feedback_hold_rt,rt)+

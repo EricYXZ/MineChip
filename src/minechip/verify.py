@@ -689,7 +689,7 @@ def _program(out, r, layout):
                 "state "
                 + pos(
                     q
-                    if "sram" in layout or "memories" in layout
+                    if "sram" in layout or "memories" in layout or register.get("storage")=="copper_bulb"
                     else receivers[tuple(q)]
                 )
             )
@@ -881,6 +881,8 @@ def _construction(out, r, layout, temp, proof_hash):
         *layout["registers"].values(),
         *layout.get("captures", {}).values(),
     ]:
+        if register.get("storage")=="copper_bulb":
+            continue
         x, y, z = register["d"]
         late.add(
             tuple(register["slave"])
@@ -891,7 +893,7 @@ def _construction(out, r, layout, temp, proof_hash):
         )
     seed = {
         tuple(layout["registers"][name]["slave"])
-        for name, bit in layout.get("initial_state", {}).items() if bit
+        for name, bit in layout.get("initial_state", {}).items() if bit and "slave" in layout["registers"][name]
     }
     first, presets, last = [], [], []
 

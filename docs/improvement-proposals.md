@@ -2,6 +2,8 @@
 
 > 基于 MineChip v2.1.0。围绕「可验证、可搭建、可运行的红石 EDA」定位，从电路设计、Minecraft 特性、用户体验和软件工程四个维度整理改进项。
 
+> **进度更新**　[本轮改进与验证记录](optimization-results.md)汇总已落地的命令、实测代价和仍未覆盖的范围。下文的「现状」和基准数字保留为原始提案。
+
 ## 基线
 
 MineChip 已完成全流程自研闭环（[redstone-algorithms.md](redstone-algorithms.md)、[physical.md](physical.md)）：MineChip HDL → 自研布局布线 → LVS 提取 → RedProof 等价证明；严格区分 `LAYOUT_PROVED`（离线证明）与 `CLOSED`（Java 26.4 实机回读）；导出顺序为 Litematica → 原版 NBT（超 48 格分片）→ 可选世界 ZIP（[implementation.md](implementation.md)），配套原生 WPF 工作台（[studio.md](studio.md)）。

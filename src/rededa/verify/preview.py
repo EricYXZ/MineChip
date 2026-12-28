@@ -46,6 +46,8 @@ def extract(layout, initial=None):
             if p in e.subtract:
                 a, b = e.inputs_by_device[p]
                 rear, side = (a,), (b,)
+            elif p in e.bulb_reads:
+                rear = (e.bulb_reads[p],)
             else:
                 rear = (e.rec[p][0],)
         elif kind == lvs.TRAP:

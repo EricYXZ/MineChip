@@ -89,6 +89,13 @@ def _bindings(layout, extractor, stats):
         len(declared) == len(rails) and declared == actual_rails,
         "rail receiver or external source differs from physical connections",
     )
+    if extractor.bulb_reads:
+        _require(not events and not memory and len(layout["registers"])==1,"unbound copper bit")
+        name,reg=next(iter(layout["registers"].items()))
+        path=stats["clock_paths"][name]
+        _match(reg,name,**{k:path[k] for k in ("q","read","storage","gate")})
+        _require(set(reg)=={"q","read","storage","gate"},"unexpected copper register fields")
+        return
     if not memory:
         _require(
             len(events) == len(layout["registers"]), "unbound register feedback event"

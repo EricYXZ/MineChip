@@ -12,7 +12,9 @@ def settled(e, inputs, state):
     values = dict(getattr(e, "idle_ring", {}))
     values.update({p: inputs.get(name, 0) for p, name in e.inputs.items()})
     for name, r in e.reg.items():
-        values[r["q"]] = values[r["slave"]] = state.get(name, 0)
+        values[r["q"]] = state.get(name, 0)
+        if "slave" in r:
+            values[r["slave"]] = values[r["q"]]
     for p in e.order:
         if p not in values:
             if p in e.subtract:
@@ -28,6 +30,8 @@ def wall_taps(e):
     """Return each recognized shaft's actuator contact, in physical coordinates."""
     taps = {}
     for reg in e.reg.values():
+        if "observer" not in reg:
+            continue
         p = lvs.shift(reg["observer"], lvs.UP)
         while e.kind(p) == lvs.WALL:
             taps[p] = reg["tap"]
@@ -36,9 +40,10 @@ def wall_taps(e):
 
 
 def rail_sources(e, p):
-    """Straight lever-only domains already bounded and isolated by LVS."""
+    """Drivers of a single bounded track, including in-line observers."""
     drivers = set(e.power(p))
-    for side in ("east", "west"):
+    directions = ("east", "west") if e.prop(p, "shape") == "east_west" else ("north", "south")
+    for side in directions:
         q = p
         for _ in range(8):
             q = lvs.shift(q, lvs.SIDE[side])
@@ -52,11 +57,12 @@ def passive_levels(e, values):
     for receiver, (lamp, _) in e.rec.items():
         values[lamp] = values[receiver]
     for reg in e.reg.values():
-        values[reg["tap"]] = values[reg["slave"]]
+        if "tap" in reg:
+            values[reg["tap"]] = values[reg["slave"]]
     for p, tap in wall_taps(e).items():
         values[p] = values[tap]
     for p in e.rails:
-        values[p] = int(any(values[q] for q in rail_sources(e, p)))
+        values[p] = int(any(values.get(q, 0) for q in rail_sources(e, p)))
 
 
 def encode(layout, active):

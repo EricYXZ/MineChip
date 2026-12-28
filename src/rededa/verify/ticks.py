@@ -167,7 +167,10 @@ class Network:
                 if k == "observer":
                     if dest in self.pending or current:
                         # The trailing edge of a previous observer pulse is expected.
-                        if kind != "observer":
+                        restored = (kind == "rail" and not v
+                                    and len(self.devices[q].rear) == 1
+                                    and self.devices[self.devices[q].rear[0]].kind == "observer")
+                        if kind != "observer" and not restored:
                             self._alert("OBSERVER_BUSY", dest)
                     else:
                         self._schedule(dest, 2)

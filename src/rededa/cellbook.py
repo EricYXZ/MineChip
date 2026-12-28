@@ -94,9 +94,11 @@ class Spec:
         n = self.name
         if self.clocked:
             q = state["q"]
-            if n == "CLK_DIV2":
+            if n in ("CLK_DIV2","TFF_BULB"):
                 d = 1 - q
-            elif n == "DFFE":
+            elif n=="TFFE_BULB":
+                d = 1 - q if pins["en"] else q
+            elif n in ("DFFE","DFFE_BULB"):
                 d = pins["d"] if pins["en"] else q
             elif n == "DFFR":
                 d = 0 if pins["reset"] else pins["d"]
@@ -249,6 +251,15 @@ def _selection(tech, cells):
     if "GT1" in names:
         specs.append(Spec("GT1", "compound", "单比特大于", ("a", "b"), ("y",),
                           "y = a > b", "assign y = a > b;"))
+    for name,pins,equation,assignment in (
+        ("TFF",(),"¬q","q <= ~q;"),
+        ("TFFE",("en",),"q ⊕ en","if (en) q <= ~q;"),
+        ("DFF",("d",),"d","q <= d;"),
+        ("DFFE",("d","en"),"en ? d : q","if (en) q <= d;"),
+    ):
+        if name+"_BULB" in names:
+            specs.append(Spec(name+"_BULB","register","铜灯 "+name,pins,("q",),
+                              "q′ = "+equation,"always @(posedge clk) "+assignment))
     unknown = set(names) - {s.name for s in specs}
     _check(not unknown, "unknown cells " + ", ".join(sorted(unknown)))
     return [s for s in specs if s.name in names]
@@ -259,7 +270,8 @@ def _options(spec, *, native=False):
         base=72,
         io=spec.io,
         topology=spec.topology,
-        mapper="compound" if native and spec.family == "compound" else "factor",
+        mapper="bulb" if spec.name.endswith("_BULB") else
+               "compound" if native and spec.family == "compound" else "factor",
         objective="compact",
         effort="fast",
         seed=17,
@@ -410,6 +422,16 @@ def _arcs(e, rows):
     for name, pos in e.outputs.items():
         emit(("output", name), pos)
     for name, r in e.reg.items():
+        if r.get("storage")=="copper_bulb":
+            if "mask" in r:
+                emit(("d",name),r["mask"])
+                emit(("master_lock",name),r["lock_driver"])
+            else:
+                record(("state",name),("d",name),0,(r["q"],))
+            rt,points=reached[r["gate"]]["clock",e.clock]
+            _check(rt==r["gate_rt"]==e.arr[r["q"]],"copper capture timing mismatch")
+            record(("clock",e.clock),("state",name),rt,(*points,r["q"]))
+            continue
         emit(("d", name), r["d"])
         for role in ("master", "slave"):
             emit((role + "_lock", name), e.locks[r[role]])
@@ -476,6 +498,11 @@ def _characterize(dest, spec, tech):
         _check(spec.family == "compound" and mix == {spec.name: 1}
                and report["core"].get("compound") == spec.name
                and report["core"]["topology"] == "fixed", "compound identity mismatch")
+    if report["core"]["mapper"]=="bulb":
+        family=spec.name.removesuffix("_BULB")
+        _check(spec.name.endswith("_BULB") and mix=={family:1}
+               and report["core"]["storage"]==family and extractor.bulb_reads,"wrong copper storage identity")
+        fixed=True
     if spec.family == "primitive":
         expected = spec.name.rstrip("0123456789")
         _check(

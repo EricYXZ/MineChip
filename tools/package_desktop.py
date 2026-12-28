@@ -40,6 +40,8 @@ DOTNET = ("Microsoft.NETCore.App", "Microsoft.WindowsDesktop.App")
 SAMPLES = {"vex_flash8": "flash8", "vex_snake": "snake"}
 CONTROL_TRACE = {"vex_flash8": "program_pins.csv", "vex_snake": "controller.csv"}
 EXAMPLE_CODE = {
+    "long_input.csv",
+    "clocked/board-run.json",
     "source_binding.py",
     "board/generate.py",
     "frontend/qualify.py",

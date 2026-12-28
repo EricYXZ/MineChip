@@ -89,7 +89,8 @@ def floorplan(out, layout, *, derive=False, legacy_unsealed=False):
         )
     for reg in [*layout["registers"].values(), *layout.get("captures", {}).values()]:
         _check(
-            all(inside(reg[k], core) for k in ("q", "slave")), "storage outside core"
+            all(inside(reg[k], core) for k in (("q", "read") if reg.get("storage")=="copper_bulb" else ("q", "slave"))),
+            "storage outside core"
         )
     for pin in plan["pins"]:
         _check(
@@ -109,6 +110,8 @@ def _commands(out, layout):
     later = set()
     folded = any(e["kind"] == "column" or e.get("folded") for e in layout["events"])
     for reg in [*layout["registers"].values(), *layout.get("captures", {}).values()]:
+        if reg.get("storage") == "copper_bulb":
+            continue
         x, y, z = reg["d"]
         later.add(
             tuple(reg["slave"])
@@ -123,7 +126,7 @@ def _commands(out, layout):
         return emission.layer(b), -y if b.startswith("observer") else y, x, y, z
 
     seed = {tuple(layout["registers"][name]["slave"])
-            for name, bit in layout.get("initial_state", {}).items() if bit}
+            for name, bit in layout.get("initial_state", {}).items() if bit and "slave" in layout["registers"][name]}
     presets, last = [], []
     for row in sorted(layout["blocks"], key=key):
         q = tuple(row[:3])
@@ -212,7 +215,8 @@ def _timing(out, layout, r, extracted):
         "oscillator test coverage is incomplete",
     )
     _check(len(paths) == len(layout["registers"]), "unconstrained storage bit")
-    expected_sinks = len(paths) * (1 if aperture else 2) + len(
+    copper=any(p.get("storage")=="copper_bulb" for p in paths.values())
+    expected_sinks = len(paths) * (1 if aperture or copper else 2) + len(
         layout.get("captures", {})
     )
     _check(tree["sinks"] == expected_sinks, "clock sink coverage differs")
@@ -225,6 +229,8 @@ def _timing(out, layout, r, extracted):
         "clock_sinks": tree["sinks"],
         "clock_model": "aperture"
         if aperture
+        else "copper_bulb"
+        if copper
         else "master_slave"
         if paths
         else "combinational",
@@ -447,6 +453,20 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
     if body:
         _master_views(out, layout)
     timing = _timing(out, layout, r, stats)
+    span = recipe.get("physical", {}).get("input_span")
+    if extractor.rail_links:
+        from .verify.fastline import guard
+        _check(set(extractor.rail_links) == set(g["inputs"]), "partial rail coverage")
+        timing["rail_check"] = guard(extractor, timing["sample_gt"], span)
+    if span is not None:
+        _check(
+            bool(extractor.rail_links) == (recipe["physical"]["io"] == "rail")
+            and all(layout["inputs"][k][0] == -span for k in g["inputs"]),
+            "declared input span differs from actual contacts",
+        )
+    if extractor.bulb_reads:
+        from .verify.bulb import check_window
+        timing["gate_check"] = check_window(layout, actual, timing["sample_gt"])
     budgets = constraints.verify(
         out,
         recipe,

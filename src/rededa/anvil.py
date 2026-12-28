@@ -530,7 +530,8 @@ def _idle_contract(layout):
         if bit not in (0, 1):
             raise AnvilError(f"invalid idle value for {name!r}")
         projection[_pos(reg["q"])] = int(bit)
-    event_values = {}
+    event_values = {_pos(r["q"]): projection[_pos(r["q"])] for r in regs.values()
+                    if r.get("storage")=="copper_bulb"}
     for event in layout.get("events", []):
         bit = (values.get(event["state"], 0) if "state" in event else
                projection.get(_pos(event["destination"]), 0))
@@ -866,6 +867,14 @@ def _audit(snapshot, layout, expected, lo, hi, margin):
         if name in layout.get("idle_outputs", {}):
             check_flag(p, "lit", layout["idle_outputs"][name], "idle_output")
     for name, reg in layout.get("registers", {}).items():
+        if reg.get("storage")=="copper_bulb":
+            q=_pos(reg["q"])
+            if at(q)[0]!="waxed_copper_bulb":
+                issue("storage_device",q,"waxed_copper_bulb",at(q)[0])
+            check_flag(q,"lit",projection[q],"stored_bit")
+            check_flag(q,"powered",False,"gate_phase")
+            register_bits[name]=int(at(q)[1].get("lit")=="true")
+            continue
         slave, q = (_pos(reg[k]) for k in ("slave", "q"))
         if layout.get("sram") or layout.get("memories"):
             if slave != q or at(slave)[0] != "repeater":

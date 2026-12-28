@@ -86,6 +86,16 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         opts=replace(opts,mapper='compound')
         opts.submitted_cell=community.read(cell)
         community.characterize(opts.submitted_cell,tech)
+    if opts.input_span is not None:
+        if macro not in ('auto','logic') or libraries or reuse_macros or cell:
+            raise ValueError('input span is only supported for ordinary matrix logic')
+        macro='logic'
+    if opts.clock_gating and opts.mapper not in ('auto','bulb'):
+        raise ValueError('clock gating requires automatic or bulb mapping')
+    if opts.mapper=='bulb' or opts.clock_gating:
+        if macro not in ('auto','logic') or reuse_macros or libraries or cell:
+            raise ValueError('bulb mapping requires a single logic register')
+        macro='logic'
     if opts.mapper=='compound':
         if macro not in ('auto','logic') or reuse_macros or libraries:
             raise ValueError('compound cells require a standalone logic module')
@@ -185,7 +195,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     try:
         row,chip,physical=optimize.search(g,tech,opts,rows,workdir=out/'abcmap',return_path=return_path,wall_budget=wall_budget)
     finally:dump(out/'candidates.json',rows)
-    if getattr(g,'initial_state',None):
+    if getattr(g,'initial_state',None) and row['mapper']!='bulb':
         from .pnr.presets import apply
         physical=apply(chip,g.initial_state)
     c=chip.plan.c
@@ -465,6 +475,7 @@ def main(argv=None):
     a.add_argument('--engine',choices=['native'],default='native')
     a.add_argument('--macro',choices=['auto','logic','sram','rom','chip','inferred'],default='auto')
     a.add_argument('--library',type=Path,action='append',default=[],help='memory specification, master directory or compiled macro library')
+    a.add_argument('--clock-gating',action='store_true',help='use a checked transparent-low write mask for a one-bit DFFE or TFFE')
     a.add_argument('--pipeline-stages',metavar='N|auto|retime',help='balance a feed-forward datapath and prove its exact capture latency')
     a.add_argument('--cell',type=Path,help='use a checked fixed compound cell JSON footprint')
     a.add_argument('--reuse-macros',type=Path,help='reuse proven memory masters and pin their locations from a previous run')
@@ -474,11 +485,12 @@ def main(argv=None):
     a.add_argument('--adder',choices=['auto','ripple','prefix','kogge-stone','brent-kung'],default='auto')
     a.add_argument('--case-style',choices=['priority','parallel'],default='priority')
     from .abcmap import MODES as abc_modes
-    a.add_argument('--mapper',choices=['auto','compound','select','refine','refine-1','refine-2','portfolio','binary','factor','sop','parity','cut2','cut3','cut4','cut4d',
+    a.add_argument('--mapper',choices=['auto','compound','bulb','select','refine','refine-1','refine-2','portfolio','binary','factor','sop','parity','cut2','cut3','cut4','cut4d',
             'select-parity','select-guard','select-outer','select-unate','select-kernel','select-kernel-care',
             'select-cut','select-binary','select-exclusive','select-sop','select-factor','select-dual',*abc_modes],default='auto')
     a.add_argument('--topology',choices=['auto','matrix','grid'],default='auto')
     a.add_argument('--objective',choices=optimize.WEIGHTS,default='balanced')
+    a.add_argument('--input-span',type=int,help='external data lever distance in blocks (7..256) with --io rail or pads')
     a.add_argument('--io',choices=['pads','local','rail'],default='pads')
     a.add_argument('--effort',choices=['fast','normal','high'],default='normal')
     a.add_argument('--grid',type=_grid)

@@ -62,7 +62,7 @@ def inputs(p,west,east):
                 p.solid((x,y,z),'input')
             else:
                 # Matrix sources are fixed to x=0 in distinct rows.
-                y=p.base
+                y=p.base-(4 if p.clock and getattr(p,'input_span',None) is not None else 0)
                 face='west'
             sx=west+1 if face=='west' else east-1
             socket=sx,y,z
@@ -211,6 +211,8 @@ def attach(p):
         console(p)
         return
     west=p.low[0] if p.io=='rail' or p.oscillator else p.low[0]-3
+    if getattr(p,'input_span',None) is not None:
+        west=-p.input_span
     east=p.high[0]+3
     if p.clock and not p.oscillator:
         clk=p.inputs[p.clock]

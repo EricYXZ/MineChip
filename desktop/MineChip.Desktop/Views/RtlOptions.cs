@@ -61,7 +61,7 @@ internal sealed class RtlOptions : Grid
             new (string Key,string Caption)[]{("","关闭"),("retime","等拍重定时"),("auto","按布线自动选择")}
                 .Concat(Enumerable.Range(1,16).Select(n=>(n.ToString(CultureInfo.InvariantCulture),$"{n} 级"))).ToArray());
         Choice(0,"--mapper","红石映射","选择 MineChip 原生逻辑分解算法。后端会将网表映射为可放置的红石单元。",
-            ("auto","自动"),("compound","原生复合单元"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
+            ("auto","自动"),("compound","原生复合单元"),("bulb","铜灯触发器"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
             ("cut4","Cut 4"),("cut3","Cut 3"),("cut2","Cut 2"),("binary","二输入"),("sop","与或式"),("parity","奇偶校验"),
             ("refine-1","局部优化 1"),("refine-2","局部优化 2"),("select-parity","筛选 · 奇偶"),
             ("select-guard","筛选 · 条件"),("select-outer","筛选 · 外层"),("select-unate","筛选 · 单调"),
@@ -81,6 +81,7 @@ internal sealed class RtlOptions : Grid
         TextField(1,"--cell","固定单元","接入经过校验的物理单元 JSON。仅适用于匹配的独立组合模块。",browse:()=>ChooseJson("--cell","选择物理单元"));
         TextField(1,"--library","存储宏库","选择存储器规格清单、library.json 或单个主单元的 manifest.json。",browse:()=>ChooseJson("--library","选择存储宏清单"));
         TextField(1,"--reuse-macros","复用存储宏","选择已签核的工程目录，保留相同存储宏的引脚、坐标和证明。留空重新布局。",browse:ChooseParent);
+        Check(1,"--clock-gating","单比特写入门控","用于单比特 DFFE 或 TFFE。每次只在写入有效时给铜灯送一个脉冲，使用外部时钟。");
         Choice(1,"--topology","布局拓扑","矩阵或折叠网格。指定网格尺寸时将采用网格布局。",
             ("auto","自动"),("matrix","矩阵"),("grid","折叠网格"));
         Choice(1,"--router","布线器","在红石网格上搜索无碰撞连线，可继续压缩已有合法网格。",
@@ -91,6 +92,7 @@ internal sealed class RtlOptions : Grid
             ("pads","周边引脚"),("local","本地端子"),("rail","动力铁轨"));
         Choice(1,"--schedule","层级调度","设置红石逻辑单元在各层的排布顺序。",
             ("auto","自动"),("early","前置"),("late","后置"),("alap","尽量后置"),("balanced","均衡"));
+        TextField(1,"--input-span","输入距离","外部拉杆到矩阵入口的距离，7 至 256 格。周边引脚使用中继器，动力铁轨使用侦测器链。留空使用默认走线。",min:7,max:256);
         TextField(1,"--grid","网格尺寸","例如 16x12 或 16x12x2，依次为 X、Z、寄存器列数。留空自动搜索。");
         TextField(1,"--wall-budget","墙柱上限","仅适用于关键路径墙柱。允许零条。",min:0);
         TextField(1,"--seed","布局种子","固定伪随机种子以复现实验。","17",0);
@@ -341,6 +343,12 @@ internal sealed class RtlOptions : Grid
             if(path!=""&&(!Path.IsPathFullyQualified(path)||!File.Exists(path)||!Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase)))
                 throw Error(key,"请选择本机存在的 JSON 文件。");
         }
+        if(Get("--mapper")=="bulb"||Get("--clock-gating")=="true")
+        {
+            if(Get("--mapper") is not ("auto" or "bulb")||Get("--clock-source")=="ring"||Get("--topology")!="auto"||
+                Get("--io")!="pads"||Get("--grid")!=""||Get("--pipeline-stages")!="")
+                throw Error("--clock-gating","单比特铜灯使用自动拓扑、周边引脚和外部时钟。请关闭流水线。");
+        }
         if(Get("--pipeline-stages")!=""&&(Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!=""||
             Get("--macro") is not ("auto" or "logic")||Get("--mapper")=="compound"))
             throw Error("--pipeline-stages","流水线选项适用于前馈逻辑。请清空固定单元和存储宏，并选择自动或逻辑模式。");
@@ -361,6 +369,10 @@ internal sealed class RtlOptions : Grid
             throw Error("--clock-source","外部时钟没有可测的板载环振周期。请选择板载红石环振，或清空周期上限。");
         if(Get("--topology")=="matrix"&&Get("--grid")!="")
             throw Error("--grid","矩阵布局不能指定折叠网格尺寸。请清空尺寸或切换到网格布局。");
+        if(Get("--input-span")!=""&&(Get("--io")=="local"||Get("--topology")=="grid"||Get("--grid")!=""||
+            Get("--clock-source")=="ring"||Get("--mapper") is "bulb" or "compound"||Get("--clock-gating")=="true"||
+            Get("--macro") is not ("auto" or "logic")||Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!=""))
+            throw Error("--input-span","指定距离时请选择矩阵布局、周边引脚或动力铁轨和外部时钟，并清空固定单元和存储宏。");
         if(Get("--io")=="rail"&&(Get("--topology")=="grid"||Get("--grid")!=""))
             throw Error("--io","动力铁轨输入需要矩阵布局。折叠网格可使用周边引脚或本地端子。");
         if(Get("--macro") is "rom" or "sram" && (Get("--clock-source")=="ring"||Get("--grid")!=""||_tracePath!=null))

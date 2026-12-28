@@ -61,6 +61,7 @@ def _read(folder):
             "iters",
             "seed",
             "radius",
+            "input_span",
             "max_area",
             "max_volume",
             "max_blocks",
