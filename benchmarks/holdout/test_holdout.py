@@ -26,6 +26,8 @@ def test_runner_relocation_changed_only_resource_paths():
     original = run._inputs()["mapper_source_sha256"][run.RUNNER]
     data = run._source(run.RUNNER).read_bytes()
     for new, old in [
+        (b'"frontend/slang.py"', b'"frontend.py"'),
+        (b'"synth/__init__.py"', b'"synth.py"'),
         (b'ROOT / "src/minechip/pdk/weave26.json"', b'ROOT / "rededa/weave26.json"'),
         (b'[PDK if k == "weave26.json" else ROOT / "src/rededa" / ("native" if k.endswith(".cpp") else "") / k for k in names]',
          b'[ROOT / "rededa" / k for k in names]'),

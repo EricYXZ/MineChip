@@ -37,15 +37,17 @@ def _sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-# The holdout manifest belongs to the original experiment. Only two path
+# The holdout manifest belongs to the original experiment. Only resource path
 # expressions in its runner moved. Keep both exact pins and the archived plan.
 RUNNER = "benchmarks/mapping/run.py"
-RELOCATED_RUNNER = "4958787709ec1dbfadf4c7cb8a0d67fb477a464a4dfe0c123b257f9c44a3db0d"
+RELOCATED_RUNNER = "a7ddfc6eeb4c55a531e7f38e3bf2f52bc41c393fd065bdb7f567f05d62ad7c2b"
 
 
 def _source(name):
     if name in {"rededa/selection.py", "rededa/frontend.py", "rededa/rtl.py"}:
         return HERE / "frozen_v2" / Path(name).name
+    if name == "rededa/synth.py":
+        return m.ROOT / "src/rededa/synth/__init__.py"
     if name == "rededa/weave26.json":
         return m.PDK
     return m.ROOT / ("src" if name.startswith("rededa/") else "") / name

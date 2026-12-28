@@ -4,7 +4,7 @@
 
 ## 使用
 
-在 MineChip 根目录运行 Python。`read_design` 和主编译流程默认使用[原生综合器](../src/rededa/native_hdl.py)。它与[原生参考求值](reference-rtl.md)共享语法树，分别处理模块绑定和位级语义。需要复现本页历史 Slang 实验时，显式传入 `frontend="slang"`，并安装对照工具。下列历史范围及数据以该实验版本为准。
+在 MineChip 根目录运行 Python。`read_design` 和主编译流程默认使用[原生综合器](../src/rededa/frontend/native.py)。它与[原生参考求值](reference-rtl.md)共享语法树，分别处理模块绑定和位级语义。需要复现本页历史 Slang 实验时，显式传入 `frontend="slang"`，并安装对照工具。下列历史范围及数据以该实验版本为准。
 
 ```python
 from rededa.rtl import read_design

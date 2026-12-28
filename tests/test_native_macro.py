@@ -70,7 +70,7 @@ for example,kind in (("array_controller","sram"), ("queue_controller","sram_1r1w
                      ("regfile","sram_2r1w")):
     result = arrayinfer.split(macros/(example+".sv"),example,**opts)
     assert [m.kind for m in result.instances]==[kind]
-assert not {"pyslang","z3","numpy","pysat","rededa.frontend","rededa.slang_macro"} & sys.modules.keys()
+assert not {"pyslang","z3","numpy","pysat","rededa.frontend.slang","rededa.slang_macro"} & sys.modules.keys()
 """
     result = subprocess.run(
         [sys.executable, "-I", "-S", "-c", script, str(ROOT)],

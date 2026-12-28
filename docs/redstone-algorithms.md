@@ -34,8 +34,8 @@ uv run python -m examples.snake.firmware_study --check
 
 | 阶段 | 项目默认路径 | 显式对照、限制与验收 |
 | --- | --- | --- |
-| 预处理、解析与展开 | [语法](../src/rededa/reference_rtl_syntax.py)、[解析](../src/rededa/reference_rtl_parse.py)、[原生综合](../src/rededa/native_hdl.py) | `--frontend slang` 使用外部解析器。原生路径对不支持的语法、主动 X/Z、锁存器和多时钟停止签核。详见[语义边界](reference-rtl.md)。 |
-| 过程与存储 | [小型数组位级降级](../src/rededa/native_hdl.py)、[结构化端口识别](../src/rededa/sram_bind.py)、[显式与推断宏](../src/rededa/native_macro.py)、[ROM](../src/rededa/rom.py) | 检查同拍覆盖、读写同址、无效地址和多读口。固定母版从包内规格重新生成。自定义库要显式指定。核对[物理预算](constraints.md)。 |
+| 预处理、解析与展开 | [语法](../src/rededa/reference_rtl_syntax.py)、[解析](../src/rededa/reference_rtl_parse.py)、[原生综合](../src/rededa/frontend/native.py) | `--frontend slang` 使用外部解析器。原生路径对不支持的语法、主动 X/Z、锁存器和多时钟停止签核。详见[语义边界](reference-rtl.md)。 |
+| 过程与存储 | [小型数组位级降级](../src/rededa/frontend/native.py)、[结构化端口识别](../src/rededa/sram_bind.py)、[显式与推断宏](../src/rededa/native_macro.py)、[ROM](../src/rededa/rom.py) | 检查同拍覆盖、读写同址、无效地址和多读口。固定母版从包内规格重新生成。自定义库要显式指定。核对[物理预算](constraints.md)。 |
 | 布尔映射与重综合 | [原生结构选择](../src/rededa/selection.py)、[局部重综合](../src/rededa/native_refine.py)、[切割和工艺映射](../src/rededa/fabric.py) | 原生模式拒绝 ABC 候选、混合 portfolio 和 ABC 检查点。历史 ABC 实验保留原始输入及其论证范围。 |
 | 布线与时序 | [原生区间约束求解器](native-legalizer.md)、[双平面分轨](../src/rededa/track_split.py)、[活动驱动布线](../src/rededa/activity_route.py)、[时钟树](../src/rededa/forest.py)、[物理提取](../src/rededa/lvs.py) | 正式轨道修复已移除对 PySAT/MiniSat 的依赖。最终仍按方块重新判定连通、建立、保持和单刻更新峰值。 |
 | 证明与复核 | [独立参考求值](reference-rtl.md)、[RedProof 与重放器](redproof.md)、[发布复核](../src/minechip/verify.py) | 默认 `redproof-native`。可对照 Slang 参考的 `redproof` 与旧版 `yosys-z3`。旧证据按其原引擎复核，拒绝混用。 |

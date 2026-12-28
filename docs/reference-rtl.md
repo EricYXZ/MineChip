@@ -6,7 +6,7 @@ MineChip 提供两条自主实现的 RTL 降级路径。综合器读取源程序
 
 | 选项 | 源程序的解释方式 | 证明与复核 |
 | --- | --- | --- |
-| `--frontend native` | 自研预处理器、语法树与[原生综合器](../src/rededa/native_hdl.py) | 默认使用 `redproof-native` |
+| `--frontend native` | 自研预处理器、语法树与[原生综合器](../src/rededa/frontend/native.py) | 默认使用 `redproof-native` |
 | `--proof-engine redproof-native` | 自研解析器与[原生参考解释器](../src/rededa/reference_rtl_native.py) | MineChip RedProof，支持重放 |
 | `--proof-engine redproof` | 独立的 Slang 编译会话与[第二套参考解释器](../src/rededa/reference_rtl.py) | MineChip RedProof，支持重放 |
 | `--proof-engine yosys-z3` | Yosys 参考网表 | Z3，保留旧工程复核能力 |
@@ -47,7 +47,7 @@ uv run minechip signoff build/native_sram
 - 读地址在原始宽度和符号下译码。访问可能越界时，综合端用 RedProof 确认当前控制条件能排除所有无效读。选择某行后可以继续读取字内字段。数组的动态写入限于正沿非阻塞整字更新，打包寄存器支持动态单比特更新。越界动态写不会命中任何行。动态行的部分字写入、跨进程竞争同一位、过程驱动 `wire`、悬空信号和不完整组合赋值都会被拒绝。对存在写入路径的寄存器，证明覆盖任意当前状态，不依赖启动时清零。
 - 一拍内所有非阻塞赋值读取边沿前的状态，写入不同目的位可以同时生效。同一进程给同一位写入多次时，最后一次有效写入获胜。仅当两个保持分支完全相同时，综合器才把外层写使能和内层行选合并为一条共享信号。这样每行只需要一次使能判断，每个存储位只需要一个数据选择器。
 
-以下测量基于 `memrtl.source` 生成的标准共享地址 RAM，统计 [原生综合器](../src/rededa/native_hdl.py) 输出图里的 OR 与 XOR 节点。反相信号通过有符号边表达。D 深度取各下一状态输入中最深的布尔路径。实际方块数与游戏刻数还需要映射和布线后测量。
+以下测量基于 `memrtl.source` 生成的标准共享地址 RAM，统计 [原生综合器](../src/rededa/frontend/native.py) 输出图里的 OR 与 XOR 节点。反相信号通过有符号边表达。D 深度取各下一状态输入中最深的布尔路径。实际方块数与游戏刻数还需要映射和布线后测量。
 
 | 容量 | 合并前节点数 | 共享行写使能后 | D 深度变化 |
 | --- | ---: | ---: | ---: |

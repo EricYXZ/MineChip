@@ -266,9 +266,9 @@ def _versions():
     names = [
         "rtl.py",
         "logic.py",
-        "frontend.py",
+        "frontend/slang.py",
         "fabric.py",
-        "synth.py",
+        "synth/__init__.py",
         "packing.py",
         "negotiated.py",
         "channel.cpp",

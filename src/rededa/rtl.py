@@ -125,7 +125,7 @@ def read_design(
     A single source file or an ordered sequence of files is accepted.
     """
     if frontend == "native":
-        from .native_hdl import elaborate
+        from .frontend.native import elaborate
     elif frontend == "slang":
         from .frontend import elaborate
     else:

@@ -14,8 +14,8 @@ from os import PathLike
 import pyslang as sl
 from pyslang import ast as A
 
-from .logic import ONE, ZERO, Logic, as_int, const, resize
-from .rtl import Graph, trim
+from ..logic import ONE, ZERO, Logic, as_int, const, resize
+from ..rtl import Graph, trim
 
 
 @dataclass
@@ -1017,7 +1017,7 @@ class Design:
 
     def prove_guards(self, g, tests):
         """Prove every skipped undefined branch unreachable for *all* Q and inputs."""
-        from .redproof import guards
+        from ..redproof import guards
 
         results = guards(g.nodes, (test for test, _, _ in tests))
         for (_, obj, reason), result in zip(tests, results, strict=True):
