@@ -19,6 +19,10 @@ minechip pdk --pdk examples/pdk/ocean.json --cell FA --cell MUX2 --library-spec 
 
 工艺文件以 [weave26.json](../src/minechip/pdk/weave26.json) 为起点。支持 2–8 输入扇入、Java 建筑高度范围内的上下限、至少 12 GT 的保护时间和电气作用相同的配色。普通导体可用混凝土、羊毛、带色陶瓦、磨制深板岩或平滑石英，玻璃支撑保持玻璃类。黑色陶瓦常零端、墙柱和铁轨的位置用途固定。不能通过改 JSON 修改器件延迟、栅距、回传方式或发明新方块。独立的 ROM、SRAM 矩阵和宏母版使用各自的已验证工艺。
 
+## 示例验收记录
+
+使用本文示例，在 Java 26.4 各执行两轮独立加载和 `verify --rtl`，三份工程均为 `CLOSED`。紫晶 XOR2 采用 37 个方块，每轮回读 5 组。led_map ROM 为 338 个方块，每轮 5 组。pixel_store SRAM 为 1,353 个方块，每轮 198 组，并在另一次冷启动后用 34 组只读样本核对存储内容。修改单元文件、宏参数或接口后必须针对新工程重做验收。
+
 ## 制作与接入物理单元
 
 ```powershell
