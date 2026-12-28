@@ -228,6 +228,7 @@ def _sources():
                 or part.parts[0]
                 in {
                     "clocked",
+                    "peripherals",
                     "macros",
                     "memory",
                     "processor",

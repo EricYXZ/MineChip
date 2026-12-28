@@ -37,6 +37,7 @@ include = [
     "src/rededa/**",
     "examples/*.sv",
     "examples/clocked/*.sv",
+    "examples/peripherals/*.sv",
     "examples/pdk/*.json",
     "examples/reference/*.sv",
     "examples/processor/*.sv",

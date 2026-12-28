@@ -358,7 +358,7 @@ public partial class MainWindow
     {
         var root=Column(Bar("设计模板","从真实 RTL 开始。打开示例后编辑副本，不改变原始文件。"));
         var files=new List<(string group,string path)>();
-        foreach(var (group,folder) in new[]{("入门电路",""),("时序控制","clocked"),("处理器","processor"),
+        foreach(var (group,folder) in new[]{("入门电路",""),("时序控制","clocked"),("常用外设","peripherals"),("处理器","processor"),
                  ("存储宏","macros/rtl"),("只读存储","memory/rom"),("随机存储","memory/sram"),("参考设计","reference")})
         {
             string dir=Path.Combine(_env.Samples,folder);
