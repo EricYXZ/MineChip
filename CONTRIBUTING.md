@@ -73,9 +73,10 @@ uv run python -m benchmarks.studio.verify_library --templates
 
 ```powershell
 uv build --wheel --out-dir build/packages
+uv run python -m tools.check_docs
 uv run python -m tools.check_repository
 ```
 
-`tools.check_repository` 读取 Git 暂存区中的数据，检查内部相对链接、工程边界、常见凭据格式、文件类型及允许的离线测试归档。该检查不会解压或执行归档内容。新增测试归档需要同时维护 `.gitignore`、`tools/distribute.py` 中的测试输入清单，并解释其必要性。
+`tools.check_docs` 检查当前手册中的默认工具链说明与游戏版本能力表。`tools.check_repository` 读取 Git 暂存区中的数据，检查内部相对链接、工程边界、常见凭据格式、文件类型及允许的离线测试归档。该检查不会解压或执行归档内容。新增测试归档需要同时维护 `.gitignore`、`tools/distribute.py` 中的测试输入清单，并解释其必要性。
 
 存档、游戏运行时、Java 实测采集包、`build/` 与 `dist/` 均为本机数据。打包命令只生成本地文件，详见[构建产物](docs/artifacts.md)。提交前请人工核对 `git diff --cached --stat` 和新增文件。

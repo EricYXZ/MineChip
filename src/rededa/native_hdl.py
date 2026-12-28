@@ -131,6 +131,8 @@ class Synthesis:
         if case_style not in ("priority", "parallel"):
             raise ValueError("invalid case style")
         self.drv = {}
+        self.driver_sites = {}
+        self.declaration_sites = {}
         self.refs = {}
         self.pending = {}
         self.inputs = {}
@@ -205,6 +207,7 @@ class Synthesis:
                 stem = f"{path}{d.name}[{row}]"
                 names = tuple(stem if n == 1 else f"{stem}[{first + i * delta}]" for i in range(n))
                 self.array_targets.update(names)
+                self.declaration_sites.update(dict.fromkeys(names, d))
                 if d.kind == "wire":
                     self.net_bits.update(names)
                 word = Word(tuple(self.ref(k) for k in names), d.signed, first, delta)
@@ -227,6 +230,7 @@ class Synthesis:
             return
         name = path + d.name
         names = tuple(name if n == 1 else f"{name}[{first + i * delta}]" for i in range(n))
+        self.declaration_sites.update(dict.fromkeys(names, d))
         if d.kind == "wire":
             self.net_bits.update(names)
         scope[d.name] = Pin(
@@ -607,6 +611,7 @@ class Synthesis:
             if name in self.drv or name in self.pending:
                 error(node, f"multiple drivers for {name}")
             (self.pending if clocked else self.drv)[name] = v
+            self.driver_sites[name] = node
 
     def pairs(self, scope, lhs, rhs, values):
         targets = self.destinations(lhs, scope)
@@ -1041,7 +1046,7 @@ class Synthesis:
                     if key == g.clock:
                         raise ValueError("clock used as data")
                     if key not in self.drv:
-                        raise ValueError("undriven bit " + key)
+                        error(self.declaration_sites.get(key), "undriven bit " + key)
                     args = (self.drv[key],)
                 if finish:
                     visiting.remove(i)
@@ -1050,7 +1055,8 @@ class Synthesis:
                     )
                 else:
                     if i in visiting:
-                        raise ValueError("combinational loop or incomplete assignment")
+                        site = self.driver_sites.get(key) if op == "REF" else None
+                        error(site, "combinational loop or incomplete assignment")
                     visiting.add(i)
                     stack.append((i, True))
                     stack.extend((abs(a), False) for a in args if abs(a) not in resolved)

@@ -65,5 +65,7 @@ def main(argv=None):
 
         return compile_rtl(args)
     except (ValueError, OSError, subprocess.SubprocessError) as exc:
-        print(f"MineChip: {exc}", file=sys.stderr)
+        from .diagnostics import explain
+
+        print(explain(exc, args), file=sys.stderr)
         return 1

@@ -225,12 +225,12 @@ class _Sources:
             if active:
                 self.tokenize(line, origin)
         if conditions:
-            raise ValueError(f"{path}: unclosed preprocessor conditional")
+            raise ValueError(f"{path}:{i}: unclosed preprocessor conditional")
 
 
 class _Parser:
     def __init__(self, tokens):
-        self.tokens = tokens + [("", "end of source")]
+        self.tokens = tokens + [("", tokens[-1][1] if tokens else "end of source")]
         self.i = 0
 
     @property

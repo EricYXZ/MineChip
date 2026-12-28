@@ -59,6 +59,6 @@ python -m minechip masterbook --check --reprove
 
 批量规格在清单中定义，可限定模块名，也可用 `image` 指定相对清单的 ROM 文件。单个掩模的命令行接口接受 `--image` 和 `--radix 2` 或 `--radix 16`。图册会生成 `use/chip_*.sv` 接入文件。同一命令还会生成 `index.html` 和 `exports/macros.zip`。接入芯片后，其 `library.json` 里的 `source` 标明是 `imported`、`generated` 还是 `cached`，并记录实际使用的母版摘要。
 
-`masterbook --check --reprove` 逐一根据几何提取网表，与真实端口及逻辑模型核对，重新生成 Yosys 参考和 Z3 查询，比较已归档的 SMT 断言并检查 LEF、Liberty、黑盒、SVG、物料与图册。已交付库中的 15 个母版共验证 1,750 个端点。母版证明不代替集成后的整片证明与实机运行。
+`masterbook --check --reprove` 逐一根据几何提取网表，与真实端口及逻辑模型核对，按归档引擎重建参考与等价性证明。新库默认使用 `redproof-native`，历史 `yosys-z3` 库按其原流程复核。另检查 LEF、Liberty、黑盒、SVG、物料与图册。已交付库中的 15 个母版共验证 1,750 个端点。母版证明不代替集成后的整片证明与实机运行。
 
 [宏交换格式](macro-export.md) · [数组推断](arrayinfer.md) · [双读单写](multiport.md) · [常量 ROM 推断](rominfer.md)
