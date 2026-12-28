@@ -40,6 +40,25 @@ public partial class MainWindow
     }
     private void ToggleLog(object sender,RoutedEventArgs e)=>ShowLog(!_showLog);
     private void StopJob(object sender,RoutedEventArgs e)=>_active?.Cancel();
+    private async void JumpFromLog(object sender,MouseButtonEventArgs e)
+    {
+        if(Log.SelectionLength!=0)return;
+        int index=Log.GetCharacterIndexFromPoint(e.GetPosition(Log),false);
+        if(index<0)return;
+        string text=Log.Text;
+        int start=index==0?0:text.LastIndexOf('\n',index-1)+1;
+        int end=text.IndexOf('\n',index);
+        await Safe(()=>JumpToRtl(text[start..(end<0?text.Length:end)]));
+    }
+    internal async Task JumpToRtl(string message)
+    {
+        var location=RtlDiagnostics.FindLocation(message,_rtl.SourceNames);
+        if(location is not { } pos)return;
+        await Navigate("Code");
+        _rtl.SelectSource(pos.Index);
+        _rtl.Code.SelectLine(pos.Line);
+        Status($"{_rtl.SourceNames[pos.Index]}   ·   第 {pos.Line} 行");
+    }
     private void CopyLog(object sender,RoutedEventArgs e)
     {
         try {if(Log.Text.Length>0)Clipboard.SetText(Log.Text);}
@@ -140,13 +159,15 @@ public partial class MainWindow
         {
             var filename=ProjectItem.SafeTop(_rtl.Top)?_rtl.Top:"redstone";
             var dialog=new SaveFileDialog{
-                Title="保存工程快照",Filter="MineChip RTL 工程|*.minechip",
+                Title="保存工程 · 在文件类型中选择是否打包依赖",
+                Filter=_rtl.Portable?"便携工程（内嵌头文件、ROM 和 CSV）|*.minechip":"工程快照（外部依赖）|*.minechip|便携工程（内嵌头文件、ROM 和 CSV）|*.minechip",
                 DefaultExt=".minechip",FileName=filename+".minechip",OverwritePrompt=true
             };
             if(dialog.ShowDialog(this)!=true)return;
             ProtectSource(dialog.FileName);
-            _rtl.SaveProjectFile(dialog.FileName);
-            Status("工程快照已保存  ·  "+dialog.FileName);
+            bool portable=_rtl.Portable||dialog.FilterIndex==2;
+            _rtl.SaveProjectFile(dialog.FileName,portable);
+            Status((portable?"便携工程已保存  ·  ":"工程快照已保存  ·  ")+dialog.FileName);
         }
         catch(Exception e){Problem(e.Message);}
     }
@@ -163,10 +184,21 @@ public partial class MainWindow
         if(_rtl.Top.Length==0)throw new InvalidOperationException("请选择或填写顶层模块。");
         var context=_env;var work=_rtl.Prepare(context);
         var old=_rtl.Code.Source;
-        await Run("综合、布线与形式证明",work.Command,_rtl.SnakeProject?"examples.snake.build":"minechip");
+        ProjectItem result;
+        try
+        {
+            await Run("综合、布线与形式证明",work.Command,_rtl.SnakeProject?"examples.snake.build":"minechip");
+            result=ProjectItem.TryOpen(work.Folder)??throw new InvalidDataException("未找到有效的编译结果。");
+            if(result.State is not ("LAYOUT_PROVED" or "LOCAL_TERMINALS"))
+                throw new InvalidDataException("编译器已返回，但没有找到有效的离线证明。");
+            RunHistory.Record(work.Folder,result.State);
+        }
+        catch(Exception ex)
+        {
+            RunHistory.Record(work.Folder,ex is OperationCanceledException?"CANCELLED":"FAILED",ex.Message);
+            throw;
+        }
         if(_disposed||context!=_env)return;
-        if(ProjectItem.TryOpen(work.Folder) is not {State:"LAYOUT_PROVED" or "LOCAL_TERMINALS"} result)
-            throw new InvalidDataException("编译器已返回，但没有找到有效的离线证明。");
         if(_rtl.Code.Source==old&&_view is "Code" or "Home")
         {
             ShowLog(false);
@@ -304,6 +336,38 @@ public partial class MainWindow
         await file.CopyCheckedAsync(dialog.FileName,CancellationToken.None);
         Status("已保存并核对文件  ·  "+dialog.FileName);
     }
+    private FrameworkElement ExportVariantOptions(DesignData data)
+    {
+        var versions=new[]{"26.4","1.21.4","1.21.1","1.20.4"};
+        var version=Pick(versions,Math.Max(0,Array.IndexOf(versions,data.Manifest.Get("target").Text("java"))));
+        version.Width=110;
+        var rotation=Pick(["0°","90°","180°","270°"]);rotation.Width=90;
+        var at=Input(data.Manifest.Coordinates("low"," "),"版图最低角 X Y Z");at.Width=168;
+        var colors=Input("","可选，例如 blue_concrete=blue_wool，多个映射用空格分隔");
+        var make=AsyncButton("另存施工副本…",async()=>{
+            var coords=at.Text.Split(new[]{' ',','},StringSplitOptions.RemoveEmptyEntries);
+            if(coords.Length!=3||coords.Any(x=>!int.TryParse(x,out _)))throw new ArgumentException("请输入最低角 X Y Z 三个整数。");
+            var dialog=new OpenFolderDialog{Title="选择保存目录，将在其中新建施工副本"};
+            if(dialog.ShowDialog(this)!=true)return;
+            string folder=Path.Combine(dialog.FolderName,$"{data.Project.Top}-{versions[version.SelectedIndex]}-{Guid.NewGuid().ToString("N")[..6]}");
+            ProtectSource(folder);
+            List<string> args=["export",data.Project.Folder,"--out",folder,"--target-version",versions[version.SelectedIndex],
+                "--rotate",(rotation.SelectedIndex*90).ToString(),"--at",..coords];
+            foreach(var change in colors.Text.Split(' ',StringSplitOptions.RemoveEmptyEntries))args.Add("--replace="+change);
+            if(data.Manifest.Text("state")=="parked-world")args.Add("--settled");
+            await Run("生成施工副本",args);
+            await Run("重组并复核施工副本",["export",data.Project.Folder,"--out",folder,"--verify"]);
+            ShowLog(false);
+            Status("已复核施工副本  ·  "+folder);
+            RevealPath(folder);
+        },"PrimaryButton");
+        var settings=new WrapPanel();
+        foreach(var pair in new[]{("Java 版本",(FrameworkElement)version),("顺时针",rotation),("最低角 X Y Z",at)})
+            settings.Children.Add(Column(Text(pair.Item1,12,"Sub").Gap(bottom:5),pair.Item2).Gap(8,8,0,14));
+        return Box(Column(Text("调整施工位置与材料",14,strong:true),settings,Text("替换色块（可选）",12,"Sub").Gap(3,5),
+            Split(colors,make,gap:10),Text("例如 blue_concrete=blue_wool。另存到新目录，保留本次构建和签核。",12,"Sub").Gap(8)));
+    }
+
     private async Task ExportAssets(DesignData data)
     {
         var project=data.Project;

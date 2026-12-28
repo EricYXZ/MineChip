@@ -86,18 +86,19 @@ public partial class MainWindow : Window
         var chosen=_all.FirstOrDefault(x=>x.Folder.Equals(select??Selected?.Folder,StringComparison.OrdinalIgnoreCase));
         _skipSelect=true;
         if(select!=null)Search.Text="";
-        Filter();
+        Filter(chosen);
         Projects.SelectedItem=chosen;
         _skipSelect=false;
         await BindProject(chosen,showLayout);
     }
-    private void Filter()
+    private void Filter(ProjectItem? preferred=null)
     {
         string term=Search.Text.Trim();
         var filtered=_all.Where(p=>term=="" || p.Top.Contains(term,StringComparison.OrdinalIgnoreCase)
                   || p.Title.Contains(term,StringComparison.OrdinalIgnoreCase)||p.Subtitle.Contains(term,StringComparison.OrdinalIgnoreCase))
                   .ToArray();
-        Projects.ItemsSource=filtered;
+        Projects.ItemsSource=filtered.GroupBy(x=>RunHistory.Group(x.Folder)??x.Folder,StringComparer.OrdinalIgnoreCase)
+            .Select(g=>g.FirstOrDefault(x=>x.Folder==(preferred??Selected)?.Folder)??g.OrderByDescending(x=>x.Folder,StringComparer.OrdinalIgnoreCase).First()).ToArray();
         FilterHint.Visibility=Visible(Search.Text.Length==0);
         NoProjects.Visibility=Visible(filtered.Length==0);
     }
@@ -140,7 +141,7 @@ public partial class MainWindow : Window
     {
         var name=_view switch{
             "Home"=>_rtl.HasFiles?_rtl.Top:"空工程","Library"=>"电路模板",
-            "Settings"=>"工作区与设置","Flash"=>"ROM 烧录", "Code"=>_rtl.Top+(_rtl.Modified?"  •":""),
+            "History"=>"构建历史与对比","Settings"=>"工作区与设置","Flash"=>"ROM 烧录", "Code"=>_rtl.Top+(_rtl.Modified?"  •":""),
             _=>Selected?.Title??"未选择工程"};
         TitleProject.Text=name;Title="MineChip   ·   "+name;
     }
@@ -209,6 +210,7 @@ public partial class MainWindow : Window
                 ContentPanel.Content=MaterialsPage(_data!,materials);
                 Status("材料数量按实际版图统计，双击可定位对应方块。");
                 break;
+            case "History":await HistoryPage(token);Status("选择同一工程的两次构建，正值表示对照构建用量增加。");break;
             case "Flash":ContentPanel.Content=_flash;Status("一次布线，多次烧录。打开汇编、HEX 或小端 BIN 镜像。");break;
             case "Library":ContentPanel.Content=LibraryPage();Status("选择模板后可修改源文件副本。");break;
             case "Settings":ContentPanel.Content=SettingsPage();Status(_env.Home);break;

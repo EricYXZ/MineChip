@@ -119,6 +119,8 @@ public partial class MainWindow
                     "litematic"=>"Litematica 整机投影，保留引脚与蓝图相对原点。",
                     "nbt"=>"完整的 Java 结构模板，包含朝向、方块属性和比较器输出。",
                     "parts"=>$"{file.Count} 个非空分片，每轴不超过 48 格。拼接偏移见 placements.csv。",
+                    "datapack"=>"放入世界 datapacks 目录，加载区块后在最低角执行 "+data.Manifest.Get("files").Get("datapack").Text("command")+"。",
+                    "guide"=>"包含区块加载命令、引脚世界坐标、建议站位与生存原料估算。",
                     _=>"Java 26.4 独立存档，建议解压到新的存档目录。"
                 };
                 var text=Column(Text(file.Title,15,strong:true),Text(detail,12.5,"Sub").Gap(5,6),
@@ -130,7 +132,8 @@ public partial class MainWindow
             string mode=data.Manifest.Text("state") switch{
                 "parked-layout"=>"由电路计算的停钟态","parked-world"=>"实机读回的停钟态","construction"=>"施工态，首次使用请按接线说明复位",_=>"无初态记录"
             };
-            list.Children.Add(Text($"初态    {mode}    ·    导入时保持原朝向，使用完整空白区。",12,"Sub").Gap(7,9));
+            string version=data.Manifest.Get("target").Text("java","26.4");
+            list.Children.Add(Text($"Java {version}    ·    初态    {mode}    ·    导入时保持原朝向，使用完整空白区。",12,"Sub").Gap(7,9));
             var actions=new WrapPanel();
             if(!p.IsBurn || MasterFor(p)!=null)
                 actions.Children.Add(AsyncButton("验证文件与方块",()=>VerifyOutputs(data)).Gap(4,4,0,8));
@@ -139,6 +142,7 @@ public partial class MainWindow
                 actions.Children.Add(AsyncButton(p.IsBurn?"补充世界副本":"实机验收并生成世界",()=>World(data)).Gap(4,4,0,8));
             if(p.IsOpenBoard || p.IsBurn)actions.Children.Add(AsyncButton("实体 ROM 烧录",()=>Navigate("Flash")).Gap(4,4,0,8));
             list.Children.Add(actions);
+            if(!p.IsBurn&&p.State!="IMPORTED")list.Children.Add(ExportVariantOptions(data).Gap(16));
             var ports=data.Manifest.Get("ports");
             if(ports.Get("run").ValueKind==JsonValueKind.Array)
                 list.Children.Add(Text("RUN 位于版图最小角 + ("+ports.Coordinates("run")+")。分片放置可能触发更新，施工时请关闭时钟。",12,"Warm").Gap(15));

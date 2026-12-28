@@ -6,11 +6,55 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using MineChip.Desktop.Services;
+using MineChip.Desktop.Views;
 
 namespace MineChip.Desktop;
 
 public partial class MainWindow
 {
+    private async Task TestPortableDraft(string reportDir)
+    {
+        var home=Directory.CreateDirectory(Path.Combine(reportDir,"portable-"+Guid.NewGuid().ToString("N")[..6])).FullName;
+        var inc=Directory.CreateDirectory(Path.Combine(home,"inc")).FullName;
+        var rtl=Path.Combine(home,"probe.sv");
+        var csv=Path.Combine(home,"vectors.csv");
+        var file=Path.Combine(reportDir,"portable.minechip");
+        var header=Path.Combine(inc,"defs.svh");
+        File.WriteAllText(header,"\u0060define VALUE 1'b1\n");
+        File.WriteAllText(Path.Combine(home,"image.hex"),"03\n");
+        File.WriteAllText(csv,"inputs\n0\n1\n");
+        File.WriteAllText(rtl,"\u0060include \"inc/defs.svh\"\nmodule probe(input a, output y);\n\u0060ifdef MEMORY\ninitial $readmemh(\"image.hex\", m);\n\u0060endif\nassign y = a ^ \u0060VALUE;\nendmodule\n");
+        await NewProject();await OpenPathAsync(rtl);
+        _rtl.SetOption("--trace",csv);
+        _rtl.SetOption("--effort","fast");
+        _rtl.SaveProjectFile(file,portable:true);
+        File.WriteAllText(header,"changed\n");
+        File.WriteAllText(csv,"changed\n");
+        await NewProject();await OpenPathAsync(file);
+        if(!_rtl.Portable)throw new InvalidDataException("missing bundled dependencies");
+        var key=_rtl.ProjectKey;
+        var job=_rtl.Prepare(_env);
+        string Output(string relative)=>Path.Combine(job.Folder,relative);
+        if(!File.ReadAllText(Output("sources/inc/defs.svh")).Contains("VALUE")||
+           File.ReadAllText(Output("sources/image.hex"))!="03\n"||File.ReadAllText(Output("stimulus/vectors.csv"))!="inputs\n0\n1\n")
+            throw new InvalidDataException("embedded data did not survive a project move");
+        await Run("验证便携工程",job.Command);
+        RunHistory.Record(job.Folder,"LAYOUT_PROVED");
+        if(ProjectItem.TryOpen(job.Folder)?.State!="LAYOUT_PROVED")throw new InvalidDataException("portable project did not compile");
+        foreach(string unsafePath in new[]{"../defs.svh","inc//x.svh","/outside.svh","c:foo.svh","a\\b.mem","aux.hex","rom.exe"})
+        {
+            bool rejected=false;
+            try{RtlBundle.CheckName(unsafePath);}catch(InvalidDataException){rejected=true;}
+            if(!rejected)throw new InvalidOperationException("unsafe bundle path accepted");
+        }
+        var bad=Path.Combine(reportDir,"invalid.minechip");
+        File.WriteAllText(bad,File.ReadAllText(file).Replace("inc/defs.svh","../escape.svh"));
+        bool denied=false;
+        try{_rtl.LoadProjectFile(bad);}catch(InvalidDataException){denied=true;}
+        if(!denied||_rtl.ProjectKey!=key||File.Exists(Path.Combine(reportDir,"escape.svh")))
+            throw new InvalidOperationException("invalid bundle changed the project");
+    }
+
     /// <summary>One representative multi-file RTL job, through the production editor and engine.</summary>
     internal async Task CheckApplication(string reportDir,string[] args)
     {
@@ -84,6 +128,13 @@ public partial class MainWindow
                 _rtl.SourceNames.SequenceEqual(["bcd_counter.sv","counter_panel.v"]) && _rtl.ActiveIndex==1 &&
                 _rtl.Code.Source.Replace("\r\n","\n")==wrapper,"incomplete project snapshot");
             await Navigate("Code");
+            await JumpToRtl($"MineChip: {leaf}:2:1 | test");
+            Check(_rtl.ActiveIndex==0&&_rtl.Code.Entry.SelectedText.Contains("module bcd_counter"),"source jump missed the leaf module");
+            await JumpToRtl($"MineChip: {top}:2:1 | test");
+            Check(_rtl.ActiveIndex==1&&_rtl.Code.Entry.SelectedText.Contains("module counter_panel"),"source jump missed the top module");
+            _rtl.Code.Entry.Select(0,0);
+            var hints=RtlDiagnostics.Analyze("module m; // ) ignored\nlogic [2:0] x; assign x = 4'd8;\nalways_comb if (a) y = x;\nendmodule",CancellationToken.None);
+            Check(hints.Any(h=>h.Line==2)&&hints.Any(h=>h.Line==3)&&hints.Count==2,"incorrect width or latch hints");
             await Capture("rtl");await Capture("rtl-small",1000,674);
             Check(_rtl.Code.ActualWidth>280 && _rtl.Code.ActualHeight>158,"source editor is occluded");
             Width=1440;Height=910;
@@ -121,6 +172,22 @@ public partial class MainWindow
             project=new{top=design.Project.Top,state=design.Project.State,path=design.Project.Folder,files=_rtl.SourceNames,blocks=design.Count,
                 dimensions=design.Size,period_gt=design.Period,chunks=_inventory.Chunks,materials=_inventory.Items.Count,
                 outputs=design.Files.Select(f=>f.Name),clock_test="5 pulses => 0101; reset + 1 pulse => 0000"};
+            if(args.Contains("--extended"))
+            {
+                await OpenPage("Code");
+                _rtl.SetOption("--target-version","1.21.4");
+                _rtl.SetOption("--objective","compact");
+                await CompileRtl();
+                var group=RunHistory.Group(design.Project.Folder)!;
+                var previous=RunHistory.List(_env,group);
+                Check(previous.Count>=2&&previous.Any(e=>e.Folder==Selected?.Folder),"build history lost a run");
+                Check(_data!.Manifest.Int("data_version")==4189,"target version lost");
+                await Navigate("History");await Capture("comparison");
+                await Capture("comparison-small",1000,674);
+                Check(RunHistory.Retirable(_env,group,[design.Project.Folder,Selected!.Folder]).All(r=>
+                      r.Folder!=design.Project.Folder&&r.Folder!=Selected.Folder),"cleanup includes a protected run");
+                await TestPortableDraft(reportDir);
+            }
             await OpenPathAsync(design.Files[0].FilePath);
             Check(Selected?.State=="IMPORTED"&&_data!.Count==design.Count,"import did not restore the physical layout");
             await Capture("reopened");

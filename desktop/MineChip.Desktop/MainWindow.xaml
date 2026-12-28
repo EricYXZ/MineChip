@@ -116,6 +116,7 @@
             <TextBlock IsHitTestVisible="False" FontFamily="{StaticResource IconFont}" FontSize="12" Text="&#xE721;" Margin="10,0" Foreground="{StaticResource LowInk}" VerticalAlignment="Center"/>
             <TextBlock x:Name="FilterHint" IsHitTestVisible="False" Text="筛选工程" Margin="30,0,0,0" FontSize="12" Foreground="#AAA9A2" VerticalAlignment="Center"/>
           </Grid>
+          <Button Style="{StaticResource SideAction}" Tag="History" Click="ChangePage" Content="构建历史与对比" Margin="10,0,10,9" ToolTip="查看历史、比较两次构建或清理旧缓存"/>
         </StackPanel>
         <Grid Grid.Row="1">
           <TextBlock x:Name="NoProjects" Visibility="Collapsed" Margin="14,14" Foreground="{StaticResource SubInk}" TextWrapping="Wrap" Text="暂无工程。添加 RTL 后生成首份版图。"/>
@@ -157,7 +158,7 @@
               <Button Style="{StaticResource FlatButton}" Click="ToggleLog" ToolTip="收起日志" FontFamily="{StaticResource IconFont}" Content="&#xE70D;"/>
             </StackPanel>
           </Grid>
-          <TextBox x:Name="Log" Grid.Row="1" FontFamily="{StaticResource MonoUI}" FontSize="13" IsReadOnly="True" Background="Transparent"
+          <TextBox x:Name="Log" Grid.Row="1" PreviewMouseLeftButtonUp="JumpFromLog" ToolTip="点击 文件名:行号 定位到已打开的 RTL" FontFamily="{StaticResource MonoUI}" FontSize="13" IsReadOnly="True" Background="Transparent"
                    TextWrapping="Wrap" BorderThickness="0" Foreground="#DFDED8" CaretBrush="#99D858" Margin="14,1,10,9" VerticalScrollBarVisibility="Auto"/>
         </Grid>
       </Border>

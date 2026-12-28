@@ -56,8 +56,11 @@ internal static class RtlSources
     }
 
     /// <summary>Keep quoted local headers and readmem images alongside the freshly staged sources.</summary>
-    internal static void CopyDependencies(IReadOnlyList<Unit> files,string[] includes,string output)
+    internal static Dictionary<string,byte[]> Dependencies(IReadOnlyList<Unit> files,string[] includes,
+        bool portable=false,IReadOnlyDictionary<string,byte[]>? embedded=null)
     {
+        var assets=new Dictionary<string,byte[]>(StringComparer.OrdinalIgnoreCase);
+        var roots=files.Select(f=>f.Name).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var staged=new Dictionary<string,string>(StringComparer.OrdinalIgnoreCase);
         long headerBytes=0,imageBytes=0;
         string? FindFile(string folder,string[] parts)
@@ -73,29 +76,48 @@ internal static class RtlSources
 
         void Visit(string text,string? original,string dest,int depth)
         {
-            if(depth>32)return;
+            if(depth>32)throw new InvalidDataException("头文件嵌套超过 32 层。");
             foreach(Match match in Dependency.Matches(text))
             {
                 bool image=match.Groups["image"].Success;
                 if(!image&&!match.Groups["header"].Success)continue;
                 var name=match.Groups[image?"image":"header"].Value;
                 string[] parts=name.Split(new char[]{'/', '\\'},StringSplitOptions.RemoveEmptyEntries).Where(p=>p!=".").ToArray();
-                if(Path.IsPathRooted(name)||parts.Length==0||parts.Any(p=>p==".."||p.IndexOfAny(Path.GetInvalidFileNameChars())>=0))continue;
+                if(Path.IsPathRooted(name)||parts.Length==0||parts.Any(p=>p==".."||p.IndexOfAny(Path.GetInvalidFileNameChars())>=0))
+                {
+                    if(portable)throw new InvalidDataException("便携依赖必须是工程内的相对路径。");
+                    continue;
+                }
                 string ext=Path.GetExtension(name).ToLowerInvariant();
                 if(image?ext is not (".hex" or ".mem" or ".memh" or ".memb"):
-                    ext is not (".vh" or ".svh" or ".v" or ".sv" or ".inc"))continue;
+                    ext is not (".vh" or ".svh" or ".v" or ".sv" or ".inc"))
+                {
+                    if(portable)throw new InvalidDataException($"便携工程不支持 {name}。");
+                    continue;
+                }
+                string destination=dest+string.Join("/",parts);
+                RtlBundle.CheckName(destination);
+                if(roots.Contains(destination))continue;
+                if(embedded!=null&&embedded.TryGetValue(destination,out var bytes))
+                {
+                    if(assets.TryAdd(destination,bytes)&&!image)
+                        Visit(System.Text.Encoding.UTF8.GetString(bytes),null,destination[..(destination.LastIndexOf('/')+1)],depth+1);
+                    continue;
+                }
                 string? file=original==null?null:FindFile(original,parts);
                 if(file==null&&!image)
                     file=includes.Select(dir=>FindFile(dir,parts)).FirstOrDefault(path=>path!=null);
-                if(file==null)continue; // An inactive preprocessor branch may contain a missing include.
-                string destination=Path.Combine(dest,Path.Combine(parts));
+                if(file==null)
+                {
+                    if(portable)throw new InvalidDataException($"找不到引用的 {name}，请检查头文件目录或改用普通快照。");
+                    continue;
+                }
                 if(staged.TryGetValue(destination,out string? previous))
                 {
                     if(!previous.Equals(file,StringComparison.OrdinalIgnoreCase))
                         throw new InvalidDataException($"不同源目录依赖了同名文件 {name}，请使用不同的相对路径。");
                     continue;
                 }
-                if(File.Exists(destination))continue; // Explicitly edited translation units take precedence.
                 var length=new FileInfo(file).Length;
                 if(image)
                 {
@@ -106,12 +128,14 @@ internal static class RtlSources
                 else if((headerBytes+=length)>8*1024*1024)
                     throw new InvalidDataException("头文件总量超过本地 HDL 前端的 8 MiB 限制。");
                 staged.Add(destination,file);
-                var folder=Path.GetDirectoryName(destination)!;
-                Directory.CreateDirectory(folder);
-                File.Copy(file,destination,overwrite:false);
-                if(!image)Visit(File.ReadAllText(destination),Path.GetDirectoryName(file),folder,depth+1);
+                if(portable&&assets.Count>=512)throw new InvalidDataException("依赖文件超过 512 个。");
+                var raw=portable?RtlBundle.ReadLocal(file):File.ReadAllBytes(file);
+                assets.Add(destination,raw);
+                if(!image)Visit(System.Text.Encoding.UTF8.GetString(raw),Path.GetDirectoryName(file),
+                    destination[..(destination.LastIndexOf('/')+1)],depth+1);
             }
         }
-        foreach(var unit in files)Visit(unit.Content,Path.GetDirectoryName(unit.SourcePath),output,0);
+        foreach(var unit in files)Visit(unit.Content,Path.GetDirectoryName(unit.SourcePath),"",0);
+        return assets;
     }
 }

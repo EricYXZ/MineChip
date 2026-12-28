@@ -37,6 +37,9 @@ internal sealed class RtlWorkbench : Grid
 
     private readonly List<Unit> _files=[];
     private Unit? _active;
+    private RtlBundle? _bundle;
+    internal bool Portable=>_bundle!=null;
+    internal string ProjectKey {get;private set;}="";
     private readonly ComboBox _units=Pick([]);
     private readonly TextBox _top=Input();
     private readonly RtlOptions _settings=new();
@@ -226,6 +229,8 @@ internal sealed class RtlWorkbench : Grid
         try
         {
             SourceProject=sourceProject;
+            _bundle=null;
+            ProjectKey=(sourceProject==null?null:RunHistory.Group(sourceProject))??RunHistory.ProjectKey(name,staged.FirstOrDefault()?.SourcePath);
             _active=null;
             SnakeProject=snake;
             _generic.Visibility=_editFiles.Visibility=Visible(!snake);
@@ -280,7 +285,7 @@ internal sealed class RtlWorkbench : Grid
         Reset(RtlSources.SuggestTop(units),units);
     }
 
-    internal void SaveProjectFile(string file)
+    internal void SaveProjectFile(string file,bool portable=false)
     {
         if(SnakeProject)throw new InvalidOperationException("该处理器主板需保留专用接口和签核记录，请使用原工程目录。");
         if(!HasFiles)throw new InvalidOperationException("请先添加 RTL 源文件。");
@@ -290,7 +295,8 @@ internal sealed class RtlWorkbench : Grid
             Path.TrimEndingDirectorySeparator(SourceProject)+Path.DirectorySeparatorChar,StringComparison.OrdinalIgnoreCase))
             throw new InvalidOperationException("请选择签核目录之外的位置保存工程。");
         ValidateNames(_files);
-        RtlProjectFile.Write(target,Top,_files,ActiveIndex,_settings);
+        var assets=portable||_bundle!=null?RtlBundle.Create(_files,_settings,_bundle):null;
+        RtlProjectFile.Write(target,Top,_files,ActiveIndex,_settings,assets,ProjectKey);
         foreach(var unit in _files)unit.Saved=unit.Content;
         RefreshUnits();
         StateChanged?.Invoke();
@@ -303,7 +309,9 @@ internal sealed class RtlWorkbench : Grid
         Reset(draft.Top,draft.Files);
         _settings.Restore(default,draft.Settings,null);
         _settings.Set("-I",draft.Includes);
-        _settings.Set("--trace",draft.Trace);
+        _bundle=draft.Bundle;
+        ProjectKey=draft.ProjectKey??RunHistory.ProjectKey(draft.Top,file);
+        _settings.LoadTrace(_bundle?.TraceName??draft.Trace,_bundle?.Trace);
         if(draft.Active!=0)SelectSource(draft.Active);
         else StateChanged?.Invoke();
     }
@@ -413,7 +421,7 @@ internal sealed class RtlWorkbench : Grid
         if(_files.FirstOrDefault(f=>string.IsNullOrWhiteSpace(f.Content)) is Unit empty)
             throw new ArgumentException($"{empty.Name} 没有 RTL 内容。");
         ValidateNames(_files);
-        var output=env.NewDirectory(Top);
+        var output=SnakeProject?env.NewDirectory(Top):RunHistory.Allocate(env,ProjectKey);
         var args=new List<string>();
         if(SnakeProject)
         {
@@ -442,11 +450,12 @@ internal sealed class RtlWorkbench : Grid
             .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         foreach(string dir in includes)args.AddRange(["-I",dir]);
         foreach(var file in _files)JsonFiles.AtomicWrite(Path.Combine(sources,file.Name),file.Content);
-        RtlSources.CopyDependencies(_files,includes,sources);
+        RtlBundle.Stage(sources,RtlSources.Dependencies(_files,includes,_bundle!=null,_bundle?.Files));
         _settings.WriteTrace(args,output);
         JsonFiles.AtomicWrite(Path.Combine(output,"desktop-project.json"),JsonSerializer.Serialize(new {
-            format="minechip/desktop-1",top=Top,files=SourceNames,options=_settings.Snapshot()
+            format="minechip/desktop-1",projectKey=ProjectKey,top=Top,files=SourceNames,options=_settings.Snapshot()
         }));
+        RunHistory.Record(output,"RUNNING");
         return(args,output);
     }
 }

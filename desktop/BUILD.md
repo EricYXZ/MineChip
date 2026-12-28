@@ -95,4 +95,6 @@ Get-Content -LiteralPath build/desktop/test-report/check.json -Encoding utf8
 3. 读取版图提取的物理网表，推进五拍检查计数，再将 `reset` 拉高并推进一拍，确认输出归零。将试验台的三次采样切换到波形页核对，查看引脚、材料、签核与导出页，检查材料数量之和与方块总数一致，写出 `materials.csv`。
 4. 保存并复核 `.litematic` 和 `.nbt`，重新打开投影并比对方块数，最后新建空工程，检查上一工程已解除选择。
 
+加上 `--extended` 还会切换导出版本后再编译同一工程，截取大、小窗口的构建对比视图，另建带嵌套路径头文件、ROM 初值与 CSV 的便携工程，修改原始依赖后验证内嵌副本可单独编译，并检查非法路径与受保护的历史记录。
+
 便携包的 `check.json` 应显示 `status=PASS`、`Packaged=true`、`runtime=true`，并记录工程顶层、源码清单、方块数、尺寸、板钟周期（GT）、区块数、材料种类和输出文件。源码版运行时 `Packaged=false`。若启动或编译失败，查看同目录的 `failure.txt`。这项自检不启动 Java 客户端，实机更新顺序、存盘与重载另按[验收说明](../docs/verification-lab.md)检查。

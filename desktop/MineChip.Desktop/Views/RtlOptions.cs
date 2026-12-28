@@ -24,6 +24,12 @@ internal sealed class RtlOptions : Grid
     private readonly ScrollViewer _scroll;
     private readonly Button _trace;
     private string? _tracePath;
+    internal byte[]? TraceContent {get;private set;}
+    internal void LoadTrace(string name,byte[]? bytes)
+    {
+        Set("--trace",name);TraceContent=bytes;
+        if(bytes!=null)_trace.ToolTip="内嵌 CSV · "+name;
+    }
 
     internal RtlOptions()
     {
@@ -46,6 +52,8 @@ internal sealed class RtlOptions : Grid
             ("balanced","均衡"),("compact","紧凑"),("quiet","低更新量"),("speed","短延迟"),("throughput","高吞吐率"));
         Choice(0,"--effort","搜索力度","提高搜索力度会尝试更多映射和放置方案。",
             ("normal","标准"),("fast","快速"),("high","精细"));
+        Choice(0,"--target-version","导出版本","仅影响投影和 NBT。1.20.4 不支持铜灯，实机验收使用 26.4。",
+            ("26.4","Java 26.4"),("1.21.4","Java 1.21.4"),("1.21.1","Java 1.21.1"),("1.20.4","Java 1.20.4"));
         Choice(0,"--macro","电路类型","自动识别组合逻辑、寄存器、ROM、SRAM 和存储阵列。",
             ("auto","自动推断"),("logic","红石逻辑"),("rom","只读 ROM"),("sram","SRAM"),
             ("chip","混合存储宏"),("inferred","推断阵列"));
@@ -197,6 +205,7 @@ internal sealed class RtlOptions : Grid
     {
         if(key=="--trace")
         {
+            TraceContent=null;
             _tracePath=string.IsNullOrWhiteSpace(value)?null:value;
             _trace.ToolTip=_tracePath??"导入 UTF-8 编码的 CSV 激励文件";
             _trace.Content=new TextBlock{Text=_tracePath==null?"自动生成 · 导入 CSV":Path.GetFileName(_tracePath),
@@ -313,7 +322,7 @@ internal sealed class RtlOptions : Grid
             throw Error("--io","动力铁轨输入需要矩阵布局。折叠网格可使用周边引脚或本地端子。");
         if(Get("--macro") is "rom" or "sram" && (Get("--clock-source")=="ring"||Get("--grid")!=""||_tracePath!=null))
             throw Error("--macro","专用 ROM 和 SRAM 采用独立阵列和内建测试，不能指定环振、网格尺寸或 CSV 激励。");
-        if(_tracePath!=null&&(!File.Exists(_tracePath)||!Path.GetExtension(_tracePath).Equals(".csv",StringComparison.OrdinalIgnoreCase)))
+        if(_tracePath!=null&&TraceContent==null&&(!File.Exists(_tracePath)||!Path.GetExtension(_tracePath).Equals(".csv",StringComparison.OrdinalIgnoreCase)))
             throw Error("--trace","找不到所选 CSV 激励文件。请重新选择或清除激励。");
     }
 
@@ -322,7 +331,8 @@ internal sealed class RtlOptions : Grid
         if(_tracePath==null)return;
         var dest=Path.Combine(output,"stimulus",Path.GetFileName(_tracePath));
         Directory.CreateDirectory(Path.GetDirectoryName(dest)!);
-        File.Copy(_tracePath,dest,overwrite:false);
+        if(TraceContent==null)File.Copy(_tracePath,dest,overwrite:false);
+        else {using var stream=new FileStream(dest,FileMode.CreateNew);stream.Write(TraceContent);}
         args.AddRange(["--trace",dest]);
     }
 }

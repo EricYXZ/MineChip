@@ -138,6 +138,8 @@ internal sealed record ProjectItem(string Folder, string Top, string Title, stri
             catch(Exception e) when(e is IOException or UnauthorizedAccessException) {}
         }
         Scan(ctx.Output);
+        foreach(var item in RunHistory.List(ctx))
+            if(item.Status is "LAYOUT_PROVED" or "LOCAL_TERMINALS" or "CLOSED")Add(item.Folder);
         return result;
     }
 }
@@ -200,11 +202,13 @@ internal sealed class DesignData
         {
             foreach(var (key,f,title) in new[]{
                 ("litematic",top+".litematic","Litematica 投影"),("nbt",lower+".nbt","原版结构 NBT"),
-                ("parts",lower+"-structures.zip","结构分片")})
+                ("parts",lower+"-structures.zip","结构分片"),("datapack",lower+"-datapack.zip","拼装数据包")})
             {
                 var m=Manifest.Get("files").Get(key);
                 if(m.Text("name")==f)Add(key,title,"exports/"+f,m.Text("sha256"),m.Int("bytes"),m.Int("count",1));
             }
+            var guide=Manifest.Get("guide");
+            if(guide.Text("name")=="construction.txt")Add("guide","施工与备料指引","exports/construction.txt",guide.Text("sha256"),guide.Int("bytes"));
         }
         var world=new FileInfo(Path.Combine(Project.Folder,top+".zip"));
         if(Project.HasWorld && world.Exists)

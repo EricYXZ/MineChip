@@ -30,6 +30,10 @@ internal sealed class CodeEditor : Grid
     private readonly Grid _find;
     private readonly TextBlock _mode;
     private readonly Button _next,_previous;
+    private readonly Button _issue;
+    private CancellationTokenSource? _check;
+    private List<RtlDiagnostics.Issue> _issues=[];
+    private int _nextIssue;
     private bool _jump;
     private string _lastSearch="";
     internal TextBox Entry { get; }
@@ -63,7 +67,13 @@ internal sealed class CodeEditor : Grid
             BorderBrush=Edge,BorderThickness=new Thickness(0,0,1,0)});
         content.Children.Add(Entry);content.Children.Add(_layer);
         var frame=new Border{BorderBrush=Edge,BorderThickness=new Thickness(2),Child=content,SnapsToDevicePixels=true};
-        var footer=Box(Split(_mode,_where,gap:8).Gap(6,6,12,12),0,false,"Panel",0);
+        _issue=Button("",JumpToIssue,"FlatButton","依次跳到编辑提示");
+        _issue.Foreground=Brush("Warm");_issue.Padding=new Thickness(4,0,4,0);
+        _issue.HorizontalContentAlignment=HorizontalAlignment.Left;
+        _issue.Visibility=Visibility.Collapsed;
+        AutomationProperties.SetAutomationId(_issue,"rtl-diagnostic");
+        var language=new Grid();language.Children.Add(_mode);language.Children.Add(_issue);
+        var footer=Box(Split(language,_where,gap:8).Gap(6,6,12,12),0,false,"Panel",0);
         _next=Button("下一个",()=>Find(false),"BaseButton","Enter 或 F3");
         _previous=Button("上一个",()=>Find(true),"FlatButton","Shift+Enter 或 Shift+F3");
         _find=Split(_query,Horizontal(_previous,_next,Button("关闭",CloseFind,"FlatButton","Esc")),gap:6)
@@ -78,6 +88,7 @@ internal sealed class CodeEditor : Grid
         Entry.TextChanged+=(_,_)=>
         {
             _lines.Reset(Entry.Text);
+            if(!assembly)ScheduleCheck(Entry.Text);
             UpdatePosition();
             Changed?.Invoke();
         };
@@ -104,6 +115,42 @@ internal sealed class CodeEditor : Grid
         };
         Loaded+=(_,_)=>{UpdatePosition();_layer.InvalidateVisual();};
     }
+    private async void ScheduleCheck(string text)
+    {
+        _check?.Cancel();
+        using var cancel=new CancellationTokenSource();
+        _check=cancel;
+        _issues=[];_layer.Marked.Clear();_nextIssue=0;
+        _issue.Visibility=Visibility.Collapsed;_mode.Visibility=Visibility.Visible;
+        try
+        {
+            await Task.Delay(300,cancel.Token);
+            var issues=await Task.Run(()=>RtlDiagnostics.Analyze(text,cancel.Token),cancel.Token);
+            if(cancel.IsCancellationRequested||Entry.Text!=text)return;
+            _issues=issues;
+            foreach(var issue in issues)_layer.Marked.Add(issue.Line);
+            _layer.InvalidateVisual();
+            ShowIssue();
+        }
+        catch(OperationCanceledException){}
+        finally {if(_check==cancel)_check=null;}
+    }
+    private void ShowIssue()
+    {
+        _issue.Visibility=Visible(_issues.Count>0);_mode.Visibility=Visible(_issues.Count==0);
+        if(_issues.Count==0)return;
+        var issue=_issues[_nextIssue];
+        _issue.Content=Ui.Text($"第 {issue.Line} 行 · {issue.Message}  ({_nextIssue+1}/{_issues.Count})",12,"Warm",wrap:false);
+        _issue.ToolTip=string.Join("\n",_issues.Select(i=>$"第 {i.Line} 行  {i.Message}"));
+    }
+    private void JumpToIssue()
+    {
+        if(_issues.Count==0)return;
+        SelectLine(_issues[_nextIssue].Line);
+        _nextIssue=(_nextIssue+1)%_issues.Count;
+        ShowIssue();
+    }
+
     internal void SetLanguage(string filename)
     {
         _mode.Text=Path.GetExtension(filename).Equals(".v",StringComparison.OrdinalIgnoreCase)?"Verilog":"SystemVerilog";
@@ -272,6 +319,8 @@ internal sealed class CodeEditor : Grid
             RegexOptions.Compiled|RegexOptions.CultureInvariant|RegexOptions.IgnoreCase,TimeSpan.FromMilliseconds(60));
         private static readonly Brush TComment=Solid(0x90A799),TKeyword=Solid(0xB6B3FF),TNumber=Solid(0xFFC778),
             TReg=Solid(0x74E3C6),TLine=Solid(0x84929F),TString=Solid(0xA9D88F);
+        internal HashSet<int> Marked {get;}=[];
+        private static readonly Brush Warning=Solid(0xFFCF68);
         protected override void OnRender(DrawingContext c)
         {
             if(!box.IsArrangeValid || ActualWidth<=50 || ActualHeight<5)return;
@@ -305,6 +354,7 @@ internal sealed class CodeEditor : Grid
                     c.DrawRectangle(LineBar,null,new Rect(0,origin.Y,54,r.Height));
                     c.DrawRectangle(TReg,null,new Rect(0,origin.Y,3,r.Height));
                 }
+                if(Marked.Contains(line+1))c.DrawRectangle(Warning,null,new Rect(6,origin.Y+r.Height/2-3,6,6));
                 var number=Run((line+1).ToString(),line==active?TReg:TLine,12);
                 c.DrawText(number,new Point(46-number.Width,origin.Y+baseline-number.Baseline));
                 int len=lines.Length(line);

@@ -27,7 +27,9 @@ internal static class RtlProjectFile
         @"^(?:con|prn|aux|nul|conin\$|conout\$|com[1-9¹²³]|lpt[1-9¹²³])\s*(?:\.|$)",
         RegexOptions.IgnoreCase|RegexOptions.CultureInvariant);
 
-    internal sealed record Draft(string Top,List<Unit> Files,int Active,JsonElement Settings,string Includes,string Trace);
+    internal sealed record Draft(string Top,List<Unit> Files,int Active,JsonElement Settings,string Includes,string Trace,RtlBundle? Bundle,string? ProjectKey);
+
+    internal static bool IsDevice(string name)=>DeviceName.IsMatch(name);
 
     internal static bool IsUnitName(string name) =>
         name.Length is >0 and <=255 && name.IndexOfAny(Path.GetInvalidFileNameChars())<0 &&
@@ -75,7 +77,7 @@ internal static class RtlProjectFile
             throw new InvalidDataException("工程中单个 RTL 文件限 8 MiB，全部源码合计限 16 MiB。");
     }
 
-    internal static void Write(string file,string top,IReadOnlyList<Unit> units,int active,RtlOptions settings)
+    internal static void Write(string file,string top,IReadOnlyList<Unit> units,int active,RtlOptions settings,RtlBundle? bundle,string projectKey)
     {
         string home=ProjectDirectory(file);
         if(units.Count is 0 or >MaxFiles||active<0||active>=units.Count)
@@ -86,21 +88,21 @@ internal static class RtlProjectFile
         foreach(var unit in units)
         {
             CheckContent(unit.Name,unit.Content,ref total);
-            string? folder=Path.GetDirectoryName(unit.SourcePath);
+            string? folder=bundle==null?Path.GetDirectoryName(unit.SourcePath):null;
             sources.Add(new {name=unit.Name,text=unit.Content,directory=folder==null?".":Relative(home,folder,true)});
         }
         var options=settings.Snapshot();
         if(options.Values.Any(v=>v.Length>MaxSettingChars))throw new InvalidDataException("单项工程设置过长。");
-        var includes=settings.IncludeDirs().Select(p=>Relative(home,p)).ToArray();
+        string[] includes=bundle==null?settings.IncludeDirs().Select(p=>Relative(home,p)).ToArray():[];
         if(includes.Length>MaxDirectories)throw new InvalidDataException($"最多支持 {MaxDirectories} 个头文件目录。");
-        var trace=settings.Get("--trace");
+        var trace=bundle==null?settings.Get("--trace"):"";
         if(trace.Length!=0)
         {
             if(!Path.GetExtension(trace).Equals(".csv",StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("激励文件须为 CSV。");
             trace=Relative(home,trace);
         }
-        var json=JsonSerializer.Serialize(new {format=Format,top,active,sources,options,includes,trace},Writer);
+        var json=JsonSerializer.Serialize(new {format=Format,top,active,sources,options,includes,trace,projectKey,bundle=bundle?.Encode()},Writer);
         if(Encoding.UTF8.GetByteCount(json)>MaxBytes)throw new InvalidDataException("工程文件不能超过 32 MiB。");
         JsonFiles.AtomicWrite(file,json);
     }
@@ -166,7 +168,15 @@ internal static class RtlProjectFile
                 if(!Path.GetExtension(trace).Equals(".csv",StringComparison.OrdinalIgnoreCase))
                     throw new InvalidDataException("工程激励文件须为 CSV。");
             }
-            return new Draft(top,units,(int)active,JsonSerializer.SerializeToElement(new {options}),string.Join(";",paths),trace);
+            var bundle=RtlBundle.Decode(root.Get("bundle"),units.Select(u=>u.Name));
+            if(bundle!=null)
+            {
+                if(paths.Count!=0||trace.Length!=0)throw new InvalidDataException("便携工程不能同时引用外部依赖。");
+                foreach(var unit in units)unit.SourcePath=null;
+            }
+            string? key=root.Get("projectKey").ValueKind==JsonValueKind.Undefined?null:ReadText(root.Get("projectKey"),64);
+            if(key!=null&&!RunHistory.ValidKey(key))throw new InvalidDataException("无效的工程标识。");
+            return new Draft(top,units,(int)active,JsonSerializer.SerializeToElement(new {options}),string.Join(";",paths),trace,bundle,key);
         }
         catch(JsonException e){throw new InvalidDataException("工程 JSON 无效或已损坏。",e);}
     }
