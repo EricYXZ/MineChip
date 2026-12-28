@@ -15,6 +15,10 @@ def settled(e, inputs, state):
         values[r["q"]] = values[r["slave"]] = state.get(name, 0)
     for p in e.order:
         if p not in values:
+            if p in e.subtract:
+                rear, side = e.inputs_by_device[p]
+                values[p] = int(values[rear] and not values[side])
+                continue
             incoming = any(values[t] for t in e.inputs_by_device[p])
             values[p] = int(incoming) ^ int(e.kind(p) in lvs.TORCH)
     return values

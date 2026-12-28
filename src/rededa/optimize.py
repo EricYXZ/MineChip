@@ -386,7 +386,12 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         extra=native_refine.candidates(g,pdk['fanin'],limit=1 if opt.effort=='fast' else 2,objective=opt.objective)
         choices.update(extra)
         modes.extend(extra)
-    best=None
+    from .pnr.compound import candidate
+    best=candidate(g,pdk,opt,rows)
+    if opt.mapper=='compound':
+        pareto(rows)
+        best[0]['selected']=True
+        return best
     schedules={'auto':(['balanced'] if large else [True,False]),'early':[False],'late':[True],'alap':['all'],'balanced':['balanced']}[opt.schedule]
     if opt.grid:schedules=schedules[:1]
     seen=set()

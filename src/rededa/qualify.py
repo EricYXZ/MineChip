@@ -20,7 +20,7 @@ def audit_world(out,world,*,dest=None):
     dump(dest/'audit.json',audit)
     if audit['status']!='PASS':
         raise ValueError(f"Anvil audit failed: {audit['differences'][:3]}")
-    if layout.get('initial_state'):
+    if layout.get('initial_state') or any('mode=subtract' in row[3] for row in layout['blocks']):
         from .delivery import check_parked
         check_parked(layout,world)
     src=anvil.read_blocks(world,tuple(layout['low']),tuple(layout['high']),margin=0)

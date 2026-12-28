@@ -27,19 +27,32 @@ python -m pytest -q tests/test_cellbook.py
 | --- | --- | --- |
 | 互连 | BUF、RAIL_BUF | 同相传输。BUF 可被逻辑综合折叠为直连，物理夹具仍含电平恢复。RAIL_BUF 从稳态外部拉杆经过动力铁轨、侦测器、铜灯和比较器读回 |
 | 参数化基本门 | INV、AND2 至 AND6、NAND2 至 NAND6 | 从工艺的 fanin 生成宽度族，逐项核验映射后恰好为对应单个逻辑门。物理转接与扇入所需方块随布线变化 |
-| 复合逻辑 | OR2、NOR2、XOR2、XNOR2、AOI21、OAI21、MUX2、HA、FA | 由现有 Weave 映射器分解成基本门。半加器和全加器同时观察 sum 和 cout |
+| 复合逻辑 | OR2、NOR2、XOR2、XNOR2、AOI21、OAI21、MUX2、HA、FA | 原生前端使用带固定坐标和端口的[复合单元](../src/rededa/pnr/compound.py)。半加器和全加器同时观察 sum 和 cout |
 | 时序夹具 | DFF、DFF_WALL、DFFE、DFFR | 上升沿主从锁存，分别覆盖侦测器竖列、墙体返回、同步使能和高有效同步复位 |
 | 时钟源夹具 | CLK_DIV2 | 手动 CLK 与 RUN 控制的实际门控环振共同驱动翻转触发器。每个有效时钟上升沿输出翻转一次 |
 
-每个条目的 `hard_macro` 均为 false。目录描述可重新综合与放置的标准功能，记录一份可检查的物理夹具。固定外形、端子、禁布区和朝向的可拼装存储主单元使用独立的[硬宏导出流程](macro-export.md)。铁轨边沿接收器只适用于满足静稳假设的输入，不能据此把可能产生毛刺的任意内部组合网络替换为铁轨。
+新建的原生库里，9 个复合单元记录 `kind=fixed_cell` 和 `hard_macro=true`，其他单元使用可重新放置的夹具。固定外形、端子、禁布区和朝向的可拼装存储主单元使用独立的[硬宏导出流程](macro-export.md)。铁轨边沿接收器只适用于满足静稳假设的输入，不能据此把可能产生毛刺的任意内部组合网络替换为铁轨。
 
 ## 表征流程
 
-1. [cellbook.py](../src/rededa/cellbook.py) 为每项功能生成独立的可综合 Verilog 模块，调用现有 `weave.compile_chip`。默认固定 factor 映射、compact 目标、fast 搜索和种子 17。普通夹具使用实际的 pads，铁轨夹具使用 rail 接口。编译关闭展台，不计入装饰和告示牌。
+1. [cellbook.py](../src/rededa/cellbook.py) 为每项功能生成独立的可综合 Verilog 模块，调用现有 `weave.compile_chip`。原生复合单元使用 compound 映射，其余使用 factor。统一采用 compact 目标、fast 搜索和种子 17。普通夹具使用实际的 pads，铁轨夹具使用 rail 接口。编译关闭展台，不计入装饰和告示牌。
 2. 从 layout.json 的方块和端点重新建立物理图。检查引脚可用性、全部输入连通性、合法器件、单元映射、引脚数量、几何包围盒与材料明细。用检查器生成的同一份物理布局绘制轴测投影，简化方块形状以便辨认。每个方块在 SVG 中保留独立的位置与类型。
 3. 用 ReferenceRTL Native 从源 RTL 建立独立参考，用 RedProof 比较全部输出和所有下一状态位。组合逻辑覆盖全部输入，时序逻辑在任意匹配当前状态下检查单个有效上升沿。另以独立 Python 功能定义、参考网表和新提取的方块图逐行交叉核对所有真值。只有三者一致才导出。
 4. 在真实器件依赖图上按源端点分别传播，记录到各输出、D 端、主锁与从锁的最长结构路径。寄存器的 Q 是状态切点，时钟到 Q 的路径包含锁定和对应的返回延迟。逐条时序路径保存方块坐标、器件名称和该步延迟。
 5. 汇总前执行离线签核。回检时核对文件清单、重新提取布局、用归档引擎重放等价性证明，再从真值和提取结果重建对照表。单独重写统计文件或重算外层文件摘要无法替代这些验证。清单提供本地完整性检查，不承担外部数字签名的身份认证。
+
+## 原生复合单元
+
+默认 `--mapper auto` 在完整的两输入或三输入组合模块上枚举引脚顺序和全部真值，加入匹配的固定版图候选，按实际提取的物理指标与常规布线一起比较。单元允许端口改名或调换声明顺序。显式 `--mapper compound` 只使用匹配的固定实现，`--mapper factor` 可复现旧版夹具。当前识别范围为顶层功能，不会把大型网表内的任意局部子图自动替换为硬宏。
+
+比较器减法仅接收二值的后端和独立的侧端中继器。`max(0,A-B)` 在 0 或 15 的输入强度下对应 `A & ~B`。LVS 从方块的方向、后端与侧端重新建立这条逻辑关系，物理时序只计一个比较器。两个差值合并成 XOR，另一层生成进位。MUX2 的两个分支使用互补选择。可选的单比特无符号比较器用 `--cell GT1` 单独生成。
+
+```powershell
+minechip examples/full_adder.sv --mapper compound --effort fast --objective compact --out build/fa-fixed
+minechip examples/full_adder.sv --mapper factor --effort fast --objective compact --out build/fa-factor
+minechip compare build/fa-factor build/fa-fixed --matched
+python -m rededa.cellbook --cell GT1 --cell HA --cell FA --out build/pdk/arithmetic
+```
 
 ## 读数示例
 
@@ -49,8 +62,12 @@ python -m pytest -q tests/test_cellbook.py
 | RAIL_BUF | 18 × 8 × 1 | 18 | 37 | 7 | 18 |
 | AND6 | 4 × 10 × 11 | 44 | 63 | 10 | 24 |
 | NAND6 | 4 × 10 × 13 | 52 | 65 | 13 | 30 |
-| MUX2 | 8 × 18 × 5 | 40 | 80 | 17 | 38 |
-| FA | 10 × 30 × 7 | 70 | 238 | 34 | 72 |
+| XOR2 | 7 × 6 × 5 | 35 | 37 | 7 | 18 |
+| MUX2 | 5 × 2 × 8 | 40 | 27 | 6 | 16 |
+| AOI21 | 6 × 7 × 7 | 42 | 24 | 5 | 14 |
+| OAI21 | 6 × 4 × 7 | 42 | 20 | 3 | 10 |
+| HA | 7 × 6 × 5 | 35 | 53 | 7 | 18 |
+| FA | 9 × 14 × 5 | 45 | 113 | 15 | 34 |
 | DFF | 14 × 30 × 10 | 140 | 112 | 38 | 80 |
 | DFF_WALL | 14 × 10 × 9 | 126 | 132 | 16 | 36 |
 | CLK_DIV2 | 16 × 30 × 9 | 144 | 203 | 69 | 142 |

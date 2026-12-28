@@ -115,6 +115,7 @@ class Extractor:
         self.inputs_by_device={}
         self.dirs={}
         self.locks={}
+        self.subtract={}
         self.rec={}
         self.rails=set()
         self.wall_uses=set()
@@ -159,7 +160,11 @@ class Extractor:
                 self.delay[p]=int(self.prop(p,'delay','1'))
                 expect(1<=self.delay[p]<=4,'SIG.DELAY',p,'invalid repeater delay')
                 if b=='comparator':
-                    expect(self.prop(p,'mode','compare')=='compare','SIG.MODE',p,'uncharacterized comparator mode')
+                    mode=self.prop(p,'mode','compare')
+                    rear=self.kind(shift(p,back))
+                    expect(mode=='compare' or (mode=='subtract' and rear!=BULB),
+                           'SIG.MODE',p,'uncharacterized comparator mode')
+                    expect(self.delay[p]==1,'SIG.DELAY',p,'comparator delay is fixed')
             elif b in TORCH:
                 back=DOWN if b=='redstone_torch' else tuple(-x for x in self.facing(p))
                 src=shift(p,back)
@@ -188,7 +193,13 @@ class Extractor:
             if b not in DIODES:continue
             incoming=[d for d in self.driven[p] if self.kind(d) in DIODES and p[1]==d[1]
                       and (p[0]-d[0])*self.dirs[p][0]+(p[2]-d[2])*self.dirs[p][2]==0]
-            if incoming:
+            if b=='comparator' and self.prop(p,'mode')=='subtract':
+                # A side repeater is a strong, binary source. A powered
+                # conductor cannot serve as a comparator side-input diode.
+                expect(len(incoming)==1 and self.kind(incoming[0])=='repeater',
+                       'SIG.SUBTRACT',p,'one isolated side repeater required')
+                self.subtract[p]=incoming[0]
+            elif incoming:
                 expect(b=='repeater' and len(incoming)==1,'SIG.SIDE',p,'ambiguous side input')
                 self.locks[p]=incoming[0]
 
@@ -359,7 +370,15 @@ class Extractor:
     def trace_devices(self):
         """Discover actual electrical leads. No graph or timing verdict yet."""
         for p,b in self.kinds.items():
-            if b=='comparator':
+            if p in self.subtract:
+                rear=self.kind(shift(p,self.dirs[p]))
+                source=self.pin(p)
+                expect(len(source)==1 and (rear=='repeater' or
+                       (conductor(rear) and self.kind(shift(p,self.dirs[p],2))!=BULB))
+                       and self.kind(source[0]) in TORCH|{'lever','repeater','comparator'},
+                       'SIG.SUBTRACT',p,'rear port must carry a single full-strength signal')
+                self.inputs_by_device[p]=(source[0],self.subtract[p])
+            elif b=='comparator':
                 self.decode_receiver(p)
             elif b in TORCH|{'repeater',LAMP}:
                 self.inputs_by_device[p]=self.pin(p)
@@ -536,6 +555,12 @@ class Extractor:
             b=self.kind(p)
             if p in states:op='STATE'
             elif p in self.inputs:op='IN'
+            elif p in self.subtract:
+                # Binary max(0,A-B) = NOT(NOT(A) OR B). The two internal
+                # Boolean nodes share the actual comparator's one-RT site.
+                rear,side=args
+                args=[alloc(p,'OR',[alloc(p,'NOT',[rear]),side])]
+                op='NOT'
             elif b==TIE:op='FALSE'
             elif b in TORCH:op='NOT'
             elif len(args)>1:op='OR'

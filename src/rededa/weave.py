@@ -76,6 +76,10 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         return constraints.finish(out,report,request)
     src='\n'.join(f.read_text(encoding='utf-8-sig') for f in files)
     clean=re.sub(r'/\*.*?\*/|//[^\n]*',' ',src,flags=re.S)
+    if opts.mapper=='compound':
+        if macro not in ('auto','logic') or reuse_macros or libraries:
+            raise ValueError('compound cells require a standalone logic module')
+        macro='logic'
     if reuse_macros:
         if macro=='auto':macro='chip'
         if macro not in ('chip','inferred'):
@@ -450,7 +454,7 @@ def main(argv=None):
     a.add_argument('--adder',choices=['auto','ripple','prefix','kogge-stone','brent-kung'],default='auto')
     a.add_argument('--case-style',choices=['priority','parallel'],default='priority')
     from .abcmap import MODES as abc_modes
-    a.add_argument('--mapper',choices=['auto','select','refine','refine-1','refine-2','portfolio','binary','factor','sop','parity','cut2','cut3','cut4','cut4d',
+    a.add_argument('--mapper',choices=['auto','compound','select','refine','refine-1','refine-2','portfolio','binary','factor','sop','parity','cut2','cut3','cut4','cut4d',
             'select-parity','select-guard','select-outer','select-unate','select-kernel','select-kernel-care',
             'select-cut','select-binary','select-exclusive','select-sop','select-factor','select-dual',*abc_modes],default='auto')
     a.add_argument('--topology',choices=['auto','matrix','grid'],default='auto')

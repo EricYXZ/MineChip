@@ -119,6 +119,8 @@ class Spec:
             y = any(a)
         elif n == "NOR2":
             y = not any(a)
+        elif n == "GT1":
+            y = a[0] > a[1]
         elif n == "XOR2":
             y = sum(a) == 1
         elif n == "XNOR2":
@@ -243,17 +245,21 @@ def _selection(tech, cells):
         return specs
     names = [s.upper() for s in ([cells] if isinstance(cells, str) else list(cells))]
     _check(len(names) == len(set(names)) and names, "expected distinct cell names")
+    # Keep the standard 27-member selection compatible with archived books.
+    if "GT1" in names:
+        specs.append(Spec("GT1", "compound", "单比特大于", ("a", "b"), ("y",),
+                          "y = a > b", "assign y = a > b;"))
     unknown = set(names) - {s.name for s in specs}
     _check(not unknown, "unknown cells " + ", ".join(sorted(unknown)))
     return [s for s in specs if s.name in names]
 
 
-def _options(spec):
+def _options(spec, *, native=False):
     return optimize.Options(
         base=72,
         io=spec.io,
         topology=spec.topology,
-        mapper="factor",
+        mapper="compound" if native and spec.family == "compound" else "factor",
         objective="compact",
         effort="fast",
         seed=17,
@@ -270,7 +276,7 @@ def _fabricate(dest, spec, process, timeout_ms, proof_engine="yosys-z3"):
         [source],
         spec.top,
         dest,
-        _options(spec),
+        _options(spec, native=proof_engine == "redproof-native"),
         process=process,
         macro="logic",
         display=False,
@@ -465,6 +471,11 @@ def _characterize(dest, spec, tech):
     )
     mapped = _read(dest / "netlist.json")["cells"]
     mix = Counter(v["op"] for v in mapped.values())
+    fixed = report["core"]["mapper"] == "compound"
+    if fixed:
+        _check(spec.family == "compound" and mix == {spec.name: 1}
+               and report["core"].get("compound") == spec.name
+               and report["core"]["topology"] == "fixed", "compound identity mismatch")
     if spec.family == "primitive":
         expected = spec.name.rstrip("0123456789")
         _check(
@@ -513,8 +524,8 @@ def _characterize(dest, spec, tech):
             "title": spec.title,
             "family": spec.family,
             "equation": spec.equation,
-            "kind": "placed_fixture",
-            "hard_macro": False,
+            "kind": "fixed_cell" if fixed else "placed_fixture",
+            "hard_macro": fixed,
             **({"proof_engine": proof_engine} if proof_engine != "yosys-z3" else {}),
             "independent_proof": proof["status"],
             "game": "NOT_RUN",
@@ -1102,6 +1113,8 @@ def _page(book, projections=None):
     )
     from .skin import inline
     page = _PAGE
+    if any(cell.get("kind") == "fixed_cell" for cell in book["cells"]):
+        page = page.replace("c.mapping.topology==='grid'?", "c.kind==='fixed_cell'?'原生固定单元':c.mapping.topology==='grid'?")
     if any(cell.get("proof_engine") in ("redproof", "redproof-native") for cell in book["cells"]):
         # Leave the legacy viewer byte-identical for archived catalogues.
         page = page.replace("SMT 查询", "归结证据").replace(

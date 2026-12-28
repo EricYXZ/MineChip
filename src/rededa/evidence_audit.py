@@ -94,6 +94,7 @@ class Circuit:
         self.deps = phy.deps
         self.order = tuple(TopologicalSorter(self.deps).static_order())
         self.kinds = extract.kinds
+        self.subtract = extract.subtract
         self.pulses = {
             p for p, node in phy.ids.items() if phy.graph["nodes"][node][0] == "TRUE"
         }
@@ -138,6 +139,10 @@ class Circuit:
             v.update(captured)
         for p in self.order:
             if p in v:
+                continue
+            if p in self.subtract:
+                rear, side = self.deps[p]
+                v[p] = v[rear] & ~v[side]
                 continue
             value = 0
             for q in self.deps[p]:

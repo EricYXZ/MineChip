@@ -58,7 +58,7 @@ internal sealed class RtlOptions : Grid
             ("auto","自动推断"),("logic","红石逻辑"),("rom","只读 ROM"),("sram","SRAM"),
             ("chip","混合存储宏"),("inferred","推断阵列"));
         Choice(0,"--mapper","红石映射","选择 MineChip 原生逻辑分解算法。后端会将网表映射为可放置的红石单元。",
-            ("auto","自动"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
+            ("auto","自动"),("compound","原生复合单元"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
             ("cut4","Cut 4"),("cut3","Cut 3"),("cut2","Cut 2"),("binary","二输入"),("sop","与或式"),("parity","奇偶校验"),
             ("refine-1","局部优化 1"),("refine-2","局部优化 2"),("select-parity","筛选 · 奇偶"),
             ("select-guard","筛选 · 条件"),("select-outer","筛选 · 外层"),("select-unate","筛选 · 单调"),

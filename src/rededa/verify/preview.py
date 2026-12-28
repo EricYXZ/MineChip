@@ -43,7 +43,11 @@ def extract(layout, initial=None):
             rear = e.power(p)
         elif kind == "comparator":
             op = e.prop(p, "mode", "compare")
-            rear = (e.rec[p][0],)
+            if p in e.subtract:
+                a, b = e.inputs_by_device[p]
+                rear, side = (a,), (b,)
+            else:
+                rear = (e.rec[p][0],)
         elif kind == lvs.TRAP:
             op = "trapdoor"
             rear = e.power(p)
