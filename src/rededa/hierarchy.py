@@ -53,7 +53,7 @@ def catalog(sources):
     return specs,refs
 
 
-def realize(design,specs,refs,out,timeout_ms):
+def realize(design,specs,refs,out,timeout_ms,proof_engine='redproof-native'):
     used={};links={};copies={};models={}
     for inst in design.instances:
         if inst.module in macro_rtl._GENERIC:
@@ -76,7 +76,7 @@ def realize(design,specs,refs,out,timeout_ms):
         name=spec.name
         if name not in used:
             folder=out/'masters'/name
-            if name in refs and refs[name].resolve()!=folder.resolve():
+            if name in refs and refs[name].resolve()!=folder.resolve() and proof_engine=='yosys-z3':
                 if folder.exists():raise ValueError('existing imported master folder')
                 # Copy only known data views from a verified local master.
                 manifest=qualify.read(refs[name]/'manifest.json')
@@ -91,7 +91,7 @@ def realize(design,specs,refs,out,timeout_ms):
                 status='imported'
             elif (folder/'manifest.json').exists():status='cached'
             else:
-                macrogen.generate(spec,folder,timeout_ms=timeout_ms)
+                macrogen.generate(spec,folder,timeout_ms=timeout_ms,proof_engine=proof_engine)
                 status='generated'
             master=macrogen.load(folder)
             if master.spec!=spec:raise ValueError('mismatched macro variant')
@@ -191,12 +191,10 @@ def search(design,masters,tech,opt,rows,bank_limit=None,*,workdir=None,return_pa
                             active=s['devices'],stages=chip.depth,delay_rt=s['delay_rt'],gates=len(chip.c.gates),
                             hold_buffers_rt=chip.delay,vias=len(chip.vias),captures=len(chip.captures))
                         r.update(row)
-                        for k in ('area','volume','delay'):
-                            value=row[k if k!='delay' else 'delay_rt']
-                            maximum=getattr(opt,'max_'+k)
-                            if maximum is not None and value>maximum:raise ValueError(f'{k} exceeds {maximum}')
-                        r['score']=optimize.score(row,opt.objective)
-                        rank=(int(automatic and r['pulse_skew_rt']>0),r['score'])
+                        from .constraints import check_candidate
+                        check_candidate(r,opt)
+                        r['score']=optimize.score(r,opt.objective)
+                        rank=optimize.rank(r,opt.objective)
                         if best is None or rank<best_rank:
                             best=r,chip,phy
                             best_rank=rank
@@ -253,21 +251,21 @@ def vectors(out,oracle,trace,limit,cycles):
 
 def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=None,include_dirs=(),return_path="auto",
               defines=(),timeout_ms=60000,limit=512,trace=None,cycles=None,display=True,world_name=None,
-              auto_edges=48,auto_inputs=None,design=None):
+              auto_edges=48,auto_inputs=None,design=None,proof_engine='redproof-native',frontend='native'):
     start=time.perf_counter()
     out=Path(out)
     out.mkdir(exist_ok=True,parents=True)
     kw=dict(parameters=parameters or {},include_dirs=include_dirs,defines=defines)
     specs,refs=catalog(libraries)
-    d=design or macro_rtl.split(files,top,[s.descriptor for s in specs.values()],allow_registers=True,**kw)
+    d=design or macro_rtl.split(files,top,[s.descriptor for s in specs.values()],allow_registers=True,frontend=frontend,**kw)
     if not d.instances:raise ValueError('no memory instances found in the selected top')
     print(f'{top} | {len(d.instances)} memory instances | {len(d.state_bits)} state bits | {len(d.inputs)} data inputs',flush=True)
-    masters,model=realize(d,specs,refs,out,timeout_ms)
+    masters,model=realize(d,specs,refs,out,timeout_ms,proof_engine)
     source=list(map(Path,files))
     if model is not None:source.append(model)
     (out/'input.sv').write_bytes(b'\n'.join(p.read_bytes() for p in source))
     dump(out/'recipe.json',dict(top=top,files=[p.name for p in source],parameters=kw['parameters'],
-         defines=defines,display=display,physical=dict(macro=('inferred' if design else 'chip'),base=opt.base,bank_limit=bank_limit,
+         defines=defines,display=display,proof_engine=proof_engine,frontend=frontend,physical=dict(macro=('inferred' if design else 'chip'),base=opt.base,bank_limit=bank_limit,
                 mapper=opt.mapper,effort=opt.effort,objective=opt.objective,clock_source=opt.clock_source,
                 half_rt=opt.half_rt,router=opt.router,return_path=return_path),trace=Path(trace).name if trace else None,
          limit=limit,cycles=cycles,auto_edges=auto_edges,auto_inputs=auto_inputs))
@@ -280,7 +278,7 @@ def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=N
     dump(out/'netlist.json',net)
     dump(out/'physical.json',phy.graph)
     dump(out/'pin-map.json',p.pad_result)
-    proof=formal.prove(source,top,phy.graph,out/'formal',timeout_ms=timeout_ms,**kw)
+    proof=formal.prove(source,top,phy.graph,out/'formal',timeout_ms=timeout_ms,proof_engine=proof_engine,**kw)
     if proof['status']!='PROVED':
         raise ValueError(f"top-level equivalence {proof['status']}, see {out/'formal'}")
     oracle=patterns.Oracle(out,top,p.plan.c)
@@ -299,7 +297,9 @@ def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=N
     from . import macrocheck
     dump(out/'macro-lvs.json',macrocheck.verify(out))
     macrogen.bundle(out)
-    macro_view.render(out)
+    from minechip.paths import desktop_mode
+    if not desktop_mode():
+        macro_view.render(out)
     dump(out/'lab.json',dict(fast=True,dynamic=True,forceChunks=True,keepChunks=True,failFast=True,
             maxTicks=max(2*period,512),settleTicks=max(3*period,1024),quietTicks=14,minTicks=16,
             heapMB=2350,timeoutSeconds=3600))

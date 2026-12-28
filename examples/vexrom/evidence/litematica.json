@@ -1,0 +1,118 @@
+{
+  "reader": "fi.dy.masa.litematica.schematic.LitematicaSchematic.createFromFile",
+  "minecraft": "26.4",
+  "data_version": 5136,
+  "headless": true,
+  "configuration": "directory-only client shell, built-in block registries, no game or world launch",
+  "client_jar_sha256": "14299f656b8cd21c26192296a43617c345479f7223e7e58b5383c90e3c459bb3",
+  "mods": {
+    "litematica": {
+      "version": "0.30.3",
+      "license": "LGPLv3",
+      "minecraft": [
+        "26.4.1",
+        "26.4"
+      ],
+      "page": "https://modrinth.com/mod/litematica/version/grGye6UL",
+      "metadata": "https://api.modrinth.com/v2/version/grGye6UL",
+      "download": "https://cdn.modrinth.com/data/bEpr0Arc/versions/grGye6UL/litematica-fabric-26.4.1-0.30.3.jar",
+      "filename": "litematica-fabric-26.4.1-0.30.3.jar",
+      "sha512": "4190c15a45722ecc7236a443377233606513133843ebffff769d1f8b8a7bb5162d12af351281320567bbcffdc487666b4a9c9916fd29467ef6c67c50d2a74a4d",
+      "sha256": "95b4529a52ac8351db9e6285946f327659485ca67290d317b236dbf6312248df"
+    },
+    "malilib": {
+      "version": "0.31.2",
+      "license": "LGPLv3",
+      "minecraft": [
+        "26.4.1",
+        "26.4"
+      ],
+      "page": "https://modrinth.com/mod/malilib/version/2j9AnLrn",
+      "metadata": "https://api.modrinth.com/v2/version/2j9AnLrn",
+      "download": "https://cdn.modrinth.com/data/GcWjdA9I/versions/2j9AnLrn/malilib-fabric-26.4.1-0.31.2.jar",
+      "filename": "malilib-fabric-26.4.1-0.31.2.jar",
+      "sha512": "94df48c52d254fb27b3b2ac66c001f95ca9bd9c7ff192d4c094607e6a6232c7a757bb45371beddce7f517d4c9d914901d3cc96096f29de8c918c055fd33f8f91",
+      "sha256": "c728223d4cc263fab3a2f4995eed14660090be27ba3410f2006f2f96178305a8"
+    }
+  },
+  "results": {
+    "flash8": {
+      "status": "PASS",
+      "filename": "vex_flash8.litematic",
+      "top": "vex_flash8",
+      "state": "parked-world",
+      "source_layout_sha256": "1529c72c38419f51e51857a9dc52c1f6cf95bec2b558adf897aa36c89e339362",
+      "implementation_sha256": "9c3b31d3c09338725efe02866791d040e44faae19859c3f98f51face8b97780f",
+      "size": [
+        211,
+        142,
+        255
+      ],
+      "volume": 7640310,
+      "blocks": 482137,
+      "properties": 630172,
+      "entities": 438,
+      "comparators": 438,
+      "composters": 0,
+      "intermediate_comparator_signals": 0,
+      "parts": 72,
+      "air": 7158173,
+      "parts_sha256": "ac12161898dbbb587c1f6df9c805aa632517b429dcb46e3827d4d6d08ea7e835",
+      "sha256": "52f53b304e92d15a1618d078fa96520f96a6ab654c866094ba783e5ad634337b",
+      "program_words": 64,
+      "program_sha256": "e65df59405343cd4aeba36127ed233b4b580fb7cff7a9d216cfa76988c1f818c"
+    },
+    "paired-projection": {
+      "status": "PASS",
+      "filename": "vex_flash8.litematic",
+      "top": "vex_flash8",
+      "state": "parked-layout",
+      "source_layout_sha256": "1529c72c38419f51e51857a9dc52c1f6cf95bec2b558adf897aa36c89e339362",
+      "implementation_sha256": "31ddd3614c79ba0e288706bc9ca1715645074762e2b53c4cf784b4062eb731f0",
+      "size": [
+        211,
+        142,
+        255
+      ],
+      "volume": 7640310,
+      "blocks": 482026,
+      "properties": 630061,
+      "entities": 438,
+      "comparators": 438,
+      "composters": 0,
+      "intermediate_comparator_signals": 0,
+      "parts": 72,
+      "air": 7158284,
+      "parts_sha256": "d76f86d49c56f39ec024c62f8e54331606603e85cd8264f8cd354ded7b26a810",
+      "sha256": "89dca8500654ecc7647b41dddc277c66222418fa00d7a26e274aa471a8980d44",
+      "program_words": 64,
+      "program_sha256": "c6abeca56fd13c6cd94ae3dd6ad40402f807a5fedd090b8b6475c307ed779fc8"
+    },
+    "analog8": {
+      "status": "PASS",
+      "filename": "vex_flash8_composter.litematic",
+      "top": "vex_flash8_composter",
+      "state": "parked-layout",
+      "source_layout_sha256": "6b977fecce602d3dd10b8561cd50abb51f340da034d56747aa864d3af50944f0",
+      "implementation_sha256": "12b5ace518a92e2162dc67a552acf9639569359855c2773c17c775467d405dea",
+      "size": [
+        211,
+        142,
+        255
+      ],
+      "volume": 7640310,
+      "blocks": 481472,
+      "properties": 628291,
+      "entities": 2803,
+      "comparators": 2803,
+      "composters": 770,
+      "intermediate_comparator_signals": 919,
+      "parts": 73,
+      "air": 7158838,
+      "parts_sha256": "2fc9c369640e12d110aa7b11e29e548f4b5260c7c0c19e96cab7705d68a7074a",
+      "sha256": "708e5c6c5d1105fca99460dbc285e36f0ccb3cdfbd9a3d746d8ad5ade366cebf",
+      "program_words": 64,
+      "program_sha256": "e65df59405343cd4aeba36127ed233b4b580fb7cff7a9d216cfa76988c1f818c"
+    }
+  }
+}

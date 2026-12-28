@@ -15,7 +15,7 @@ import pyslang as sl
 from pyslang import ast as A
 
 from .logic import ONE, ZERO, Logic, as_int, const, resize
-from .rtl import Graph
+from .rtl import Graph, trim
 
 
 @dataclass
@@ -743,7 +743,13 @@ class Design:
         if isinstance(e, A.ConversionExpression):
             if not e.type.isIntegral or not e.operand.type.isIntegral:
                 self.fail(e, "non-integral conversion")
-            return resize(self.expr(e.operand, f), n, e.operand.type.isSigned)
+            # In a mixed operation Slang propagates the unsigned common
+            # type before widening. A direct assignment instead extends
+            # a signed RHS first, even if its destination is unsigned.
+            sign_extend = e.operand.type.isSigned and (
+                e.conversionKind != A.ConversionKind.Propagated or e.type.isSigned
+            )
+            return resize(self.expr(e.operand, f), n, sign_extend)
         if isinstance(e, A.NamedValueExpression):
             if isinstance(e.symbol, (A.ParameterSymbol, A.EnumValueSymbol)):
                 v = e.symbol.value.value
@@ -1011,26 +1017,12 @@ class Design:
 
     def prove_guards(self, g, tests):
         """Prove every skipped undefined branch unreachable for *all* Q and inputs."""
-        import z3
+        from .redproof import guards
 
-        terms = {ONE: z3.BoolVal(True)}
-
-        def bit(v):
-            return terms[v] if v > 0 else z3.Not(terms[-v])
-
-        for i, (op, args) in g.nodes.items():
-            if op == "IN":
-                terms[i] = z3.Bool(f"v{i}")
-            elif op == "XOR":
-                terms[i] = z3.Xor(*map(bit, args))
-            elif op == "OR":
-                terms[i] = z3.Or(*map(bit, args))
-        solver = z3.Solver()
-        solver.set(timeout=10000)
-        for test, obj, reason in tests:
-            result = solver.check(bit(test))
-            if result != z3.unsat:
-                detail = "guard proof inconclusive" if result == z3.unknown else reason
+        results = guards(g.nodes, (test for test, _, _ in tests))
+        for (_, obj, reason), result in zip(tests, results, strict=True):
+            if result != "unsat":
+                detail = "guard proof inconclusive" if result == "unknown" else reason
                 self.fail(obj, detail)
             g.guard_proofs.append(
                 {
@@ -1039,57 +1031,3 @@ class Design:
                     "expr": str(obj.syntax).strip()[:160],
                 }
             )
-
-
-def trim(g):
-    """Retain the temporal transitive fan-in of all externally visible bits.
-
-    A live state bit makes the logic at its D input live too. Iterating this
-    relation keeps multi-cycle dependencies even when Q is never a port.
-    External data inputs are always retained for interface equivalence.
-    """
-    transition = {v: g.next_bits[k] for k, v in g.state_bits.items()}
-    todo = list(map(abs, g.outputs.values()))
-    live = {ONE}
-    while todo:
-        i = todo.pop()
-        if i in live:
-            continue
-        live.add(i)
-        op, args = g.nodes[i]
-        if i in transition:
-            todo.append(abs(transition[i]))
-        elif op != "IN":
-            todo.extend(map(abs, args))
-    g.unused_inputs = [k for k, v in g.inputs.items() if v not in live]
-    g.dead_state = [k for k, v in g.state_bits.items() if v not in live]
-    if g.clock and len(g.dead_state) == len(g.state_bits):
-        g.inputs[g.clock] = g.make("IN", g.clock)
-        g.inputs = {
-            name: g.inputs[name]
-            for direction, keys in g.ports.values()
-            if direction == "In"
-            for name in keys
-        }
-        g.unused_inputs.append(g.clock)
-        g.clock = None
-    live.update(g.inputs.values())
-    if len(live) == len(g.nodes):
-        return g
-    fresh = Graph()
-    remap = {ONE: ONE}
-
-    def pin(x):
-        return remap[abs(x)] if x > 0 else -remap[abs(x)]
-
-    for i, (op, args) in g.nodes.items():
-        if i == ONE or i not in live:
-            continue
-        remap[i] = fresh.make(op, *(args if op == "IN" else map(pin, args)))
-    g.nodes, g.cache = fresh.nodes, fresh.cache
-    g.outputs = {k: pin(v) for k, v in g.outputs.items()}
-    g.inputs = {k: pin(v) for k, v in g.inputs.items()}
-    g.state_bits = {k: pin(v) for k, v in g.state_bits.items() if v in live}
-    g.next_bits = {k: pin(g.next_bits[k]) for k in g.state_bits}
-    g.net_names = {k: pin(v) for k, v in g.net_names.items() if abs(v) in live}
-    return g

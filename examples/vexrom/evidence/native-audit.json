@@ -1,0 +1,238 @@
+{
+  "format": "minechip/native-audit-1",
+  "designs": {
+    "flash8": {
+      "top": "vex_flash8",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 566,
+      "blocks": 482137,
+      "period_gt": 1568,
+      "rtl_sha256": "45aa383a47070591896e57a982dee75e3e38e13627e6d53dafd2372f2d758772",
+      "physical_sha256": "cd838bbd862fa54052b68cc56ae044498bcbec09febab00eb5591a68e2eb3c9a",
+      "placement_sha256": "101d59495d07d769605f92a194106a5100ac81ca04e8e166329e7091b008f60a"
+    }
+  },
+  "phase": {
+    "format": "minechip/phase-binding-1",
+    "status": "PROVED",
+    "start": "all-zero Q",
+    "top": "vex_flash8",
+    "defines": [
+      "SYNTHESIS"
+    ],
+    "adder": "prefix",
+    "reset_partition": "reset",
+    "phases": 2,
+    "loop": 1,
+    "sources": [
+      {
+        "name": "VexRiscv_flash.v",
+        "sha256": "d700c3962d10f27ddb41e1f0f0a46d857db312d793961b4f34dcad16fcab938f"
+      },
+      {
+        "name": "flash_open.sv",
+        "sha256": "6bd97083ce19593cdfbd03ea90025a3be8e9adf7817e49212752f4a07f2fc47c"
+      }
+    ],
+    "projected_sha256": "e29c0e5431f213d38be7da6864e6bc35a81b2cc792bdb6800ef196b99cb05f41",
+    "state_map_sha256": "0ead844e2541fd5e02c7bdbe5778d34d4145ae678e93add4bc6160686872ff6a",
+    "cover_sha256": "5e0154c82b65b1c701fd7c7e2607e05f38177b121439833e4b18d0028da7aa5a",
+    "full_q": 467,
+    "projected_q": 438,
+    "inputs": 40,
+    "outputs": 128,
+    "constants": 72,
+    "aliases": 0,
+    "original_proof": {
+      "status": "PROVED",
+      "bits": 595,
+      "miter": "f43527272b87abc822fa920a2a1fa3b74e900c67c7c8489178c8544d91204f68"
+    },
+    "projection_proof": {
+      "status": "PROVED",
+      "bits": 566,
+      "miter": "6360696fa45eac57d884d499e802d4de4b614ca7443c142795f132dcc8b1ff64"
+    },
+    "socket": {
+      "address": [
+        "cpu.iBus_cmd_rData_pc[2]",
+        "cpu.iBus_cmd_rData_pc[3]",
+        "cpu.iBus_cmd_rData_pc[4]",
+        "cpu.iBus_cmd_rData_pc[5]",
+        "cpu.iBus_cmd_rData_pc[6]",
+        "cpu.iBus_cmd_rData_pc[7]"
+      ],
+      "projected_address": [
+        "phase_q406",
+        "phase_q407",
+        "phase_q408",
+        "phase_q409",
+        "phase_q410",
+        "phase_q411"
+      ],
+      "data": [
+        "rom_data[0]",
+        "rom_data[1]",
+        "rom_data[2]",
+        "rom_data[3]",
+        "rom_data[4]",
+        "rom_data[5]",
+        "rom_data[6]",
+        "rom_data[7]",
+        "rom_data[8]",
+        "rom_data[9]",
+        "rom_data[10]",
+        "rom_data[11]",
+        "rom_data[12]",
+        "rom_data[13]",
+        "rom_data[14]",
+        "rom_data[15]",
+        "rom_data[16]",
+        "rom_data[17]",
+        "rom_data[18]",
+        "rom_data[19]",
+        "rom_data[20]",
+        "rom_data[21]",
+        "rom_data[22]",
+        "rom_data[23]",
+        "rom_data[24]",
+        "rom_data[25]",
+        "rom_data[26]",
+        "rom_data[27]",
+        "rom_data[28]",
+        "rom_data[29]",
+        "rom_data[30]",
+        "rom_data[31]"
+      ]
+    }
+  },
+  "hardware": {
+    "cpu_sha256": "e29c0e5431f213d38be7da6864e6bc35a81b2cc792bdb6800ef196b99cb05f41",
+    "socket": {
+      "status": "PROVED",
+      "checked_bits": 566,
+      "miter": "8e13421bcbb4e47408495948fa0e0995cd39638f7745bb9bf41b1963b580a088",
+      "free_instruction_bits": 32,
+      "cpu_sha256": "e29c0e5431f213d38be7da6864e6bc35a81b2cc792bdb6800ef196b99cb05f41"
+    },
+    "timing": {
+      "contacts": 2048,
+      "delay_rt": 1018,
+      "min_half_rt": 392,
+      "feedback_rt": 772,
+      "hold_rt": 106,
+      "skew_rt": 0
+    },
+    "files": {
+      "litematic": {
+        "name": "vex_flash8.litematic",
+        "bytes": 424866,
+        "sha256": "52f53b304e92d15a1618d078fa96520f96a6ab654c866094ba783e5ad634337b"
+      },
+      "nbt": {
+        "name": "vex_flash8.nbt",
+        "bytes": 1576613,
+        "sha256": "a76e6de98e85c71358a28ab885350bf8d01420dee734d673ade68e4ec0b0f82f"
+      },
+      "parts": {
+        "name": "vex_flash8-structures.zip",
+        "bytes": 1084353,
+        "sha256": "ac12161898dbbb587c1f6df9c805aa632517b429dcb46e3827d4d6d08ea7e835",
+        "count": 72,
+        "max_axis": 48
+      }
+    }
+  },
+  "match": {
+    "status": "PASS",
+    "files": 18,
+    "archive_sha256": "c1e66ab830a6faa5da4e831e5ce339d8576697906f7b7a6d0a13d03e94accb9c"
+  },
+  "reflash": {
+    "format": "minechip/flash-1",
+    "status": "EXPORTED",
+    "top": "vex_flash8",
+    "source_sha256": null,
+    "layout_sha256": "1529c72c38419f51e51857a9dc52c1f6cf95bec2b558adf897aa36c89e339362",
+    "cpu_sha256": "e29c0e5431f213d38be7da6864e6bc35a81b2cc792bdb6800ef196b99cb05f41",
+    "route_sha256": "821db2c6a29143d0d703f8bcab267c048c217fe2f2140a8464632c4bbc819342",
+    "socket_miter": "8e13421bcbb4e47408495948fa0e0995cd39638f7745bb9bf41b1963b580a088",
+    "pin_map_sha256": "dbe5179edcde236b6dcd4f782be15a7cce184360b3b0d7edc680d791c653a9c9",
+    "archive_sha256": null,
+    "program_sha256": "c6abeca56fd13c6cd94ae3dd6ad40402f807a5fedd090b8b6475c307ed779fc8",
+    "file": "paired.S",
+    "supplied_words": 64,
+    "nop_padding": 0,
+    "opcodes": {
+      "addi": 30,
+      "sw": 31,
+      "jal": 2,
+      "slli": 1
+    },
+    "mask_torches": 343,
+    "changed_bits": 229,
+    "changed_words": [
+      0,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      20,
+      22,
+      24,
+      26,
+      28,
+      30,
+      32,
+      33,
+      34,
+      36,
+      38,
+      40,
+      42,
+      44,
+      46,
+      47,
+      48,
+      49,
+      50,
+      51,
+      52,
+      53,
+      54,
+      55,
+      56,
+      57,
+      58,
+      59,
+      60,
+      61,
+      62,
+      63
+    ],
+    "scheduled_tick_count": 0,
+    "game": {
+      "status": "NOT_RUN"
+    }
+  },
+  "status": "PASS",
+  "subprocesses": {
+    "compiler": 2,
+    "channel": 1,
+    "compact": 2
+  }
+}

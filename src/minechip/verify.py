@@ -23,7 +23,6 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import nbtlib
-import z3
 
 from rededa import (
     anvil,
@@ -37,6 +36,7 @@ from rededa import (
     memrtl,
     patterns,
     qualify,
+    redproof,
     retention,
     showcase,
 )
@@ -359,6 +359,21 @@ def _archived_sources(folder, recipe, proof, names, packed, temp):
 def _sources(out, recipe, proof, temp, *, split=False):
     """Validate the staged file boundaries independently of concatenated input.sv."""
     folder = out / "formal"
+    if proof.get("method") == redproof.METHOD:
+        config = _read(folder / "gold.recipe.json")
+        names = config["roots"]
+        _check(
+            isinstance(names, list)
+            and len(names) == len(recipe["files"])
+            and len(set(names)) == len(names) > 0
+            and all(re.fullmatch(r"(?:ref_)?gold(?:_[0-9]+)?\.svh?", n) for n in names)
+            and config == gold.native_recipe(
+                recipe["top"], recipe["parameters"], recipe["defines"], names,
+                proof_engine=formal.engine_for(proof),
+            ),
+            "wrong native reference roots, parameters or defines",
+        )
+        return _archived_sources(folder, recipe, proof, names, (out / "input.sv").read_bytes(), temp)
     script = (folder / "gold.ys").read_text(encoding="utf8").splitlines()
     # Prior hashes are reproducible without the optional, X-preserving fix
     # for synthesized empty leaves of non-power-of-two address decoders.
@@ -482,39 +497,13 @@ def _sources(out, recipe, proof, temp, *, split=False):
     return stage / "input.sv"
 
 
-def _proof(out, r, layout, recipe, temp, reprove=False, *, rtl=False, replay=None):
-    folder = out / "formal"
-    p = _read(folder / "equivalence.json")
-    _check(r["formal"] == p, "report and formal/equivalence.json disagree")
-    n = len(layout["registers"])
-    width = len(layout["outputs"])
-    _match(
-        p,
-        "formal",
-        status="PROVED",
-        top=r["top"],
-        clock=layout["clock"],
-        scope="single_clock_induction" if n else "combinational",
-        state_bits=n,
-        data_bits=len(layout["inputs"]) - int(bool(layout["clock"])),
-        output_bits=width,
-        checked_bits=width + n,
-        reference_json_sha256=_hash(folder / "gold.json"),
-        miter_sha256=_hash(folder / "proof.smt2"),
-    )
-    offset = 0
-    for part in p["partitions"]:
-        _match(part, "formal partition", first=offset, result="unsat")
-        _check(
-            type(part["count"]) is int and part["count"] > 0, "empty formal partition"
-        )
-        offset += part["count"]
-    _check(offset == p["checked_bits"], "incomplete formal endpoint coverage")
-    src = _sources(out, recipe, p, temp, split=rtl)
-    graph = _read(out / "physical.json")
+def _smt_replay(folder, p, graph, temp, offset):
+    """Only legacy Yosys/Z3 artifacts require the optional SMT runtime."""
+    import z3
+
     physical = formal._read_graph(graph)
     reference = gold.decode(
-        _read(folder / "gold.json")["modules"][r["top"]], physical.state.keys()
+        _read(folder / "gold.json")["modules"][p["top"]], physical.state.keys()
     )
     formal._interfaces(reference, physical)
     # Recreate the full query from the saved gold and physical DAG. A stale
@@ -551,6 +540,66 @@ def _proof(out, r, layout, recipe, temp, reprove=False, *, rtl=False, replay=Non
         "saved SMT miter differs from the reconstructed RTL and physical graph",
     )
     _check(solver.check() == z3.unsat, "saved SMT miter did not replay UNSAT")
+
+
+def _proof(out, r, layout, recipe, temp, reprove=False, *, rtl=False, replay=None):
+    folder = out / "formal"
+    p = _read(folder / "equivalence.json")
+    _check(r["formal"] == p, "report and formal/equivalence.json disagree")
+    engine = formal.engine_for(p, recipe.get("proof_engine"))
+    native = engine != "yosys-z3"
+    if engine == "redproof-native":
+        _check(
+            recipe.get("proof_engine") == engine
+            and recipe.get("reference_engine", gold.SELF_ENGINE) == gold.SELF_ENGINE,
+            "native RTL proof is not bound to the requested parser",
+        )
+    elif "reference_engine" in recipe:
+        _check(recipe["reference_engine"] == p.get("reference_engine"), "reference parser differs")
+    if not native:
+        _match(p, "SMT proof", miter_sha256=_hash(folder / "proof.smt2"))
+    n = len(layout["registers"])
+    width = len(layout["outputs"])
+    _match(
+        p,
+        "formal",
+        status="PROVED",
+        top=r["top"],
+        clock=layout["clock"],
+        scope="single_clock_induction" if n else "combinational",
+        state_bits=n,
+        data_bits=len(layout["inputs"]) - int(bool(layout["clock"])),
+        output_bits=width,
+        checked_bits=width + n,
+        reference_json_sha256=_hash(folder / "gold.json"),
+    )
+    offset = 0
+    for part in p["partitions"]:
+        _match(part, "formal partition", first=offset, result="unsat")
+        _check(
+            type(part["count"]) is int and part["count"] > 0, "empty formal partition"
+        )
+        offset += part["count"]
+    _check(offset == p["checked_bits"], "incomplete formal endpoint coverage")
+    src = _sources(out, recipe, p, temp, split=rtl)
+    graph = _read(out / "physical.json")
+    # Re-proving in a temporary directory loses the compiler's sibling
+    # firmware files. Carry over the ROM cone strategy explicitly, using
+    # a bounded local budget. All endpoints and proof checks remain active.
+    rom_cones = native and bool(layout.get("program_rom"))
+    budget = 600_000 if rom_cones else 60_000
+    if native:
+        formal.replay_redproof(
+            folder,
+            graph,
+            p,
+            src,
+            parameters=recipe["parameters"],
+            defines=recipe["defines"],
+            timeout_ms=budget,
+        )
+    else:
+        _smt_replay(folder, p, graph, temp, offset)
     if reprove or rtl:
         fresh = formal.prove(
             src,
@@ -559,7 +608,9 @@ def _proof(out, r, layout, recipe, temp, reprove=False, *, rtl=False, replay=Non
             temp / "reproof",
             parameters=recipe["parameters"],
             defines=recipe["defines"],
-            timeout_ms=60_000,
+            timeout_ms=budget,
+            proof_engine=engine,
+            cut_lemmas=rom_cones,
         )
         if fresh["status"] != "PROVED":
             note = (
@@ -577,6 +628,15 @@ def _proof(out, r, layout, recipe, temp, reprove=False, *, rtl=False, replay=Non
             physical_graph_sha256=p["physical_graph_sha256"],
             checked_bits=offset,
         )
+        if native:
+            _match(
+                fresh,
+                "fresh RedProof target",
+                method=redproof.METHOD,
+                proof_engine=engine,
+                reference_json_sha256=p["reference_json_sha256"],
+                miter_sha256=p["miter_sha256"],
+            )
         if rtl:
             # Both the original and fresh reference have now been proved
             # against the same physical target, even across Yosys versions.
@@ -1303,7 +1363,9 @@ def _verify(out, temp, installed, reprove, rtl=False, *, publishing=False):
         "directory": out.name,
         "status": "PASS",
         "archive": archive,
-        "formal": "PROVED" if reprove or rtl else "SMT_UNSAT",
+        "formal": "PROVED" if reprove or rtl else (
+            "REDPROOF_UNSAT" if report["formal"].get("method") == redproof.METHOD else "SMT_UNSAT"
+        ),
         "blocks": len(coords),
         "pins": audit["pads"]["contacts"],
         "nc": audit["pads"]["nc"],
@@ -1339,6 +1401,18 @@ def _verify(out, temp, installed, reprove, rtl=False, *, publishing=False):
                 "committed clock evidence differs",
             )
         result["clock"] = clock
+    if layout.get("program_rom"):
+        from rededa.program_readback import readback
+        saved = readback(out, archive=out / (top + ".zip"))
+        observed = result.get("clock", {}).get("program_rom", {})
+        _check(
+            saved["status"] == observed.get("status") == "PASS"
+            and saved["hex_sha256"] == observed["program_sha256"]
+            and saved["archive_sha256"] == archive["sha256"]
+            and (top not in ("vex_rom8", "vex_flash8", "vex_snake") or saved["assembly"] == "PASS"),
+            "saved program and in-world ROM reads differ",
+        )
+        result["program_readback"] = saved
     if layout.get("instances"):
         result["macros"] = _assembly(out, report, layout)
         if layout.get("memories"):
@@ -1383,6 +1457,11 @@ def _verify(out, temp, installed, reprove, rtl=False, *, publishing=False):
     current = closure.implementation(
         out, report, layout, recipe, legacy_unsealed=not frozen.is_file()
     )
+    if "phase" in current:
+        if rtl or reprove:
+            from rededa.phase_proof import audit_project
+            audit_project(out, recipe, replay=True)
+        result["phase"] = current["phase"]
     if frozen.is_file():
         contract = _read(frozen)
         _check(
@@ -1469,8 +1548,12 @@ def verify(out, *, installed=False, reprove=False, rtl=False, _publishing=False)
         EOFError,
         csv.Error,
         zipfile.BadZipFile,
-        z3.Z3Exception,
+        ImportError,
     ) as exc:
+        raise ValueError(f"{out.name}: {exc}") from exc
+    except Exception as exc:
+        if not type(exc).__module__.startswith("z3"):
+            raise
         raise ValueError(f"{out.name}: {exc}") from exc
 
 
@@ -1530,7 +1613,7 @@ def main(argv=None):
     p.add_argument(
         "--reprove",
         action="store_true",
-        help="also elaborate input.sv with Yosys and prove a fresh miter",
+        help="rebuild and prove a fresh miter with the archived proof engine",
     )
     p.add_argument(
         "--rtl",

@@ -1,0 +1,1084 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'">
+<title>余烬井 · 红石灯阵与编程助手 | MineChip</title>
+<style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,@@GEIST@@) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+ --ground:#1c1d1e;--surface:#131415;--raised:#202122;--well:#101112;--line:#303133;--edge:#464749;
+ --ink:#f2f1ed;--muted:#b5b5b4;--dim:#9d9d9d;--copper:#ffbd77;--gap:16px;
+ --font:Geist,"Microsoft YaHei UI","PingFang SC","Noto Sans CJK SC",sans-serif;
+ --mono:"Cascadia Mono","SFMono-Regular",Consolas,"Liberation Mono",monospace;
+ --tile:clamp(45px,6.5vh,67px);--rail:58px;
+}
+*{box-sizing:border-box}
+html{background:var(--ground);color:var(--ink);font:14px/1.5 var(--font);font-variant-numeric:tabular-nums;scrollbar-color:#535354 #161718}
+body,h1,h2,h3,p,figure,dl,dd,ol,pre{margin:0}
+body{min-width:300px}
+[hidden]{display:none!important}
+button,select,input{font:inherit;color:inherit}
+button,select{cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:7px;background:transparent;border:0;padding:0;line-height:1.3}
+button{touch-action:manipulation;white-space:nowrap}
+button:not(:disabled):hover{color:#fff;background:#2a2b2c}
+button:active{transform:translateY(1px)}
+button:disabled{cursor:default;color:#929292;opacity:.75}
+button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--copper);outline-offset:3px}
+button svg,.icon{width:17px;height:17px;flex:none;stroke:currentColor;fill:none;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+code,kbd,.mono{font-family:var(--mono);font-variant-numeric:tabular-nums}
+code{white-space:nowrap}
+::selection{color:#191919;background:#ffd39f}
+.outline,select{height:34px;border:1px solid var(--edge);border-radius:5px;padding:0 12px;background:var(--surface)}
+select{cursor:pointer}
+.right{margin-left:auto}
+.faint{color:var(--dim);font-size:12px}
+.muted{color:var(--muted)}
+.edge{font-size:12px;color:var(--muted)}
+.rail{position:fixed;inset:0 auto 0 0;width:var(--rail);border-right:1px solid #393a3b;background:#18191a;display:flex;align-items:center;flex-direction:column;gap:6px;z-index:2}
+.rail .logo{width:36px;margin:12px auto 26px}
+.rail .logo svg{display:block;width:100%}
+.rail button{color:var(--dim);width:100%;height:44px;position:relative}
+.rail button svg{height:19px;width:19px}
+.rail button span{display:none}
+.rail button[aria-pressed=true]{color:var(--ink)}
+.rail button[aria-pressed=true]::after{content:"";height:20px;width:1px;background:var(--copper);position:absolute;right:0}
+.rail .utility{margin-top:auto;margin-bottom:16px}
+.shell{padding-left:var(--rail)}
+.wrap{width:min(1220px,calc(100% - 64px));margin-inline:auto}
+.mast{border-bottom:1px solid #37383a}
+.mast .wrap{display:flex;align-items:center;height:59px;gap:20px}
+.mark{display:flex;align-items:center;gap:14px}
+.mark svg{width:93px;display:block}
+.mast .crumb{font-size:13px;color:var(--muted)}
+.mast .slash{color:#757575}
+.mast .device{display:flex;gap:12px;align-items:center;font-size:13px;color:var(--muted)}
+.mast .device code{color:var(--ink)}
+.mast .outline{font-size:13px;color:#d6d5d3}
+.mast .mobile-logo{display:none}
+.title{display:flex;align-items:center;gap:20px;justify-content:space-between;padding:22px 0 20px}
+.title h1{font-size:25px;font-weight:600;letter-spacing:-.025em}
+.title p{margin-top:3px;color:var(--muted);font-size:13px}
+.tabs{display:flex;gap:24px;align-self:stretch;flex-shrink:0;align-items:stretch}
+.tabs button,.choice{border-radius:0;color:var(--muted);font-weight:500;position:relative;min-height:34px}
+.tabs button:hover:not(:disabled){background:transparent}
+.tabs button[aria-pressed=true]{color:var(--ink)}
+.tabs button[aria-pressed=true]:after{content:"";position:absolute;bottom:0;left:0;right:0;height:1px;background:var(--copper)}
+.modes{align-self:center;min-height:38px;border-bottom:1px solid var(--edge)}
+.modes code{font-size:12px}
+.mode-abbr{display:none}
+/* At 1220px the content columns are 566 + 16 + 638. The player spans all 1220. */
+.workspace{display:grid;grid-template-columns:minmax(0,47fr) minmax(0,53fr);grid-template-areas:"panel info" "play play";gap:var(--gap)}
+.group{background:var(--surface);min-width:0;border-radius:6px}
+.panel{grid-area:panel;display:flex;flex-direction:column}
+.info{grid-area:info;display:flex;flex-direction:column}
+.bar{height:53px;display:flex;align-items:center;gap:16px;justify-content:space-between;padding:0 22px;border-bottom:1px solid var(--line)}
+.bar h2{font-size:15px;font-weight:550}
+.source{display:inline-flex;gap:8px;align-items:center;color:var(--muted);font-size:12px}
+.source:before{content:"";width:6px;height:6px;border:1px solid #bebebe}
+.source[data-source=game]:before{background:var(--copper);border-color:var(--copper)}
+.source[data-source=model]:before{transform:rotate(45deg)}
+.matrix{position:relative;display:grid;place-content:center;flex:1;min-height:calc(6 * var(--tile) + 74px);padding:24px 0}
+.matrix-grid{display:grid;grid-template-columns:42px repeat(4,var(--tile)) 42px;gap:5px;align-items:center;justify-items:center}
+.matrix-grid .axis{font:12px/1 var(--mono);color:var(--dim)}
+.matrix-grid .rowhex{color:#b9b7b4}
+.matrix-grid .rowhex.lit{color:var(--copper)}
+.panel .bar{gap:10px}
+.view-tabs{gap:14px;font-size:13px;margin-left:auto}
+.camera-screen{width:100%;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:13px}
+.matrix.camera{display:flex;align-items:center;padding:15px}
+.camera-link{display:block;width:100%;position:relative}
+.camera-link img,.photo-original,.guide-photo{display:block;width:100%;height:auto;aspect-ratio:8/5;object-fit:contain}
+.camera-link:hover img,.camera-link:focus-visible img{outline:1px solid var(--copper)}
+.camera-caption{font-size:12px;color:var(--muted);display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%}
+.camera-caption button{flex:none}
+#playbackPhoto{background:var(--well)}
+.guide-photo{margin:12px 0 6px}
+.guide-step strong{color:var(--ink)}
+.camera-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;padding-top:12px}
+.camera-footer a{color:var(--ink);font-size:13px;text-decoration:none;line-height:32px}
+.camera-footer .mono{font-size:13px;color:var(--muted)}
+.camera-footer .outline{font-size:13px}
+#modal.photograph{width:min(1324px,calc(100% - 32px));max-height:96dvh}
+#modal.photograph .help{padding-top:0}
+.photo-original{max-height:calc(96dvh - 175px);background:var(--well)}
+.help .wire-step{margin-top:13px;border-top:1px solid var(--edge);padding-top:11px}
+.help .wire-step code{font-size:13px;color:var(--ink)}
+.help .wire-step .downloads{gap:8px}
+.help .wire-step .outline{font-size:13px}
+.help .selected-row{background:#2c2c2d;color:var(--copper)}
+.bulb{width:var(--tile);height:var(--tile);display:block;position:relative;outline:1px solid #3b3c3c;outline-offset:-1px}
+.bulb svg{width:100%;height:100%;display:block;stroke:none;fill:currentColor;shape-rendering:crispEdges}
+.bulb:hover:not(:disabled),.bulb:focus-visible{outline:1px solid #fff;outline-offset:1px}
+.bulb[aria-pressed=true]{outline-color:#d77935;--frame:#693f21;--face:#ec9042;--ridge:#f6b851;--edge2:#a25625;--metal:#985121;--pane:#ffd36b;--core:#fff0ac;--shadow:#efab44;--rivet:#df8c35}
+.bulb[aria-pressed=false]{--frame:#262627;--face:#393838;--ridge:#474646;--edge2:#313131;--metal:#252525;--pane:#373635;--core:#41403f;--shadow:#333231;--rivet:#5b5751}
+.screen-foot{display:flex;padding:14px 22px;border-top:1px solid var(--line);justify-content:space-between;align-items:center;gap:12px}
+.screen-foot code{font-size:17px;color:var(--ink)}
+.screen-foot small{display:block;font-size:12px;color:var(--dim)}
+.screen-foot .stage{font-weight:500}
+.screen-foot .word{text-align:right}
+.info .bar .tabs{gap:25px}
+.info h2,.info h3{font-size:15px;font-weight:550}
+.focus{padding:20px 22px 16px}
+.focus-line{display:flex;align-items:center;justify-content:space-between;gap:8px}
+#insn{font-size:clamp(18px,1.8vw,25px);letter-spacing:-.02em}
+#code{font-size:14px;color:var(--muted)}
+#intent{margin-top:6px;color:var(--muted);font-size:13px;min-height:20px}
+.readouts{margin:0 22px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;padding:14px 0;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.readouts dt{color:var(--dim);font-size:12px}
+.readouts dd{font:16px/1.5 var(--mono);margin-top:3px}
+.trace-body{display:flex;flex-direction:column;flex:1}
+.trace-h{display:flex;align-items:center;justify-content:space-between;padding:17px 22px 10px;gap:10px}
+.quiet{font-size:13px;color:var(--muted);height:28px;padding-inline:4px}
+.quiet svg{width:14px;height:14px}
+.feed{margin:0 18px;flex:1;display:grid;grid-template-rows:repeat(5,minmax(34px,1fr))}
+.event{display:grid;grid-template-columns:48px 62px 1fr auto;align-items:center;gap:10px;text-align:left;font-size:13px;min-width:0;color:var(--muted);padding:0 8px}
+.event .n{text-align:right}
+.event code{font-size:13px}
+.event .what{color:var(--ink);min-width:0;text-overflow:ellipsis;overflow:hidden}
+.event.now{background:#252525;color:var(--ink);border-left:1px solid var(--copper);padding-left:7px}
+.event .result{text-align:right}
+.provenance{border-top:1px solid var(--line);padding:11px 22px;color:var(--dim);font-size:12px;margin-top:12px;line-height:1.65}
+.section{padding:16px 22px}
+.tile-pair{display:grid;grid-template-columns:1fr 1fr;gap:22px}
+.tile-title{display:flex;justify-content:space-between;align-items:center;font-size:13px;margin-bottom:8px}
+.tile-title code{font-size:14px}
+.tile{display:grid;grid-template-columns:repeat(4,minmax(30px,50px));gap:4px}
+.tile button{width:100%;height:32px;background:#292a2a;color:#bdbbb9;font:12px var(--mono);border:1px solid var(--edge);border-radius:3px}
+.tile button[aria-pressed=true]{background:#f3b56f;color:#27190f;border-color:#ffd99f}
+.tile button:not(:disabled):hover{border-color:#fff}
+.tile-name{color:var(--muted);font-size:12px;line-height:1.5}
+.tile-name code{font-size:12px;color:var(--ink)}
+.edit-title{margin:0 0 14px}
+.edit-title h3{font-size:14px}
+.editor-foot{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}
+#puzzle{color:var(--muted);font-size:13px}
+.switches{display:grid;grid-template-columns:1.4fr 1fr 1fr 1fr 1.6fr;font:13px/1.35 var(--mono);margin:0;gap:0;align-items:center}
+.switches span{text-align:center}
+.switches span:first-child{text-align:left;font-family:var(--font)}
+.switches span:last-child{text-align:right}
+.switch-head{font:12px var(--font);color:var(--dim);margin-bottom:6px}
+.switch-row{height:32px;border-top:1px solid var(--line)}
+.switch-row .bits{color:var(--copper);letter-spacing:.14em}
+.guide{border-top:1px solid var(--line)}
+.guide p,.help p{color:var(--muted);line-height:1.7;font-size:13px}
+.guide .edges{display:flex;gap:12px;align-items:center;margin-top:12px;justify-content:space-between}
+.guide .outline{height:32px;font-size:13px}
+.transport{grid-area:play;padding:15px 22px 13px}
+.toolbar{display:flex;align-items:center;gap:12px}
+.clock-count{display:flex;align-items:baseline;gap:6px;min-width:128px}
+.clock-count strong{font-size:24px;line-height:1.2;font-weight:500;font-family:var(--mono)}
+.clock-count span{color:var(--dim);font-size:13px}
+.tools{display:flex;align-items:center;gap:3px}
+.tools button{width:32px;height:34px;border-radius:4px;color:var(--muted)}
+.tools .play{background:var(--ink);color:#171719;font-weight:550;width:78px;margin:0 4px}
+.tools .play:not(:disabled):hover{background:#fff;color:#111}
+.tools .play svg{width:15px;height:15px}
+.tools .play svg path{fill:currentColor;stroke-width:0}
+.seek{position:relative;flex:1;display:flex;align-items:center;min-width:90px;height:34px}
+.seek .base,.seek .progress{height:3px;background:#47484a;position:absolute;inline-size:100%;pointer-events:none}
+.seek .progress{background:#e4ad71;width:0}
+.marks{position:absolute;inset:0 7px;pointer-events:none}
+.marks i{position:absolute;height:9px;width:1px;background:#a4a4a3;top:calc(50% - 4px)}
+#seek{-webkit-appearance:none;appearance:none;position:absolute;inset:0;margin:0;width:100%;height:100%;background:transparent;cursor:pointer;touch-action:pan-y}
+#seek::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:13px;height:13px;outline:2px solid var(--surface);background:#f7f5ef;border-radius:50%}
+#seek::-moz-range-thumb{width:13px;height:13px;outline:2px solid var(--surface);background:#f7f5ef;border:0;border-radius:50%}
+.speed{font-size:13px;color:var(--muted)}
+.story{display:grid;grid-template-columns:repeat(12,1fr);gap:7px;margin-top:13px;border-top:1px solid var(--line);padding-top:8px}
+.scene{height:59px;display:flex;gap:9px;flex-direction:row;align-items:center;color:var(--dim);font:13px var(--mono);min-width:0;border-bottom:1px solid transparent}
+.scene svg{width:25px;height:38px;stroke:none;shape-rendering:crispEdges}
+.scene[aria-current=true]{color:var(--ink);border-bottom-color:var(--copper)}
+.foot{padding:15px 0 22px;display:flex;align-items:center;justify-content:space-between;gap:14px;color:var(--dim);font-size:12px}
+.foot .quiet{font-size:12px}
+.foot kbd{color:var(--muted)}
+dialog{background:#1d1e20;color:var(--ink);border:1px solid var(--edge);border-radius:8px;width:min(670px,calc(100% - 32px));padding:0;max-height:88dvh}
+dialog::backdrop{background:rgb(0 0 0 / .63)}
+.dialog-header{display:flex;align-items:center;justify-content:space-between;padding:18px 22px;border-bottom:1px solid var(--edge)}
+.dialog-header h2{font-size:17px}
+.close{height:32px;width:32px;border-radius:4px}
+.help{padding:22px}
+.help h3{font-size:15px;font-weight:560;margin-bottom:6px}
+.help h3:not(:first-child),.help details{margin-top:18px}
+.help table{border-collapse:collapse;width:100%;margin-top:8px}
+.help td,.help th{font-size:13px;text-align:left;padding:7px 6px;border-bottom:1px solid var(--line)}
+.help th{font-weight:400;color:var(--dim)}
+.help .number{text-align:right;font-family:var(--mono)}
+.help summary{cursor:pointer;color:var(--muted);font-size:13px}
+.help pre{margin-top:8px;font:12px/1.6 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+.help .caption{margin:12px 0;color:var(--ink)}
+.help .downloads{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+.help .chipword{overflow-wrap:anywhere;white-space:normal}
+.help .guide-step{margin-top:10px}
+.event-list{margin-top:13px}
+.event-list button{display:grid;width:100%;min-height:39px;border-bottom:1px solid var(--line)}
+.event-list button[aria-current=true]{border-left:1px solid var(--copper);background:var(--raised)}
+#guideText{margin-top:10px}
+#stage{overflow-wrap:anywhere}
+#led{white-space:nowrap}
+.mobile-logo svg{width:28px;display:block}
+.key{font:12px var(--mono);color:var(--ink)}
+.all-events{display:flex;gap:14px;align-items:center;flex-wrap:wrap;margin:12px 0}
+.all-events h3{margin:0!important}
+#error{color:var(--ink);padding:15px;background:var(--raised)}
+:focus{scroll-margin:12px}
+@media(min-width:1500px){.wrap{width:min(1296px,calc(100% - 96px))}}
+@media(max-height:815px) and (min-width:1001px){
+ .title{padding:14px 0}.mast .wrap{height:50px}.bar{height:46px}.matrix{padding:15px 0}.screen-foot{padding-block:10px}
+ .focus{padding-block:12px}.provenance{padding-block:9px}.trace-h{padding-block:10px 6px}.readouts{padding-block:11px}
+ .transport{padding-block:10px}.story{margin-top:9px;padding-top:6px}.foot{padding-block:10px}
+ .section{padding-block:12px}.switch-row{height:29px}
+}
+@media(max-width:1120px){
+ .wrap{width:calc(100% - 38px)}.workspace{grid-template-columns:minmax(0,43fr) minmax(0,57fr)}
+ .modes{gap:14px}.mode-code{display:none}.panel .bar{padding-inline:18px}.feed{margin:0 10px}
+ .scene{flex-direction:column;gap:3px;height:67px;font-size:12px}
+ .event{grid-template-columns:34px 46px 1fr auto;gap:8px}.readouts{gap:6px}
+}
+@media(max-width:940px){
+ .panel .bar.has-camera .edge{display:none}
+ .panel .bar.has-camera{gap:6px;padding-inline:12px}
+ .panel .bar.has-camera h2{font-size:13px;white-space:nowrap}
+ .view-tabs{gap:12px}
+ .matrix.camera{padding-inline:10px}
+ .camera-caption{flex-wrap:wrap;gap:2px}
+ .camera-caption .quiet{padding-left:0}
+ :root{--rail:0px;--gap:12px;--tile:clamp(40px,5.8vw,53px)}
+ .rail{display:none}.mast .mobile-logo{display:block;width:28px;height:28px}.mast .wrap{height:54px;gap:10px}
+ .mast .crumb,.mast .slash{display:none}
+ .workspace{grid-template-columns:minmax(0,42fr) minmax(0,58fr)}
+ .event,.event code{font-size:12px}.event{gap:6px}.readouts dd{font-size:14px}
+ .readouts{margin:0 14px}.bar,.focus,.screen-foot,.trace-h,.provenance,.section{padding-inline:14px}
+ .title{padding-block:15px}.title h1{font-size:21px}.title p{max-width:380px}
+ .focus-line{flex-wrap:wrap}.focus{padding-block:15px}.bar{height:48px}.transport{padding-inline:15px}
+ .provenance{font-size:12px}.tools button{width:28px}.tools .play{width:65px}
+ .clock-count{min-width:100px}.toolbar{gap:8px}.speed{padding:0 6px}
+ .matrix-grid{grid-template-columns:25px repeat(4,var(--tile)) 25px;gap:4px}
+ .tile-pair{gap:12px}.tile button{height:35px}.guide .edges{gap:6px}.guide .outline{padding-inline:6px}
+ .guide .edges .quiet{font-size:12px}.edge{font-size:12px}
+}
+@media(max-width:730px){
+ .panel .bar.has-camera h2{font-size:14px}
+ .matrix.camera{min-height:0}
+ .photo-original{max-height:calc(86dvh - 190px)}
+ :root{--tile:clamp(40px,12vw,52px)}
+ .wrap{width:calc(100% - 32px)}.mast .device{font-size:12px;gap:8px}.mast .device .width,.mast .outline span{display:none}
+ .mast .outline{min-width:40px;height:39px;padding:0}
+ .title{display:block;padding:15px 0 13px}.title h1{font-size:22px}.title p{font-size:13px;margin-top:2px}
+ .modes{margin-top:8px;gap:0;justify-content:space-between;min-height:44px}
+ .modes button{font-size:14px;min-height:44px}.workspace{grid-template-columns:1fr;grid-template-areas:"panel" "play" "info"}
+ .panel .bar{padding:0 15px}.matrix{padding:12px 0;min-height:calc(6 * var(--tile) + 45px)}
+ .matrix-grid{grid-template-columns:35px repeat(4,var(--tile)) 35px;gap:4px}
+ .screen-foot{padding-block:11px}.screen-foot .stage{font-size:14px}.screen-foot code{font-size:15px}
+ .toolbar{display:grid;grid-template-columns:1fr auto;gap:4px 8px}
+ .clock-count strong{font-size:21px}.tools{grid-row:3;grid-column:1 / -1;justify-content:space-between}
+ .tools button{min-width:40px;height:42px}.tools .play{width:82px;height:39px}
+ .speed{height:36px;grid-column:2;grid-row:1}.seek{grid-row:2;grid-column:1 / -1}
+ .transport{padding:11px 13px}.story{gap:4px;grid-template-columns:repeat(6,1fr);margin-top:8px}
+ .scene svg{width:19px;height:29px}.scene{height:58px}.foot{display:block}.foot>span:last-child{display:none}
+ .info{scroll-margin-top:8px}.bar{height:49px}.tabs button{min-height:44px}
+ .trace-h{padding-block:12px 6px}.focus-line{gap:3px 8px}.feed{grid-template-rows:repeat(5,44px)}
+ .event{grid-template-columns:27px 39px 1fr auto;gap:5px}.event .what{font-size:13px}.event .result{font-size:12px}
+ .readouts dd{font-size:13px}.readouts dt{font-size:12px}.readouts{gap:6px}
+ .tile button{height:41px}.guide .edges{flex-wrap:wrap}.guide .outline{height:40px}
+ .switches{font-size:12px}.switches span:first-child{text-align:left}.switch-row{height:35px}
+ .dialog-header,.help{padding:15px}.help td,.help th{padding:7px 2px;font-size:12px}
+}
+@media(max-width:365px){.mode-full{display:none}.mode-abbr{display:inline}.event .result{display:none}.event{grid-template-columns:35px 50px 1fr}
+ .tools button{min-width:32px}.screen-foot small{font-size:11px}.readouts{grid-template-columns:1fr 1fr}
+ .readouts div:last-child{display:none}.tile{grid-template-columns:repeat(4,1fr)}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" aria-hidden="true" style="position:absolute" xmlns="http://www.w3.org/2000/svg"><defs>
+ <symbol id="i-lamp" viewBox="0 0 24 24"><path d="M5 3h5v7H5zM14 3h5v7h-5zM5 14h5v7H5zM14 14h5v7h-5z"/></symbol>
+ <symbol id="i-chip" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/><path d="M9 9h6v6H9zM9 2v3m6-3v3m-6 14v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3"/></symbol>
+ <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M5 3v11m0 4v3M12 3v3m0 4v11m7-18v9m0 4v5"/><rect x="3" y="14" width="4" height="4" rx="1"/><rect x="10" y="6" width="4" height="4" rx="1"/><rect x="17" y="12" width="4" height="4" rx="1"/></symbol>
+ <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 4h16v16H4zM8 9l3 3-3 3m5 0h3"/></symbol>
+ <symbol id="i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 1 1 5 2.2c-1.5 1-2 1.3-2 2.8m0 2v.5"/></symbol>
+ <symbol id="i-next" viewBox="0 0 24 24"><path d="m5 5 10 7-10 7V5Zm14 0v14"/></symbol>
+ <symbol id="i-frame" viewBox="0 0 24 24"><path d="m4 5 8 7-8 7V5Zm8 0 8 7-8 7V5Z"/></symbol>
+ <symbol id="i-play" viewBox="0 0 24 24"><path d="M5 3v18l16-9z"/></symbol>
+ <symbol id="i-pause" viewBox="0 0 24 24"><path d="M5 4h5v16H5zm9 0h5v16h-5z"/></symbol>
+ <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 4v6h6M4.5 9a8 8 0 1 1 .5 8"/></symbol>
+ <symbol id="i-download" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 3v12m-5-5 5 5 5-5"/></symbol>
+ <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+ <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+ <symbol id="bulb" viewBox="0 0 24 24">
+  <path fill="var(--frame)" d="M0 0h24v24H0z"/>
+  <path fill="var(--face)" d="M1 1h22v22H1z"/>
+  <path fill="var(--ridge)" d="M1 1h22v1H2v20H1z"/>
+  <path fill="var(--edge2)" d="M22 2h1v21H2v-1h20z"/>
+  <path fill="var(--metal)" d="M3 3h18v18H3z"/>
+  <path fill="var(--pane)" d="M5 5h6v6H5zm8 0h6v6h-6zM5 13h6v6H5zm8 0h6v6h-6z"/>
+  <path fill="var(--core)" d="M6 6h4v4H6zm8 0h4v4h-4zM6 14h4v4H6zm8 0h4v4h-4z"/>
+  <path fill="var(--shadow)" d="M5 10h6v1H5zm8 0h6v1h-6zM5 18h6v1H5zm8 0h6v1h-6z"/>
+  <path fill="var(--rivet)" d="M2 2h2v2H2zm18 0h2v2h-2zM2 20h2v2H2zm18 0h2v2h-2z"/>
+ </symbol>
+</defs></svg>
+<nav class="rail" aria-label="工作区">
+ <div class="logo" id="mark">@@MARK@@</div>
+ <button type="button" id="navCpu" aria-pressed="true" aria-label="处理器轨迹" title="处理器轨迹"><svg><use href="#i-chip"/></svg></button>
+ <button type="button" id="navEditor" aria-pressed="false" aria-label="拨杆编程" title="拨杆编程"><svg><use href="#i-sliders"/></svg></button>
+ <button type="button" data-action="logs" aria-label="完整总线记录" title="完整总线记录"><svg><use href="#i-log"/></svg></button>
+ <button type="button" class="utility" data-action="help" aria-label="操作与数据说明" title="操作与数据说明"><svg><use href="#i-help"/></svg></button>
+</nav>
+<div class="shell">
+ <header class="mast">
+  <div class="wrap">
+   <div class="mark"><span class="mobile-logo"></span>@@WORDMARK@@</div>
+   <span class="slash">/</span><span class="crumb">红石实验室</span>
+   <div class="device right"><code>SERV · RV32I</code><span class="width" id="width"></span></div>
+   <button type="button" class="outline" data-action="help" aria-label="操作说明"><svg><use href="#i-help"/></svg><span>操作说明</span></button>
+  </div>
+ </header>
+ <main class="wrap">
+  <div class="title">
+   <div><h1>余烬井 · 红石灯阵</h1><p id="deck">两枚拼块依次落下，底行填满后消除。</p></div>
+   <div class="tabs modes" aria-label="程序选择">
+    <button type="button" id="boot" aria-pressed="true">出厂程序 <code class="mode-code" id="defaultBytes"></code></button>
+    <button type="button" id="patch" aria-pressed="false">改写程序 <code class="mode-code" id="patchBytes"></code></button>
+    <button type="button" id="custom" aria-pressed="false"><span class="mode-full">自定义拼块</span><span class="mode-abbr">自定义</span></button>
+   </div>
+  </div>
+  <div role="alert" id="error" hidden></div>
+  <noscript>离线回放需要浏览器启用 JavaScript。</noscript>
+  <div class="workspace">
+   <section class="group panel" aria-label="红石灯阵">
+    <div class="bar" id="panelBar"><h2>红石灯屏 <span class="edge">4 × 6</span></h2>
+     <div class="tabs view-tabs" id="viewTabs" aria-label="灯阵视图" hidden>
+      <button type="button" id="photoView" aria-pressed="false">实拍</button>
+      <button type="button" id="gridView" aria-pressed="true">网格</button>
+     </div>
+     <span class="source" id="source"></span>
+    </div>
+    <div class="matrix" id="panelBody">
+     <div class="matrix-grid" id="matrix" role="group" aria-label="24 盏灯的状态"></div>
+     <figure id="cameraScreen" class="camera-screen" hidden>
+      <button type="button" class="camera-link" id="openPhoto" title="查看原始游戏画面"><img id="playbackPhoto" alt=""></button>
+      <figcaption class="camera-caption"><span id="shotHint"></span><button id="enlarge" type="button" class="quiet">看原图<svg><use href="#i-arrow"/></svg></button></figcaption>
+     </figure>
+    </div>
+    <div class="screen-foot"><div><p class="stage" id="stage"></p><small id="screenHint"></small></div><div class="word"><code id="led">0x000000</code><small id="litCount"></small></div></div>
+   </section>
+   <section class="group info" id="info" aria-label="处理器与编程">
+    <div class="bar">
+     <div class="tabs"><button id="cpuTab" aria-pressed="true">处理器轨迹</button><button id="editorTab" aria-pressed="false">拨杆编程</button></div>
+     <span id="modeLabel" class="edge"></span>
+    </div>
+    <div id="trace" class="trace-body">
+     <div class="focus">
+      <div class="focus-line"><code id="insn"></code><code id="code"></code></div>
+      <p id="intent"></p>
+     </div>
+     <dl class="readouts">
+      <div><dt>最近取指 PC</dt><dd id="pc"></dd></div>
+      <div><dt>取指时 x1</dt><dd id="fetchX1"></dd></div>
+      <div><dt id="qTitle">Q 位翻转</dt><dd id="flips"></dd></div>
+     </dl>
+     <div class="trace-h"><h3>总线与写回</h3><button class="quiet" data-action="logs">完整记录<svg><use href="#i-arrow"/></svg></button></div>
+     <div id="feed" class="feed"></div>
+     <p class="provenance" id="provenance"></p>
+    </div>
+    <div id="editor" hidden>
+     <div class="section">
+      <div class="focus-line edit-title"><h3>点击格子，改写两条 ADDI</h3><button type="button" class="quiet" id="restore">恢复出厂</button></div>
+      <div class="tile-pair">
+       <div><div class="tile-title">拼块 A <code id="byteA"></code></div><div id="tileA" class="tile"></div></div>
+       <div><div class="tile-title">拼块 B <code id="byteB"></code></div><div id="tileB" class="tile"></div></div>
+      </div>
+      <div class="editor-foot"><span id="puzzle"></span><button id="preview" type="button" class="outline">从头预演</button></div>
+     </div>
+     <div class="section guide">
+      <div class="switches switch-head"><span>写入行</span><span>复位</span><span>编程</span><span>槽位</span><span>数据 0 → 3</span></div>
+      <div id="switches"></div>
+      <p id="guideText"></p>
+      <div class="edges"><button data-action="guide" class="quiet">游戏内写入步骤<svg><use href="#i-arrow"/></svg></button><button id="worksheet" class="outline"><svg><use href="#i-download"/></svg>下载拨杆表</button></div>
+     </div>
+    </div>
+   </section>
+   <section class="group transport" aria-label="逐拍回放">
+    <div class="toolbar">
+     <div class="clock-count"><span>第</span><strong id="at"></strong><span id="count"></span></div>
+     <div class="tools">
+      <button title="回到首拍" id="home" aria-label="回到首拍"><svg><use href="#i-reset"/></svg></button>
+      <button title="上次写屏（Shift + ←）" id="prevWrite" aria-label="上次写屏"><svg style="transform:scaleX(-1)"><use href="#i-frame"/></svg></button>
+      <button title="上一拍（←）" id="prev" aria-label="上一拍"><svg style="transform:scaleX(-1)"><use href="#i-next"/></svg></button>
+      <button id="play" class="play" title="播放或暂停（空格）"><svg><use id="playIcon" href="#i-play"/></svg><span id="playLabel">播放</span></button>
+      <button title="下一拍（→）" id="next" aria-label="下一拍"><svg><use href="#i-next"/></svg></button>
+      <button title="下次写屏（Shift + →）" id="nextWrite" aria-label="下次写屏"><svg><use href="#i-frame"/></svg></button>
+     </div>
+     <div class="seek">
+      <span class="base"></span><span class="progress" id="progress"></span><div class="marks" id="marks"></div>
+      <input id="seek" type="range" aria-label="选择 CPU 上升沿" min="1" max="413" value="1" step="1">
+     </div>
+     <select class="speed" id="speed" aria-label="回放速度">
+      <option value=".25">0.25 倍</option><option value=".5">0.5 倍</option>
+      <option value="1" selected>1 倍</option><option value="2">2 倍</option><option value="4">4 倍</option>
+     </select>
+    </div>
+    <div class="story" id="story" aria-label="按写屏序号跳转"></div>
+   </section>
+  </div>
+  <footer class="foot"><span id="footnote"></span><span><kbd>空格</kbd> 播放　<kbd>← →</kbd> 逐拍　<kbd>Shift + ← →</kbd> 跳到写屏</span></footer>
+ </main>
+</div>
+<dialog id="modal" aria-labelledby="dialogTitle">
+ <div class="dialog-header"><h2 id="dialogTitle"></h2><button id="close" class="close" aria-label="关闭"><svg><use href="#i-close"/></svg></button></div>
+ <div class="help" id="content"></div>
+</dialog>
+<template id="license">@@LICENSE@@</template>
+<script type="application/json" id="data">@@DATA@@</script>
+@@PHOTOS@@
+@@EXTENSION@@
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+function problem(text) {
+  $("error").textContent = "无法读取完整轨迹。"+text;
+  $("error").hidden = false;
+  document.querySelector(".workspace").hidden = true;
+}
+window.addEventListener("error", e => problem(e.message));
+const data = JSON.parse($("data").textContent);
+const twin = window.EmberTwin;
+const sim = data.engine==="both"&&data.icarusCrosscheck ? "MineChip 原生 RTL，已与 Icarus 逐拍核对" :
+  data.engine==="native"?"MineChip 原生 RTL 参考求值":"Icarus RTL 仿真";
+const cols = twin ? 8 : 4, lineCount = twin ? 16 : 6, pixelCount = cols*lineCount;
+if(twin)twin.decode(data);
+const sources = data.runs;
+function valid(ok, text) { if (!ok) throw Error(text); }
+const hex = (x, n=2) => x == null ? "—" : x.toString(16).padStart(n,"0").toUpperCase();
+const word = (x, n=8) => x == null ? "—" : "0x"+hex(x,n);
+const imageWord = x => word(x,pixelCount/4);
+const pairText = values => values.map(v => hex(v)).join(" / ");
+const bit = (n,i) => typeof n==="bigint" ? Number(n>>BigInt(i)&1n) : (n >>> i) & 1;
+const pins = (v,n) => Array.from({length:n},(_,i)=>String(bit(v,i))).join("");
+const num = n => Number(n).toLocaleString("zh-CN");
+const d = data.board;
+const pos = d.positions || {};
+const album = data.camera?.entries || [];
+const changed = album.filter(item=>item.name.startsWith("edge-"));
+const cameraPanel = album.find(item=>item.name==="panel");
+const cameraProgram = album.find(item=>item.name==="programmer");
+let photoActive=changed.length>0, showing=-1, enlarged=-1;
+const device = twin ? "双井 8×16" : data.top==="serv_falling_compact" ? "轻量板" : "基线板";
+const observedAt = (track,t) => track.observed[t];
+function el(tag, text, cls) {
+  const node = document.createElement(tag);
+  if (text!=null) node.textContent=text;
+  if (cls) node.className=cls;
+  return node;
+}
+function svg(tag,attrs) {
+  const n=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for (const [k,v] of Object.entries(attrs)) n.setAttribute(k,v);
+  return n;
+}
+const fmtPin = (name) => pos[name] ? name+"  ("+pos[name].join(", ")+")" : name;
+function download(name,content,mime) {
+  const url=URL.createObjectURL(new Blob([content],{type:mime}));
+  const link=el("a");link.href=url;link.download=name;
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+const labels = ["A 上行","A 下行","B 上行","B 下行"];
+function writesFor(tiles) {
+  const a = [tiles[0]&15,tiles[0]>>>4,tiles[1]&15,tiles[1]>>>4];
+  return a.map((v,i)=>({name:labels[i],slot:i,value:v,encoded:(v<<4)|(i<<2)|3}));
+}
+
+// Model only. Execute the instructions, keeping the verified fetch cadence of
+// this fixed program. The two patchable immediates cannot change control flow.
+// There are deliberately no predicted RF probes, physical Q or Java samples.
+function predict(tiles) {
+  if (twin) return twin.predict(tiles,sources[1],writesFor(tiles));
+  const basis = sources[1];
+  const samples = basis.samples.map(()=>[0,null,null,0]);
+  const fetches=[],writes=[],switches=writesFor(tiles);
+  for(const p of switches)samples[p.slot][3]=p.encoded;
+  samples[4][3]=1;
+  let x=0,store=0,screen=0,bed=0,pc=0;
+  for(const [t,recordPC,raw] of basis.fetches) {
+    valid(pc===recordPC,"程序地址序列不匹配");
+    let inst=raw;
+    if(pc===0 || pc===40)inst=((tiles[pc===0?0:1]<<20)|0x93)>>>0;
+    const opcode=inst&127, entry=[t,pc,inst,x];
+    if(opcode===0x13) {
+      if (((inst>>>12)&7)===1) {
+        const sh=(inst>>>20)&31;
+        x=(x<<sh)>>>0;entry.push("slli x1,x1,"+sh);
+      } else {
+        x=(inst>>>20)&255;entry.push("addi x1,x0,"+x);
+      }
+      pc+=4;
+    } else if(opcode===0x23) {
+      const addr=((inst>>>25)<<5)|((inst>>>7)&31);
+      const rs=(inst>>>20)&31;
+      const value=rs===1?x:0;
+      const edge=basis.writes[store++][0];
+      let cleared=false;
+      if(addr===0x100)screen=value&0xffffff;
+      else if(addr===0x108){screen=value&0xffffff;bed=screen&0xff0000;}
+      else if(addr===0x104)screen=(value&0xffffff)|bed;
+      else if(addr===0x10c){
+        cleared=(screen>>>20)===15;
+        if(cleared)screen=(screen<<4)&0xffffff;
+      } else throw Error("无效的显示地址");
+      writes.push([edge,addr,value,screen,cleared]);
+      entry.push("sw x"+rs+","+addr+"(x0)");pc+=4;
+    } else if(opcode===0x6f) {
+      const u=((inst>>>31)<<20)|(((inst>>>12)&255)<<12)|(((inst>>>20)&1)<<11)|(((inst>>>21)&1023)<<1);
+      const delta=(u<<11)>>11;
+      entry.push("jal x0,"+delta);pc+=delta;
+    } else throw Error("不支持的指令");
+    fetches.push(entry);
+  }
+  let j=0,led=0;
+  samples.forEach((row,i)=>{if(j<writes.length && writes[j][0]===i)led=writes[j++][3];row[0]=led;});
+  return {samples,fetches,writes,rf:[],observed:{},tiles:[...tiles],model:true};
+}
+
+function annotate(run) {
+  let actions=[];
+  const push=(t,kind,what,value,origin)=>actions.push({t,kind,what,value,origin});
+  for (let i=0;i<5;i++) {
+    const v=run.samples[i][3];
+    if ((v&3)===3)push(i,"写入",labels[(v>>>2)&3],"0b"+pins(v>>>4,4),"编程引脚");
+    else if ((v&1) || i===0)push(i,"复位",v?"同步复位":"上电复位","—","板级输入");
+  }
+  for(const [t,pc,inst,x,asm] of run.fetches)push(t,"取指",asm,word(pc,2),"PC");
+  for(const [t,reg,value] of run.rf)push(t,"写回","x"+reg+" · "+data.width+" 位","0b"+value.toString(2).padStart(data.width,"0"),"RF");
+  for(const [t,addr,value] of run.writes)push(t,"写屏",word(addr,3),word(value),"MMIO");
+  run.actions=actions.sort((a,b)=>a.t-b.t);
+  run.covered=Object.keys(run.observed).map(Number).sort((a,b)=>a-b);
+  return run;
+}
+valid(data.version===1 && sources.length===2,"需要两组可用的程序记录");
+if(album.length) {
+  valid(cameraPanel && cameraProgram && d.archive && data.camera.periodGT===d.periodGT,
+        "实拍缺少初态、编程台或板钟依据");
+  for(const item of album) {
+    valid($("photo-"+item.index) && album[item.index]===item, "实拍图片编号不完整");
+    if(item.edge)valid(sources[0].observed[item.edge-1]?.[0]===item.led &&
+      item.sampleGT===data.camera.firstRiseGT+(item.edge-1)*d.periodGT+data.camera.delayGT,
+      "实拍和实测采样不匹配");
+  }
+}
+for(const r of sources) {
+  valid(r.samples.length===r.writes.at(-1)[0]+1 && r.writes.length===(twin?32:12),"缺少写屏记录");
+  valid(r.writes.every(w=>r.samples[w[0]][0]===w[3]),"灯阵与写屏记录不一致");
+  valid(Object.entries(r.observed).every(([i,obs])=>r.samples[i][0]===obs[0]),"实测灯与参考不一致");
+  annotate(r);
+}
+const check=predict(sources[1].tiles);
+valid(check.samples.every((r,i)=>r[0]===sources[1].samples[i][0]),"本地模型未通过改写程序校验");
+valid(predict(sources[0].tiles).writes.every((w,i)=>w[3]===sources[0].writes[i][3]),"本地模型未通过出厂程序校验");
+
+let mode=0, run=sources[0], custom=[...sources[1].tiles];
+let selected=run.writes[7][0], inspect=-1, playing=false, preview=true, raf=0, last=0, carry=0;
+let feedFrom=-1, eventIndex=-2;
+const chips=[],masks=[],frames=[];
+const names=["出厂程序","改写程序","自定义拼块"];
+$("width").textContent=device+" · W="+data.width;
+$("defaultBytes").textContent=pairText(sources[0].tiles);
+$("patchBytes").textContent=pairText(sources[1].tiles);
+document.querySelector(".mobile-logo").append($("mark").firstElementChild.cloneNode(true));
+function matrix() {
+  const node=$("matrix");
+  node.setAttribute("aria-label",pixelCount+" 盏灯的状态");
+  for (let row=0;row<lineCount;row++) {
+    node.append(el("span",String(row+1).padStart(2,"0"),"axis"));
+    for(let col=0;col<cols;col++) {
+      const i=row*cols+col;
+      const b=el("button",null,"bulb");
+      const icon=svg("svg",{viewBox:"0 0 24 24","aria-hidden":"true"});
+      icon.append(svg("use",{href:"#bulb"}));b.append(icon);
+      b.type="button";b.dataset.bit=i;
+      b.onclick=()=>{inspect=inspect===i?-1:i;showStage();};
+      chips.push(b);node.append(b);
+    }
+    const n=el("span","0","axis rowhex");masks.push(n);node.append(n);
+  }
+}
+function picture(value) {
+  const s=svg("svg",{viewBox:"0 0 "+(cols*5-1)+" "+(lineCount*5-1),"aria-hidden":"true"});
+  for(let i=0;i<pixelCount;i++) s.append(svg("rect",{x:(i%cols)*5,y:Math.floor(i/cols)*5,
+    width:4,height:4,fill:bit(value,i)?"#ffbf78":"#39393a"}));
+  return s;
+}
+function frameName(index) {
+  if(twin)return twin.frameName(index,run);
+  if(index<0)return "等待首次写屏";
+  if(index===4)return "拼块 A 落地";
+  if(index===9)return (run.writes[index][3]>>>20)===15 ? "底行已填满" : "拼合后仍有空格";
+  if(index===10)return run.writes[index][4] ? "消行完成" : "底行未满，保留图案";
+  if(index===11)return "跳回开头，下一轮开始";
+  return "拼块 "+(index<5?"A":"B")+" 下落 · 第 "+(index%5+1)+" 行";
+}
+function storyline() {
+  frames.length=0;
+  $("story").replaceChildren();$("marks").replaceChildren();
+  run.writes.forEach(([t,addr,v,led],i)=>{
+    const measured=observedAt(run,t);
+    const b=el("button",null,"scene");
+    const at=measured ? measured[0] : led;
+    b.type="button";b.append(picture(at),el("span",t+1));
+    b.title=frameName(i)+" · 第 "+(t+1)+" 拍 · "+(measured?"游戏实测":run.model?"本地预测":"RTL 仿真");
+    b.setAttribute("aria-label",b.title);
+    b.onclick=()=>go(t);$("story").append(b);frames.push(b);
+    const mark=el("i");mark.style.left=(100*t/(run.samples.length-1))+"%";$("marks").append(mark);
+  });
+}
+function indexAt(list, t, key) {
+  let lo=-1,hi=list.length;
+  while (lo+1<hi) {const i=(lo+hi)>>1;if(list[i][key]<=t)lo=i;else hi=i;}
+  return lo;
+}
+function activeFrame(){return indexAt(run.writes,selected,0);}
+function photoURL(item) {
+  return "data:image/png;base64,"+$("photo-"+item.index).textContent;
+}
+function photoName(item) {
+  if(item.name==="programmer") return "编程拨杆 · 停钟初态";
+  if(item.name==="panel") return "控制台 · 停钟初态";
+  return (item.name==="live-console"?"控制台":"灯阵")+" · 第 "+item.edge+" 拍实拍";
+}
+function cameraView() {
+  const available=mode===0 && changed.length>0;
+  const measured=observedAt(run,selected);
+  const active=Boolean(available && photoActive && measured);
+  $("panelBar").classList.toggle("has-camera",available);
+  $("viewTabs").hidden=!available;
+  $("photoView").disabled=!measured;
+  $("photoView").setAttribute("aria-pressed",String(active));
+  $("gridView").setAttribute("aria-pressed",String(!active));
+  $("matrix").hidden=active;
+  $("cameraScreen").hidden=!active;
+  $("panelBody").classList.toggle("camera",active);
+  if(!active)return;
+  const index=indexAt(changed,selected+1,"edge");
+  const item=index<0?cameraPanel:changed[index];
+  valid((item.led??(twin?0n:0))===measured[0],"实拍没有对应的灯值");
+  if(showing!==item.index) {
+    showing=item.index;
+    $("playbackPhoto").alt=photoName(item);
+    $("playbackPhoto").src=photoURL(item);
+  }
+  $("shotHint").textContent=!item.edge?"停钟初态 · 等待首次写屏":
+    "第 "+item.edge+" 拍原图"+(selected+1===item.edge?" · 与采样同步":" · 此后灯值未变");
+}
+function showOriginal(i) {
+  const item=album[i];
+  if(!item)return;
+  let p;
+  if($("modal").open) {
+    p=$("content");p.replaceChildren();$("dialogTitle").textContent=photoName(item);
+  } else p=dialog(photoName(item));
+  enlarged=i;$("modal").classList.add("photograph");
+  const image=el("img",null,"photo-original");
+  image.alt=photoName(item);image.src=photoURL(item);
+  const buttons=el("div",null,"camera-footer");
+  const prev=el("button","上一张","outline"),next=el("button","下一张","outline");
+  prev.disabled=i===0;next.disabled=i===album.length-1;
+  prev.onclick=()=>showOriginal(i-1);next.onclick=()=>showOriginal(i+1);
+  const save=el("a","保存原图","outline");
+  save.href=image.src;save.download=item.name+".png";
+  const position=el("span",(i+1)+" / "+album.length+" · "+item.name+".png","mono");
+  buttons.append(prev,next,position,save);
+  p.append(image,buttons);
+  const receipt=el("details");
+  receipt.append(el("summary","拍摄与校验记录"));
+  if(item.edge)receipt.append(el("p","镜头存档 "+num(item.sampleGT)+" GT · 验收记录 "+
+    num(sources[0].observed[item.edge-1][1])+" GT · 灯值 "+imageWord(item.led)));
+  receipt.append(el("pre","PNG SHA-256\n"+item.sha256+"\n\n世界归档 SHA-256\n"+d.archive));
+  p.append(receipt);$("modal").scrollTop=0;
+}
+function bitsAt() {
+  const sample=run.samples[selected],actual=observedAt(run,selected);
+  return actual ? [actual[0],actual[3],actual[2],sample[3]] : sample;
+}
+function showStage(){
+  const [led]=bitsAt(), measured=observedAt(run,selected), idx=activeFrame();
+  let title=frameName(idx),detail=idx<0?"上电与取指":"写屏 "+(idx+1)+" / "+run.writes.length;
+  if(selected<4&&mode!==0){title="写入 "+labels[selected];detail="复位与编程保持开启";}
+  if(measured)detail+=" · 采样 "+num(measured[1])+" GT";
+  if(inspect>=0){
+    title="第 "+(1+Math.floor(inspect/cols))+" 行，第 "+(1+inspect%cols)+" 列 · "+(bit(led,inspect)?"亮":"灭");
+    detail=fmtPin("led["+inspect+"]");
+  }
+  $("stage").textContent=title;$("screenHint").textContent=detail;
+}
+function feedButton(a) {
+  const b=el("button",null,"event");
+  b.type="button";
+  b.append(el("code",a.t+1,"n"),el("span",a.kind),el("code",a.what,"what"),el("code",a.value,"result"));
+  b.title="第 "+(a.t+1)+" 拍，"+a.kind+" "+a.what+" · "+a.origin+" "+a.value;
+  b.onclick=()=>{if($("modal").open)$("modal").close();go(a.t);};
+  return b;
+}
+function updateFeed() {
+  const i=indexAt(run.actions,selected,"t");
+  if(i===eventIndex)return;
+  eventIndex=i;
+  const from=Math.max(0,Math.min(i-2,run.actions.length-5));
+  if(from!==feedFrom) {
+    feedFrom=from;
+    $("feed").replaceChildren(...run.actions.slice(from,from+5).map(feedButton));
+  }
+  [...$("feed").children].forEach((b,k)=>b.classList.toggle("now",k+from===i));
+}
+function describe(asm) {
+  if(twin)return twin.describe(asm);
+  if(!asm)return "处理器复位，等待第一次取指。";
+  if(asm.startsWith("addi"))return "把可编程的 8 位图案装入 x1。";
+  if(asm.startsWith("slli"))return "x1 左移 4 位，拼块向下移动一行。";
+  if(asm.startsWith("jal"))return "跳回地址 0，重新执行两枚拼块的程序。";
+  if(asm.includes(",264"))return "锁存底部两行，记录第一枚拼块落点。";
+  if(asm.includes(",260"))return "将第二枚拼块写到已落地的图案上。";
+  if(asm.includes(",268"))return "检查最下面一行，四格全亮时消除。";
+  return "将 x1 的低 24 位写到红石灯屏。";
+}
+function update() {
+  const [led,flips]=bitsAt();
+  const measured=observedAt(run,selected);
+  const k=activeFrame();
+  let lit=0;
+  chips.forEach((node,i)=>{
+    const state=bit(led,i);lit+=state;
+    const active=String(Boolean(state));
+    if(node.getAttribute("aria-pressed")!==active){
+      node.setAttribute("aria-pressed",active);
+      node.title=fmtPin("led["+i+"]")+" · "+(state?"亮":"灭");
+      node.setAttribute("aria-label",node.title);
+    }
+  });
+  masks.forEach((n,i)=>{const v=twin?Number((led>>BigInt(8*i))&255n):(led>>>(4*i))&15;n.textContent=hex(v,cols/4);n.classList.toggle("lit",v!==0);});
+  frames.forEach((b,i)=>b.setAttribute("aria-current",String(k===i)));
+  $("source").dataset.source=measured?"game":run.model?"model":"rtl";
+  $("source").textContent=measured?.[4]==="lamps"?"实测灯值":measured?"游戏实测":run.model?"本地预测":"RTL 仿真";
+  $("led").textContent=imageWord(led);
+  $("litCount").textContent="亮灯 "+lit+" / "+pixelCount;
+  cameraView();showStage();
+  const j=indexAt(run.fetches,selected,0);
+  const f=run.fetches[j];
+  $("insn").textContent=f ? f[4] : ((run.samples[selected][3]&3)===3?"写入 "+labels[selected]:"同步复位");
+  $("intent").textContent=f ? describe(f[4]) : (selected<4&&mode!==0 ? "写入指令立即数字段，寄存器保持复位。" : "等待处理器自主取指。");
+  $("code").textContent=f ? word(f[2]) : "—";
+  $("pc").textContent=f ? word(f[1],4) : "—";
+  $("fetchX1").textContent=f ? word(f[3]) : "—";
+  $("flips").textContent=flips==null?"—":flips+" / "+data.stateBits;
+  $("modeLabel").textContent=run.model?"指令模型":"RTL 探针";
+  $("provenance").textContent=run.model
+    ?"根据指令语义和固定执行节拍预测。自定义结果没有实测寄存器写回或 Q 采样。"
+    :measured?.[4]==="lamps"?"灯值来自限速试玩副本。本拍没有游戏 Q 采样，取指、总线和写回来自 "+sim+"。"
+    :measured?"灯与 Q 来自游戏采样。取指、总线与串行写回来自同拍 RTL，已逐位核对。"
+    :"取指、总线和写回来自 "+sim+"。Q 位翻转只统计相邻拍的状态差。";
+  updateFeed();
+  $("at").textContent=selected+1;$("count").textContent="/ "+run.samples.length+" 拍";
+  $("seek").value=selected+1;$("seek").setAttribute("aria-valuetext","第 "+(selected+1)+" 拍");
+  $("progress").style.width=(100*selected/(run.samples.length-1))+"%";
+  $("home").disabled=$("prev").disabled=selected===0;
+  $("prevWrite").disabled=selected<=run.writes[0][0];
+  $("next").disabled=$("nextWrite").disabled=selected===run.samples.length-1;
+}
+function controls() {
+  $("playLabel").textContent=playing?"暂停":"播放";
+  $("playIcon").setAttribute("href",playing?"#i-pause":"#i-play");
+  $("play").setAttribute("aria-label",playing?"暂停":"播放");
+}
+function stop() {
+  cancelAnimationFrame(raf);playing=false;last=0;carry=0;controls();
+}
+function go(t) {
+  stop();preview=false;selected=Math.min(run.samples.length-1,Math.max(0,t));update();
+}
+function jump(sign){
+  const idx=activeFrame();
+  const target=sign>0?idx+1:idx>=0 && run.writes[idx][0]===selected?idx-1:idx;
+  if(run.writes[target])go(run.writes[target][0]);
+}
+function animate(now) {
+  if(!playing)return;
+  if(last)carry+=Math.min(120,now-last)*Number($("speed").value)*run.samples.length/12000;
+  last=now;
+  if(carry>=1) {
+    const steps=Math.floor(carry);carry-=steps;
+    selected=Math.min(run.samples.length-1,selected+steps);update();
+    if(selected===run.samples.length-1){stop();return;}
+  }
+  raf=requestAnimationFrame(animate);
+}
+function toggle() {
+  if(playing){stop();return;}
+  if(preview || selected===run.samples.length-1){selected=0;preview=false;update();}
+  playing=true;controls();raf=requestAnimationFrame(animate);
+}
+function tab(edit) {
+  $("trace").hidden=edit;$("editor").hidden=!edit;
+  for(const id of ["cpuTab","navCpu"])$(id).setAttribute("aria-pressed",String(!edit));
+  for(const id of ["editorTab","navEditor"])$(id).setAttribute("aria-pressed",String(edit));
+  $("modeLabel").hidden=edit;
+}
+function duration(gt) {
+  const seconds=Math.ceil(gt/20);
+  return (seconds>=3600?Math.floor(seconds/3600)+" 小时 ":"")+
+    (seconds>=60?Math.floor(seconds%3600/60)+" 分 ":"")+(seconds%60)+" 秒";
+}
+function manualWait() {
+  return d.sampleGT ? num(d.sampleGT)+" GT（20 GT/s 下约 "+duration(d.sampleGT)+"）" :
+    "一次版图报告中的手动采样间隔";
+}
+function firstFrame(initial=mode===0) {
+  const wait=initial?sources[0].writes[0][0]:sources[1].writes[0][0]-5;
+  return "从第一次自动上升沿起，第 "+(wait+1)+" 拍首次写屏"+
+      (d.periodGT && d.delayGT ? "，按 20 GT/s 约需 "+duration(wait*d.periodGT+d.delayGT) : "")+"。";
+}
+function stageTiming(initial) {
+  if(!d.periodGT || !d.delayGT)return "";
+  const trace=sources[initial?0:1], origin=initial?0:5;
+  const until=i=>duration((trace.writes[i][0]-origin)*d.periodGT+d.delayGT);
+  return "按 20 GT/s 连续运行，从第一个自动上升沿算起，约 "+until(0)+
+    " 看到首帧，"+until(1)+" 看到第一次下落，"+until(trace.writes.length-1)+
+    " 看到下一轮首帧。等待期间可以关闭 RUN 暂停，重新打开后从停下的位置继续。";
+}
+function fillEditor() {
+  const tiles=run.tiles;
+  ["A","B"].forEach((name,j)=>{
+    $("byte"+name).textContent=word(tiles[j],2);
+    const area=$("tile"+name);
+    if(!area.childElementCount) {
+      for(let i=0;i<8;i++) {
+        const b=el("button","0");b.type="button";
+        b.setAttribute("aria-label","拼块 "+name+" 第 "+(1+Math.floor(i/4))+" 行第 "+(i%4+1)+" 格");
+        b.onclick=()=>{custom=[...run.tiles];custom[j]^=1<<i;choose(2,true);};
+        area.append(b);
+      }
+    }
+    [...area.children].forEach((b,i)=>{
+      const lit=bit(tiles[j],i);b.setAttribute("aria-pressed",String(Boolean(lit)));b.textContent=lit;
+    });
+  });
+  const bottom=twin?((tiles[0]>>>4)|(tiles[1]&240)):(tiles[0]|tiles[1])>>>4;
+  const empty=pins(bottom,cols).split("0").length-1;
+  $("puzzle").textContent=!empty?"底行填满，可以消行。":"底行留有 "+empty+" 个空格。";
+  if(twin){
+    twin.sync(mode);
+    $("wellPlay").value=twin.playLine(tiles);
+    $("wellPlay").title=twin.steer?"试玩命令直接写入镜像后的形状":"仅用于 Play-Ember.cmd 启动的试玩副本";
+  }
+  $("switches").replaceChildren();
+  for(const patch of writesFor(tiles)) {
+    const node=el("div",null,"switches switch-row");
+    node.append(el("span",patch.name),el("span","1"),el("span","1"),
+                el("span",pins(patch.slot,2)),el("span",pins(patch.value,4),"bits"));
+    $("switches").append(node);
+  }
+  $("guideText").textContent="先停钟。槽位和数据从低位开始，每行一个手动脉冲。设置好输入、开 clk、关 clk 后各等 "+manualWait()+"。";
+}
+function choose(next,editing=false) {
+  if(twin && next!==2)twin.steer=0;
+  stop();mode=next;run=next===2?annotate(predict(custom)):sources[next];
+  inspect=-1;preview=true;eventIndex=-2;feedFrom=-1;
+  selected=run.writes[next===2?(twin?29:9):next===1?0:(twin?24:7)][0];
+  const coverage=run.covered;
+  const note=run.console?"灯阵覆盖全部 671 拍。前 26 拍还记录了 Q，之后仅实测灯值。":coverage.length
+    ?"游戏采样覆盖第 "+(coverage[0]+1)+"–"+(coverage.at(-1)+1)+" 拍"+(coverage.length===run.samples.length?"。":"，其他拍使用 RTL 仿真。")
+    :run.model?"只在本页预测，可按拨杆表在游戏中写入。":"离线 RTL 仿真，未使用游戏采样。";
+  $("deck").textContent=note+(mode===0&&d.periodGT?" "+firstFrame():"");
+  $("footnote").textContent=run.model?"自定义程序 · 仅本地预测，不向游戏发送指令。":
+    "离线回放 · 1 倍约 12 秒"+(d.periodGT?" · 板钟周期 "+num(d.periodGT)+" GT":" · 回放速度与游戏时钟无关");
+  ["boot","patch","custom"].forEach((id,i)=>$(id).setAttribute("aria-pressed",String(next===i)));
+  $("seek").max=run.samples.length;
+  storyline();fillEditor();tab(editing||next===2);update();
+}
+function worksheet() {
+  let lines=[(twin?"余烬双井 · 8×16":"余烬井 · 4×6")+" · SERV 写入单",names[mode]+"  A="+word(run.tiles[0],2)+"  B="+word(run.tiles[1],2),
+    "用于 PC=0 和 PC="+(twin?64:40)+" 的两条 ADDI。槽位和数据从低位开始，1 为开，0 为关。","",
+    "先关 RUN、clk，等待稳定。每一行先保持 clk 关闭，拨好输入，等稳后开 clk，等稳后再关 clk。",
+    "设置输入、开 clk、关 clk 后都要分别等 "+manualWait()+"。掉速或暂停时请延长等待。","",
+    "行       reset  prog  slot[0,1]  nibble[0,1,2,3]"];
+  for(const p of writesFor(run.tiles))
+    lines.push(p.name+"    1     1      "+pins(p.slot,2)+"         "+pins(p.value,4));
+  lines.push("复位      1     0      00         0000","","复位脉冲结束后将 reset 关掉，等待稳定。");
+  if(twin)lines.push(twin.steeringTip(),"","限速试玩 · 用 Play-Ember.cmd 启动后输入",twin.playLine(run.tiles),
+    twin.steer?"本命令把镜像结果直接写入两条指令，无需再开镜像。":"输入 /well pause 可停钟。");
+  lines.push("等待稳定后打开 RUN。在已手动复位的板上，首次写屏需要 "+
+    (sources[1].writes[0][0]-4)+" 个自动上升沿。结束时关 RUN 和 clk。");
+  if(d.periodGT)lines.push(stageTiming(false));
+  if(d.positions) {
+    lines.push("","游戏内坐标");
+    for(const key of Object.keys(pos).filter(n=>!n.startsWith("led")))lines.push(fmtPin(key));
+  }
+  return lines.join("\r\n")+"\r\n";
+}
+function dialog(title){
+  stop();$("dialogTitle").textContent=title;
+  $("modal").classList.remove("photograph");enlarged=-1;
+  $("content").replaceChildren();
+  $("modal").showModal();$("modal").scrollTop=0;
+  return $("content");
+}
+function help() {
+  const p=dialog("操作与记录来源");
+  p.append(el("h3","第一次打开世界"),
+   el("p","新世界的拨杆全部关闭。只开 "+fmtPin("RUN")+"，不要同时拨动手动时钟。"+firstFrame(true)+" 结束时关 RUN 和 clk，等电路稳定再退出。"),
+   el("p",stageTiming(true)+" 网页回放把整个过程压缩到约 12 秒。网页不能控制游戏，游戏掉速时实际等待会更长。","guide-step"),
+   el("h3","读图与回放"),
+   el("p","面向灯阵，左上角为 led[0]，右下角为 led["+(pixelCount-1)+"]。左侧是行号，右侧是该行的十六进制值。点击灯格可查看位号和已有方块坐标。"),
+   el("p","播放会从初始状态开始。拖动滑杆后可从当前拍继续。小灯阵下方的数字表示写屏发生的上升沿，点击即可定位。","guide-step"),
+   el("h3","拼块怎样落下"),
+   el("p",twin?twin.rules:"SERV 使用 32 位 x1，ADDI 载入形状，SLLI 左移 4 位，SW 通过总线写屏。A 落地后保留底部两行，B 与其重叠时保留亮灯。只有最下面一行全亮才消行，最后 JAL 跳回开头。"),
+   el("h3","这份记录测量了什么"),
+   el("p",d.archive?"游戏实测标签用于逐位核对过的 Java 灯值和 Q 样本。实测灯值标签只表示游戏里读到了屏幕。CPU 内部总线来自 "+sim+"。":"本页使用 "+sim+"，未绑定游戏实测记录。"),
+   el("p","出厂及改写程序核对取指、串行写回、存储事务与全部 "+data.stateBits+" 个状态位。自定义只计算指令及灯值，沿用固定节拍，不生成寄存器探针或游戏测量。Q 位翻转不代表游戏耗时或服务器负载。","guide-step"),
+   el("p","SERV "+data.revision.slice(0,12)+" · "+data.top+" · W="+data.width,"caption mono"));
+  if(d.blocks)p.append(el("p",num(d.blocks)+" 个方块 · "+d.size.join(" × ")+" · 手动等待 "+num(d.sampleGT)+" GT · 板钟 "+num(d.periodGT)+" GT。"));
+  if(album.length){
+    p.append(el("h3","游戏原图怎样对拍"),
+      el("p","出厂程序有 "+changed.length+" 个灯值变化时刻的实拍。中间拍沿用最近一张灯值相同的照片。游戏验收有停钟与恢复，拍照副本连续运行，两组 GT 起点不同，按上升沿编号、采样延迟和 "+pixelCount+" 位灯值核对。"),
+      el("p","改写程序和自定义图案只显示网格，不套用出厂照片。","guide-step"));
+    const open=el("button","浏览 "+album.length+" 张原图","outline");
+    open.onclick=()=>showOriginal(0);
+    const box=el("div",null,"downloads");box.append(open);p.append(box);
+  }
+  if(d.archive)p.append(el("pre","世界归档 SHA-256\n"+d.archive));
+  const key=el("details");key.append(el("summary","RTL 记录摘要"),el("pre",sources.map((r,i)=>names[i]+" SHA-256\n"+r.digest).join("\n\n")));p.append(key);
+  const license=el("details");license.append(el("summary","字体许可 · Geist"),el("pre",$("license").content.textContent));p.append(license);
+}
+function guide() {
+  const p=dialog("在游戏里写入两枚拼块");
+  if(twin)p.append(el("h3","限速试玩"),
+    el("p","双击 examples/falling/Play-Ember.cmd，等副本打开后，在聊天栏输入下面的命令。"),
+    el("code",twin.playLine(run.tiles)),
+    el("p",(twin.steer?"命令直接写入镜像后的图案。":"")+"输入 /well pause 停钟，/well desk 返回拉杆台。原版存档请按下面的步骤手动写入。"));
+  p.append(el("h3","设置输入、开 clk、关 clk 三步分别等待"),
+    el("p","每步至少等 "+manualWait()+"。网页不读取游戏进度。游戏暂停时停止计时，掉速时延长等待。每行从 0 号位读起，1 表示开，0 表示关。"));
+  const steps=[{row:-1,action:"关闭 "+fmtPin("RUN")+" 和 "+fmtPin("clk")+"。等电路停稳。"}];
+  const panel=el("div",null,"wire-step"),heading=el("h3"),operation=el("p"),buttons=el("div",null,"downloads");
+  const back=el("button","上一步","outline"),forward=el("button","已等稳，下一步","outline");
+  buttons.append(back,forward);panel.append(heading,operation,buttons);p.append(panel);
+  const table=el("table");
+  const head=el("tr");
+  ["行","reset","prog","slot 0→1","nibble 0→3"].forEach(x=>head.append(el("th",x,"number")));
+  table.append(head);
+  const selectors=[];
+  for(const patch of [...writesFor(run.tiles),{name:"复位",slot:0,value:0,reset:true}]){
+   const row=el("tr");
+   for(const v of [patch.name,1,patch.reset?0:1,pins(patch.slot,2),pins(patch.value,4)])row.append(el("td",v,"number"));
+   const i=selectors.length;
+   selectors.push(row);table.append(row);
+   steps.push({row:i,action:patch.name+" · 保持 clk 关闭。打开 reset，"+(patch.reset?"关闭":"打开")+
+     " prog。槽位拨成 "+pins(patch.slot,2)+"，数据拨成 "+pins(patch.value,4)+"。从最后一个拨杆操作开始等稳。"},
+     {row:i,action:patch.name+" · 只打开 "+fmtPin("clk")+"，其余开关不动，等稳。"},
+     {row:i,action:patch.name+" · 关闭 "+fmtPin("clk")+"，保持当前设置，等稳。"});
+  }
+  steps.push({row:-1,action:"关 reset。确认手动 clk、reset、prog、两个 slot 和四个 nibble 都已关闭，等稳。"});
+  if(twin?.steer)steps.push({row:-1,action:"保持 reset 和 clk 关闭。打开 prog，将 slot 0→1 设为 "+
+    pins(twin.steer,2)+"，数据位全关，等稳。这一步不要再给手动脉冲。"});
+  steps.push({row:-1,action:"打开 "+fmtPin("RUN")+"。首次写屏需要 "+(sources[1].writes[0][0]-4)+
+      " 个自动上升沿。"+stageTiming(false)+" 观察结束后关闭 RUN，手动 clk 保持关闭。"});
+  let i=0;
+  const step=()=>{
+    heading.textContent="第 "+(i+1)+" / "+steps.length+" 步";
+    operation.textContent=steps[i].action;
+    back.disabled=!i;
+    forward.textContent=i===steps.length-1?"完成":"已等稳，下一步";
+    selectors.forEach((r,j)=>r.classList.toggle("selected-row",j===steps[i].row));
+  };
+  back.onclick=()=>{if(i){i--;step();}};
+  forward.onclick=()=>{if(i<steps.length-1){i++;step();}else $("modal").close();};
+  step();
+  p.append(table,el("p","最后一行只复位。普通复位不会清除已编入的两条指令。","guide-step"));
+  if(twin)p.append(el("h3","左右井独立镜像"),el("p",twin.steeringTip()));
+  if(cameraProgram) {
+    const photo=el("details");
+    const img=el("img",null,"guide-photo");img.alt="游戏内的编程拨杆，停钟初态";
+    photo.append(el("summary","查看编程拨杆实拍"),img);
+    photo.ontoggle=()=>{if(photo.open&&!img.hasAttribute("src"))img.src=photoURL(cameraProgram);};
+    p.append(photo);
+  }
+  if(d.positions)p.append(el("h3","拨杆坐标 · X Y Z"),el("pre",Object.keys(pos).filter(n=>!n.startsWith("led")).map(fmtPin).join("\n")));
+  const b=el("button","下载当前拨杆表","outline");b.onclick=saveSheet;
+  const actions=el("div",null,"downloads");actions.append(b);p.append(actions);
+}
+function fileStem(){
+  return (twin?"Ember8-":"Ember-")+run.tiles.map(x=>hex(x)).join("-")+
+    (twin?.steer?"-mirror-"+pins(twin.steer,2):"");
+}
+function saveSheet(){
+  download(fileStem()+".txt","\ufeff"+worksheet(),"text/plain;charset=utf-8");
+}
+function logs() {
+  const p=dialog("逐拍总线记录");
+  const [led,flips,raw,sw]=bitsAt();
+  p.append(el("p","第 "+(selected+1)+" 拍 · LED "+imageWord(led)+" · 拨杆 "+pins(sw,8),"caption mono"));
+  if(!run.model)p.append(el("p","采样后的 x1 物理移位寄存器为 "+word(raw)+"。串行读写过程中会旋转，取指时的 x1 单独列在主面板上。"));
+  p.append(el("p",run.model?"指令模型预测，未生成 RF 探针。":"取指、RF 写回与 MMIO 写屏来自 RTL 探针。写回数值是该拍的 "+data.width+" 位片段。","guide-step"));
+  const controls=el("div",null,"all-events");
+  const filter=el("select");filter.setAttribute("aria-label","筛选总线记录");
+  for(const kind of ["全部事件","取指","写屏",...(run.model?[]:["写回"])])filter.append(el("option",kind));
+  const b=el("button","下载记录 CSV","outline right");b.onclick=exportLog;
+  controls.append(filter,b);p.append(controls);
+  const header=el("div",null,"event");
+  ["拍","事件","指令或地址","值"].forEach((x,i)=>header.append(el("span",x,i===0?"n":i===3?"result":"")));p.append(header);
+  const list=el("div",null,"event-list");p.append(list);
+  function populate(){
+    list.replaceChildren();
+    run.actions.filter(a=>filter.selectedIndex===0||a.kind===filter.value).forEach(a=>{
+      const b=feedButton(a);b.setAttribute("aria-current",String(a.t===selected));list.append(b);
+    });
+  }
+  filter.onchange=populate;populate();
+}
+function exportLog(){
+  const rows=[["上升沿","灯与状态来源","灯值","采样GT","Q位翻转","x1物理位","输入0到7","事件来源","事件","指令或地址","值"]];
+  const byEdge=new Map(run.actions.map(x=>[x.t,x]));
+  run.samples.forEach(([led,flips,x1,input],i)=>{
+    const obs=run.observed[i],ev=byEdge.get(i);
+    rows.push([i+1,obs?.[4]==="lamps"?"实测灯值":obs?"游戏实测":run.model?"本地预测":"RTL仿真",imageWord(obs?obs[0]:led),
+      obs?obs[1]:"",(obs?obs[3]:flips)??"",x1==null||obs?.[4]==="lamps"?"":word(obs?obs[2]:x1),pins(input,8),
+      ev?(run.model?"本地预测":"RTL仿真"):"",ev?.kind??"",ev?.what??"",ev?.value??""]);
+  });
+  const csv=rows.map(row=>row.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(",")).join("\r\n");
+  download(fileStem()+".csv","\ufeff"+csv+"\r\n","text/csv;charset=utf-8");
+}
+for(const id of ["navCpu","cpuTab"])$(id).onclick=()=>tab(false);
+for(const id of ["navEditor","editorTab"])$(id).onclick=()=>{stop();tab(true);};
+for(const n of document.querySelectorAll("[data-action]"))n.onclick=()=>({help,guide,logs})[n.dataset.action]();
+$("close").onclick=()=>$("modal").close();
+$("modal").onclose=()=>{enlarged=-1;$("modal").classList.remove("photograph");$("content").replaceChildren();};
+$("gridView").onclick=()=>{photoActive=false;cameraView();};
+$("photoView").onclick=()=>{inspect=-1;photoActive=true;cameraView();showStage();};
+$("openPhoto").onclick=$("enlarge").onclick=()=>showOriginal(showing);
+$("boot").onclick=()=>choose(0);
+$("patch").onclick=()=>choose(1);
+$("custom").onclick=()=>{
+  if(mode!==2)custom=[...run.tiles];
+  choose(2,true);
+  if(innerWidth<730)$("info").scrollIntoView({block:"start"});
+};
+$("restore").onclick=()=>{if(twin)twin.steer=0;custom=[...sources[0].tiles];choose(2,true);};
+$("preview").onclick=()=>{go(0);if(innerWidth<730)document.querySelector(".panel").scrollIntoView({block:"start"});toggle();};
+$("worksheet").onclick=saveSheet;
+$("home").onclick=()=>go(0);$("prev").onclick=()=>go(selected-1);$("next").onclick=()=>go(selected+1);
+$("prevWrite").onclick=()=>jump(-1);$("nextWrite").onclick=()=>jump(1);
+$("play").onclick=toggle;$("seek").oninput=()=>go(Number($("seek").value)-1);
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
+document.addEventListener("keydown",e=>{
+  if($("modal").open && enlarged>=0 && (e.key==="ArrowLeft"||e.key==="ArrowRight")){
+    e.preventDefault();showOriginal(enlarged+(e.key==="ArrowRight"?1:-1));return;
+  }
+  if($("modal").open||e.metaKey||e.altKey||e.ctrlKey||["SELECT","INPUT","TEXTAREA"].includes(e.target.tagName))return;
+  if(e.code==="Space" && e.target.tagName!=="BUTTON"){e.preventDefault();toggle();}
+  if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+    e.preventDefault();const sign=e.key==="ArrowLeft"?-1:1;e.shiftKey?jump(sign):go(selected+sign);
+  }
+  if(e.key==="Home"||e.key==="End"){e.preventDefault();go(e.key==="Home"?0:run.samples.length-1);}
+});
+matrix();
+if(twin)twin.init(()=>{custom=[...run.tiles];choose(2,true);});
+choose(0);
+</script>
+</body>
+</html>

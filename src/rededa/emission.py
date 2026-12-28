@@ -17,6 +17,9 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
               clock=p.clock,stages=p.stages,events=p.events,cells=p.cells,vias=p.vias,low=p.low,
               high=p.high,size=p.size,spawn=[-14 if p.clock else -5,59,0],
               blocks=[[*q,b,p.tags[q],p.classes[q]] for q,b in p.blocks.items()])
+    if getattr(p,'program_rom',None):
+        data['program_rom']=p.program_rom
+        dump(out/'program-rom.json',p.program_rom)
     if getattr(p,'pads',None):data['pads']=p.pads
     if getattr(p,'oscillator',None):data['oscillator']=p.oscillator
     if getattr(p,'sram',None):data['sram']=p.sram
@@ -29,6 +32,7 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
         data['core']=p.core
         data['die']=dict(low=p.low,high=p.high)
     if getattr(getattr(p,'pack',None),'console',False):data['operator_panel']=True
+    if getattr(getattr(p,'pack',None),'lamp_panel',None):data['lamp_panel']=p.pack.lamp_panel
     if getattr(p,'instances',None) and p.oscillator and all(q['facing']=='north' for q in p.pads):
         data['operator_panel']=True
     from . import die, macro_view
@@ -49,7 +53,8 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     data['world_name']=f'MineChip  ·  {top}  |  Java 26.4'
     data['blocks']=data.pop('blocks')
     dump(out/'layout.json',data)
-    if not data.get('instances'):
+    from minechip.paths import desktop_mode
+    if not data.get('instances') and not desktop_mode():
         macro_view.render(out)
     first,late=[],[]
     # The clock and both lock phases must be at rest before any D signal

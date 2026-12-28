@@ -47,6 +47,9 @@ class Chip:
         if self.clock:
             self.bank()
             self.registers={k:self.registers[k] for k in plan.c.state}
+            if getattr(plan.c,'program',None):
+                from .program_bus import attach
+                attach(self)
         if self.front:
             from .clocktree import pins
             pins(self)
@@ -109,6 +112,10 @@ class Chip:
                 p=add(root,-1)
                 self.put(p,'lever[face=wall,facing=west]')
                 self.inputs[name]=p
+        for name,v in getattr(c,'program_pins',{}).items():
+            self.tag='ROM.'+name
+            self.role='input'
+            self.solid((2*self.pack.spans[0,v].launch,self.base,2*self.pack.coord[0,v]),'input')
         for v,value in c.ties.items():
             z=2*self.pack.coord[0,v]
             p=2*self.pack.spans[0,v].launch,self.base,z

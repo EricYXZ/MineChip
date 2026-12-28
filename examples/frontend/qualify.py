@@ -68,7 +68,7 @@ def metric(g):
 def run(out, top, path, tag, parameters=None, **settings):
     trial = out / tag
     trial.mkdir(parents=True, exist_ok=True)
-    g = read_design(path, top, parameters=parameters, **settings)
+    g = read_design(path, top, parameters=parameters, frontend="slang", **settings)
     graph = as_graph(g)
     write(trial / "frontend.json", graph)
     write(trial / "guards.json", g.guard_proofs)

@@ -102,6 +102,15 @@ def fan(p,axis,point,node,selected,planes=None):
 
 
 def distribute(p):
+    if getattr(p.pack,'htree',False):
+        from .htree import distribute as cross
+        taps=cross(p)
+    else:
+        taps=parallel(p)
+    phases(p,taps)
+
+
+def parallel(p):
     sites=p.pack.sites
     xs={x+1 for x,z in sites.values()}
     buried=getattr(p.pack,'buried',False)
@@ -129,11 +138,12 @@ def distribute(p):
         if lead<p.base+2:raise ValueError('not enough odd data stages for buried clock routing')
         zl=(yt-lead)//2
     y0=lead-2*ax.height
-    t=p.bank_top=yt+2
+    p.bank_top=yt+2
     x0=ax.location
     p.tag='CLK.X';p.role='clock'
     if p.pack.ring:
-        y=p.base-8
+        from .pixel_panel import DEEP
+        y=p.base-8-(32 if getattr(p.pack,'lamp_panel',None) in DEEP else 0)
         if ((y0-y)//2+ax.height+zl)%2==0:y-=2
         if y>y0:raise ValueError('clock root cannot clear the X tree')
         west=min(-3,x0-5)
@@ -166,7 +176,13 @@ def distribute(p):
                 p.solid(v,'clock')
                 straight(p,start,v)
             taps[x,z]=v
-    for x,z in sites.values():
+    return taps
+
+
+def phases(p,taps):
+    t=p.bank_top
+    yt=t-2
+    for x,z in p.pack.sites.values():
         k=z+2
         if taps[x+1,k]!=(x+1,yt,k):raise ValueError('misplaced clock terminal')
         p.tag='CLK.PHASE'

@@ -20,7 +20,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from types import SimpleNamespace
 
-from . import closure, inspector, lvs, optimize, padcheck, patterns, weave
+from . import closure, formal, inspector, lvs, optimize, padcheck, patterns, redproof, weave
 
 from minechip.paths import ROOT
 
@@ -52,7 +52,7 @@ def _plain(obj):
 
 
 def _read(path):
-    return json.loads(path.read_text(encoding="utf-8-sig"))
+    return redproof._read(path)
 
 
 def _put(path, text):
@@ -261,7 +261,7 @@ def _options(spec):
     )
 
 
-def _fabricate(dest, spec, process, timeout_ms):
+def _fabricate(dest, spec, process, timeout_ms, proof_engine="yosys-z3"):
     _check(not dest.exists(), f"{dest.name} exists, use a fresh output directory")
     source = dest / "rtl" / (spec.top + ".sv")
     source.parent.mkdir(parents=True)
@@ -276,6 +276,8 @@ def _fabricate(dest, spec, process, timeout_ms):
         display=False,
         timeout_ms=timeout_ms,
         power_on=True,
+        frontend="native" if proof_engine == "redproof-native" else "slang",
+        proof_engine=proof_engine,
     )
     result = closure.certify(dest)
     _check(
@@ -421,6 +423,7 @@ def _characterize(dest, spec, tech):
     layout = _read(dest / "layout.json")
     report = _read(dest / "report.json")
     proof = _read(dest / "formal/equivalence.json")
+    proof_engine = formal.engine_for(proof)
     status = _read(dest / "closure.json")
     signoff = _read(dest / "signoff.json")
     _check(
@@ -512,6 +515,7 @@ def _characterize(dest, spec, tech):
             "equation": spec.equation,
             "kind": "placed_fixture",
             "hard_macro": False,
+            **({"proof_engine": proof_engine} if proof_engine != "yosys-z3" else {}),
             "independent_proof": proof["status"],
             "game": "NOT_RUN",
             "inputs": spec.inputs,
@@ -1097,7 +1101,13 @@ def _page(book, projections=None):
         .replace(">", "\\u003e")
     )
     from .skin import inline
-    return inline(_PAGE).replace('__CELL_ART__', json.dumps(art)).replace("__BOOK__",payload)
+    page = _PAGE
+    if any(cell.get("proof_engine") in ("redproof", "redproof-native") for cell in book["cells"]):
+        # Leave the legacy viewer byte-identical for archived catalogues.
+        page = page.replace("SMT 查询", "归结证据").replace(
+            "formal/proof.smt2", "formal/redproof.trace"
+        )
+    return inline(page).replace('__CELL_ART__', json.dumps(art)).replace("__BOOK__",payload)
 
 
 def _catalog_files(book, projections=None):
@@ -1128,7 +1138,7 @@ def _digest_index(out, book):
     return {"format": "rededa/cellbook-manifest-1", "files": index}
 
 
-def _check_fixture(out, s, tech):
+def _check_fixture(out, s, tech, *, proof_engine=None):
     fixture = out / s.name
     _check(
         fixture.resolve().parent == out.resolve() and not fixture.is_symlink(),
@@ -1143,6 +1153,7 @@ def _check_fixture(out, s, tech):
         "pin-map.json",
     ):
         _check((fixture / file).is_file(), f"incomplete fixture {s.name}/{file}")
+    formal.engine_for(_read(fixture / "formal/equivalence.json"), proof_engine)
     _check(
         closure.preflight(fixture) == _read(fixture / "signoff.json"),
         f"{s.name} frozen signoff changed",
@@ -1150,8 +1161,8 @@ def _check_fixture(out, s, tech):
     return _characterize(fixture, s, tech)
 
 
-def verify(out=DEFAULT):
-    """Re-extract, replay SMT, and check all tables and views. No source tools or writes."""
+def verify(out=DEFAULT, *, proof_engine=None):
+    """Re-extract and replay each proof without writing into the library."""
     out = Path(out)
     saved = _read(out / "book.json")
     _check(saved["format"] == FORMAT, "unknown book format")
@@ -1164,7 +1175,8 @@ def verify(out=DEFAULT):
     records = []
     projections = {}
     for s in specs:
-        cell = _check_fixture(out, s, tech)
+        cell = _check_fixture(out, s, tech, proof_engine=proof_engine)
+        proof_engine = cell.get("proof_engine", "yosys-z3")
         folder = out / s.name
         _check(
             cell == _read(folder / "cell.json"), f"incorrect characterization {s.name}"
@@ -1186,7 +1198,7 @@ def verify(out=DEFAULT):
 
 
 def build(
-    out=DEFAULT, *, cells=None, process=weave.PDK, timeout_ms=60000, resume=False
+    out=DEFAULT, *, cells=None, process=weave.PDK, timeout_ms=60000, resume=False, proof_engine=None
 ):
     """Serially fabricate the requested fixtures. Never overwrite a frozen library."""
     out = Path(out)
@@ -1194,13 +1206,23 @@ def build(
     specs = _selection(tech, cells)
     _check(type(timeout_ms) is int and timeout_ms > 0, "invalid proof timeout")
     if (out / "manifest.json").exists():
-        book = verify(out)
+        book = verify(out, proof_engine=proof_engine)
         _check(
             tech == book["process"]
             and [s.name for s in specs] == [r["name"] for r in book["cells"]],
             "existing library has a different selection or process, choose another --out",
         )
         return book
+    if resume:
+        for spec in specs:
+            fixture = out / spec.name
+            if fixture.is_dir():
+                _check(fixture.resolve().parent == out.resolve() and not fixture.is_symlink(),
+                       "unsafe fixture directory")
+                proof_engine = formal.engine_for(_read(fixture / "formal/equivalence.json"), proof_engine)
+    if proof_engine is None:
+        proof_engine = "redproof-native"
+    _check(proof_engine in formal.PROOF_ENGINES, "invalid proof engine")
     out.mkdir(exist_ok=True, parents=True)
     _check(
         not out.is_symlink()
@@ -1223,8 +1245,8 @@ def build(
     for spec in specs:
         dest = out / spec.name
         if not (resume and dest.is_dir()):
-            _fabricate(dest, spec, process, timeout_ms)
-        cell = _check_fixture(out, spec, tech)
+            _fabricate(dest, spec, process, timeout_ms, proof_engine)
+        cell = _check_fixture(out, spec, tech, proof_engine=proof_engine)
         projections[spec.name] = _svg(spec, _read(dest / 'layout.json'))
         for name, text in (
             ("cell.json", _json(cell)),
@@ -1243,7 +1265,7 @@ def build(
     for name, text in _catalog_files(book, projections).items():
         _put(out / name, text)
     _put(out / "manifest.json", _json(_digest_index(out, book)))
-    return verify(out)
+    return verify(out, proof_engine=proof_engine)
 
 
 def main(argv=None):
@@ -1256,6 +1278,7 @@ def main(argv=None):
         help="restrict to a named fixture, repeat as needed",
     )
     p.add_argument("--pdk", type=Path, default=weave.PDK)
+    p.add_argument("--proof-engine", choices=formal.PROOF_ENGINES)
     p.add_argument(
         "--timeout-ms", type=int, default=60000, help="per-fixture SAT budget"
     )
@@ -1279,7 +1302,7 @@ def main(argv=None):
     try:
         with redirect_stdout(sys.stderr if a.json else sys.stdout):
             result = (
-                verify(a.out)
+                verify(a.out, proof_engine=a.proof_engine)
                 if a.check
                 else build(
                     a.out,
@@ -1287,6 +1310,7 @@ def main(argv=None):
                     process=a.pdk,
                     timeout_ms=a.timeout_ms,
                     resume=a.resume,
+                    proof_engine=a.proof_engine,
                 )
             )
     except (ValueError, TypeError, RuntimeError, KeyError, IndexError, OSError) as exc:

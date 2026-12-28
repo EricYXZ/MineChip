@@ -36,11 +36,15 @@ class Congested(ValueError):
 
 
 class Packed(Placement):
-    def __init__(self,p,nx,nz,columns=0,*,seed=17,iters=200,padding=1,verbose=False,permutation=None,diagnose=False,escape=0,spread=False,front=False,checkpoint=None):
+    def __init__(self,p,nx,nz,columns=0,*,seed=17,iters=200,padding=1,verbose=False,permutation=None,diagnose=False,escape=0,spread=False,front=False,checkpoint=None,lamp_panel=None):
         if nx<2 or nz<2:raise ValueError('insufficient grid')
         self.plan=plan=pad(p,padding) if p.c.next else p
+        if lamp_panel == "16x16":
+            from .panel_distribution import distribute
+            self.plan=plan=distribute(plan)
         self.columns=columns
         self.front=front
+        self.lamp_panel=lamp_panel
         self.grid=(nx,nz)
         self.seed=seed;self.diagnose=diagnose
         self.keys=[(d,n) for d,row in enumerate(plan.rows) for n in row]
@@ -77,6 +81,9 @@ class Packed(Placement):
                 if 2*j+1>=nz:raise ValueError('insufficient front IO slots')
                 self.fixed[0,v]=2*j+1
                 self.left[0,v]=0
+        if lamp_panel and not checkpoint:
+            from .pixel_panel import switch_sites
+            switch_sites(self,nx,nz)
         self.table={k:i for i,k in enumerate(self.keys)}
         self.escape=escape
         if checkpoint is not None:
@@ -131,7 +138,10 @@ class Packed(Placement):
             coords[k]=self.fixed.get(k,(i//max(2,int(math.sqrt(len(self.plan.rows[d]))))) if d%2 else i%nz)
         # Solve local barycentric equations to seed negotiation. Coordinates
         # are compared only on like axes (distance two in the layer graph).
-        for step in range(5):
+        if self.lamp_panel=="16x16":
+            from .panel_distribution import bank_seed
+            coords=bank_seed(self,coords)
+        for step in range(0 if self.lamp_panel=="16x16" else 5):
             for k in (self.keys if step%2 else reversed(self.keys)):
                 if k in self.fixed:continue
                 votes=[coords[k]]

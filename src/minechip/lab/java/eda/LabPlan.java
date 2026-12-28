@@ -65,6 +65,11 @@ final class LabPlan {
     final Map<String,Spec> palette=new LinkedHashMap<>();
     private final Map<Long,ChunkPos> required=new LinkedHashMap<>();
     private final List<ChunkPos> acquired=new ArrayList<>();
+    // Disk readback covers the entire bounding box plus a one-block halo.
+    // A sparse corner can otherwise remain an unfinished lighting protochunk.
+    private final List<ChunkPos> auditCover=new ArrayList<>(), temporary=new ArrayList<>();
+    private int minX=Integer.MAX_VALUE,maxX=Integer.MIN_VALUE,minZ=Integer.MAX_VALUE,maxZ=Integer.MIN_VALUE;
+    private int auditRequested;
     private final List<LevelChunk> active=new ArrayList<>();
     private List<ChunkPos> chunks;
     private int requested;
@@ -110,6 +115,14 @@ final class LabPlan {
             throw new IllegalArgumentException("multiple inputs refer to one lever");
         if(required.isEmpty())throw new IllegalArgumentException("no observed chunks");
         chunks=List.copyOf(required.values());
+        if(buildOnly && force && minX<=maxX && minZ<=maxZ){
+            int west=(minX-1)>>4,east=(maxX+1)>>4,north=(minZ-1)>>4,south=(maxZ+1)>>4;
+            long footprint=(long)(east-west+1)*(south-north+1);
+            if(footprint>maxChunks)throw new IllegalArgumentException(
+                    "disk audit requires "+footprint+" chunks, above maxChunks="+maxChunks);
+            for(int z=north;z<=south;z++)for(int x=west;x<=east;x++)
+                if(!required.containsKey(ChunkPos.pack(x,z)))auditCover.add(new ChunkPos(x,z));
+        }
     }
 
     private boolean flag(String key,boolean fallback) {
@@ -255,6 +268,8 @@ final class LabPlan {
         int x=Integer.parseInt(tokens[start]),y=Integer.parseInt(tokens[start+1]),z=Integer.parseInt(tokens[start+2]);
         if(x < -30_000_000 || z < -30_000_000 || x>=30_000_000 || z>=30_000_000)
             throw new IllegalArgumentException("coordinates outside world: "+x+","+y+","+z);
+        minX=Math.min(minX,x);maxX=Math.max(maxX,x);
+        minZ=Math.min(minZ,z);maxZ=Math.max(maxZ,z);
         lowY=Math.min(lowY,y);
         highY=Math.max(highY,y);
         includeChunk(x>>4,z>>4);
@@ -376,6 +391,25 @@ final class LabPlan {
                 return false;
             }
         }
+        if(auditRequested<auditCover.size()){
+            int stop=Math.min(auditRequested+chunksPerTick,auditCover.size());
+            while(auditRequested<stop){
+                var pos=auditCover.get(auditRequested++);
+                if(!source.getForceLoadedChunks().contains(pos.pack())){
+                    if(!source.updateChunkForced(pos,true))
+                        throw new IllegalStateException("could not complete audit corner at "+pos);
+                    temporary.add(pos);
+                }
+            }
+            waiting="audit cover "+auditRequested+"/"+auditCover.size();
+            return false;
+        }
+        for(var p:auditCover){
+            if(source.getChunkNow(p.x(),p.z())==null){
+                waiting="generating inspection chunk "+p;
+                return false;
+            }
+        }
         active.clear();
         for(var p:chunks) {
             var c=source.getChunkNow(p.x(),p.z());
@@ -402,8 +436,12 @@ final class LabPlan {
     }
 
     void release(ServerLevel w,boolean success) {
-        if(success && keep)return;
         var source=w.getChunkSource();
+        for(ChunkPos p:temporary)
+            if(!source.updateChunkForced(p,false) && success)
+                throw new IllegalStateException("lost temporary inspection ticket at "+p);
+        temporary.clear();
+        if(success && keep)return;
         for(ChunkPos p:acquired)source.updateChunkForced(p,false);
     }
 

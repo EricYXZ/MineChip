@@ -17,7 +17,7 @@ from collections.abc import Mapping
 from functools import lru_cache
 from pathlib import Path
 
-from . import anvil, formal, lvs, macrogen, padcheck
+from . import anvil, formal, lvs, macrogen, padcheck, redproof
 
 
 def _check(ok, reason):
@@ -90,7 +90,6 @@ def _source(out, name, catalog):
         "fixture.json",
         "formal/equivalence.json",
         "formal/gold.json",
-        "formal/proof.smt2",
     }
     if root["kind"] == "rom":
         required.add("image.hex")
@@ -135,6 +134,13 @@ def _source(out, name, catalog):
     ).hexdigest()
     rtl = (folder / (name + ".sv")).read_bytes()
     proof = _read(folder / "formal/equivalence.json")
+    native = formal.engine_for(proof) != "yosys-z3"
+    if native:
+        _check(redproof.MASTER_VIEWS <= files.keys(), f"{name}: incomplete RedProof master")
+        _match(proof, name + " trace", evidence_sha256=files["formal/redproof.trace"])
+    else:
+        _check("formal/proof.smt2" in files, f"{name}: incomplete master manifest")
+        _match(proof, name + " miter", miter_sha256=files["formal/proof.smt2"])
     _match(
         proof,
         name + " proof",
@@ -142,7 +148,6 @@ def _source(out, name, catalog):
         top=name,
         physical_graph_sha256=target,
         reference_json_sha256=files["formal/gold.json"],
-        miter_sha256=files["formal/proof.smt2"],
         rtl_sha256=hashlib.sha256(len(rtl).to_bytes(8, "big") + rtl).hexdigest(),
         checked_bits=len(master.outputs) + len(master.registers),
     )
@@ -175,6 +180,8 @@ def _source(out, name, catalog):
             files["formal/rtl/gold.sv"] == files["formal/gold.sv"] == digest_rtl,
             f"{name}: proof source differs from master model",
         )
+    if native:
+        formal.replay_redproof(folder / "formal", graph, proof, [folder / (name + ".sv")])
     return master, digest
 
 

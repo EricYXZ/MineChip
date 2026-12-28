@@ -210,7 +210,7 @@ def generate(repo, out, *, name="pulse", stores=3):
     if not 1 <= stores <= 256:
         raise ValueError("stores must be between 1 and 256")
     paths = serv_inputs(repo, out)
-    g = read_design(paths, "serv_top", parameters=PARAMETERS)
+    g = read_design(paths, "serv_top", parameters=PARAMETERS, frontend="slang")
     generate_pins(g, out)
     words = program(name)
     (out / "program.hex").write_text(

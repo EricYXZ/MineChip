@@ -189,6 +189,26 @@ def measure(z, point, row):
     return result.graph
 
 
+def comparable_options(options, recorded):
+    """Project newer, disabled features out of an older combinational recipe.
+
+    A non-default value, unknown field or active option is never discarded.
+    """
+    current = asdict(options)
+    inactive = {
+        "max_blocks": None, "max_period_gt": None, "activity_edges": 0,
+        "activity_inputs": None, "activity_wall_peak": 0, "wall_phases": 1, "lamp_panel": None,
+    }
+    if current["lamp_panel"] is None:
+        inactive["panel_deck"] = True
+    if not current["console"]:
+        inactive["console_depth"] = 10
+    for name, default in inactive.items():
+        if name not in recorded and current[name] == default and type(current[name]) is type(default):
+            del current[name]
+    return current
+
+
 def analyze(z, top, path):
     ensure(
         z.testzip() is None and len(z.namelist()) == len(set(z.namelist())),
@@ -197,10 +217,7 @@ def analyze(z, top, path):
     record = json.loads(z.read("search.json"))
     rows = record["rows"]
     opt = optimize.Options(mapper="portfolio")
-    settings = asdict(opt)
-    # The frozen combinational runs predate adjustable north panel depth.
-    if record["options"].get("console") is False and "console_depth" not in record["options"]:
-        settings.pop("console_depth", None)
+    settings = comparable_options(opt, record["options"])
     ensure(
         record["options"] == settings
         and record["weights"] == list(optimize.WEIGHTS[opt.objective]),
@@ -217,7 +234,7 @@ def analyze(z, top, path):
     )
     ensure(z.read("weave26.json") == weave.PDK.read_bytes(), "PDK mismatch")
     boundary = json.loads(z.read("production-graph.json"))
-    graph = rtl.read_design(path, top, adder="auto", case_style="priority")
+    graph = rtl.read_design(path, top, adder="auto", case_style="priority", frontend="slang")
     ensure(
         boundary
         == json.loads(

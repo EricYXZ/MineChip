@@ -113,9 +113,21 @@ def trunk(p):
 def bank_tiles(p):
     c=p.plan.c
     t=p.bank_top
-    y=p.base-3
+    # Each pair of screen rows shares a routing plane. Dropping the
+    # receiver in multiples of four preserves Q polarity through the
+    # additional vertical inverter pairs on the path back into the ALU.
+    drop={}
+    from .pixel_panel import DEEP, SIZES
+    panel=getattr(p.pack,'lamp_panel',None)
+    if panel in DEEP:
+        width,_=SIZES[panel]
+        drop={v:(i//(2*width))*4 for i,v in enumerate(c.outputs.values())}
+        if getattr(c,'program',None):
+            from .program_bus import ADDRESS_DROP
+            drop.update({c.state[name]: ADDRESS_DROP for name in c.program['address']})
     for name,(x,z) in p.pack.sites.items():
         q=c.state[name]
+        y=p.base-3-drop.get(q,0)
         p.tag='FF.'+name
         p.role='register'
         for h in range(p.top,t,2):
@@ -140,7 +152,8 @@ def bank_tiles(p):
             p.pins[q]=tap
         else:p.solid(tap,'register')
         p.wall_torch((x+4,y,z),(0,-1))
-        p.solid((x+4,y+1,z),'register')
-        p.put((x+4,y+2,z),TORCH)
+        for level in range(y+1,p.base,2):
+            p.solid((x+4,level,z),'register')
+            p.put((x+4,level+1,z),TORCH)
         p.registers[name]=dict(master=(x+1,t,z),slave=(x+5,t,z),q=tap,d=(x,t,z))
         p.events.append(dict(kind='column',source=src,receiver=dst,destination=tap))

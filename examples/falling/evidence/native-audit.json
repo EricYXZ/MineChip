@@ -1,0 +1,118 @@
+{
+  "format": "minechip/native-audit-1",
+  "designs": {
+    "full_adder": {
+      "top": "full_adder",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 2,
+      "blocks": 223,
+      "period_gt": null,
+      "rtl_sha256": "b5e4ee77e4f7e1f9150dc7558a80c8601defb7f38f3e41503f1f7657ccfbc72c",
+      "physical_sha256": "6bcebbc8f91565f0d273acfa9fd6dc9f50463ae6956b2c87cf78a03948fd2a62",
+      "placement_sha256": "0743e39466b0095c449e3b1feb2fa3eb3b028d6c6821ab8ceba06bc77802dcf0"
+    },
+    "bcd_counter": {
+      "top": "bcd_counter",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 8,
+      "blocks": 1165,
+      "period_gt": 280,
+      "rtl_sha256": "4b75377e97ffc92273f9028d95d80d4ac2ad9d512a497dd13cc3c1f07af60784",
+      "physical_sha256": "74381ea7c5448fbe4eed1bfead1033524ecf74be3e7536d24e612e644298131a",
+      "placement_sha256": "d97eb4133e362bf94d0dcc041fb7ed5ffe97be113623a7f538ef14265826f643"
+    },
+    "hex_font16": {
+      "top": "hex_font16",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 8,
+      "blocks": 1523,
+      "period_gt": null,
+      "rtl_sha256": "014d0a04fcdf49b87f99fbe43f3912514ab1a9c763c98f8340c445a0b06992f5",
+      "physical_sha256": "97a968ce5fef0380ebd8cbebbc379a420152475d367d2f7cbeee44838dac6a5d",
+      "placement_sha256": "d9f4ec4e9bd0b2bc65c480760d7a661bf49733e5ca59f74c2bad3d6776777644"
+    },
+    "odd_sram": {
+      "top": "odd_sram",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 98,
+      "blocks": 6518,
+      "period_gt": null,
+      "rtl_sha256": "50732a3c95e9497ed91e39f94741ba3f899d3ba64c26b7aff4213619aa3505c6",
+      "physical_sha256": "e83db85a073a1d390c43b63726a45d1124dfee2aded44d54dc2584492c50596f",
+      "placement_sha256": "c523c69a62f89c71b630e5576d098eaaaee29c6441713d3c8eaffaba76e6ab82"
+    },
+    "digit_history": {
+      "top": "digit_history",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 88,
+      "blocks": 39080,
+      "period_gt": 1696,
+      "rtl_sha256": "21048230437ebaac688c48d37fcdee0dda735456a85e5dd3d4ddae658bda03f6",
+      "physical_sha256": "4dbf83ae724ea62cac209fd35968e95b6b86a58399edac73c9c04627e68f7b84",
+      "placement_sha256": "f5650bfcc1ca7bc9338122fa196a2f13aa2c87b63dea419c7efcdc38e826bd45"
+    },
+    "behavioral_cpu": {
+      "top": "behavioral_cpu",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 148,
+      "blocks": 61260,
+      "period_gt": 3132,
+      "rtl_sha256": "7aa1c551523f9dccd3b064062775e6acbfb1b6c50e514981fb3a3bb29d828e8d",
+      "physical_sha256": "9233672a2a319315f9ac1d6c70643813df2c0b7b5b5f569a8ce78c61280df1ca",
+      "placement_sha256": "3786ee535ec6dc13608431f35aef2b8299a9f4fc21cd39e5440ed9b670013963"
+    },
+    "well8-base": {
+      "top": "serv_well8",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 484,
+      "blocks": 461668,
+      "period_gt": 1324,
+      "rtl_sha256": "5f46513865170668c0181ce9cff1b175f2d36d10a23682a16f3a9fdf971c78c6",
+      "physical_sha256": "5b4348886749ca605908408365d5908b484e158d6f92589bdfda237713fce4e3",
+      "placement_sha256": "d69ebbae26594ca39daf1d2e27b1354c2d0081646cddc386f0baf3d64525312c"
+    },
+    "well8": {
+      "top": "serv_well8",
+      "status": "LAYOUT_PROVED",
+      "engine": "redproof-native",
+      "bits": 484,
+      "blocks": 461375,
+      "period_gt": 1124,
+      "rtl_sha256": "5f46513865170668c0181ce9cff1b175f2d36d10a23682a16f3a9fdf971c78c6",
+      "physical_sha256": "d3b3241ec8fb470ada1ede869656061d870577097c04ef06011cfe005acf161e",
+      "placement_sha256": "1add6da65bdf456aa1cf28d45681fca009ad02be8c807338c5fc835074750ed6"
+    }
+  },
+  "pdk": {
+    "status": "PASS",
+    "memory": 15,
+    "cells": 27
+  },
+  "studio_frontend": "native",
+  "boot": {
+    "edges": 667,
+    "trace_sha256": "1bc529f67ebce82fc0272981da84942e59d6a68152e415eaaadc25c20a2629ae"
+  },
+  "programmed": {
+    "edges": 671,
+    "trace_sha256": "baaf8063fcb7f1b9b745c920ffdab20d4dd5409cf5b2c9aafd30025fb397914e"
+  },
+  "match": {
+    "status": "PASS",
+    "files": 9,
+    "archive_sha256": "608af47542ea137715ee9c3c22711b7733387e0e3fc33175d7ede6145716a89c"
+  },
+  "status": "PASS",
+  "subprocesses": {
+    "compiler": 2,
+    "channel": 34,
+    "compact": 2
+  }
+}

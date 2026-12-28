@@ -1,0 +1,182 @@
+{
+  "top": "serv_well8",
+  "status": "PASS",
+  "archive": {
+    "files": 25,
+    "sha256": "608af47542ea137715ee9c3c22711b7733387e0e3fc33175d7ede6145716a89c",
+    "installed": true,
+    "enabled_packs": [
+      "vanilla"
+    ],
+    "command_blocks": false,
+    "server_brands": [
+      "fabric"
+    ]
+  },
+  "formal": "PROVED",
+  "blocks": 461375,
+  "pins": 138,
+  "nc": [],
+  "samples": 78,
+  "runs": [
+    "placed",
+    "reloaded"
+  ],
+  "physical_graph_sha256": "d3b3241ec8fb470ada1ede869656061d870577097c04ef06011cfe005acf161e",
+  "snapshot_sha256": "39a140758bb4ed0e0bb42385bca542a7109c3f61fa21e2bd032f65f55a22d7a3",
+  "activity": {
+    "placed": {
+      "changes": 954977,
+      "dust_changes": 0,
+      "repeater_changes": 644259,
+      "comparator_changes": 436,
+      "torch_changes": 230444,
+      "rail_changes": 0,
+      "observer_changes": 67532,
+      "bulb_changes": 872,
+      "neighbor_calls": 13962062,
+      "dust_neighbor_calls": 0,
+      "server_cpu_ns": 2578125000,
+      "tests": 78,
+      "peak": 1424,
+      "last_change_gt": 1558
+    },
+    "reloaded": {
+      "changes": 954977,
+      "dust_changes": 0,
+      "repeater_changes": 644259,
+      "comparator_changes": 436,
+      "torch_changes": 230444,
+      "rail_changes": 0,
+      "observer_changes": 67532,
+      "bulb_changes": 872,
+      "neighbor_calls": 13962062,
+      "dust_neighbor_calls": 0,
+      "server_cpu_ns": 1750000000,
+      "tests": 78,
+      "peak": 1424,
+      "last_change_gt": 1558
+    }
+  },
+  "forced_chunks": 194,
+  "settled_probe_readings": 1734876,
+  "rtl": {
+    "status": "PROVED",
+    "roots": 18,
+    "source": "rededa/rtl-1",
+    "rtl_sha256": "5f46513865170668c0181ce9cff1b175f2d36d10a23682a16f3a9fdf971c78c6",
+    "rebuilt_reference_sha256": "4f0ed6629e909972122a095f315c66703fcbc04f594045b3a815fb12ba6b6fcf",
+    "reference_match": "byte-identical",
+    "checked_bits": 484,
+    "reference": "MineChip ReferenceRTL Native 1",
+    "solver": "MineChip RedProof 1",
+    "miter_sha256": "d65a5af7dac1b11c88df16383ad22bd8e1248acdface69e12e530129af3c061f"
+  },
+  "clock": {
+    "status": "PASS",
+    "edges": 667,
+    "run_edges": 333,
+    "resumed_edges": 334,
+    "register_bits": 356,
+    "output_bits": 128,
+    "period_gt": 1124,
+    "period_samples": 665,
+    "high_gt": 562,
+    "low_gt": 562,
+    "sample_delay_gt": 1116,
+    "skew_gt": 0,
+    "max_pair_skew_gt": 0,
+    "max_lock_spread_gt": 0,
+    "insertion_gt": 458,
+    "min_insertion_gt": 458,
+    "lock_waves": 1334,
+    "lock_pairs": 474904,
+    "pause_gt": 1124,
+    "hold_samples": 1125,
+    "resume_latency_gt": 30,
+    "physical_replay": true,
+    "evidence_sha256": "326631bbe72eb1ae643638478b39e79eabc82ec1515b6db294bba38127470bf0"
+  },
+  "closure": "CLOSED",
+  "serv_revision": "f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8",
+  "slack": {
+    "status": "PASS",
+    "sample_gt": 1616,
+    "settle_gt": 1592,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 712,
+    "clock_model": "master_slave",
+    "min_feedback_hold_rt": 135,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 13,
+    "oscillator_gt": 1124,
+    "minimum_oscillator_gt": 1124,
+    "period_slack_gt": 0
+  },
+  "programming": {
+    "rising_edges": 26,
+    "samples_per_run": 78,
+    "runs": [
+      "placed",
+      "reloaded"
+    ],
+    "programmed_bytes": [
+      252,
+      243
+    ],
+    "frames": [
+      {
+        "edge": 25,
+        "address": 256,
+        "data": 252,
+        "led": 3852,
+        "led_hex": "00000000000000000000000000000F0C",
+        "rows": [
+          "..##....",
+          "####....",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........",
+          "........"
+        ],
+        "cleared": false
+      }
+    ]
+  },
+  "console_test": {
+    "status": "PASS",
+    "detail": "program, next, step, play and pause verified",
+    "checks": 3,
+    "tick": 137998,
+    "switches_written": 70,
+    "peak_rate_limit": 2400,
+    "active_wall_seconds": 67.6680887,
+    "server_thread_cpu_seconds": 3.0,
+    "outputs": [
+      "f0c",
+      "f0c00",
+      "f03"
+    ],
+    "running": false,
+    "clock": false
+  },
+  "artifact_sha256": {
+    "run-trace.csv": "510f128c173b7ea990fc27f1e32d2b4c329e1ebd44cbdb83d9f706105738361b",
+    "placed_activity.csv": "1ea9db7b29665f0cd0946030fc6c236cf91859158b76e0056289e6f347982924",
+    "reloaded_activity.csv": "688f87702ca47284471349d158c418544d4153e9df3fe700e5072e32bcf8d2a2",
+    "states.json": "997a685b9ec9d7a8cc79cdcf48d817a09d5cc7758f1d1bc87166e9a02facc931",
+    "osc.json": "f58517ef25697a5aa83fa90cf5bf8e72197f1d3452571dd6b971ef3476ce9ba1",
+    "pin-map.json": "5e8a49087a8d38b3e35b99b6d6332faa0cbd20581ea5c97471f2695e0c7d258e"
+  }
+}

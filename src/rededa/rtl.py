@@ -1,4 +1,4 @@
-"""Slang supplies parsing, type checking and constant elaboration only.
+"""Native or Slang language front end with a shared signed Boolean DAG.
 read_design lowers hierarchical RTL. read retains the original stack API.
 Literal 1 is true, -1 is false. Vectors always run from LSB to MSB.
 """
@@ -6,8 +6,7 @@ Literal 1 is true, -1 is false. Vectors always run from LSB to MSB.
 import re
 from functools import reduce
 
-import pyslang as sl
-from pyslang import ast as A
+from .logic import ONE
 
 
 class Graph:
@@ -53,6 +52,60 @@ class Graph:
         return out
 
 
+def trim(g):
+    """Retain the temporal transitive fan-in of all externally visible bits.
+
+    A live state bit makes the logic at its D input live too. Iterating this
+    relation keeps multi-cycle dependencies even when Q is never a port.
+    External data inputs are always retained for interface equivalence.
+    """
+    transition = {v: g.next_bits[k] for k, v in g.state_bits.items()}
+    todo = list(map(abs, g.outputs.values()))
+    live = {ONE}
+    while todo:
+        i = todo.pop()
+        if i in live:
+            continue
+        live.add(i)
+        op, args = g.nodes[i]
+        if i in transition:
+            todo.append(abs(transition[i]))
+        elif op != "IN":
+            todo.extend(map(abs, args))
+    g.unused_inputs = [k for k, v in g.inputs.items() if v not in live]
+    g.dead_state = [k for k, v in g.state_bits.items() if v not in live]
+    if g.clock and len(g.dead_state) == len(g.state_bits):
+        g.inputs[g.clock] = g.make("IN", g.clock)
+        g.inputs = {
+            name: g.inputs[name]
+            for direction, keys in g.ports.values()
+            if direction == "In"
+            for name in keys
+        }
+        g.unused_inputs.append(g.clock)
+        g.clock = None
+    live.update(g.inputs.values())
+    if len(live) == len(g.nodes):
+        return g
+    fresh = Graph()
+    remap = {ONE: ONE}
+
+    def pin(x):
+        return remap[abs(x)] if x > 0 else -remap[abs(x)]
+
+    for i, (op, args) in g.nodes.items():
+        if i == ONE or i not in live:
+            continue
+        remap[i] = fresh.make(op, *(args if op == "IN" else map(pin, args)))
+    g.nodes, g.cache = fresh.nodes, fresh.cache
+    g.outputs = {k: pin(v) for k, v in g.outputs.items()}
+    g.inputs = {k: pin(v) for k, v in g.inputs.items()}
+    g.state_bits = {k: pin(v) for k, v in g.state_bits.items() if v in live}
+    g.next_bits = {k: pin(g.next_bits[k]) for k in g.state_bits}
+    g.net_names = {k: pin(v) for k, v in g.net_names.items() if abs(v) in live}
+    return g
+
+
 def read_design(
     path,
     top,
@@ -63,13 +116,20 @@ def read_design(
     defines=(),
     max_unroll=4096,
     case_style="priority",
+    frontend="native",
 ):
     """Elaborate a single-clock or combinational SystemVerilog design.
 
+    MineChip HDL is the default. Use frontend="slang" for a comparison.
     The returned graph has separate external inputs, present state and D pins.
     A single source file or an ordered sequence of files is accepted.
     """
-    from .frontend import elaborate
+    if frontend == "native":
+        from .native_hdl import elaborate
+    elif frontend == "slang":
+        from .frontend import elaborate
+    else:
+        raise ValueError(f"unsupported synthesis frontend {frontend!r}")
 
     return elaborate(
         path,
@@ -84,6 +144,7 @@ def read_design(
 
 
 def integer(e):
+    import pyslang as sl
     v = e.constant.value if e.constant is not None else getattr(e, "value", None)
     if not isinstance(v, sl.SVInt) or v.hasUnknown:
         raise ValueError(f"expected a known integer, got {e.syntax}")
@@ -91,6 +152,7 @@ def integer(e):
 
 
 def indices(e):
+    from pyslang import ast as A
     if isinstance(e, A.ElementSelectExpression):
         lo = hi = integer(e.selector)
     elif isinstance(e, A.RangeSelectExpression) and e.selectionKind.name == "Simple":
@@ -103,6 +165,8 @@ def indices(e):
 
 
 def read(path, top):
+    import pyslang as sl
+    from pyslang import ast as A
     if not re.fullmatch(r"[A-Za-z_]\w*", top):
         raise ValueError("use a simple top name")
     opts = A.CompilationOptions()

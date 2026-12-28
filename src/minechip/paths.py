@@ -42,6 +42,11 @@ def examples(root):
     return PACKAGE / "templates"
 
 
+def desktop_mode():
+    """Native clients render directly from physical data and need no HTML artifacts."""
+    return os.getenv("MINECHIP_DESKTOP") == "1"
+
+
 def web_assets(root):
     """Allow isolated test/packaging roots to supply their own application assets."""
     if root != ROOT:

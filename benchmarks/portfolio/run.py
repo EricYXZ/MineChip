@@ -56,7 +56,7 @@ def _prove(work, raw_points, case, rows, source, out):
         root = work / str(n)
         root.mkdir()
         (root / "physical.json").write_bytes(raw(graph))
-        result = formal.prove(source, top, graph, root / "formal", timeout_ms=60000)
+        result = formal.prove(source, top, graph, root / "formal", timeout_ms=60000, proof_engine="yosys-z3")
         ensure(
             result["status"] == "PROVED",
             f"{top}/{n}: {result.get('reason', result['status'])}",

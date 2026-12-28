@@ -167,7 +167,7 @@ def test_public_display_words():
 def test_build_full_offline_project(tmp_path, name, width, depth):
     words = rom.read_mem(EXAMPLES / name, width)
     out = tmp_path / Path(name).stem
-    report = rom.build(words, width, out, top=out.name)
+    report = rom.build(words, width, out, top=out.name, proof_engine="yosys-z3")
     assert report["formal"]["status"] == "PROVED"
     assert report["coverage"] == "exhaustive"
     assert report["vectors"] == depth

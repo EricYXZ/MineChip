@@ -203,6 +203,10 @@ def outputs(p,west,east):
 def attach(p):
     p.refresh()
     p.die=dict(low=p.low,high=p.high,size=p.size,area=p.area,volume=p.volume,blocks=len(p.blocks))
+    if getattr(p.pack,'lamp_panel',None):
+        from .pixel_panel import attach as attach_pixels
+        attach_pixels(p)
+        return
     if getattr(p.pack,'console',False):
         console(p)
         return

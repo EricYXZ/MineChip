@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import json
 import os
 from pathlib import Path
 import platform
@@ -24,12 +25,37 @@ def compiler_command() -> list[str]:
     raise OSError("Install g++ or clang++ with C++17 support, or Ubuntu g++ via WSL")
 
 
+def bundled_helper(name: str) -> Path | None:
+    """Check a desktop router against both its C++ source and its packaged digest."""
+    if name not in {"channel", "compact"}:
+        raise ValueError("unknown native routing helper")
+    root = os.environ.get("MINECHIP_PORTABLE_ROUTERS")
+    if not root:
+        return None
+    folder = Path(root)
+    if not folder.is_absolute() or os.name != "nt" or platform.machine().lower() not in {"amd64", "x86_64"}:
+        raise ValueError("desktop routers require an absolute Windows x64 installation")
+    path = folder / (name + ".exe")
+    manifest = json.loads((folder / "routers.json").read_bytes())
+    expected = manifest.get(name)
+    if (manifest.get("format") != "minechip/native-win-x64-1"
+            or path.is_symlink() or not path.is_file() or path.stat().st_size > 16*1024**2
+            or expected != {
+                "source": hashlib.sha256((NATIVE / (name + ".cpp")).read_bytes()).hexdigest(),
+                "binary": hashlib.sha256(path.read_bytes()).hexdigest(),
+            }):
+        raise ValueError(f"desktop routing helper and source do not match: {name}")
+    return path
+
+
 def compile_helper(name: str, directory: Path) -> list[str]:
     """Return a command to run with cwd=directory. Publish only complete binaries."""
     if name not in {"channel", "compact"}:
         raise ValueError(f"Unknown routing helper {name!r}")
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=True)
+    if bundled := bundled_helper(name):
+        return [str(bundled)]
     source = (NATIVE / f"{name}.cpp").read_bytes()
     command = compiler_command()
     via_wsl = len(command) > 1

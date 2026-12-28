@@ -244,7 +244,7 @@ def capture(out):
     for top, path in paths.items():
         print(f"{top} | production portfolio search on logical CPU {cpu}", flush=True)
         start = perf_counter_ns()
-        graph = rtl.read_design(path, top, adder="auto", case_style="priority")
+        graph = rtl.read_design(path, top, adder="auto", case_style="priority", frontend="slang")
         load_time = perf_counter_ns() - start
         ensure(
             not graph.clock and len(graph.nodes) <= 500,

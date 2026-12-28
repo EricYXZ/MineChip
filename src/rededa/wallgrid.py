@@ -209,7 +209,7 @@ def recover(e, v):
     raise lvs.RuleError("EDGE.POST", v, "missing wall shaft")
 
 
-def select_critical(chip, cycle="settled", budget=None, half_rt=0):
+def select_critical(chip, cycle="settled", budget=None, half_rt=0, *, margins=None):
     """Minimize peak path time with at most K independently restorable shafts.
 
     Reverse longest paths from all timing endpoints. A state source has
@@ -252,6 +252,7 @@ def select_critical(chip, cycle="settled", budget=None, half_rt=0):
         for u in e.inputs_by_device[q]:
             tail[u] = max(tail[u], tail[q] + e.delay.get(q, 0))
     demands = {}
+    fast = {}
     floor = fixed
     for q, r in starts.items():
         need = e.arr[q] + tail[q]
@@ -260,6 +261,7 @@ def select_critical(chip, cycle="settled", budget=None, half_rt=0):
             base = e.rec[q][0]
             if path(chip.blocks, base, r["tap"][1]) is not None:
                 demands[base] = need
+                fast[base] = need - saving
                 floor = max(floor, need - saving)
                 continue
         floor = max(floor, need)
@@ -279,6 +281,10 @@ def select_critical(chip, cycle="settled", budget=None, half_rt=0):
         target = max(target, sorted(demands.values(), reverse=True)[budget])
     if oscillator:
         target = max(target + (target & 1), half_rt * 2)
+    if margins is not None:
+        # A post-slave repeater has up to three spare ticks. Spending
+        # slack here changes neither the lock wave nor a latch aperture.
+        margins.update({base: target - need for base, need in fast.items()})
     take = {pos for pos, need in demands.items() if need > target}
     return take, dict(
         source_count=len(starts),

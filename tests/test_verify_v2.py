@@ -434,6 +434,7 @@ def archived_rtl(tmp_path_factory):
         parameters=recipe["parameters"],
         defines=recipe["defines"],
         include_dirs=[incl],
+        proof_engine="yosys-z3",  # Archive exercises semantic comparison of Yosys JSON.
     )
     assert proof["status"] == "PROVED", proof
     # Separate these paths from the proof so a replay could not silently use them.

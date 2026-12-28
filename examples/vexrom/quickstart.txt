@@ -1,0 +1,61 @@
+余烬双井  /  MineChip  ·  Minecraft Java 26.4
+
+先把套件完整解压，打开 index.html。replay.html 可以单独打开，不需要启动游戏。
+run.mp4 将实机截图按写屏顺序加速播放。32 个写屏时刻共有 4,096 个灯格通过像素复核。
+
+选择一版电路
+
+factory    火把存储，左右井依次下落，推荐。第 82 拍满行，第 84 拍消行，第 94 拍进入下一轮。
+paired     同一颗处理器换写另一份机器码，左右井交替下落，第 98 拍进入下一轮。
+composter  堆肥桶存储，程序和 factory 相同，额外使用比较器和接口转接。适合研究存储密度。
+
+每版都含 Litematica 投影、完整结构 NBT、分片 ZIP、坐标清单和世界 ZIP。
+投影和 NBT 使用同一最小角，尺寸 211 × 142 × 255。请在空白区域按原朝向放置。
+电路 RUN 位于相对位置 (104,16,0)。只放投影不会自动加载所有区块，硬件跨 218 个区块。
+结构方块分片包内的 placements.csv 给出每片相对全局原点的偏移，逐片施工可能触发更新。
+实际验证是在三个独立空白世界中整片严格放置 NBT 后开钟，投影经官方读取器逐坐标复核。
+
+在原版世界运行
+
+1. 首选 factory/world.zip。解压到全新文件夹，导入 saves 时确保外层文件夹下直接有 level.dat。
+   factory 与 paired 的 ZIP 保留验证时的内部文件夹名，二者同名。第二份应单独解压后改文件夹名。
+   禁止将两个世界合并或覆盖先前存档。composter 是空白世界里的裸电路，需自行飞到控制面板。
+2. 只开绿色 RUN (108,70,-22)。手动 STEP (103,70,-22) 与八根输入开关均关闭。
+   正常 20 GT/s 下出厂版首帧约 15 分 40 秒，94 拍约 2 小时 3 分。
+   想暂停时关 RUN，待最后一次脉冲走完。退出世界以释放加载区块。
+3. 现场改图案时先把 RUN 和 STEP 关掉。面向屏幕从左到右是 RESET、WRITE、S0、S1、D0、D1、D2、D3。
+   RESET 和 WRITE 同时打开，依次设置下表的选择和数据。每行先等稳、开 STEP、等稳、关 STEP、等稳。
+   火把版建议每段等待 2,064 GT，堆肥桶版至少 2,164 GT。掉速或暂停会延长等待。
+
+   S0 S1     D0 D1 D2 D3
+    0  0      0  0  1  1
+    1  0      1  1  1  1
+    0  1      1  1  0  0
+    1  1      1  1  1  1
+
+   保持 RESET，关掉 WRITE、S0、S1 和 D0 到 D3，等稳，给一次完整的 STEP，关 RESET，等稳，开 RUN。
+   出厂版会从 F3 FC 改为 FC F3。四个补丁寄存器只覆盖两条 ADDI 的低八位立即数。
+   普通复位保留补丁。原版存档无需控制台命令、数据包或测试模组。
+
+改写完整的程序
+
+每个 firmware 文件夹内含 well.S、well.lst、program.hex 和小端 program.bin。x0 固定为零，
+x1、x2、x3 可写。支持 ADDI、SLLI、页内 JAL x0 和对以下字节地址的 SW，基址使用 x0。
+0x100 清屏装左井，0x104 左井下移，0x108 装右井，0x10C 右井下移，0x110 检查底行并在填满时消除。
+64 个机器字各为 32 位，程序和地址线由原版方块实现。交替版改变 50 个字和 229 个火把位置。
+
+重新烧写请在 MineChip 源工程运行。此体验包没有附带完整 EDA 编译环境或隔离客户端。
+下例假设体验包位于 build/ember/results/MineChip-Ember，已有 build/ember/flash8 出厂签核工程。
+uv run minechip flash build/ember/flash8 build/ember/results/MineChip-Ember/paired/firmware/well.S --out build/my-burn
+uv run minechip flash build/ember/flash8 --out build/my-burn --world
+
+第一步生成投影和 NBT。第二步需要 CLOSED 的出厂板，在原投影之外增加新世界。两步均不重新综合。
+如未构建过出厂板，请先阅读源工程的 docs/vex-well.md。使用官方启动器打开普通世界时无需安装 MineChip。
+
+验证数据
+
+evidence/ 保存自研工具重建、投影读取、实机负载、视频和双核对照报告。
+各板的 evidence/ 保存原版 NBT 加载、粘贴、静态读回和只操作 RUN 的实机结果。
+factory/board 与 paired/board 另存出厂世界和更换掩模后的验收摘要。
+rtl/ 有红石专用 CPU 与外设 RTL。该核实现有限的 RV32I 指令子集。
+LICENSES.txt 包含上游来源和许可。SHA256SUMS.txt 给出套件内各项内容的摘要。

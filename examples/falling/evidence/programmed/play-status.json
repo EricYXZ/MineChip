@@ -1,0 +1,1 @@
+{"status":"PASS","detail":"full programmed loop","checks":1,"program_inputs":[195,247,59,255,1],"samples":666,"world_sha256":"608af47542ea137715ee9c3c22711b7733387e0e3fc33175d7ede6145716a89c","tick":778366,"switches_written":34,"peak_rate_limit":2400,"active_wall_seconds":389.4496793,"server_thread_cpu_seconds":19.984375,"outputs":["f0c"],"running":false,"clock":false}

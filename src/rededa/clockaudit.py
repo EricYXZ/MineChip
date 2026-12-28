@@ -322,6 +322,44 @@ def _cycles(ev, spec, meta, width, period, split, *, register_bits=None):
     }
 
 
+def _program_reads(ev, names, spec, cycles):
+    """Bind reads to the post-edge PC already checked against observed Q."""
+    import io
+
+    pins = ev.json("program-rom.json")
+    phase = ev.json("phase/binding.json")
+    if pins.get("socket"):
+        image = ev.read("firmware/program.hex")
+        binding = dict(**phase["socket"], words=[int(w,16) for w in image.splitlines()],
+                       program_sha256=hashlib.sha256(image.encode()).hexdigest())
+    else:
+        binding = phase["rom"]
+        image = ev.read("phase/program.hex")
+    _require(
+        pins["format"] == "minechip/program-rom-1"
+        and pins["address_q"] == binding["projected_address"]
+        and len(set(pins["address_q"])) == 6
+        and len(binding["words"]) == 64
+        and image == "".join(f"{w:08x}\n" for w in binding["words"])
+        and hashlib.sha256(image.encode()).hexdigest() == binding["program_sha256"],
+        "oscillator trial has a different program",
+    )
+    bits = [names.index(name) for name in pins["address_q"]]
+    rows = csv.reader(io.StringIO(ev.read("rom-reads.csv")), strict=True)
+    _require(next(rows, None) == ["edge", "sample_gt", "address", "word"], "ROM read header mismatch")
+    seen = set()
+    for i, (_, _, at) in enumerate(cycles):
+        state = spec["expected"][i]["q"]
+        address = sum(int(state[b]) << j for j, b in enumerate(bits))
+        value = binding["words"][address]
+        _require(next(rows, None) == [str(i), str(at), str(address), f"{value:08x}"],
+                 f"settled instruction ROM mismatch on edge {i}")
+        seen.add(address)
+    _require(next(rows, None) is None, "extra ROM readings")
+    return dict(status="PASS", samples=len(cycles), addresses=sorted(seen),
+                program_sha256=binding["program_sha256"])
+
+
 def _locks(ev, spec, report, cycles, split, period):
     registers = spec["registers"]
     n = len(registers)
@@ -600,7 +638,11 @@ def _verify(out):
     )
     pause = _hold(ev, spec, status, cycles, split, period, wave["insertion_gt"])
     replay = _reference(out, spec, report, names, width)
+    reads = {}
+    if (out / "program-rom.json").is_file() or (out / "rom-reads.csv").is_file():
+        reads["program_rom"] = _program_reads(ev, names, spec, cycles)
     result = {
+        **reads,
         "status": "PASS",
         "edges": count,
         "run_edges": split,

@@ -85,7 +85,8 @@ def library(tmp_path_factory):
         pytest.skip("cell generation requires Yosys")
     out = tmp_path_factory.mktemp("cellbook")
     names = ["RAIL_BUF", "NAND4", "MUX2", "FA", "DFFE", "CLK_DIV2"]
-    book = cb.build(out, cells=names)
+    # This fixture also corrupts an archived SMT proof to exercise the legacy reader.
+    book = cb.build(out, cells=names, proof_engine="yosys-z3")
     return out, book
 
 

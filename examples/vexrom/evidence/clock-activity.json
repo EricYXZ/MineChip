@@ -1,0 +1,215 @@
+{
+  "format": "minechip/ember-measurement-1",
+  "status": "PASS",
+  "baseline": {
+    "top": "vex_flash8",
+    "panel": [
+      8,
+      16
+    ],
+    "active_walls": null,
+    "return_counts": null,
+    "size": [
+      210,
+      141,
+      255
+    ],
+    "area": 53550,
+    "volume": 7550550,
+    "blocks": 494871,
+    "chunks": 222,
+    "delay_rt": 1153,
+    "period_gt": 1844,
+    "manual_sample_gt": 2334,
+    "pause_gt": 1844,
+    "static_skew_gt": 0,
+    "max_lock_spread_gt": 0,
+    "edges": 94,
+    "setup_slack_rt": 13,
+    "hold_rt": 168,
+    "automatic": {
+      "changes": 5141597,
+      "neighbor_calls": 73786138,
+      "max_changes_per_gt": 1841,
+      "dust_changes": 0,
+      "observer_changes": 331832,
+      "repeater_changes": 3609534,
+      "torch_changes": 1192621,
+      "bulb_changes": 3676,
+      "comparator_changes": 1838,
+      "rail_changes": 0
+    },
+    "manual": {
+      "changes": 674594,
+      "neighbor_calls": 9834000,
+      "max_changes_per_gt": 1752,
+      "dust_changes": 0,
+      "observer_changes": 45208,
+      "repeater_changes": 467591,
+      "torch_changes": 160703,
+      "bulb_changes": 516,
+      "comparator_changes": 258,
+      "rail_changes": 0
+    },
+    "manual_count": 48,
+    "loads": 2,
+    "clock_activity_sha256": "ac6841ec7a1d36796c7c7b5132e54f64e16806320dd2c32f89db8f9519e76ff8",
+    "meter_sha256": {
+      "Meter.class": "9a00a490f6377fe30747b08e6298f8b557f63cf2958e0091496f0c5df4dd0db2",
+      "meter/CountChanges.class": "c78a11526194a0c36e87c626dccb6f6d718586ff26d62035e312497fdc766fd8",
+      "meter/CountNeighbors.class": "4915f5fe46ae44ee2e2695e450ef709cb3b842e4562491036eb6fe9b57ba5bcb"
+    },
+    "archive_sha256": "c53c0c6ef9400052765b8529945ae8ae31b7d1dc5075b6e60d75bbaa64b32749",
+    "rtl_sha256": "45aa383a47070591896e57a982dee75e3e38e13627e6d53dafd2372f2d758772",
+    "switched_rail_estimate": null
+  },
+  "optimized": {
+    "top": "vex_flash8",
+    "panel": [
+      8,
+      16
+    ],
+    "active_walls": {
+      "model": "registered-edge-concurrency-1",
+      "edges": 94,
+      "allowance": 4,
+      "critical_peak": 6,
+      "combined_peak": 6,
+      "optional": [
+        "phase_q247",
+        "phase_q272",
+        "phase_q402",
+        "phase_q273",
+        "phase_q167",
+        "phase_q265",
+        "phase_q403",
+        "phase_q165",
+        "phase_q307",
+        "phase_q335",
+        "phase_q340",
+        "phase_q229",
+        "phase_q250",
+        "phase_q302",
+        "phase_q315",
+        "phase_q185",
+        "phase_q21",
+        "phase_q22",
+        "phase_q29"
+      ],
+      "bypassed_observer_stages": 13515
+    },
+    "return_counts": {
+      "retained": 413,
+      "converted": 25,
+      "removed_observers": 2437,
+      "braces": 5220,
+      "junctions": 304,
+      "walls": 2487
+    },
+    "size": [
+      211,
+      142,
+      255
+    ],
+    "area": 53805,
+    "volume": 7640310,
+    "blocks": 482137,
+    "chunks": 222,
+    "delay_rt": 1018,
+    "period_gt": 1568,
+    "manual_sample_gt": 2064,
+    "pause_gt": 1568,
+    "static_skew_gt": 0,
+    "max_lock_spread_gt": 0,
+    "edges": 94,
+    "setup_slack_rt": 12,
+    "hold_rt": 106,
+    "automatic": {
+      "changes": 4212284,
+      "neighbor_calls": 57759634,
+      "max_changes_per_gt": 1947,
+      "dust_changes": 0,
+      "observer_changes": 282334,
+      "repeater_changes": 2990578,
+      "torch_changes": 906531,
+      "bulb_changes": 3676,
+      "comparator_changes": 1838,
+      "rail_changes": 0
+    },
+    "manual": {
+      "changes": 501535,
+      "neighbor_calls": 6909882,
+      "max_changes_per_gt": 1752,
+      "dust_changes": 0,
+      "observer_changes": 39276,
+      "repeater_changes": 349316,
+      "torch_changes": 108825,
+      "bulb_changes": 516,
+      "comparator_changes": 258,
+      "rail_changes": 0
+    },
+    "manual_count": 48,
+    "loads": 2,
+    "clock_activity_sha256": "eee6ae54fd41ccb44314e088eabf740f9ce878f7786463ac0b94b9ce3fc60bc5",
+    "meter_sha256": {
+      "Meter.class": "9a00a490f6377fe30747b08e6298f8b557f63cf2958e0091496f0c5df4dd0db2",
+      "meter/CountChanges.class": "c78a11526194a0c36e87c626dccb6f6d718586ff26d62035e312497fdc766fd8",
+      "meter/CountNeighbors.class": "4915f5fe46ae44ee2e2695e450ef709cb3b842e4562491036eb6fe9b57ba5bcb"
+    },
+    "archive_sha256": "c1e66ab830a6faa5da4e831e5ce339d8576697906f7b7a6d0a13d03e94accb9c",
+    "rtl_sha256": "45aa383a47070591896e57a982dee75e3e38e13627e6d53dafd2372f2d758772",
+    "switched_rail_estimate": {
+      "model": "settled-rail-transitions-1",
+      "edges": 94,
+      "moves": 615,
+      "before": {
+        "rail_steps": 105769,
+        "switched_steps": 781914,
+        "weighted_steps": 206588
+      },
+      "after": {
+        "rail_steps": 104015,
+        "switched_steps": 757221,
+        "weighted_steps": 201240
+      }
+    }
+  },
+  "change_percent": {
+    "physical": {
+      "area": 0.4762,
+      "volume": 1.1888,
+      "blocks": -2.5732,
+      "chunks": 0.0,
+      "delay_rt": -11.7086,
+      "period_gt": -14.9675,
+      "manual_sample_gt": -11.5681,
+      "pause_gt": -14.9675,
+      "edges": 0.0,
+      "setup_slack_rt": -7.6923,
+      "hold_rt": -36.9048,
+      "manual_count": 0.0,
+      "loads": 0.0
+    },
+    "automatic": {
+      "changes": -18.0744,
+      "neighbor_calls": -21.7202,
+      "max_changes_per_gt": 5.7577,
+      "observer_changes": -14.9166,
+      "repeater_changes": -17.1478,
+      "torch_changes": -23.9883,
+      "bulb_changes": 0.0,
+      "comparator_changes": 0.0
+    },
+    "manual": {
+      "changes": -25.6538,
+      "neighbor_calls": -29.7348,
+      "max_changes_per_gt": 0.0,
+      "observer_changes": -13.1216,
+      "repeater_changes": -25.2945,
+      "torch_changes": -32.2819,
+      "bulb_changes": 0.0,
+      "comparator_changes": 0.0
+    }
+  },
+  "scope": "94 autonomous edges and one reloaded manual run per board. Counts are not watts, TPS or FPS."
+}

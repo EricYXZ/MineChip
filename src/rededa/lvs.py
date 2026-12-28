@@ -336,7 +336,9 @@ class Extractor:
                'EDGE.TRAP',v,'trapdoor is shorted or floating')
         for i in (1,2,4,6):
             self.require(at(i),'repeater')
-            expect(self.dirs[at(i)]==SIDE['west'] and self.delay[at(i)]==1,
+            # Only the repeater after a folded wall's slave may be
+            # retimed. Derive that delay from the block itself.
+            expect(self.dirs[at(i)]==SIDE['west'] and (self.delay[at(i)]==1 or (wall and i==1)),
                    'FF.PATH',at(i),'wrong direction or delay in register')
         for i in (1,2,4,6):
             expect(self.driven[at(i-1)]==[at(i)],'FF.SHORT',at(i-1),'register path has another driver')
@@ -349,7 +351,9 @@ class Extractor:
         self.reg[name]=dict(q=p,master=master,slave=slave,d=self.pin(master)[0],
                             tap=v,observer=obs,column_height=count)
         if wall:self.reg[name].update(wall_height=wall_height)
-        self.delay[p]=3+count
+        extra=self.delay[at(1)]-1
+        if extra:self.reg[name]['return_shift_rt']=extra
+        self.delay[p]=3+count+extra
         self.inputs_by_device[p]=()
 
     def trace_devices(self):
@@ -432,6 +436,13 @@ class Extractor:
         half=sum(self.delay[q] for q in [*loop,*output])
         expect(half>=8 and half*4==self.oscillator['period_gt'],'CLK.PERIOD',root,'physical ring length differs from requested period')
         self.osc_stats=dict(period_gt=4*half,half_rt=half,ring_devices=len(internal),root=root)
+        # The oscillator is cut out of the data DAG. Keep its genuine
+        # parked levels for schematic export with RUN and STEP both off.
+        self.idle_ring=dict.fromkeys(output+loop,0)
+        value=0
+        for q in reversed(inhibit):
+            value ^= int(self.kind(q) in TORCH)
+            self.idle_ring[q]=value
         for q in internal:del deps[q]
         deps[root]=(manual[0],)
 

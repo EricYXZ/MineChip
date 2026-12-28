@@ -33,7 +33,7 @@ def project(tmp_path_factory):
     # the package intentionally differ from the master-local names.
     name = "banked_sram"
     design = macro_rtl.split([SOURCE / (name + ".sv")], name, [])
-    masters, _ = hierarchy.realize(design, {}, {}, out, 60000)
+    masters, _ = hierarchy.realize(design, {}, {}, out, 60000, proof_engine="yosys-z3")
     tech = read(ROOT / "src/minechip/pdk/weave26.json")
     chip, _ = assembly.build(design, masters, tech, mirror="pair")
     layout = chip.layout(name)
@@ -410,7 +410,7 @@ def controller(tmp_path_factory):
     out = tmp_path_factory.mktemp("controller")
     name = "memory_engine"
     design = macro_rtl.split([SOURCE / (name + ".sv")], name, [], allow_registers=True)
-    masters, _ = hierarchy.realize(design, {}, {}, out, 60000)
+    masters, _ = hierarchy.realize(design, {}, {}, out, 60000, proof_engine="yosys-z3")
     chip, _ = assembly.build(
         design, masters, read(ROOT / "src/minechip/pdk/weave26.json"), mirror="pair"
     )

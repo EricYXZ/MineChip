@@ -485,6 +485,8 @@ def test_fixed_controls_and_pure_constant_functions():
         "--out",
         ".",
         "--offline",
+        "--frontend",
+        "native",
         "--macro",
         "logic",
         "--objective",
@@ -959,3 +961,32 @@ def test_optional_manual_route_does_not_substitute_clock_or_simulated_data(work)
         }
         write(folder / "reloaded_status.json", {"status": "FAILED"})
         assert call(server, base + "/manual")[1]["kind"] == "none"
+
+def test_project_downloads_are_ordered_and_bound_to_the_signed_layout(work):
+    from rededa import delivery
+
+    root = work.v2 / "demo"
+    base = "/api/projects/v2_demo"
+    write(root / "layout.json", {
+        "top": "demo",
+        "blocks": [[-32, 65, 1, "stone"], [16, 65, 1, "redstone_lamp"]],
+    })
+    report = delivery.export(root)
+    with service(work) as server:
+        assert not call(server, base)[1]["project"]["artifacts"]
+        write(root / "signoff.json", {"bindings": {"layout.json": report["source_layout_sha256"]}})
+        items = call(server, base)[1]["project"]["artifacts"]
+        assert list(items) == ["litematic", "nbt", "parts"]
+        for key, row in items.items():
+            assert row["url"] == base + "/" + key
+            code, body, headers = call(server, row["url"])
+            assert code == 200 and row["name"] in headers["Content-Disposition"]
+            assert len(body) == row["size"]
+            assert hashlib.sha256(body).hexdigest() == row["sha256"]
+        target = root / "exports" / items["nbt"]["name"]
+        target.write_bytes(bytes(items["nbt"]["size"]))
+        assert call(server, base + "/nbt")[0] == 409
+        assert call(server, base + "/litematic")[0] == 200
+        write(root / "signoff.json", {"bindings": {"layout.json": "0" * 64}})
+        assert call(server, base + "/litematic")[0] == 404
+        assert call(server, base + "/parts")[0] == 404

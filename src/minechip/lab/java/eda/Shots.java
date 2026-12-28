@@ -30,6 +30,8 @@ final class Shots {
                         int width,int height,int delay,boolean hud,int time,
                         boolean nightVision,double gamma,int fov,String inputs) {}
     private final JsonObject config;
+    private final BoardCamera board;
+    private int boardWait;
     private final List<View> views=new ArrayList<>();
     private final JsonArray files=new JsonArray();
     private final List<BlockPos> switches=new ArrayList<>();
@@ -56,6 +58,7 @@ final class Shots {
         if(!Files.isRegularFile(Path.of("reload.txt")))
             throw new IllegalArgumentException("shots require a separate -Reload copy");
         config=JsonParser.parseString(Files.readString(Path.of("shots.json"))).getAsJsonObject();
+        board=config.has("clocked") && config.get("clocked").getAsBoolean()?new BoardCamera():null;
         Files.createDirectories(folder);
         maxRender=integer(config,"maxRenderTicks",900,30,72000);
         renderReady=integer(config,"renderReadyTicks",4,0,1200);
@@ -84,6 +87,7 @@ final class Shots {
                 throw new IllegalArgumentException("unsafe or duplicate shot name "+name);
             String drive=option(v,"inputs",new JsonPrimitive("")).getAsString();
             if(!drive.isEmpty()) {
+                if(board!=null)throw new IOException("clocked shots cannot override input levers");
                 if(switches.isEmpty())throw new IllegalArgumentException("lever input requires matching -Build/test.txt");
                 if(drive.equals("all"))drive="1".repeat(switches.size());
                 if(drive.equals("none"))drive="0".repeat(switches.size());
@@ -136,13 +140,17 @@ final class Shots {
                 if(current==null) {
                     View v=views.get(index);
                     configure(server.overworld(),server.getPlayerList().getPlayers().getFirst(),v);
+                    if(board!=null){
+                        var view=config.getAsJsonArray("views").get(index).getAsJsonObject();
+                        boardWait=board.begin(server.overworld(),integer(view,"edge",0,0,65536));
+                    }
                     begin=t;
                     current=v;
                     status("RUNNING",v.name);
                     return;
                 }
-                if(t-begin>=current.delay)capture=true;
-                if((long)t-begin>current.delay+maxRender)
+                if((board==null||board.observe(server.overworld()))&&t-begin>=current.delay)capture=true;
+                if((long)t-begin>current.delay+maxRender+boardWait)
                     throw new IOException("view "+current.name+" timed out after "+(t-begin)+" GT; "+
                         "check framebuffer size, camera position and terrain loading");
             } catch(Throwable e) { abort(e); }
@@ -193,7 +201,7 @@ final class Shots {
             return;
         }
         if(m.gui.hud.isHidden()==v.hud)m.gui.hud.toggle();
-        if(!capture)return;
+        if(!capture || (board!=null && !board.ready(m.level)))return;
         ++clientTicks;
         var target=m.gameRenderer.mainRenderTarget();
         if(target.width!=v.width || target.height!=v.height) {
@@ -223,6 +231,7 @@ final class Shots {
                 record.addProperty("height",v.height);
                 record.addProperty("bytes",Files.size(file));
                 record.addProperty("elapsed_gt",t-begin);
+                if(board!=null)board.record(record);
                 files.add(record);
                 System.out.println("EDA SAVED "+file);
                 saved=true;

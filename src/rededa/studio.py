@@ -35,6 +35,7 @@ MAX_BODY = 256 * 1024
 MAX_LOG = 64 * 1024
 REJECT_DRAIN_SECONDS = 0.2
 DEFAULTS = {
+    "frontend": "native",
     "macro": "auto",
     "mapper": "auto",
     "objective": "balanced",
@@ -48,9 +49,10 @@ DEFAULTS = {
     "wallBudget": None,
 }
 CHOICES = {
+    "frontend": ("native", "slang"),
     "macro": ("auto", "logic", "rom", "sram"),
     "mapper": ("auto", "select", "refine", "portfolio"),
-    "objective": ("balanced", "compact", "speed", "quiet"),
+    "objective": ("balanced", "compact", "speed", "quiet", "throughput"),
     "effort": ("fast", "normal", "high"),
     "clockSource": ("auto", "ring", "external"),
     "returnPath": ("auto", "column", "wall", "critical"),
@@ -117,6 +119,10 @@ def options(raw):
     result = {**DEFAULTS, **raw}
     for key, allowed in CHOICES.items():
         require(result[key] in allowed, f"不支持的 {key} 选项")
+    require(
+        result["frontend"] != "native" or result["mapper"] != "portfolio",
+        "原生流程不调用 ABC，请选原生映射或显式切换到对照流程",
+    )
     require(type(result["display"]) is bool, "display 必须为布尔值")
     for key, lo, hi in [("cycles", 1, 512), ("autoEdges", 4, 1024), ("banksPerTier", 1, 256)]:
         n = result[key]
@@ -215,6 +221,30 @@ def closed(receipt, top):
     return (receipt.get("format")=="rededa/closure-1" and receipt.get("top")==top
             and receipt.get("status")=="CLOSED" and receipt.get("game")=="PASS"
             and bool(re.fullmatch("[a-f0-9]{64}",str(receipt.get("archive_sha256","")))))
+
+
+def hardware_files(directory, top, base):
+    """Only server-chosen filenames from an intact layout receipt are downloadable."""
+    folder = directory / "exports"
+    row = read_json(folder / "implementation.json")
+    if (row.get("format") != "minechip/implementation-1" or row.get("status") != "PASS"
+            or row.get("top") != top or not isinstance(row.get("files"), dict)):
+        return {}
+    frozen = read_json(directory / "signoff.json").get("bindings")
+    if not isinstance(frozen, dict) or not frozen.get("layout.json") or (
+            row.get("source_layout_sha256") != frozen["layout.json"]):
+        return {}
+    result = {}
+    for key, name in (("litematic", top + ".litematic"), ("nbt", top.lower() + ".nbt"),
+                      ("parts", top.lower() + "-structures.zip")):
+        info = row["files"].get(key)
+        file = folder / name
+        if (isinstance(info, dict) and info.get("name") == name and safe(file)
+                and re.fullmatch("[0-9a-f]{64}", str(info.get("sha256", "")))
+                and type(info.get("bytes")) is int and info["bytes"] == file.stat().st_size):
+            result[key] = dict(name=name, url=base + "/" + key, size=info["bytes"],
+                               sha256=info["sha256"], count=info.get("count",1))
+    return result
 
 
 def search_summary(directory, report):
@@ -393,7 +423,7 @@ def seal(directory):
 
 
 def project_args(top, opt):
-    args = ["source.sv", "--top", top, "--out", ".", "--offline"]
+    args = ["source.sv", "--top", top, "--out", ".", "--offline", "--frontend", opt.get("frontend", "native")]
     for key, flag in [
         ("macro", "macro"),
         ("objective", "objective"),
@@ -536,6 +566,10 @@ class Workspace:
     def locate(self, pid):
         if LOCAL.fullmatch(pid):
             p = self.studio / pid
+        elif pid == "demo_vex_flash8":
+            p = self.root / "build" / "ember" / "flash8"
+            require(closed(read_json(p / "closure.json"), "vex_flash8"),
+                    "可烧录 CPU 尚未通过验收", 404)
         elif pid.startswith("v2_") and V2.fullmatch(pid[3:]):
             p = self.v2 / pid[3:]
         elif pid.startswith("tpl_") and TOP.fullmatch(pid[4:]):
@@ -625,6 +659,7 @@ class Workspace:
                 and safe(directory / "reloaded.csv")
             ),
             "hasZip": archive,
+            "artifacts": hardware_files(directory, top, base) if status in ("verified", "ready") else {},
             "viewerUrl": base + "/viewer" if viewer else None,
             "zipUrl": base + "/zip" if archive else None,
             "macroUrl": base + "/macro" if floor else None,
@@ -654,6 +689,7 @@ class Workspace:
             physical = recipe.get("physical", {})
             opts = {
                 **DEFAULTS,
+                "frontend": "native" if recipe.get("frontend") == "native" else "slang",
                 "display": recipe.get("display", True),
                 "objective": physical.get("objective", "balanced"),
                 "clockSource": physical.get("clock_source", "auto"),
@@ -704,6 +740,11 @@ class Workspace:
                     projects.append(self.project(prefix + directory.name))
                 except (RequestError, OSError, TypeError, AttributeError):
                     continue
+        if not templates and safe(self.root / "build" / "ember" / "flash8", directory=True):
+            try:
+                projects.append(self.project("demo_vex_flash8"))
+            except (RequestError, OSError, TypeError, AttributeError):
+                pass
         if templates:
             ready = {p["top"] for p in projects if p["collection"] == "templates"
                      and p["status"] == "verified" and p["hasZip"]}
@@ -896,6 +937,7 @@ class Workspace:
             args=project_args(top,opt)
             if build:
                 args.remove("--offline")
+                args.extend(["--world", "--install"])
             return self._start(pid,"build" if build else "compile",args,{"top":top,"options":opt})
 
     def release(self, pid, data):
@@ -1218,7 +1260,7 @@ class Handler(BaseHTTPRequestHandler):
         if job:
             return self._json({"job": w.job(job[1])})
         m = re.fullmatch(
-            r"/api/projects/([a-zA-Z0-9_-]+)(?:/(viewer|zip|photo|trace|manual|pads|macro|archive|library|bundle))?", path
+            r"/api/projects/([a-zA-Z0-9_-]+)(?:/(viewer|zip|photo|trace|manual|pads|macro|archive|library|bundle|litematic|nbt|parts))?", path
         )
         if m:
             pid, endpoint = m.groups()
@@ -1243,6 +1285,12 @@ class Handler(BaseHTTPRequestHandler):
                 return self._file(directory / "overview.png", "image/png",expected_sha=sha)
             if endpoint == "macro":
                 return self._file(directory / "macro.html", "text/html; charset=utf-8", viewer=True)
+            if endpoint in ("litematic","nbt","parts"):
+                item = project["artifacts"].get(endpoint)
+                require(item is not None, "本工程未生成该格式", 404)
+                return self._file(directory / "exports" / item["name"],
+                                  "application/zip" if endpoint == "parts" else "application/octet-stream",
+                                  archive=item["name"], expected_sha=item["sha256"])
             if endpoint in ("archive","bundle","library"):
                 is_world=endpoint == "archive"
                 require(project["hasZip" if is_world else "libraryUrl"],"该工程暂无相应导出文件",404)

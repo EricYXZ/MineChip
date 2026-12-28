@@ -322,6 +322,9 @@ FIXTURES = (
     "benchmarks/native_refine/data/points/*.zip",
     "benchmarks/native_refine/data/proofs/*.zip",
     "examples/board/board-proofs.zip",
+    "examples/snake/evidence/joystick.evidence.zip",
+    "examples/snake/evidence/victory.evidence.zip",
+    "examples/snake/evidence/cached.evidence.zip",
     "examples/processor/*.evidence.zip",
     "examples/processor/*.logic-proof.zip",
     "examples/macros/traces/*.evidence.zip",
@@ -338,6 +341,8 @@ def source_omit(path):
         return True
     if path.suffix.lower() == ".zip":
         return not any(path.match(pattern) for pattern in FIXTURES)
+    if relative.startswith("desktop/") and ({"obj", "bin", ".vs"} & set(path.parts) or path.suffix == ".user"):
+        return True
     if relative.startswith("src/minechip/lab/"):
         name = path.relative_to("src/minechip/lab")
         return not (
@@ -349,14 +354,14 @@ def source_omit(path):
 
 def source_files(root):
     roots = {
-        ".editorconfig", ".gitignore", ".gitattributes", "README.md", "CONTRIBUTING.md",
+        ".editorconfig", ".gitignore", ".gitattributes", "README.md", "CONTRIBUTING.md", "PRODUCT.md", "DESIGN.md",
         "THIRD_PARTY_NOTICES.md", "pyproject.toml", "uv.lock", "requirements.txt",
     }
     files = {
         f for f in root.iterdir() if (f.name in roots or f.match("*.cmd"))
         and not _private(f.name) and _guard(root, f).is_file()
     }
-    for name in ("src", "tools", "tests", "benchmarks", "examples", "docs"):
+    for name in ("src", "tools", "tests", "benchmarks", "examples", "docs", "desktop"):
         files.update(_walk(root, root / name, lambda f: source_omit(f.relative_to(root))))
     # The portable local kit also contains regenerable PDK catalogues. They
     # are never sourced from the Git index and may bind their own proof logs.

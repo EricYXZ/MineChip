@@ -1,0 +1,76 @@
+"""Choose the chunk phase of a placed chip before the final LVS pass."""
+
+from __future__ import annotations
+from collections import defaultdict
+
+
+def search(footprint):
+    """Exact count for each 16x16 translation. Works across the zero axes.
+
+    For each X phase treat every touched row as a bit mask of chunk columns.
+    OR-ing 16 masks computes a chunk row with no per-voxel Y dependence.
+    """
+    points = set(footprint)
+    if not points:
+        raise ValueError("empty footprint")
+    min_x = min(x for x, _ in points) // 16
+    if max(x for x, _ in points) // 16 - min_x > 65536:
+        raise ValueError("horizontal extent exceeds the grid limit")
+    costs = {}
+    for dx in range(16):
+        strip = defaultdict(int)
+        for x, z in points:
+            strip[z] |= 1 << ((x + dx) // 16 - min_x)
+        for dz in range(16):
+            chunks = defaultdict(int)
+            for z, mask in strip.items():
+                chunks[(z + dz) // 16] |= mask
+            costs[dx, dz] = sum(n.bit_count() for n in chunks.values())
+    dx, dz = min(costs, key=lambda pair: (costs[pair], sum(pair), pair))
+    return dict(before=costs[0, 0], after=costs[dx, dz], offset=[dx, dz], phases=len(costs))
+
+
+def place_panel(chip, display):
+    """Move all generated endpoints together, leaving the routing grid local."""
+    from .panel_stage import deck_bounds
+
+    footprint = {(x, z) for x, y, z in chip.blocks}
+    if display:
+        a, b, c, d = deck_bounds(chip.pads)
+        footprint.update((x, z) for x in range(a, b + 1) for z in range(c, d + 1))
+    fit = search(footprint)
+    dx, dz = fit["offset"]
+    if dx or dz:
+
+        def shift(pos):
+            x, y, z = pos
+            return x + dx, y, z + dz
+
+        shifted = {pos: shift(pos) for pos in chip.blocks}
+        for field in ("blocks", "tags", "classes"):
+            table = getattr(chip, field)
+            setattr(chip, field, {shifted[pos]: v for pos, v in table.items()})
+        del shifted
+        for table in (chip.inputs, chip.outputs, chip.pins):
+            for key in table:
+                table[key] = shift(table[key])
+
+        def move(records, fields):
+            for row in records:
+                for field in fields:
+                    if field in row:
+                        row[field] = shift(row[field])
+
+        move(chip.registers.values(), ("master", "slave", "q", "d"))
+        move(chip.pads, ("contact", "socket"))
+        move(chip.events, ("source", "receiver", "destination"))
+        move(chip.cells, ("pos",))
+        move(chip.vias, ("start", "end"))
+        move([chip.oscillator], ("root", "run", "clock", "control", "feedback"))
+        move([chip.die], ("low", "high"))
+        if getattr(chip, "program_rom", None):
+            from .program_bus import translate
+            translate(chip.program_rom, dx, dz)
+        chip.refresh()
+    chip.chunk_fit = fit
+    return fit

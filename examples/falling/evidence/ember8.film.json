@@ -1,0 +1,227 @@
+{
+  "mode": "accelerated original Minecraft screenshots",
+  "status": "PASS",
+  "world_sha256": "608af47542ea137715ee9c3c22711b7733387e0e3fc33175d7ede6145716a89c",
+  "mp4_sha256": "e0e539632dea2a92b7fc53912642e6156639739f25b2d879c8d969cc2627788e",
+  "fps": 25,
+  "frames": 539,
+  "seconds": 21.56,
+  "photos": [
+    {
+      "name": "panel.png",
+      "edge": 0,
+      "frames": 35,
+      "sha256": "b448da547b63144d5719452dba6714a84a33b4e9ce95e28046ec595c5fcb8a96"
+    },
+    {
+      "name": "programmer.png",
+      "edge": 0,
+      "frames": 35,
+      "sha256": "1e7410cdfebfc72c668178ccc4b431f9d907ac8fbcf63f970fffe8f1761dce55"
+    },
+    {
+      "name": "edge-00022.png",
+      "edge": 22,
+      "frames": 29,
+      "sha256": "5f4a8c922d3d9a4266641035eda9fe956efd565f3ea6564d5405eee6868df77a"
+    },
+    {
+      "name": "edge-00041.png",
+      "edge": 41,
+      "frames": 10,
+      "sha256": "d6666add289eac0449d886e5b8fd0828eb077b8f922e05478113248094b77b96"
+    },
+    {
+      "name": "edge-00060.png",
+      "edge": 60,
+      "frames": 10,
+      "sha256": "882eccd54faba95a17154d51db009d0a6d4fc1d02a7fbce0b433cc5c87805cca"
+    },
+    {
+      "name": "edge-00079.png",
+      "edge": 79,
+      "frames": 10,
+      "sha256": "72947accb5fd1e2a5622b0fdcf08113e2075b8c63701f6c2b5b31ea3168c2b55"
+    },
+    {
+      "name": "edge-00098.png",
+      "edge": 98,
+      "frames": 10,
+      "sha256": "1c416cc077aa271cc2914c4701fddd11c1d18d50c6d0bff82e1d13cd38ee43bf"
+    },
+    {
+      "name": "edge-00117.png",
+      "edge": 117,
+      "frames": 10,
+      "sha256": "eaf5d95e3eac335699b818530ea07d558a40039dbadbe5ece99ad5cf6e70102c"
+    },
+    {
+      "name": "edge-00136.png",
+      "edge": 136,
+      "frames": 10,
+      "sha256": "63365fd0ecc6c54ad4dcd54f6b668a749a0be227005af51b846fd23864579294"
+    },
+    {
+      "name": "edge-00155.png",
+      "edge": 155,
+      "frames": 10,
+      "sha256": "651db958c2dbf18082bbc22c3b8bd2d9e764fd1125e64f936c50fab174f6ed31"
+    },
+    {
+      "name": "edge-00174.png",
+      "edge": 174,
+      "frames": 10,
+      "sha256": "6a0b96a564bc235b566797ae278cb17a6eb84554bfd4cd85cfc3e60602240df6"
+    },
+    {
+      "name": "edge-00193.png",
+      "edge": 193,
+      "frames": 10,
+      "sha256": "46743b623fd411e6e888a0d9a55c0a3bf28a1479850aad6b3dd389cba58883ab"
+    },
+    {
+      "name": "edge-00212.png",
+      "edge": 212,
+      "frames": 10,
+      "sha256": "7d6122832cd3e698ddb0076771b705c4da308837ef2851c569ed4157f52d000e"
+    },
+    {
+      "name": "edge-00231.png",
+      "edge": 231,
+      "frames": 10,
+      "sha256": "adcf6c49b5cb246bb5830fb2e04e8184a62264733bc7d41b32df4e0e7cd5f1a0"
+    },
+    {
+      "name": "edge-00250.png",
+      "edge": 250,
+      "frames": 10,
+      "sha256": "0ce90c999c5420cbe7445319ca86610c842b5e813473605b1e14d0b28f8b3f76"
+    },
+    {
+      "name": "edge-00269.png",
+      "edge": 269,
+      "frames": 10,
+      "sha256": "d8d166e56842c5874afeeb6495b713de6aa591a0260753fb0eec85940679a23a"
+    },
+    {
+      "name": "edge-00288.png",
+      "edge": 288,
+      "frames": 29,
+      "sha256": "599ee2ba44afd6cc57f50a5aa8af43c3b88cebea6031e8401920c506362e3326"
+    },
+    {
+      "name": "edge-00335.png",
+      "edge": 335,
+      "frames": 29,
+      "sha256": "4c1b7092d0497c71aa1fd53d1a4672b5f8c73c2ca814d85c5e8f5256e89ac301"
+    },
+    {
+      "name": "edge-00354.png",
+      "edge": 354,
+      "frames": 10,
+      "sha256": "e23eaa338cd47df5182a9108557422fbe2e9e1ee71ab5ce2f60625eaca6533d9"
+    },
+    {
+      "name": "edge-00373.png",
+      "edge": 373,
+      "frames": 10,
+      "sha256": "fb5d6e178b77fb9c7f006b8a87c3e97d5b5d121226dbb184e3d7143e8645326e"
+    },
+    {
+      "name": "edge-00392.png",
+      "edge": 392,
+      "frames": 10,
+      "sha256": "61c6fb45b8424b981349af42bf06781fe17cbcb47359c9ac292a8847afe0ae35"
+    },
+    {
+      "name": "edge-00411.png",
+      "edge": 411,
+      "frames": 10,
+      "sha256": "3fc40d0e2d5b2ce61a7dc0a8826786abbed8b8cd3e01235b35e28f06b80f7085"
+    },
+    {
+      "name": "edge-00430.png",
+      "edge": 430,
+      "frames": 10,
+      "sha256": "4d45e596faecf3cf889548318bc9aa346144a3111c9c5b1546932550b138e391"
+    },
+    {
+      "name": "edge-00449.png",
+      "edge": 449,
+      "frames": 10,
+      "sha256": "36d0690b5d7a9c47f5f8ba970abda25bc589eb7210a9cae2821af58a4450b9fd"
+    },
+    {
+      "name": "edge-00468.png",
+      "edge": 468,
+      "frames": 10,
+      "sha256": "be897100467a7b6eda55b868d89b459fe940152b65174ff4555c3f32977d4b5a"
+    },
+    {
+      "name": "edge-00487.png",
+      "edge": 487,
+      "frames": 10,
+      "sha256": "3ce457b9e4d6bd85bd9c288b8937ed1c2beee1f20fcf637102016cd0e8520b46"
+    },
+    {
+      "name": "edge-00506.png",
+      "edge": 506,
+      "frames": 10,
+      "sha256": "8fbe6ec72aaf629725df3af09851a7df3f2b0eadc1520093da525edecb2dc0a1"
+    },
+    {
+      "name": "edge-00525.png",
+      "edge": 525,
+      "frames": 10,
+      "sha256": "38bb2b2c3aba89250227934fd6f3c4a00f53f9f16e66bc76ec481acdf79a1fd8"
+    },
+    {
+      "name": "edge-00544.png",
+      "edge": 544,
+      "frames": 10,
+      "sha256": "b44a81cd1f06f3f2f6ebc55b7569c90651fb1aebaa256614d6f764836a38d05e"
+    },
+    {
+      "name": "edge-00563.png",
+      "edge": 563,
+      "frames": 10,
+      "sha256": "451fc96a0ae391838449541354849e2146c3dc6c83fe63a56a4961f981277db4"
+    },
+    {
+      "name": "edge-00582.png",
+      "edge": 582,
+      "frames": 10,
+      "sha256": "085fcbc636008aa0848b635a383fba939d842a97ceefe59892e5518b8abf74f7"
+    },
+    {
+      "name": "edge-00601.png",
+      "edge": 601,
+      "frames": 29,
+      "sha256": "a994939c8e3eb83e2b19559ca8415c280dd877408d07e2bb065cad56193792dd"
+    },
+    {
+      "name": "edge-00620.png",
+      "edge": 620,
+      "frames": 29,
+      "sha256": "5ff68a8dc3c45727af1c7a7610bae9266a6083764dfdf12ecd19cc1c5cd37128"
+    },
+    {
+      "name": "edge-00667.png",
+      "edge": 667,
+      "frames": 29,
+      "sha256": "5f4a8c922d3d9a4266641035eda9fe956efd565f3ea6564d5405eee6868df77a"
+    },
+    {
+      "name": "live-console.png",
+      "edge": 667,
+      "frames": 35,
+      "sha256": "7102db8adf39012d765342b628a41a002096c9bb998036ab9747c6853c892431"
+    }
+  ],
+  "verified_lamp_pixels": {
+    "frames": 32,
+    "samples": 4096,
+    "max_dark": 65,
+    "min_lit": 125
+  }
+}

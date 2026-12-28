@@ -11,7 +11,7 @@ python -m minechip doctor
 python -m minechip prepare
 ```
 
-- `doctor` 只读检查环境。客户端实验条件与 EDA 依赖分别报告。它检查 Python 版本与包、PowerShell 7 及以上、Yosys 版本，以及 C++17 编译器的语法检查。Windows 下优先使用本地 g++ 或 clang++，否则尝试已有的 Ubuntu WSL 中的 g++。语法测试从标准输入读取一小段 C++，不生成目标程序。Icarus 和 pytest 分开列为可选测试工具。
+- `doctor` 只读检查环境。客户端实验条件与 EDA 依赖分别报告。它检查 Python 版本与包、PowerShell 7 及以上和 C++17 编译器。默认采用自研 HDL 与 RedProof。要同时检查对照工具 Slang、Yosys 和 Z3，运行 `minechip doctor --comparison`。Windows 下优先使用本地 g++ 或 clang++，否则尝试已有的 Ubuntu WSL 中的 g++。语法测试从标准输入读取一小段 C++，不生成目标程序。Icarus 和 pytest 分开列为可选测试工具。
 - `prepare` 检查客户端实验所需的文件和 PowerShell，核对通过后生成本机配置。生成类路径本身不需要 Yosys 或 C++。源码综合、独立证明和原生布局优化仍需相应工具。
 - 两个命令都支持 `--json`。返回码 0 表示本次操作成功，1 表示环境缺失或不匹配。JSON 诊断包含本机绝对路径，分享日志前请移除这些字段。
 

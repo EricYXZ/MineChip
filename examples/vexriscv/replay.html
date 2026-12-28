@@ -1,0 +1,1279 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; object-src 'none'">
+<meta name="color-scheme" content="dark">
+<title>余烬双井 · VexRiscv 红石灯阵 | MineChip</title>
+<style>
+@font-face{font-family:Geist;src:url(data:font/woff2;base64,@@GEIST@@) format("woff2");font-weight:100 900;font-display:swap}
+:root{
+ --bg:#111315;--paper:#1a1d20;--paper2:#212428;--ink:#f1f0ec;--dim:#afb2b5;
+ --line:#34383d;--light:#44494f;--amber:#ffb36e;--warm:#ffc78e;--sea:#8ad2bd;--violet:#c0acf8;
+ --mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace;
+ --size:clamp(17px,min(3.46vw,calc((100svh - 363px) / 16)),40px);
+ font-family:Geist,"Microsoft YaHei UI","PingFang SC",system-ui,sans-serif;
+ background:var(--bg);color:var(--ink);font-size:14px;line-height:1.5;
+}
+*{box-sizing:border-box}
+body,h1,h2,h3,p,pre{margin:0}
+body{min-width:300px}
+[hidden]{display:none!important}
+button,input,select{font:inherit;color:inherit}
+button,select{cursor:pointer}button{border:0;background:none;padding:0;line-height:1.25}
+button,select,input,summary{outline-offset:4px}
+:focus-visible{outline:2px solid var(--amber)}
+button:disabled{cursor:default;opacity:.4}
+svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+code,.mono,output,.digits,.num{font-family:var(--mono);font-variant-numeric:tabular-nums}
+button,summary,input[type=range]{touch-action:manipulation}
+.row{display:flex;align-items:center;gap:9px}
+.between{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.dim{color:var(--dim)}.small{font-size:12px}.amber{color:var(--amber)}.fit{min-width:0}
+.wide{width:100%}.wrap{flex-wrap:wrap}
+.mast{border-bottom:1px solid var(--line)}
+.mast>div,main{width:min(1180px,calc(100% - 64px));margin:auto}
+.mast>div{height:62px}.brand{font-weight:680;font-size:18px;letter-spacing:-.6px}
+.brand>span{display:grid;place-items:center;width:30px;height:30px;border-radius:6px;background:#e7e4db}
+.brand>span svg{height:23px;width:23px;stroke:none}
+.mast-title{margin-left:9px;padding-left:18px;border-left:1px solid var(--line);font-size:13px;color:var(--dim)}
+.proof-badge{gap:7px;font-size:12px;color:var(--dim);padding:7px 9px;border-radius:4px}
+.proof-badge::before,.state::before{content:"";display:block;width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
+.proof-badge[data-game=true],.state[data-source=clock],.state[data-source=manual],.state[data-source=console]{color:var(--sea)}
+.state{color:var(--warm);font-size:12px;gap:7px}
+.state[data-source=model]{color:var(--violet)}
+main{display:grid;grid-template-columns:minmax(345px,.88fr) minmax(0,1.1fr);align-items:start;gap:clamp(24px,3.6vw,58px);padding:25px 0 44px}
+.monitor{position:sticky;top:12px;z-index:2;border:1px solid #42464b;background:#1c1f22;border-radius:12px;min-width:0;box-shadow:0 12px 40px #0002;overflow:hidden}
+.monitor-head{height:42px;padding:0 19px;font-size:12px;color:var(--dim);letter-spacing:.3px}
+.monitor-head strong{letter-spacing:1px;color:#e1dfd8;font-weight:550}
+.pane{display:grid;place-items:center;position:relative;margin:0 12px;background:#101213;border:1px solid #08090a;border-radius:5px;padding:12px 0;box-shadow:0 1px 0 #ffffff12,inset 0 2px 6px #0007}
+.lattice{display:grid;grid-template-columns:32px repeat(8,var(--size)) 32px;gap:2px 3px;align-items:center;justify-content:center}
+.well-tag{grid-column:span 4;text-align:center;color:#939598;font:12px var(--mono);letter-spacing:1px;padding:0 0 4px}
+.xy{font:11px var(--mono);color:#868b91;text-align:center}
+.xy.mask{color:#a3a7ac}.xy.mask.live{color:var(--amber)}
+.bulb{aspect-ratio:1;width:100%;border-radius:2px;position:relative;background:#26292b;border:1px solid #3e4245;box-shadow:inset 0 0 0 2px #222427}
+.bulb::after{content:"";position:absolute;inset:12%;border-radius:1px;background:
+ linear-gradient(90deg,transparent 45%,#242629 45% 55%,transparent 55%),
+ linear-gradient(transparent 45%,#242629 45% 55%,transparent 55%),#34373a}
+.bulb.split{border-left-color:#62605c}
+.bulb[aria-pressed=true]{z-index:1;background:#d77b3f;border-color:#ffd89f;box-shadow:inset 0 0 0 2px #9d562d,0 0 12px #ff913343}
+.bulb[aria-pressed=true]::after{background:
+ linear-gradient(90deg,transparent 45%,#f79d4c 45% 55%,transparent 55%),
+ linear-gradient(transparent 45%,#f79d4c 45% 55%,transparent 55%),#ffda94;box-shadow:inset 0 0 4px #fff0b4}
+.bulb:hover,.bulb[data-pick=true]{outline:1px solid var(--ink);outline-offset:1px}
+.word-line{padding:12px 19px 10px;display:flex;align-items:center;justify-content:space-between;gap:10px}
+.word-line h2{font-size:15px;font-weight:570}
+#pixel{color:var(--dim);font-size:12px;min-height:19px}
+#led{display:block;font-size:12px;line-height:1.42;text-align:right;color:var(--warm);max-width:18ch;overflow-wrap:anywhere}
+.transport{border-top:1px solid var(--line);padding:11px 18px 15px}
+.scrub{display:grid;grid-template-columns:max-content 1fr;gap:14px;align-items:center;margin-bottom:8px}
+.scrub .mono{font-size:13px;color:var(--dim)}#edge{font-size:16px;color:var(--ink)}
+#seek{appearance:none;width:100%;height:20px;background:transparent;cursor:pointer;margin:0;--n:0%}
+#seek::-webkit-slider-runnable-track{background:linear-gradient(90deg,var(--amber) var(--n),#464a4f var(--n));height:4px;border-radius:3px}
+#seek::-webkit-slider-thumb{appearance:none;border-radius:50%;width:13px;height:13px;background:var(--warm);margin-top:-4px;box-shadow:0 0 0 2px #242628}
+#seek::-moz-range-track{height:4px;background:#464a4f}#seek::-moz-range-progress{background:var(--amber);height:4px}
+#seek::-moz-range-thumb{background:var(--warm);border:0;border-radius:50%;width:13px;height:13px}
+.tools{justify-content:space-between;gap:5px}
+.icon,.button,.rate{height:34px;min-width:32px;display:inline-flex;align-items:center;justify-content:center;gap:6px;font-weight:510;border-radius:5px;padding:0 8px}
+.icon{padding:0 6px;color:#d4d5d5}.button,.rate{background:transparent;border:1px solid var(--light);color:#e2e4e5;font-size:13px;white-space:nowrap}
+.primary{background:var(--warm);border-color:var(--warm);color:#241a11;padding-inline:14px}
+.primary svg{fill:currentColor;stroke:none}
+.rate{font-family:var(--mono);padding:0 4px 0 7px}
+select option{background:var(--paper)}
+.transport .mobile-word{display:none}
+.body{min-width:0;padding-top:3px}
+h1{font-size:clamp(25px,2.25vw,33px);font-weight:620;letter-spacing:-.8px;line-height:1.3}
+.eyebrow{font-size:11px;font-weight:560;color:var(--amber);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px}
+.lede{font-size:13px;line-height:1.7;color:var(--dim);margin-top:8px}
+.modes,.tabs{display:flex;align-items:center}
+.modes{border:1px solid var(--line);background:#151719;border-radius:7px;padding:4px;margin-top:19px;gap:3px}
+.modes button{flex:1;height:43px;border-radius:4px;color:#bbbfc2;min-width:0;display:flex;gap:9px;align-items:center;justify-content:center;font-size:14px}
+.modes code{font-size:12px;color:#a7aaae}
+.modes button[aria-pressed=true]{background:#303338;color:#fff;box-shadow:0 1px 2px #0005}
+.modes [aria-pressed=true] code{color:var(--warm)}
+.tabs{border-bottom:1px solid var(--line);gap:clamp(15px,2vw,30px);margin-top:14px}
+.tabs button{font-weight:540;height:43px;border-bottom:2px solid transparent;color:var(--dim);font-size:14px}
+.tabs button[aria-pressed=true]{border-color:var(--amber);color:var(--warm)}
+.section{padding:18px 0;border-bottom:1px solid var(--line)}
+.section:last-child{border-bottom:0}
+h2{font-size:16px;font-weight:600;letter-spacing:-.25px}
+h3{font-size:14px;font-weight:570}
+.summary{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:13px}
+.stat{padding-left:14px;border-left:1px solid var(--line);display:grid;gap:2px;min-width:0}
+.stat:first-child{border:0;padding-left:0}
+.stat span,.fact span{font-size:12px;color:var(--dim)}
+.stat strong{font-size:19px;font-weight:530;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.facts{margin-top:13px;border-top:1px solid var(--line)}
+.fact{display:grid;grid-template-columns:minmax(85px,.8fr) minmax(68px,.65fr) minmax(0,1.35fr);align-items:center;gap:10px;min-height:39px;border-bottom:1px solid var(--line)}
+.fact code,.event code{font-size:13px;overflow-wrap:anywhere}.fact code:last-child{text-align:right}
+.fact.active code{color:var(--warm)}
+.note{font-size:12px;color:var(--dim);line-height:1.7;overflow-wrap:anywhere;margin-top:10px}
+.story{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:4px;margin-top:12px}
+.scene{display:grid;place-items:center;gap:4px;padding:6px 0 3px;background:#1d2023;border:1px solid #303439;border-radius:4px;min-width:0;color:#b4b8bb;font:11px var(--mono)}
+.scene svg{height:40px;width:20px;stroke:none}
+.scene[aria-current=true]{color:var(--warm);background:#392d24;border-color:#e8a264}
+.legend{display:flex;align-items:center;gap:6px;color:var(--dim);font:12px var(--mono)}
+.legend i{height:7px;width:7px;background:var(--amber);border-radius:1px}
+.story-actions{display:flex;justify-content:space-between;margin-top:11px;gap:6px;flex-wrap:wrap}
+.link{color:var(--warm);font-size:13px;padding:5px 0}.link:hover{text-decoration:underline}
+.feed{margin-top:10px;display:grid;max-height:260px;overflow-y:auto;scrollbar-color:#4a4e53 transparent;scrollbar-width:thin}
+.event{display:grid;align-items:center;grid-template-columns:31px 55px minmax(0,1fr) auto;gap:7px;text-align:left;min-height:35px;border-top:1px solid #2b2e32;padding:5px 5px;font-size:13px}
+.event .kind{color:var(--dim)}.event[aria-current=true]{background:#322820;color:var(--warm)}
+.event span,.event code{overflow-wrap:anywhere}
+.event .num{color:#8f959b}
+.tiny{font-size:12px}
+.form-head{padding:17px 0 12px}
+.tiles{display:grid;grid-template-columns:1fr 1fr;gap:24px}
+.tiles code{font-size:17px;color:var(--warm)}
+.tile{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:9px 0}
+.tile button{font:13px var(--mono);height:36px;border:1px solid #474c51;background:#272b2e;border-radius:4px;color:var(--dim)}
+.tile button[aria-pressed=true]{color:#361b09;background:var(--warm);border-color:#ffc791}
+.mirrors{display:flex;gap:8px;margin-top:6px}
+.mirrors button{flex:1;min-height:34px;border:1px solid var(--light);border-radius:5px;color:var(--dim);font-size:13px}
+.mirrors button[aria-pressed=true]{color:var(--warm);border-color:#bf804e}
+.bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+.command{display:flex;gap:9px;align-items:center;margin-top:12px}
+.command input{font:16px var(--mono);color:var(--warm);border:1px solid var(--light);background:#0f1213;border-radius:5px;height:40px;padding:0 11px;min-width:0;flex:1}
+.command .button{height:40px}.chip{font:12px var(--mono);color:var(--dim)}
+details{padding:14px 0;border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-size:14px;font-weight:540}
+table{width:100%;border-collapse:collapse;margin:12px 0 4px}
+th,td{font-size:13px;text-align:left;padding:8px 6px;border-bottom:1px solid var(--line)}
+th{font-weight:450;color:var(--dim);font-size:12px}
+td:not(:first-child){font-family:var(--mono);font-size:14px;letter-spacing:.4px}
+tr.current td{color:var(--warm);background:#30271f}
+ol{padding-left:20px;color:#cdd1d3;font-size:13px}
+li{margin:6px 0}
+.panel-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 20px;margin-top:12px}
+.kv{display:grid;gap:3px;border-top:1px solid var(--line);padding:10px 0}
+.kv code{font-size:14px;overflow-wrap:anywhere}
+.wraptext{font:12px/1.6 var(--mono);overflow-wrap:anywhere;white-space:pre-wrap;margin-top:10px;color:var(--dim)}
+.camera{width:100%;border-radius:6px;display:block;aspect-ratio:8/9;object-fit:contain;max-height:min(53svh,620px);background:#0c0f10}
+.shot{margin-top:12px;width:100%;cursor:zoom-in}
+dialog{max-width:min(92vw,980px);max-height:94svh;overflow:auto;background:var(--paper);color:var(--ink);padding:15px;border:1px solid var(--light);border-radius:9px}
+dialog::backdrop{background:#050607dc}
+dialog img{display:block;max-width:100%;height:auto;max-height:78svh;margin:12px auto}
+a{color:var(--warm)}
+.toast{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);z-index:5;background:#e7e6df;color:#171817;box-shadow:0 6px 25px #0007;padding:10px 18px;border-radius:5px;max-width:94vw;font-size:13px}
+.foot{border-top:1px solid var(--line);padding-top:12px;color:#90969b;font-size:12px;line-height:1.6}
+#error{margin:15px auto;max-width:700px;padding:14px;background:#44271a;border-radius:5px;color:#ffe1c9}
+@media(hover:hover){.button:not(.primary):hover,.icon:hover,.scene:hover,.tile button:hover,.mirrors button:hover,.modes button:hover,.proof-badge:hover,.event:hover{background:#34383b;color:white}.primary:hover{background:#ffdab3}.tabs button:hover{color:#fff}}
+@media(max-width:1030px){.mast>div,main{width:calc(100% - 34px)}main{gap:22px;grid-template-columns:minmax(320px,.88fr) minmax(0,1.1fr)}.story{grid-template-columns:repeat(8,minmax(0,1fr))}.modes button{flex-direction:column;gap:2px;height:48px;font-size:13px}.tiles{gap:14px}.tabs{gap:17px}.tools .icon{padding:0}.tools{gap:3px}.monitor-head{padding-inline:13px}.transport{padding-inline:13px}.word-line{padding-inline:14px}}
+@media(max-height:780px) and (min-width:781px){:root{--size:clamp(16px,min(3.4vw,calc((100svh - 320px) / 16)),32px)}main{padding-top:15px}.mast>div{height:50px}.monitor-head{height:34px}.section{padding:14px 0}.modes{margin-top:11px}.tabs{margin-top:8px}.lede{margin-top:6px}.pane{padding:9px 0}.word-line{padding-block:7px}.transport{padding-block:8px 11px}}
+@media(min-width:781px) and (max-width:1030px){
+ .lattice{grid-template-columns:26px repeat(8,var(--size)) 26px;gap:2px}
+}
+@media(max-width:780px){
+ :root{--size:clamp(11px,min(4.85vw,2.11svh),21px)}
+ .mast>div,main{width:min(600px,calc(100% - 24px))}.mast>div{height:48px}.mast-title{display:none}
+ main{display:block;padding-top:8px}
+ .monitor{display:grid;grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto 1fr;top:0;border-radius:8px;box-shadow:0 10px 18px #0c0d0ee6}
+ .pane{grid-row:1/4;grid-column:1;margin:7px 0 7px 7px;padding:7px 6px}
+ .lattice{grid-template-columns:repeat(8,var(--size));gap:2px}
+ .xy,.corner{display:none}.well-tag{font-size:10px;padding-bottom:2px;letter-spacing:0}
+ .monitor-head{height:auto;align-items:flex-start;flex-direction:column;gap:3px;padding:13px 10px 6px}
+ .monitor-head strong{font-size:11px}.state{font-size:11px}
+ .word-line{align-items:flex-start;flex-direction:column;gap:7px;padding:5px 10px 8px}
+ .word-line h2{font-size:14px}.word-line code#led{font-size:11px;text-align:left}
+ #pixel{font-size:11px;min-height:unset;overflow-wrap:anywhere}
+ .transport{align-self:end;padding:7px 10px 10px}.scrub{display:flex;flex-direction:column;align-items:stretch;gap:4px;margin-bottom:3px}
+ .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+ .tools button,.rate{height:35px;min-width:0;padding:0}.tools .primary{grid-column:1/3;grid-row:1}.rate{grid-column:3/5;grid-row:1;font-size:12px;padding-left:6px}
+ #home{display:none}
+ .body{padding-top:20px}.eyebrow{display:none}.modes{margin-top:12px}.tabs{gap:0;justify-content:space-between}.tabs button{font-size:13px}
+ .tile button{height:42px}.scene{min-height:61px}.panel-list{gap:2px 15px}.stat strong{font-size:16px}
+ .event{grid-template-columns:25px 40px minmax(0,1fr) auto;gap:5px;font-size:12px}.event code{font-size:12px}
+ .command input{font-size:14px}.button{padding-inline:7px}.fact{grid-template-columns:76px auto minmax(0,1fr)}.fact code{font-size:12px}
+ dialog{max-width:96vw;padding:9px}.hint-wide{display:none}
+}
+@media(max-width:360px){.pane{padding-inline:4px}.word-line code#led{font-size:10px}.bullet{display:none}.button{font-size:12px}.stat{padding-left:8px}.monitor-head strong{letter-spacing:0}.fact{grid-template-columns:66px auto minmax(0,1fr);gap:6px}}
+@media(max-height:610px){.monitor{position:relative;top:auto}.word-line code#led{display:none}}
+#zoom{border:1px solid var(--light);padding:4px 9px;border-radius:5px;font-size:12px;color:var(--ink)}
+#zoom:hover{border-color:var(--warm);color:var(--warm)}
+.monitor-head .state{margin-left:auto}
+@media(max-width:780px){.monitor-head .state{margin:2px 0 4px}}
+body.cinema .mast,body.cinema .body{display:none}
+body.cinema main{width:100%;min-height:100svh;display:grid;grid-template-columns:1fr;place-items:center;padding:0;background:#090b0d}
+.cinema .monitor{position:relative;top:auto;display:grid;grid-template-columns:auto 318px;grid-template-rows:auto 1fr auto;align-items:center;max-width:100%;background:transparent;border:none;box-shadow:none;--size:clamp(12px,min(calc((100svh - 95px)/16),calc((100vw - 440px)/8)),84px)}
+.cinema .pane{grid-row:1/4;grid-column:1;margin:0 10px;padding:8px 4px}
+.cinema .monitor-head{height:auto;gap:13px;flex-flow:column;align-items:flex-start;padding:8px 16px}
+.cinema .monitor-head strong{font-size:16px}
+.cinema .monitor-head .state{margin:0}
+.cinema .word-line{flex-direction:column;align-items:flex-start;padding:12px 16px}
+.cinema .word-line h2{font-size:20px}
+.cinema #pixel{margin-top:5px}
+.cinema #led{text-align:left;font-size:16px}
+.cinema .transport{padding:12px}
+.cinema .tools{gap:3px}
+.cinema .tools .icon{min-width:26px;padding:0}
+.cinema .tools .primary{padding:0 10px}
+@media(max-width:780px) and (orientation:portrait){
+ .cinema .monitor{display:flex;flex-direction:column;align-items:stretch;width:min(100%,550px);--size:clamp(13px,min(calc((100svh - 225px)/16),calc((100vw - 54px)/8)),60px)}
+ .cinema .monitor-head{flex-direction:row;align-items:center;justify-content:space-between;padding:4px 12px 8px}
+ .cinema .monitor-head strong{font-size:14px}
+ .cinema .word-line{padding:4px 14px}
+ .cinema .word-line .fit{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%}
+ .cinema .word-line h2{font-size:14px}.cinema .word-line #led{display:none}
+ .cinema .transport{align-self:stretch;padding:6px 12px}.cinema .scrub{display:grid;grid-template-columns:max-content minmax(0,1fr);align-items:center;gap:10px;white-space:nowrap}
+ .cinema .tools{display:flex}.cinema .rate{min-width:54px}
+}
+@media(max-width:780px) and (orientation:landscape){
+ .cinema .monitor{grid-template-columns:auto minmax(130px,245px);--size:clamp(10px,min(calc((100svh - 72px)/16),calc((100vw - 220px)/8)),40px)}
+ .cinema .monitor-head{gap:4px}.cinema .word-line h2{font-size:14px}
+}
+.rom-tabs{gap:clamp(10px,1.6vw,24px)}
+.rom-tabs button{white-space:nowrap}
+.rom-tabs .flag{display:inline-block;width:5px;height:5px;background:var(--amber);vertical-align:middle;border-radius:50%;margin:0 0 2px 4px}
+#rom .section{padding:15px 0}
+.rom-cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:12px}
+.rom-field{display:grid;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:#1a1d20;min-width:0}
+.rom-field small{color:var(--dim);font-size:12px}
+.rom-field code{font-size:clamp(14px,1.47vw,19px);font-weight:550;letter-spacing:.2px}
+.rom-field.active{border-color:#9c6a40;color:var(--warm)}
+.mask-frame{margin:12px 0 0 24px;position:relative;max-width:520px}
+.mask-axis{color:var(--dim);font:11px var(--mono);display:flex;justify-content:space-between;align-items:center;gap:4px;margin-bottom:4px}
+.mask-axis span:first-child{color:var(--warm)}
+.mask-bits{position:absolute;top:16px;left:-25px;bottom:0;width:18px;flex-direction:column;margin:0}
+#romMask{display:block;width:100%;height:auto;aspect-ratio:2/1;cursor:crosshair;stroke:none;fill:none;background:#101214;border:1px solid var(--light);border-radius:3px;touch-action:manipulation}
+.mask-legend{font-size:12px;color:var(--dim);display:flex;align-items:center;gap:11px;flex-wrap:wrap;margin-top:7px}
+.mask-legend span{display:flex;align-items:center;gap:5px}
+.mask-legend i{width:8px;height:8px;background:var(--warm);border-radius:1px}
+.mask-legend .stable{background:var(--sea)}
+.mask-legend .empty{background:#44494d}
+#romLocation,#romAddress,#romTrack{overflow-wrap:anywhere}
+#romControls{display:flex;align-items:center;flex-wrap:wrap;gap:6px;margin-top:11px}
+#romControls .button{min-width:30px}
+#romAddr{flex:1;min-width:106px;max-width:205px}
+#romFollow[aria-pressed=true]{border-color:#9d744a;color:var(--warm)}
+.word-details{margin-top:11px;min-height:20px;gap:6px}
+#romOp{font-size:14px;color:var(--warm);white-space:normal;overflow-wrap:anywhere}
+#romBits{display:grid;grid-template-columns:repeat(16,minmax(0,1fr));gap:3px;margin-top:9px}
+#romBits button{position:relative;display:grid;gap:2px;justify-items:center;align-content:center;background:#222629;border:1px solid #3c4145;border-radius:3px;height:37px;font:13px var(--mono)}
+#romBits button small{font-size:10px;color:#acaeb0}
+#romBits [data-on=true]{color:#ffd09b;border-color:#7b5437;background:#38291e}
+#romBits [data-swapped=true]::after{content:"";position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:50%;background:var(--sea)}
+#romBits [aria-pressed=true]{outline:1px solid white;outline-offset:0}
+.rom-line{display:flex;gap:8px;justify-content:space-between;align-items:baseline;flex-wrap:wrap;margin-top:7px}
+#romList{margin-top:12px;max-height:255px;overflow-y:auto;scrollbar-width:thin}
+#romList button{display:grid;width:100%;grid-template-columns:24px 50px 78px minmax(0,1fr);align-items:center;text-align:left;gap:8px;padding:7px 6px;border-top:1px solid var(--line);font:12px/1.5 var(--mono)}
+#romList button[aria-current=true],#romList button:hover{background:#33281d;color:var(--warm)}
+#romList code{overflow-wrap:anywhere}
+@media(max-width:960px){.rom-tabs{gap:0;justify-content:space-between}.rom-tabs button{font-size:13px}.rom-tabs .flag{display:none}}
+@media(max-width:460px){.rom-tabs button{font-size:12px}#romBits{grid-template-columns:repeat(8,minmax(0,1fr))}.rom-cols{gap:6px}.rom-field{padding:8px}#romList button{gap:5px;font-size:11px;grid-template-columns:18px 39px 64px minmax(0,1fr)}}
+@media(max-width:375px){.rom-tabs{display:grid;grid-template-columns:repeat(3,1fr)}.rom-tabs button{height:34px}}
+.modes.with-burn button{flex-direction:column;gap:3px;height:48px;font-size:13px}
+.modes.with-burn #burn code{color:var(--sea)}
+#burnInfo{border-left:2px solid var(--sea);margin-top:13px;padding:3px 12px}
+#burnInfo h3{color:var(--sea)}
+#burnInfo .note{margin-top:4px}
+#romBits [data-difference=true]{border-color:var(--sea)}
+#romList [data-difference=true] code:first-child{color:var(--sea)}
+#toggleDifference[aria-pressed=true]{border-color:var(--sea);color:var(--sea)}
+@media(max-width:405px){.modes.with-burn{display:grid;grid-template-columns:repeat(2,1fr)}.modes.with-burn button{flex-direction:row;height:35px}}
+@media(prefers-reduced-motion:reduce){*{scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<svg hidden aria-hidden="true" style="display:none">
+ <symbol id="ic-first" viewBox="0 0 24 24"><path d="M5 5v14M19 5 9 12l10 7z"/></symbol>
+ <symbol id="ic-prev" viewBox="0 0 24 24"><path d="m15 5-7 7 7 7"/></symbol>
+ <symbol id="ic-next" viewBox="0 0 24 24"><path d="m9 5 7 7-7 7"/></symbol>
+ <symbol id="ic-back" viewBox="0 0 24 24"><path d="m12 5-7 7 7 7m7-14-7 7 7 7"/></symbol>
+ <symbol id="ic-skip" viewBox="0 0 24 24"><path d="m5 5 7 7-7 7m7-14 7 7-7 7"/></symbol>
+ <symbol id="ic-play" viewBox="0 0 24 24"><path d="M6 4v16l14-8z"/></symbol>
+ <symbol id="ic-pause" viewBox="0 0 24 24"><path d="M6 4h4v16H6zm8 0h4v16h-4z"/></symbol>
+ <symbol id="ic-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 5V4a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v11a1 1 0 0 0 1 1h1"/></symbol>
+ <symbol id="ic-out" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></symbol>
+ <symbol id="ic-close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+</svg>
+<header class="mast">
+ <div class="between">
+  <div class="row"><div class="brand row"><span>@@MARK@@</span>MineChip</div><span class="mast-title">红石微处理器实验室</span></div>
+  <button id="receipt" class="proof-badge row" title="查看硬件数据和记录来源">载入记录</button>
+ </div>
+</header>
+<div id="error" role="alert" hidden></div>
+<main id="workspace">
+ <section class="monitor" aria-label="8列16行灯阵及回放控制">
+  <div class="monitor-head between"><strong>8 × 16 <span class="hint-wide"> &nbsp; 红石灯阵</span></strong><span class="row state" id="source">原生 RTL</span><button id="zoom" aria-pressed="false" title="切换大屏模式 · F">放大灯屏</button></div>
+  <div class="pane"><div id="matrix" class="lattice" aria-label="128 盏红石灯"></div></div>
+  <div class="word-line">
+   <div class="fit"><h2 id="stage">准备启动</h2><div id="pixel"></div></div>
+   <code id="led" title="第 0 行存放在最低 8 位"></code>
+  </div>
+  <div class="transport">
+   <div class="scrub">
+    <span class="mono"><b id="edge">01</b> / <span id="total">94</span> 拍</span>
+    <input type="range" aria-label="跳转至上升沿" id="seek" min="1" max="94" value="1">
+   </div>
+   <div class="row tools">
+    <button id="home" class="icon" title="回到上电 · Home" aria-label="回到上电"><svg><use href="#ic-first"/></svg></button>
+    <button id="prevWrite" class="icon" title="上次写屏 · Shift + ←" aria-label="上次写屏"><svg><use href="#ic-back"/></svg></button>
+    <button id="prev" class="icon" title="上一拍 · ←" aria-label="上一拍"><svg><use href="#ic-prev"/></svg></button>
+    <button id="play" class="button primary" title="播放与暂停 · 空格"><svg><use id="playIcon" href="#ic-play"/></svg><span id="playLabel">播放</span></button>
+    <button id="next" class="icon" title="下一拍 · →" aria-label="下一拍"><svg><use href="#ic-next"/></svg></button>
+    <button id="nextWrite" class="icon" title="下次写屏 · Shift + →" aria-label="下次写屏"><svg><use href="#ic-skip"/></svg></button>
+    <select id="speed" class="rate" aria-label="仅调节网页速度"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option><option value="2">2×</option></select>
+   </div>
+  </div>
+ </section>
+ <div class="body">
+  <div class="eyebrow" id="family">VEXRISCV &nbsp; / &nbsp; RV32I &nbsp; · &nbsp; WISHBONE</div>
+  <h1>余烬双井<span class="dim"> · </span>VexRiscv</h1>
+  <p id="deck" class="lede">两枚拼块分别落入左右井。底行八盏灯全亮时，CPU 发出消行命令。</p>
+  <nav class="modes" aria-label="程序选择">
+   <button id="boot" data-mode="0" aria-pressed="true">出厂程序 <code>F3 FC</code></button>
+   <button id="patch" data-mode="1" aria-pressed="false">改写程序 <code>FC F3</code></button>
+   <button id="burn" data-mode="3" aria-pressed="false" hidden>烧录副本 <code id="burnSize"></code></button>
+   <button id="custom" data-mode="2" aria-pressed="false">自定义 <code id="pair">FC F3</code></button>
+  </nav>
+  <section id="burnInfo" hidden>
+   <div class="between wrap"><h3>同一套 CPU 与布线</h3><button id="inspectBurn" class="link">对照存储位</button></div>
+   <p class="note" id="burnDelta"></p>
+   <p class="note" id="burnStatus"></p>
+  </section>
+  <nav class="tabs" aria-label="工具">
+   <button data-page="trace" id="cpuTab" aria-pressed="true">CPU 追踪</button>
+   <button data-page="rom" id="romTab" aria-pressed="false" hidden>程序 ROM<span class="flag"></span></button>
+   <button data-page="program" id="editorTab" aria-pressed="false">拼块编程</button>
+   <button data-page="photos" id="photoTab" aria-pressed="false" hidden>游戏实拍</button>
+   <button data-page="proof" id="proofTab" aria-pressed="false">硬件与验收</button>
+  </nav>
+  <article id="trace">
+   <div class="section">
+    <div class="between"><h2>当前上升沿</h2><span class="small dim" id="moment"></span></div>
+    <div class="summary">
+     <div class="stat"><span>亮灯</span><strong class="amber" id="count"></strong></div>
+     <div class="stat"><span id="qCaption">Q 位翻转</span><strong id="flips"></strong></div>
+     <div class="stat"><span>最近写屏</span><strong id="writeCount"></strong></div>
+    </div>
+    <div class="facts">
+     <div class="fact" id="readRow"><span>最近取指</span><code id="pc"></code><code id="opcode"></code></div>
+     <div class="fact" id="retireRow"><span>最近提交</span><code id="retiredPC"></code><code id="assembly"></code></div>
+     <div class="fact" id="rfRow"><span>寄存器写入</span><code id="register"></code><code id="registerValue"></code></div>
+     <div class="fact" id="mmioRow"><span>MMIO 写入</span><code id="address"></code><code id="value"></code></div>
+    </div>
+    <p class="note" id="signalNote"></p>
+   </div>
+   <div class="section">
+    <div class="between"><h2 id="writeHeading">32 次写屏</h2><span id="frameLabel" class="legend"></span></div>
+    <div id="story" class="story" aria-label="选择一次写屏"></div>
+    <div class="story-actions" id="storyActions">
+     <button type="button" class="link" data-go="0">首次写屏</button>
+     <button type="button" class="link" data-go="14">左井落地</button>
+     <button type="button" class="link" data-go="29">两枚落地</button>
+     <button type="button" class="link" data-go="30">检查消行</button>
+     <button type="button" class="link" data-go="31">下一轮</button>
+    </div>
+    <p class="note">小灯阵下方是写屏拍号。单击跳到该拍，双箭头在相邻写屏之间切换。</p>
+   </div>
+   <div class="section">
+    <div class="between wrap"><h2>事件记录</h2><div class="row">
+     <select id="filter" class="rate" aria-label="筛选事件"><option value="">全部事件</option><option value="取指">取指</option><option value="提交">提交</option><option value="写回">写回</option><option value="写屏">写屏</option></select>
+     <button class="button" id="csv"><svg><use href="#ic-out"/></svg>导出 CSV</button>
+    </div></div>
+    <div id="feed" class="feed"></div>
+    <p class="note" id="eventHelp"></p>
+   </div>
+  </article>
+  <article id="rom" hidden>
+   <div class="section">
+    <div class="between wrap"><h2>64 × 32 位指令存储器</h2><span id="romSource" class="small dim"></span></div>
+    <div class="rom-cols">
+     <div class="rom-field"><small id="romWordTitle">ROM 原始机器字</small><code id="romRaw"></code></div>
+     <div class="rom-field" id="romCpuField"><small id="romInstTitle">CPU 接受的指令</small><code id="romInst"></code></div>
+    </div>
+    <div class="rom-line"><code id="romOp"></code><span class="dim small" id="romLine"></span></div>
+    <p id="romFetch" class="note"></p>
+    <p id="romStable" class="note"></p>
+    <div class="bar">
+     <button class="button" id="romFirst">首条取指</button>
+     <button class="button" id="romSecond">右井取指</button>
+     <button class="button" id="romJump">跳转提交</button>
+     <button class="button" id="romAt">定位取指</button>
+    </div>
+   </div>
+   <div class="section">
+    <div class="between wrap"><h2 id="romMapTitle">程序位图</h2><span class="small dim" id="romCount"></span></div>
+    <div class="mask-frame">
+     <div class="mask-axis" aria-hidden="true"><span>0</span><span>16</span><span>32</span><span>48</span><span>63</span></div>
+     <div class="mask-axis mask-bits" aria-hidden="true"><span>31</span><span>位</span><span>0</span></div>
+     <svg id="romMask" viewBox="0 0 640 320" role="img" aria-label="横向地址 0 至 63，纵向从位 31 到位 0。可点击位置查看对应的机器字。">
+      <defs><pattern id="baseCell" width="10" height="10" patternUnits="userSpaceOnUse"><rect x="1" y="1" width="8" height="8" rx="1" fill="#34393d"/></pattern></defs>
+      <rect width="640" height="320" fill="url(#baseCell)"/>
+      <path id="romOnes" fill="#ffbe78"/>
+      <path id="romChanges" fill="none" stroke="#8ad2bd" stroke-width="1.4"/>
+      <path d="M0 80H640M0 160H640M0 240H640M160 0V320M320 0V320M480 0V320" stroke="#74767a" stroke-width="1"/>
+      <rect id="romNow" width="10" height="320" y="0" fill="#8ad2bd" fill-opacity=".23" stroke="#8ad2bd" stroke-width="1.5"/>
+      <rect id="romCol" width="10" height="320" y="0" fill="#ffc78e" fill-opacity=".12" stroke="#ffc78e" stroke-width="1.5"/>
+      <rect id="romFocus" width="10" height="10" stroke="white" stroke-width="2"/>
+     </svg>
+    </div>
+    <div class="mask-legend"><span><i></i><span id="romLegend">存储位 1</span></span><span><i class="empty"></i>0</span><span id="nowLegend"><i class="stable"></i>当前稳态地址</span></div>
+    <div class="bar" id="changeTools" hidden><button id="toggleDifference" class="button" aria-pressed="true">标出变更位</button><button id="nextChange" class="button">下一处变更</button><span id="differenceHint" class="small dim"></span></div>
+    <div id="romControls">
+     <button class="button" id="romPrev" aria-label="上一地址"><svg><use href="#ic-prev"/></svg></button>
+     <select class="rate" id="romAddr" aria-label="选择 ROM 字地址"></select>
+     <button class="button" id="romNext" aria-label="下一地址"><svg><use href="#ic-next"/></svg></button>
+     <button class="button" id="romFollow" aria-pressed="true">跟随取指</button>
+    </div>
+    <div id="romBits" aria-label="所选机器字，从最高位到最低位"></div>
+    <div class="rom-line"><span class="small" id="romLocation"></span><code id="romAddress" class="small"></code></div>
+    <p class="note" id="romTrack"></p>
+    <p class="note">点击任一格检查地址与位号。上方小数字表示位号，下方是存储值。青色小点标出送入 CPU 前被改写的位。</p>
+   </div>
+   <details>
+    <summary>查看 64 个机器字与汇编源行</summary>
+    <p class="note" id="romListHelp"></p>
+    <div id="romList"></div>
+   </details>
+   <div class="section">
+    <h2>导出原始程序</h2>
+    <div class="bar"><button id="romSourceFile" class="button">well.S</button><button id="romHex" class="button">program.hex</button><button id="romBin" class="button">program.bin · 256 B</button></div>
+    <p class="note" id="romExportNote">导出内容不含拨杆补丁。程序地址 0 和 16 的立即数可以分四行改写，其余机器位由 ROM 提供。更换程序需要重新汇编、布线并验证本板。</p>
+   </div>
+  </article>
+  <article id="program" hidden>
+   <div class="section">
+    <div class="between"><h2>编辑两条 ADDI 的立即数</h2><button id="restore" class="link">恢复出厂图案</button></div>
+    <p class="note">点击格子点亮或熄灭。每行从左到右权重为 1、2、4、8。上行是低四位。</p>
+    <div class="tiles form-head">
+     <div><div class="between"><h3>左井 A</h3><code id="byteA"></code></div><div id="tileA" class="tile"></div></div>
+     <div><div class="between"><h3>右井 B</h3><code id="byteB"></code></div><div id="tileB" class="tile"></div></div>
+    </div>
+    <div class="between"><div id="result" class="small amber"></div><button class="button" id="preview">预演一轮</button></div>
+    <div class="mirrors">
+     <button id="mirrorA" aria-pressed="false">镜像左井上行</button>
+     <button id="mirrorB" aria-pressed="false">镜像右井上行</button>
+    </div>
+   </div>
+   <div class="section">
+    <div class="between"><h2>在游戏中运行</h2><span class="small dim">仅限 MineChip 试玩副本</span></div>
+    <div class="command"><input id="cmd" readonly aria-label="当前试玩命令"><button class="button primary" id="copy"><svg style="fill:none;stroke:currentColor"><use href="#ic-copy"/></svg>复制命令</button></div>
+    <p id="hint" class="note"></p>
+    <div class="bar">
+     <button class="button" data-command="edit">游戏内画图编程</button>
+     <button class="button" data-command="rate 600">降速到 600 GT/s</button>
+     <button class="button" data-command="pause">停钟</button>
+     <button class="button" data-command="next">下一次变灯</button>
+     <button class="button" data-command="zoom">近看灯屏</button>
+     <button class="button" data-command="desk">回操作台</button>
+    </div>
+    <details><summary>临时镜像命令</summary>
+     <p class="note">先停钟、等稳定，再复制命令。已落地或正在下落的图案保持不变。镜像在下次取到对应 ADDI 时生效。使用 /well run 继续。</p>
+     <div class="bar">
+      <button class="button" data-command="mirror left">仅左井</button>
+      <button class="button" data-command="mirror right">仅右井</button>
+      <button class="button" data-command="mirror both">左右井</button>
+      <button class="button" data-command="mirror off">取消</button>
+      <button class="button" data-command="run">继续</button>
+     </div>
+    </details>
+    <p class="note">按钮只复制命令。将命令粘贴到试玩副本聊天栏，按回车执行。普通存档用下方拨杆表。</p>
+   </div>
+   <div class="section">
+    <div class="between"><h2>手动写入</h2><button class="button" id="worksheet"><svg><use href="#ic-out"/></svg>下载拨杆表</button></div>
+    <p id="settle" class="note"></p>
+    <table>
+     <thead><tr><th>行</th><th>reset</th><th>prog</th><th>slot 0→1</th><th>数据 0→3</th></tr></thead>
+     <tbody id="switches"></tbody>
+    </table>
+    <ol id="instructions"></ol>
+    <details id="leverDetails"><summary>查看拨杆坐标</summary><pre class="wraptext" id="coords"></pre></details>
+   </div>
+  </article>
+  <article id="photos" hidden>
+   <div class="section">
+    <div class="between"><h2 id="photoTitle">游戏实拍</h2><span id="shotNumber" class="mono dim small"></span></div>
+    <button id="enlarge" class="shot" title="查看原始截图"><img alt="游戏原始截图" id="photo" class="camera"></button>
+    <div class="between bar">
+     <button class="button" id="prevPhoto">上一张</button>
+     <button class="button" id="toPanel">操作台</button>
+     <button class="button" id="toSwitches">拨杆</button>
+     <button class="button" id="syncPhoto">跟随回放</button>
+     <button class="button" id="nextPhoto">下一张</button>
+    </div>
+    <p id="photoNote" class="note"></p>
+    <details><summary>查看原图校验记录</summary><pre id="photoHash" class="wraptext"></pre></details>
+   </div>
+  </article>
+  <article id="proof" hidden>
+   <div class="section">
+    <div class="between"><h2>先看一轮</h2><button id="showStart" class="button">从上电开始</button></div>
+    <p class="lede">保持八个数据拨杆和手动 clk 关闭。只打开 RUN。左井先落下，右井再落下，底行全亮才消行。观察结束后关闭 RUN，等信号稳定再离开。</p>
+    <p id="wait" class="note"></p>
+   </div>
+   <div class="section"><h2>板级规格</h2><div class="panel-list" id="specs"></div><p id="phase" class="note"></p></div>
+   <div class="section"><h2>记录来源</h2><div id="coverage"></div><details><summary>查看记录摘要</summary><pre id="hashes" class="wraptext"></pre></details></div>
+  </article>
+  <footer class="foot">离线回放 · 1× 约 12 秒。网页播放速度与板钟独立。<span class="hint-wide">空格播放，方向键单步，Shift + 方向键逐帧。</span></footer>
+ </div>
+</main>
+<dialog id="viewer" aria-labelledby="originalTitle">
+ <div class="between"><h2 id="originalTitle">截图</h2><button class="icon" id="close" aria-label="关闭"><svg><use href="#ic-close"/></svg></button></div>
+ <img alt="游戏截图原图" id="full">
+ <div class="between"><span class="small dim">归档中的原始 PNG</span><a id="savePhoto" download>保存原图</a></div>
+</dialog>
+<div id="toast" role="status" class="toast" hidden></div>
+<template id="license">@@LICENSE@@</template>
+<script type="application/json" id="data">@@DATA@@</script>
+@@PHOTOS@@
+<script>
+"use strict";
+// Pure, local UI forecast. It intentionally supplies no processor probes or Q.
+const VexModel = (() => {
+ const hex=(n,width=2)=>n.toString(16).toUpperCase().padStart(width,"0");
+ const bits=(n,width)=>Array.from({length:width},(_,i)=>String((n>>>i)&1)).join("");
+ const mirror=(v)=> (v&240)|((v&1)<<3)|((v&2)<<1)|((v&4)>>1)|((v&8)>>3);
+ const effective=(tiles,steer)=>tiles.map((v,i)=>steer&(1<<i)?mirror(v):v);
+ const play=(tiles,steer)=>"/well play "+effective(tiles,steer).map(v=>hex(v)).join(" ");
+ function levers(tiles){
+   const rows=[tiles[0]&15,tiles[0]>>4,tiles[1]&15,tiles[1]>>4];
+   return rows.map((n,i)=>({name:["A 上","A 下","B 上","B 下"][i],data:bits(n,4),
+     slot:bits(i,2),pins:(n<<4)|(i<<2)|3,prog:1})).concat({name:"复位",data:"0000",slot:"00",pins:1,prog:0});
+ }
+ function forecast(tiles,steer,basis){
+   const [a,b]=effective(tiles,steer),program=levers(tiles);
+   const samples=basis.samples.map((_,i)=>[hex(0,32),null,i<5?program[i].pins:steer?2|(steer<<2):0]);
+   const wells=[Array(16).fill(0),Array(16).fill(0)];
+   function drop(k){wells[k].pop();wells[k].unshift(0);}
+   function shape(k,value){wells[k].fill(0);wells[k][0]=value&15;wells[k][1]=value>>4;}
+   const writes=basis.writes.map(({edge,address})=>{
+     let cleared=false, data=0;
+     switch(address){
+       case 0x100: shape(0,a);shape(1,0);data=a;break;
+       case 0x104: drop(0);break;
+       case 0x108: shape(1,b);data=b<<4;break;
+       case 0x10c: drop(1);break;
+       case 0x110:
+         cleared=wells.every(v=>v[15]===15);
+         if(cleared){drop(0);drop(1);}break;
+       default: throw Error("未知显示命令");
+     }
+     const led_hex=wells[0].map((v,i)=>hex(v|(wells[1][i]<<4))).reverse().join("");
+     return {edge,address,data,led_hex,cleared};
+   });
+   let frame=0,led=hex(0,32);
+   samples.forEach((s,i)=>{if(writes[frame]?.edge===i)led=writes[frame++].led_hex;s[0]=led;});
+   return {tiles:[...tiles],model:true,writes,samples,observed:{},fetches:[],retired:[],rf:[]};
+ }
+ return {hex,bits,mirror,effective,play,levers,forecast};
+})();
+// END VEX MODEL
+const $=id=>document.getElementById(id);
+const all=selector=>Array.from(document.querySelectorAll(selector));
+const {hex,bits}=VexModel;
+const word=(v,n=8)=>v==null?"—":"0x"+hex(v,n);
+const num=v=>Number(v).toLocaleString("zh-CN");
+const asPair=values=>values.map(v=>hex(v)).join(" ");
+const bit=(v,i)=>Number((v>>BigInt(i))&1n);
+const ledInt=text=>BigInt("0x"+text);
+const checked=(ok,reason)=>{if(!ok)throw new Error(reason);};
+function el(tag,text,cls){
+ const n=document.createElement(tag);
+ if(text!=null)n.textContent=text;
+ if(cls)n.className=cls;
+ return n;
+}
+function problem(message){
+ $("workspace").hidden=true;$("error").hidden=false;
+ $("error").textContent="无法打开完整的 VexRiscv 记录。"+message;
+}
+window.addEventListener("error",ev=>problem(ev.message));
+const data=JSON.parse($("data").textContent), board=data.board, base=data.runs;
+const album=data.camera?.entries||[], changes=album.filter(s=>s.name.startsWith("edge-"));
+const coord=name=>board.positions?.[name]?name+"  ("+board.positions[name].join(", ")+")":name;
+const qCount=board.registers||data.fullQ;
+const reusable=data.top==="vex_flash8",burned=base[2],factory=data.rom;
+let rom=factory,mask=board.rom,romWords=mask?.words||rom?.words;
+checked((data.top==="vex_well8"&&!rom||(data.top==="vex_rom8"||reusable)&&rom) &&
+  data.version===1 && (base.length===2||base.length===3&&reusable&&burned.burn),"缺少有效的程序记录");
+if(rom)checked(rom.words.length===64&&rom.lines.length===64&&romWords.length===64&&
+  romWords.every((w,i)=>/^[a-f0-9]{8}$/.test(w)&&w===rom.words[i]),"ROM 与汇编镜像不一致");
+for(const [i,run] of base.entries()){
+ const imageWords=run.firmware?.words||romWords;
+ if(i<2)checked(run.samples.length===(i?98:94) && run.writes.length===32 &&
+   run.retired.length===36 && run.fetches.length===43 && run.fourState.status==="PASS","处理器轨迹不完整");
+ else checked(run.samples.length===run.burn.edges && run.burn.cpuSHA256===board.projected.cpuSHA256 &&
+    run.burn.programSHA256===run.firmware.hexSHA256 && run.burn.torches===run.firmware.ones &&
+    imageWords.length===64 && imageWords.every(w=>/^[0-9a-f]{8}$/.test(w)),"烧录副本与处理器不匹配");
+ checked(run.samples.every(s=>/^[0-9A-F]{32}$/.test(s[0])) &&
+   run.writes.every(w=>w.led_hex===run.samples[w.edge][0]),"灯阵与屏幕总线不匹配");
+ checked(Object.entries(run.observed).every(([edge,obs])=>board.archive && obs[0]===run.samples[edge][0]),"实测灯值不匹配");
+ if(rom){
+   const bus=run.rom;
+   checked(bus.post.length===run.samples.length && bus.reads.length===run.fetches.length &&
+     bus.reads.every((r,k)=>r.raw===imageWords[r.address] && r.pc===run.fetches[k].pc &&
+       r.edge===run.fetches[k].edge && r.instruction===run.fetches[k].word &&
+       r.address===bus.post[r.edge-1]),"ROM 输出与取指轨迹不同");
+   if(bus.observed)checked((i===0||i===2&&run.burn.verified) && board.archive && bus.observed.length===run.samples.length &&
+     bus.observed.every(([a,w,gt],n)=>bus.post[n]===a && imageWords[a]===w && run.observed[n]?.[1]===gt),
+     "ROM 实测与游戏采样不一致");
+ }
+ if(i===2)continue;
+ const predicted=VexModel.forecast(run.tiles,0,base[1]);
+ checked(predicted.writes.every((w,k)=>w.led_hex===run.writes[k].led_hex &&
+   w.cleared===run.writes[k].cleared && w.data===run.writes[k].data),"拼块预测模型未通过基准轨迹");
+}
+for(const [i,s] of album.entries()){
+ checked(s.index===i && $("png-"+i) && board.archive,"实拍编号或来源不完整");
+ if(s.edge)checked(base[0].observed[s.edge-1]?.[0]===s.led &&
+   s.sampleGT===data.camera.firstRiseGT+(s.edge-1)*board.periodGT+board.delayGT,"相机时钟或灯值不一致");
+}
+const bulbs=[],masks=[],sceneButtons=[];
+let mode=0,run=base[0],tiles=[...base[1].tiles],steer=0,selected=0,tab="trace";
+let preview=true,playing=false,timer=null,inspect=-1,previousLED=null,displayed=-1;
+let follow=true,photoIndex=0,toastTimer,events=[],eventButtons=[];
+const names=["出厂程序","改写程序","自定义拼块","烧录副本"];
+let romAddr=0,romBit=20,romFollow=true,romBits=[],romRows=[],showDelta=true,deltaCells=[];
+function makeMatrix(){
+ const grid=$("matrix");
+ grid.append(el("span",null,"corner"),el("span","A · 左井","well-tag"),el("span","B · 右井","well-tag"),el("span",null,"corner"));
+ for(let y=0;y<16;y++){
+   grid.append(el("span",String(y+1).padStart(2,"0"),"xy"));
+   for(let x=0;x<8;x++){
+     const i=8*y+x,cell=el("button",null,"bulb"+(x===4?" split":""));
+     cell.dataset.bit=i;
+     cell.onclick=()=>{stop();inspect=inspect===i?-1:i;showCell();};
+     grid.append(cell);bulbs.push(cell);
+   }
+   const code=el("span","00","xy mask");masks.push(code);grid.append(code);
+ }
+}
+function at(list,edge=selected){
+ let result=-1;
+ for(let i=0;i<list.length && list[i].edge<=edge;i++)result=i;
+ return result;
+}
+function stage(frame){
+ if(mode===3){
+   if(frame<0)return "等待烧录程序首次写屏";
+   const w=run.writes[frame];
+   if(w.address===0x110)return w.cleared?"底行已消除":"未满一行，保留原图";
+   if(w.address===0x100)return frame?"重新加载左井":"左井 A 装载";
+   if(w.address===0x108)return "右井 B 装载";
+   return w.address===0x104?"左井 A 下落":"右井 B 下落";
+ }
+ if(frame<0){
+   if(mode!==0 && selected<4)return "编程 · "+VexModel.levers(run.tiles)[selected].name;
+   return mode!==0 && selected===4?"普通复位":"等待首次写屏";
+ }
+ if(frame===14)return "左井 A 已落地";
+ if(frame===29)return run.writes[frame].led_hex.startsWith("FF")?"两枚落地，底行填满":"两枚落地，底行有缺口";
+ if(frame===30)return run.writes[frame].cleared?"消行完成":"未满一行，原图保留";
+ if(frame===31)return "跳回首条指令，开始新一轮";
+ return (frame<15?"左井 A":"右井 B")+" · 下落至第 "+(1+frame%15)+" 行";
+}
+function showCell(){
+ const led=ledInt(run.samples[selected][0]);
+ if(inspect>=0){
+   $("stage").textContent="第 "+(1+Math.floor(inspect/8))+" 行，第 "+(1+inspect%8)+" 列 · "+(bit(led,inspect)?"亮":"灭");
+   $("pixel").textContent=coord("led["+inspect+"]");
+ }else{
+   $("stage").textContent=stage(at(run.writes));
+   $("pixel").textContent=board.positions?"点灯格查方块坐标":"点灯格查看位号";
+ }
+ for(let i=0;i<128;i++){
+   if(bulbs[i].dataset.pick!==String(i===inspect))bulbs[i].dataset.pick=String(i===inspect);
+ }
+}
+function showLights(text){
+ if(text===previousLED)return;
+ previousLED=text;
+ const led=ledInt(text);let n=0;
+ for(let i=0;i<128;i++){
+   const value=bit(led,i), pressed=String(!!value);n+=value;
+   if(bulbs[i].getAttribute("aria-pressed")===pressed)continue;
+   const title=coord("led["+i+"]")+" · "+(value?"亮":"灭");
+   bulbs[i].title=title;bulbs[i].setAttribute("aria-label",title);
+   bulbs[i].setAttribute("aria-pressed",pressed);
+ }
+ for(let y=0;y<16;y++){
+   const t=text.slice(30-2*y,32-2*y);
+   masks[y].textContent=t;masks[y].classList.toggle("live",t!=="00");
+ }
+ $("led").textContent="0x"+text;
+ $("count").textContent=n+" / 128";
+}
+function thumbnail(text){
+ const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");
+ svg.setAttribute("viewBox","0 0 31 63");svg.setAttribute("aria-hidden","true");
+ const value=ledInt(text),paths=["",""];
+ for(let i=0;i<128;i++)paths[bit(value,i)]+="M"+4*(i%8)+" "+4*Math.floor(i/8)+"h3v3h-3z";
+ paths.forEach((d,i)=>{
+   if(!d)return;
+   const p=document.createElementNS("http://www.w3.org/2000/svg","path");
+   p.setAttribute("d",d);p.setAttribute("fill",i?"#ffd18c":"#3d4246");svg.append(p);
+ });
+ return svg;
+}
+function makeStory(){
+ const container=$("story");sceneButtons.length=0;container.replaceChildren();
+ $("writeHeading").textContent=run.writes.length+" 次写屏";
+ $("storyActions").hidden=mode===3||!run.writes.length;
+ run.writes.forEach((w,i)=>{
+   const b=el("button",null,"scene");
+   const source=run.observed[w.edge]?"游戏灯值":run.model?"本地预测":"原生 RTL";
+   b.title="第 "+(w.edge+1)+" 拍 · "+stage(i)+" · "+source;
+   b.setAttribute("aria-label",b.title);b.onclick=()=>jump(w.edge);
+   b.append(thumbnail(run.observed[w.edge]?.[0]??w.led_hex),el("span",w.edge+1));container.append(b);sceneButtons.push(b);
+ });
+}
+function makeEvents(){
+ events=[];
+ const add=(edge,kind,what,value)=>events.push({edge,kind,what,value});
+ if(mode===1||mode===2)VexModel.levers(run.tiles).forEach((v,i)=>add(i,"输入",v.name,bits(v.pins,8)));
+ else add(0,"启动","上电复位","00000000");
+ run.fetches.forEach(v=>add(v.edge,"取指",word(v.pc,3),"0x"+v.word.toUpperCase()));
+ run.retired.forEach(v=>add(v.edge,"提交",v.asm,word(v.pc,3)));
+ run.rf.forEach(v=>add(v.edge,"写回","x"+v.rd,word(v.data)));
+ run.writes.forEach(v=>add(v.edge,"写屏",word(v.address,3),word(v.data)));
+ events.sort((a,b)=>a.edge-b.edge);
+ $("filter").value=run.model?"写屏":"";
+ $("filter").disabled=!!run.model;
+ const jumps=[...new Set(run.retired.filter(v=>(Number.parseInt(v.word,16)&127)===0x6f).map(v=>"PC "+v.pc))];
+ $("eventHelp").textContent=run.model?"自定义以改写程序的写屏节拍预演，不生成 PC、寄存器写入或 Q 探针。":
+   run.fetches.length+" 次取指，"+run.retired.length+" 条指令提交，"+run.rf.length+" 次寄存器写入。"+
+   (mode===3?jumps.length?"提交的跳转位于 "+jumps.join("、")+"。":"这段记录中未提交跳转指令。":
+    "跳转后，PC 140、144 和 148 的预取指令没有提交。");
+ filterEvents();
+}
+function filterEvents(){
+ eventButtons=[];$("feed").replaceChildren();
+ for(const e of events){
+   if($("filter").value && e.kind!==$("filter").value)continue;
+   const b=el("button",null,"event");b.onclick=()=>jump(e.edge);
+   b.append(el("span",e.edge+1,"num"),el("span",e.kind,"kind"),el("code",e.what),el("code",e.value));
+   $("feed").append(b);eventButtons.push({b,edge:e.edge});
+ }
+ markEvents();
+}
+function markEvents(){
+ let active=null;
+ for(const x of eventButtons){
+   const on=x.edge===selected;
+   if(x.b.getAttribute("aria-current")!==String(on))x.b.setAttribute("aria-current",String(on));
+   if(on&&!active)active=x.b;
+ }
+ const box=$("feed");
+ if(active && box.clientHeight){
+   const offset=active.getBoundingClientRect().top-box.getBoundingClientRect().top;
+   if(offset<0||offset+active.offsetHeight>box.clientHeight)box.scrollTop+=offset-box.clientHeight*.35;
+ }
+}
+function showTrace(){
+ const obs=run.observed[selected],src=obs?.[2]||(run.model?"model":"rtl");
+ $("source").textContent=({clock:"实测灯与 Q",manual:"手动实测 · 灯与 Q",console:"实测灯值",model:"本地预测",rtl:"原生 RTL"})[src];
+ $("source").dataset.source=src;
+ $("moment").textContent=obs?"采样 "+num(obs[1])+" GT":run.model?"仅在本页预演":"第 "+(selected+1)+" 拍";
+ $("qCaption").textContent=src==="console"?"仿真 Q 翻转":"Q 位翻转";
+ const flips=run.samples[selected][1];
+ $("flips").textContent=flips==null?"—":num(flips)+" / "+num(qCount);
+ const frame=at(run.writes),fetch=run.fetches[at(run.fetches)],
+       retire=run.retired[at(run.retired)],rf=run.rf[at(run.rf)],write=run.writes[frame];
+ $("writeCount").textContent=frame<0?"—":(frame+1)+" / "+run.writes.length;
+ $("frameLabel").textContent=frame>=0?"第 "+(run.writes[frame].edge+1)+" 拍写屏":"尚未写屏";
+ $("pc").textContent=word(fetch?.pc,3);$("opcode").textContent=fetch?"0x"+fetch.word.toUpperCase():"—";
+ $("retiredPC").textContent=word(retire?.pc,3);$("assembly").textContent=retire?.asm||"—";
+ $("register").textContent=rf?"x"+rf.rd:"—";$("registerValue").textContent=word(rf?.data);
+ $("address").textContent=word(write?.address,3);$("value").textContent=word(write?.data);
+ for(const [id,item] of [["readRow",fetch],["retireRow",retire],["rfRow",rf],["mmioRow",write]]){
+   $(id).classList.toggle("active",item?.edge===selected);
+   $(id).title=item?"最近一次发生于第 "+(item.edge+1)+" 拍":"还没有对应事件";
+ }
+ $("signalNote").textContent=run.model?"只推演显示命令和灯值。上方无 CPU 探针或游戏采样。":
+   ((fetch && fetch.asm==null)?"刚取到跳转后的预取指令，它会被清掉。":
+    "高亮表示本拍发生，其他行保留最近一次记录。")+
+   (src==="console"?"试玩副本只读灯值，Q 和 CPU 事件取自原生 RTL。":
+     obs?"游戏探针读取灯和保留的 Q，其他事件取自同拍 RTL。":"取指、提交、写回与写屏数据均来自原生 RTL。");
+ markEvents();
+}
+function update(){
+ const n=run.samples.length,frame=at(run.writes);
+ $("edge").textContent=String(selected+1).padStart(2,"0");$("total").textContent=n;
+ $("seek").value=selected+1;$("seek").max=n;
+ $("seek").style.setProperty("--n",100*selected/(n-1)+"%");
+ $("seek").setAttribute("aria-valuetext","第 "+(selected+1)+" 拍");
+ $("prev").disabled=$("home").disabled=selected===0;
+ $("next").disabled=selected===n-1;
+ $("nextWrite").disabled=!run.writes.length||selected>=run.writes.at(-1).edge;
+ $("prevWrite").disabled=!run.writes.length||selected<=run.writes[0].edge;
+ for(const [i,b] of sceneButtons.entries())b.setAttribute("aria-current",String(i===frame));
+ showLights(run.observed[selected]?.[0]??run.samples[selected][0]);showCell();showTrace();
+ if(tab==="photos" && follow)showPhoto(at(changes,selected+1)<0?0:changes[at(changes,selected+1)].index);
+ if(tab==="rom"&&rom)showRom();
+}
+function playback(on){
+ playing=on;$("playLabel").textContent=on?"暂停":"播放";
+ $("playIcon").setAttribute("href",on?"#ic-pause":"#ic-play");
+}
+function stop(){clearTimeout(timer);timer=null;playback(false);}
+function jump(edge){
+ stop();selected=Math.min(run.samples.length-1,Math.max(0,edge));preview=false;inspect=-1;follow=true;update();
+}
+function skip(sign){
+ let k=at(run.writes);
+ if(sign>0)k++;else if(run.writes[k]?.edge===selected)k--;
+ if(run.writes[k])jump(run.writes[k].edge);
+}
+function advance(){
+ if(!playing)return;
+ if(++selected>=run.samples.length-1){selected=run.samples.length-1;stop();}
+ update();if(playing)schedule();
+}
+function schedule(){timer=setTimeout(advance,12000/((run.samples.length-1)*Number($("speed").value)));}
+function toggle(){
+ if(playing){stop();return;}
+ if(preview||selected===run.samples.length-1)jump(0);
+ inspect=-1;follow=true;playback(true);update();schedule();
+}
+function page(name){
+ if(name==="rom"&&!rom)name="trace";
+ if(name==="program"&&mode===3)name="trace";
+ if(name==="photos" && (!album.length||mode!==0))name="trace";
+ if(name==="program" || name==="proof")stop();
+ tab=name;
+ for(const b of all("[data-page]")){
+   const active=name===b.dataset.page;
+   b.setAttribute("aria-pressed",String(active));
+   $(b.dataset.page).hidden=!active;
+ }
+ if(name==="photos")follow=true;
+ update();
+}
+function choose(index,openEditor=false){
+ stop();
+ const keepROM=rom&&tab==="rom"&&index!==2&&!openEditor;
+ if(index!==2)steer=0;
+ mode=index;run=mode===2?VexModel.forecast(tiles,steer,base[1]):mode===3?burned:base[index];
+ if(rom!==(run.firmware||factory)){
+   rom=run.firmware||factory;
+   mask=mode===3?{...board.rom,words:rom.words,torches:rom.ones}:board.rom;
+   romWords=mask?.words||rom.words;
+   makeRom();
+ }
+ $("editorTab").hidden=mode===3;$("burnInfo").hidden=mode!==3;
+ for(const b of all("[data-mode]"))b.setAttribute("aria-pressed",String(+b.dataset.mode===mode));
+ selected=run.writes[mode===2?29:mode===1?0:mode===3?Math.floor(run.writes.length*.55):24]?.edge??0;inspect=-1;preview=true;
+ romFollow=true;romAddr=0;
+ if(keepROM)selected=run.rom.reads[0]?.edge??0;
+ $("photoTab").hidden=!album.length||mode!==0;
+ $("pair").textContent=asPair(tiles);
+ const coverage=Object.keys(run.observed).length;
+ $("deck").textContent=mode===3?"运行另一份已烧录的机器码。程序 ROM 页可核对变更位、取指和提交。":
+   run.model?"编辑后立即预演两枚落地的效果。只有八格底行全亮才会消行。":
+   mode===0?"两枚拼块分别沿左右井落下。底行八盏灯全亮时，CPU 发出消行命令。":
+   (coverage===98?"四次写入和一次复位后，试玩副本完成了 93 拍自动运行。":
+     coverage?"前 16 拍有手动实测记录，后续为原生 RTL。":"四次写入和一次复位。第 16 拍亮起第一枚拼块。");
+ makeStory();makeEvents();if(mode!==3)fillEditor();
+ page(openEditor||mode===2?"program":keepROM?"rom":"trace");
+}
+function duration(gt){
+ const s=Math.ceil(gt/20);
+ return (s>=3600?Math.floor(s/3600)+" 小时 ":"")+(s>=60?Math.floor((s%3600)/60)+" 分 ":"")+(s%60)+" 秒";
+}
+function manualWait(){
+ return board.sampleGT?num(board.sampleGT)+" GT（20 GT/s 下约 "+duration(board.sampleGT)+"）":"版图报告中的手动采样间隔";
+}
+function steps(){
+ const list=[
+   "先关 RUN 与 clk，等信号稳定。1 表示开，0 表示关。槽位与数据均从 0 号拨杆读起。",
+   "按表从上往下写四行。每行保持 clk 关闭并设置输入，等稳后开 clk，再等稳后关 clk，最后等稳再换行。",
+   "第五行保留 reset，关 prog，槽位和数据归零。给同样的一次完整脉冲，等稳后关 reset。"
+ ];
+ if(steer)list.push("临时镜像上行。确认 reset 关，打开 prog，slot 0→1 拨成 "+bits(steer,2)+"，数据全关。等稳后无需再打手动脉冲。");
+ list.push("等稳后只开 RUN，手动 clk 保持关闭。第 11 个自动上升沿首次写屏。离开前关 RUN 并等稳。");
+ return list;
+}
+function fillEditor(){
+ const pair=run.tiles;
+ ["A","B"].forEach((name,k)=>{
+   $("byte"+name).textContent=word(pair[k],2);
+   const area=$("tile"+name);
+   if(!area.childElementCount)for(let i=0;i<8;i++){
+     const b=el("button");
+     b.title=name+" 第 "+(1+Math.floor(i/4))+" 行第 "+(i%4+1)+" 格";
+     b.setAttribute("aria-label",b.title);
+     b.onclick=()=>{tiles=[...run.tiles];tiles[k]^=1<<i;choose(2,true);};
+     area.append(b);
+   }
+   [...area.children].forEach((b,i)=>{
+     const lit=(pair[k]>>i)&1;b.textContent=lit;
+     b.setAttribute("aria-pressed",String(!!lit));
+   });
+   const control=$("mirror"+name),on=!!(steer&(1<<k));
+   control.setAttribute("aria-pressed",String(on));
+   control.textContent=(k?"右井":"左井")+"上行镜像 · "+(on?"开":"关");
+ });
+ const bottom=(pair[0]>>4)|(pair[1]&240);
+ const missing=Array.from(bits(bottom,8)).filter(x=>x==="0").length;
+ $("result").textContent=missing?"底行缺 "+missing+" 格，图案保留":"底行填满，可以消行";
+ $("cmd").value=VexModel.play(pair,steer);
+ $("hint").textContent=steer?"命令直接写入镜像后的图案，不必再开镜像。手动表保留原始图案并另列临时镜像步骤。":
+   "先关手动 clk 和 RUN，等电路停稳。命令会写入两条指令的立即数，再运行一轮。";
+ $("settle").textContent="设置输入、打开 clk、关闭 clk 后，每一步都要分别等 "+manualWait()+"。掉速时请延长等待。";
+ $("switches").replaceChildren();
+ for(const row of VexModel.levers(pair)){
+   const tr=el("tr");
+   [row.name,1,row.prog,row.slot,row.data].forEach(v=>tr.append(el("td",v)));
+   $("switches").append(tr);
+ }
+ $("instructions").replaceChildren(...steps().map(s=>el("li",s)));
+}
+function notify(message){
+ clearTimeout(toastTimer);$("toast").textContent=message;$("toast").hidden=false;
+ toastTimer=setTimeout(()=>{$("toast").hidden=true;},2500);
+}
+async function copyCommand(text){
+ try{await navigator.clipboard.writeText(text);notify("已复制 "+text);}
+ catch{
+   const node=el("textarea");node.value=text;node.style.position="fixed";node.style.left="-9999px";
+   document.body.append(node);node.select();
+   let copied=false;try{copied=document.execCommand("copy");}catch{}
+   node.remove();
+   if(copied)notify("已复制 "+text);
+   else{window.prompt("请手动复制这条命令",text);}
+ }
+}
+function download(suffix,body,type){
+ const blob=new Blob(["\ufeff"+body],{type:type+";charset=utf-8"});
+ const url=URL.createObjectURL(blob),a=el("a");
+ a.href=url;a.download="VexRiscv-"+asPair(run.tiles).replace(" ","-")+(steer?"-mirror-"+steer:"")+"."+suffix;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+}
+function worksheet(){
+ const lines=["VexRiscv · 8×16 余烬双井拨杆表","A="+word(run.tiles[0],2)+"  B="+word(run.tiles[1],2),
+   "试玩副本命令 "+$("cmd").value, $("hint").textContent,"",$("settle").textContent,
+   "行      reset  prog  slot[0→1]  nibble[0→3]"];
+ for(const r of VexModel.levers(run.tiles))lines.push(r.name+"     1     "+r.prog+"       "+r.slot+"         "+r.data);
+ lines.push("",...steps());
+ if(board.positions)lines.push("","操作台坐标 X Y Z",$("coords").textContent);
+ return lines.join("\r\n")+"\r\n";
+}
+function exportCSV(){
+ const rows=[["上升沿","灯值来源","128位灯值","采样GT","Q翻转来源","Q翻转","输入0到7","事件来源","事件","指令或地址","值"]];
+ run.samples.forEach(([led,q,input],i)=>{
+   const obs=run.observed[i],found=events.filter(e=>e.edge===i);
+   if(!found.length)found.push(null);
+   for(const e of found){
+     const measured=obs&&obs[2]!=="console";
+     rows.push([i+1,obs?"游戏实测":run.model?"本地预测":"原生RTL","0x"+led,obs?.[1]??"",
+       measured?"游戏对照":run.model?"":"原生RTL",q??"",bits(input,8),
+       !e?"":run.model?"本地预测":"原生RTL",e?.kind??"",e?.what??"",e?.value??""]);
+   }
+ });
+ const csv=rows.map(r=>r.map(x=>'"'+String(x).replaceAll('"','""')+'"').join(",")).join("\r\n");
+ download("csv",csv+"\r\n","text/csv");
+}
+function shotLabel(item){
+ if(item.name==="panel")return "停钟初态 · 操作台";
+ if(item.name==="programmer")return "停钟初态 · 编程拨杆";
+ return (item.name==="live-console"?"操作台":"灯阵")+" · 第 "+item.edge+" 拍";
+}
+function shotURL(item){return "data:image/png;base64,"+$("png-"+item.index).textContent;}
+function showPhoto(index){
+ if(!album.length)return;
+ photoIndex=index;const item=album[index];
+ $("photoTitle").textContent=shotLabel(item);$("shotNumber").textContent=(index+1)+" / "+album.length;
+ if(displayed!==index){
+   displayed=index;$("photo").alt=shotLabel(item);$("photo").src=shotURL(item);
+ }
+ $("prevPhoto").disabled=!index;$("nextPhoto").disabled=index===album.length-1;
+ $("photoNote").textContent=follow
+  ?!item.edge?"等待首次写屏，当前使用停钟初态照片。":
+   selected+1===item.edge?"上升沿编号和灯值与当前拍一致。点击查看原图。":"灯值保持不变，沿用第 "+item.edge+" 拍原图。"
+  :"独立浏览相册，灯阵仍停在第 "+(selected+1)+" 拍。点“跟随回放”重新同步。";
+ $("photoHash").textContent=item.name+".png\nPNG SHA-256\n"+item.sha256+
+   (item.edge?"\n拍摄 "+num(item.sampleGT)+" GT · 验收 "+num(base[0].observed[item.edge-1][1])+" GT\n灯字 0x"+item.led:"")+
+   "\n世界归档 SHA-256\n"+board.archive;
+}
+function openAlbum(index){stop();follow=false;showPhoto(Math.max(0,Math.min(album.length-1,index)));}
+function enlarge(){
+ stop();const item=album[photoIndex],url=shotURL(item);
+ $("full").src=url;$("full").alt=shotLabel(item);$("originalTitle").textContent=shotLabel(item);
+ $("savePhoto").href=url;$("savePhoto").download=item.name+".png";
+ $("viewer").showModal();
+}
+function romSave(name,content,type){
+ const href=URL.createObjectURL(new Blob([content],{type}));
+ const a=el("a");a.download=name;a.href=href;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(href),1000);
+}
+function inspectRom(address,bitNumber=romBit){
+ stop();romFollow=false;
+ romAddr=Math.min(63,Math.max(0,address));romBit=Math.min(31,Math.max(0,bitNumber));
+ showRom();
+}
+function gotoRom(read){
+ if(!read)return;
+ romFollow=true;romAddr=read.address ?? ((read.pc>>>2)&63);jump(read.edge);
+}
+function makeRom(){
+ if(!rom)return;
+ $("romAddr").replaceChildren();$("romBits").replaceChildren();$("romList").replaceChildren();
+ romBits=[];romRows=[];deltaCells=[];
+ $("changeTools").hidden=mode!==3;
+ $("romSecond").textContent=mode===3?"地址 16":"右井取指";
+ $("romJump").textContent=mode===3?"首次跳转":"跳转提交";
+ $("romListHelp").textContent="依次为字地址、PC 字节地址、原始机器码与源指令。"+
+   (mode===3?"青色标记表示机器字与出厂内容不同。":"字 35 至 63 是显式填充区。");
+ if(reusable)$("romExportNote").textContent="导出当前 ROM 的原始内容，不含临时拨杆补丁。本板可重新烧录合法的 64 字程序，CPU 与布线保持不变。寄存器范围 x0–x3。";
+ $("romTab").hidden=false;
+ $("romTab").parentElement.classList.add("rom-tabs");
+ $("romMapTitle").textContent=mask?"红石火把阵列":"原始机器位";
+ $("romCount").textContent=mask?mask.torches+" 只存储火把":"2,048 位 · "+rom.ones+" 个 1";
+ $("romLegend").textContent=mask?"火把 · 1":"位值 1";
+ let cells="",diff="",count=0;
+ romWords.forEach((w,a)=>{
+   const value=Number.parseInt(w,16);
+   const option=el("option","地址 "+String(a).padStart(2,"0")+" · "+word(a*4,2));
+   option.value=String(a);$("romAddr").append(option);
+   const row=el("button");row.dataset.difference=String(mode===3&&factory.words[a]!==w);
+   row.append(el("code",a,"dim"),el("code",word(a*4,2)),el("code",w.toUpperCase()),
+     el("code",rom.lines[a][1]+(mode!==3&&a>34?" · 填充":"")));
+   row.onclick=()=>inspectRom(a);row.title="查看第 "+a+" 字";
+   $("romList").append(row);romRows.push(row);
+   for(let i=0;i<32;i++)if((value>>>i)&1){
+     cells+="M"+(a*10+1)+" "+((31-i)*10+1)+"h8v8h-8z";count++;
+   }
+   if(mode===3){
+     const xor=value^Number.parseInt(factory.words[a],16);
+     for(let i=0;i<32;i++)if((xor>>>i)&1){
+       diff+="M"+(a*10+1)+" "+((31-i)*10+1)+"h8v8h-8z";
+       deltaCells.push([a,i]);
+     }
+   }
+ });
+ checked(count===rom.ones&&(!mask||count===mask.torches),"ROM 置位数量不一致");
+ $("romOnes").setAttribute("d",cells);
+ $("romChanges").setAttribute("d",diff);
+ if(mode===3){
+   checked(deltaCells.length===run.burn.changedBits,"烧录变更位数不同");
+   $("differenceHint").textContent=deltaCells.length+" 处火把变化 · 青色描边";
+   $("nextChange").disabled=!deltaCells.length;
+ }
+ for(let i=31;i>=0;i--){
+   const btn=el("button"),v=el("span");
+   btn.append(el("small",i),v);
+   btn.onclick=()=>inspectRom(romAddr,i);
+   $("romBits").append(btn);romBits[i]={btn,v};
+ }
+ $("romMask").onclick=ev=>{
+   const r=$("romMask").getBoundingClientRect();
+   inspectRom(Math.floor((ev.clientX-r.left)*64/r.width),31-Math.floor((ev.clientY-r.top)*32/r.height));
+ };
+ $("romPrev").onclick=()=>inspectRom(romAddr-1);
+ $("romNext").onclick=()=>inspectRom(romAddr+1);
+ $("romAddr").onchange=()=>inspectRom(Number($("romAddr").value));
+ $("romFollow").onclick=()=>{romFollow=true;showRom();};
+ $("toggleDifference").onclick=()=>{showDelta=!showDelta;showRom();};
+ $("nextChange").onclick=()=>{
+   const pair=deltaCells.find(([a,b])=>a>romAddr||a===romAddr&&b>romBit)||deltaCells[0];
+   if(pair)inspectRom(...pair);
+ };
+ $("romFirst").onclick=()=>gotoRom(run.rom?.reads.find(r=>r.address===0));
+ $("romSecond").onclick=()=>gotoRom(run.rom?.reads.find(r=>r.address===16));
+ $("romJump").onclick=()=>{
+   const event=run.retired.find(r=>(Number.parseInt(r.word,16)&127)===0x6f);
+   if(event){romAddr=(event.pc>>>2)&63;romFollow=false;jump(event.edge);}
+ };
+ $("romAt").onclick=()=>gotoRom(run.rom?.reads.find(r=>r.address===romAddr));
+ $("romSourceFile").onclick=()=>romSave("well.S",rom.source,"text/plain;charset=utf-8");
+ $("romHex").onclick=()=>romSave("program.hex",romWords.join("\n")+"\n","text/plain;charset=us-ascii");
+ $("romBin").onclick=()=>{
+   const buffer=new ArrayBuffer(256),view=new DataView(buffer);
+   romWords.forEach((w,i)=>view.setUint32(i*4,Number.parseInt(w,16),true));
+   romSave("program.bin",buffer,"application/octet-stream");
+ };
+}
+function showRom(){
+ const bus=run.rom, active=bus?bus.reads[at(bus.reads)]:null;
+ if(romFollow)romAddr=active?.address??0;
+ const a=romAddr,raw=romWords[a],baseValue=Number.parseInt(raw,16);
+ const first=bus?.reads.find(r=>r.address===a);
+ const item=romFollow?active:(active?.address===a?active:first);
+ const effective=item?Number.parseInt(item.instruction,16):null;
+ const stable=bus?.post[selected],sample=bus?.observed?.[selected];
+ const previous=item?bus?.observed?.[item.edge-1]:null;
+ $("romSource").textContent=mode===3?"烧录副本 · 已核对读回报告":mask?"版图火把已读回":"汇编镜像 · 未绑定实体";
+ $("romRaw").textContent="0x"+raw.toUpperCase();
+ $("romInst").textContent=item?word(effective):"—";
+ $("romCpuField").classList.toggle("active",!!item&&item.raw!==item.instruction);
+ $("romWordTitle").textContent="ROM 原始字 · 地址 "+a;
+ $("romInstTitle").textContent=item?"CPU 取指 · 第 "+(item.edge+1)+" 拍":"CPU 取指";
+ $("romOp").textContent=rom.lines[a][1];
+ $("romLine").textContent="PC "+word(a*4,3)+" · well.S 第 "+rom.lines[a][0]+" 行"+(mode!==3&&a>34?" · 填充":"");
+ const retired=run.retired.filter(r=>r.pc===4*a);
+ const commit=retired.find(r=>item&&r.edge>=item.edge);
+ let receipt="";
+ if(run.model){
+   receipt="自定义模式只展示原始存储内容。切换到出厂或改写程序查看实际取指。";
+ }else if(item){
+   receipt=(previous?"第 "+item.edge+" 拍稳定后，游戏探针读到 "+word(baseValue)+"。":"")+
+     "第 "+(item.edge+1)+" 拍 RTL 取指。"+
+     (item.raw!==item.instruction?"有效补丁改变了指令，ROM 原字保持不变。":
+       item.valid?"已写入有效补丁，本字未变化。":"没有有效补丁。")+
+     (commit?"第 "+(commit.edge+1)+" 拍提交。":mode!==3&&a>34?"预取在跳转后被清除。":"记录中未见对应提交。");
+ }else receipt=romFollow?"等待 CPU 首次取指。":"本次运行没有读取此地址。";
+ $("romFetch").textContent=receipt;
+ $("romStable").textContent=bus?
+   "第 "+(selected+1)+" 拍稳态 · "+(sample?"游戏实测":"RTL 复算")+" · 地址 "+stable+" · 0x"+
+   (sample?.[1]||romWords[stable]).toUpperCase()+(sample?" · "+num(sample[2])+" GT":"")+
+   "。该值供后续取指使用。":"";
+ $("romStable").hidden=!bus;
+ $("romNow").setAttribute("visibility",bus?"visible":"hidden");
+ $("nowLegend").hidden=!bus;
+ if(bus)$("romNow").setAttribute("x",String(stable*10));
+ $("romCol").setAttribute("x",String(a*10));
+ $("romFocus").setAttribute("x",String(a*10));$("romFocus").setAttribute("y",String((31-romBit)*10));
+ $("romAddr").value=String(a);$("romPrev").disabled=a===0;$("romNext").disabled=a===63;
+ $("romFollow").setAttribute("aria-pressed",String(romFollow&&!!bus));
+ $("romChanges").setAttribute("visibility",showDelta?"visible":"hidden");
+ $("toggleDifference").setAttribute("aria-pressed",String(showDelta));
+ for(const id of ["romFollow","romFirst","romSecond","romJump"])$(id).disabled=!bus;
+ if(bus){
+   $("romFirst").disabled=!bus.reads.some(v=>v.address===0);
+   $("romSecond").disabled=!bus.reads.some(v=>v.address===16);
+   $("romJump").disabled=!run.retired.some(v=>(Number.parseInt(v.word,16)&127)===0x6f);
+ }
+ $("romAt").disabled=!first;
+ romRows.forEach((b,i)=>b.setAttribute("aria-current",String(i===a)));
+ romBits.forEach(({btn,v},i)=>{
+   const rawBit=(baseValue>>>i)&1,changed=effective!==null&&rawBit!==((effective>>>i)&1);
+   btn.dataset.on=String(!!rawBit);btn.dataset.swapped=String(changed);
+   btn.dataset.difference=String(mode===3&&showDelta&&((Number.parseInt(factory.words[a],16)>>>i)&1)!==rawBit);
+   btn.title="第 "+i+" 位 · ROM "+rawBit+(changed?" · CPU "+((effective>>>i)&1):"");
+   btn.setAttribute("aria-pressed",String(i===romBit));btn.setAttribute("aria-label",btn.title);
+   v.textContent=rawBit;
+ });
+ const stored=(baseValue>>>romBit)&1;
+ $("romLocation").textContent="地址 "+a+" · 位 "+romBit+" · "+
+   (mask?(stored?"有火把，存储 1":"无火把，存储 0"):"存储 "+stored)+
+   (effective==null?"":" · CPU 收到 "+((effective>>>romBit)&1));
+ $("romAddress").textContent=mask?"("+[mask.x-2*(a+1),mask.y+5,mask.dataZ[romBit]].join(", ")+")":"";
+ $("romTrack").textContent=mask?"位 "+romBit+" 数据探针 ("+mask.dataProbes[romBit].join(", ")+
+   ")。火把是否放置决定存储位，发光状态随地址变化。":"这里显示汇编后的机器位。绑定已核对的实体版图后可查每个火把位置。";
+ if(mode===3)$("romTrack").textContent="出厂 0x"+factory.words[a].toUpperCase()+" → 烧录 0x"+raw.toUpperCase()+"。"+$("romTrack").textContent;
+}
+function hardware(){
+ if(reusable)$("family").textContent="VEXRISCV · 可烧录 CPU / 32 位指令接口";
+ if(burned){
+   const b=burned.burn;
+   $("burn").hidden=false;$("burn").parentElement.classList.add("with-burn");
+   $("burnSize").textContent=b.edges+" 拍";
+   $("burnDelta").textContent="更换 "+b.changedWords.length+" 个机器字，修改 "+b.changedBits+
+      " 个存储位。新增 "+b.added+" 只火把，移除 "+b.removed+" 只，总数从 "+board.rom.torches+" 变为 "+b.torches+"。";
+   $("burnStatus").textContent=b.romReadback?"已核对烧录后 "+b.edges+" 拍实测灯、保留状态和 ROM 读数。"+
+     b.fetches+" 次取指，"+b.retired+" 次提交，"+b.writes+" 次写屏。":"已核对副本归档与 64 字读回报告。此段执行来自原生 RTL，没有使用游戏采样。";
+   $("inspectBurn").onclick=()=>{page("rom");if(deltaCells.length)inspectRom(...deltaCells[0]);};
+ }
+ $("receipt").textContent=board.archive?"游戏实测已核对":board.positions?"版图与 RTL 已核对":"原生 RTL · 四态对照";
+ $("receipt").dataset.game=String(!!board.archive);
+ $("leverDetails").hidden=!board.positions;
+ if(board.positions)$("coords").textContent=Object.keys(board.positions).filter(n=>!n.startsWith("led[")).map(coord).join("\n");
+ $("wait").textContent=board.periodGT
+   ?"出厂程序第 12 拍首次写屏。按 20 GT/s，从第一次上升沿到稳定采样约需 "+duration(11*board.periodGT+board.delayGT)+
+     "，到第 94 拍下一轮首帧约需 "+duration(93*board.periodGT+board.delayGT)+"。掉速、暂停和手动停钟会延长实际等待。"
+   :"出厂程序第 12 拍首次写屏，第 94 拍开启下一轮。此页没有绑定物理版图，无法估算游戏等待时间。";
+ const specs=[
+   ["处理器",reusable?"VexRiscv · 受限 RV32I":"VexRiscv Min · RV32I"],["寄存器堆",reusable?"x0–x3 · 2 读 1 写":"32 × 32 位 · 2 读 1 写"],
+   ["原始状态",num(data.fullQ)+" Q"],["显示外设","8 × 16 · 128 盏灯"],
+ ];
+ if(rom)specs.push(["独立程序 ROM","64 × 32 位 · 256 B"],["存储掩模",mask?mask.torches+" 只火把":"仅汇编数据"]);
+ if(board.positions)specs.push(["保留状态",num(board.registers)+" Q"],
+   ["红石时钟树", (board.cts==="htree"?"H 树":board.cts)+" · "+num(board.clockSinks)+" 个汇点"],
+   ["静态时钟偏斜",board.skewRT+" RT"],["板钟周期",num(board.periodGT)+" GT"],
+   ["电路方块数",num(board.blocks)],["版图尺寸",board.size.join(" × ")]);
+ for(const [k,v] of specs){
+   const div=el("div",null,"kv");div.append(el("span",k,"dim small"),el("code",v));$("specs").append(div);
+ }
+ const p=board.projected;
+ $("phase").textContent=reusable?"硬件相位证明从全零状态开始。指令端的 32 根数据线可以在每拍独立变化。CPU 独立证明与出厂镜像的整机核对分开保存。":
+  p?.bound
+   ?"全零 Q 启动的相位投影。证明记录包含 "+p.phases+" 个相位，循环长度 "+p.loop+" 拍。已校验绑定摘要，并按原始名称复算保留位。"
+   :p?"已按映射表逐拍比对原始和保留状态。工程没有附上完整的相位证明摘要。":"本页只执行完整原生 RTL，没有使用投影状态。";
+ const paragraph=text=>$("coverage").append(el("p",text,"note"));
+ paragraph("出厂和拨杆改写两组均从 VexRiscv 原生 RTL 重新求值。每次有效取指、提交、寄存器写入、Wishbone 写入和灯值都与"+(rom?"此前上游四态板的":"原始四态源码的")+" Icarus 记录逐行比对。");
+ if(rom)paragraph("出厂程序来自 well.S。自研汇编器生成 35 条指令与 29 个填充字。拨杆只在读出后修改两条 ADDI 的立即数字段。"+
+   (reusable?"本板支持 ADDI、SLLI、面板地址的 SW 和页内 JAL x0。硬件会把非法指令变为空操作。":"当前证明限定于绑定的程序镜像和零初态。"));
+ if(burned)paragraph("烧录副本与出厂版具有相同的 CPU、路由和 ROM 接口摘要。火把掩模、程序集和归档分别核对。"+$("burnStatus").textContent);
+ if(mask)paragraph("从签核版图的红石阵列读回全部 64 个机器字，与汇编器输出一致。");
+ if(board.romReadback)paragraph("出厂程序按同一游戏时刻核对 "+board.romReadback.samples+" 个稳定 ROM 地址和原始字，并对照 "+board.romReadback.fetches+" 次 RTL 取指。改写程序的 ROM 总线只在 RTL 中观察。");
+ if(board.archive){
+   paragraph("出厂程序全部 94 拍已核对游戏灯和 "+board.registers+" 个保留的 Q。改写程序前 16 拍来自 "+board.loads.length+" 次加载的手动验收，每次 48 个稳定读数。游戏内没有采集 CPU 内部总线。");
+   if(board.console)paragraph("试玩副本写入 FC F3 后，自动运行 "+board.console.samples+" 拍，记录 "+board.console.changes+" 次灯值变化。其中 "+board.console.additional+" 拍只量到灯，Q 翻转由原生 RTL 提供。");
+   else paragraph("改写程序的第 17 至 98 拍只显示原生 RTL。");
+ }else paragraph("未加载游戏验收证据。灯阵、状态翻转和总线均来自仿真。");
+ if(changes.length)paragraph("相册包含 "+changes.length+" 个变灯时刻。连续拍摄与验收的游戏刻起点不同，按上升沿、采样延迟和 128 位灯值核对。只有出厂程序使用照片。");
+ paragraph("自定义图案沿用改写程序的写屏节拍，只推演显示命令。Q 翻转是相邻状态的位差，不是实机功耗。");
+ const hashes=["LiteX 上游版本",data.revision,"出厂仿真 SHA-256",base[0].digest,
+   "改写仿真 SHA-256",base[1].digest,"上游四态记录 SHA-256",base[0].fourState.sha256];
+ if(board.archive)hashes.push("游戏归档 SHA-256",board.archive);
+ if(rom)hashes.push("program.hex SHA-256",rom.hexSHA256,"program.bin SHA-256",rom.binSHA256);
+ if(board.romReadback)hashes.push("ROM 探针 SHA-256",board.romReadback.sha256);
+ if(board.console)hashes.push("控制台灯值 SHA-256",board.console.sha256);
+ if(p)hashes.push("状态映射 SHA-256",p.stateMapSHA256);
+ if(p?.bound)hashes.push("投影绑定 SHA-256",p.bindingSHA256);
+ if(reusable)hashes.push("可重复使用 CPU SHA-256",p.cpuSHA256);
+ if(burned)hashes.push("烧录副本 SHA-256",burned.burn.archive,"烧录镜像 SHA-256",burned.burn.programSHA256,
+   "火把改动记录 SHA-256",burned.burn.changesSHA256,"烧录读回 SHA-256",burned.burn.readbackSHA256,
+   "共用路由 SHA-256",burned.burn.routeSHA256,"烧录程序仿真 SHA-256",burned.digest);
+ $("hashes").textContent=hashes.join("\n");
+}
+for(const b of all("[data-mode]"))b.onclick=()=>{
+ const index=Number(b.dataset.mode);
+ if(index===2&&mode!==2)tiles=[...(mode===3?base[1]:run).tiles];
+ choose(index);
+};
+for(const b of all("[data-page]"))b.onclick=()=>page(b.dataset.page);
+for(const b of all("[data-go]"))b.onclick=()=>jump(run.writes[+b.dataset.go].edge);
+for(const b of all("[data-command]")){
+ b.title="复制 /well "+b.dataset.command;
+ b.onclick=()=>copyCommand("/well "+b.dataset.command);
+}
+$("receipt").onclick=()=>page("proof");
+$("showStart").onclick=()=>{choose(0);jump(0);toggle();};
+$("copy").onclick=()=>copyCommand($("cmd").value);
+$("cmd").onclick=()=>$("cmd").select();
+$("worksheet").onclick=()=>download("txt",worksheet(),"text/plain");
+$("csv").onclick=exportCSV;
+$("filter").onchange=filterEvents;
+$("restore").onclick=()=>{steer=0;tiles=[...base[0].tiles];choose(2,true);};
+for(const [i,name] of ["mirrorA","mirrorB"].entries())$(name).onclick=()=>{
+ tiles=[...run.tiles];steer^=1<<i;choose(2,true);
+};
+$("preview").onclick=()=>{jump(0);toggle();};
+$("home").onclick=()=>jump(0);$("prev").onclick=()=>jump(selected-1);
+$("next").onclick=()=>jump(selected+1);$("prevWrite").onclick=()=>skip(-1);
+$("nextWrite").onclick=()=>skip(1);$("play").onclick=toggle;
+$("seek").oninput=()=>jump(Number($("seek").value)-1);
+$("prevPhoto").onclick=()=>openAlbum(photoIndex-1);$("nextPhoto").onclick=()=>openAlbum(photoIndex+1);
+$("toPanel").onclick=()=>openAlbum(0);$("toSwitches").onclick=()=>openAlbum(1);
+$("syncPhoto").onclick=()=>{follow=true;update();};
+$("enlarge").onclick=enlarge;$("close").onclick=()=>$("viewer").close();
+$("viewer").onclose=()=>{$("full").removeAttribute("src");$("savePhoto").removeAttribute("href");};
+let readerY=0;
+function zoom(){
+ const enter=!document.body.classList.contains("cinema");
+ if(enter)readerY=window.scrollY;
+ document.body.classList.toggle("cinema",enter);
+ $("zoom").textContent=enter?"退出大屏":"放大灯屏";
+ $("zoom").setAttribute("aria-pressed",String(enter));
+ window.scrollTo(0,enter?0:readerY);
+}
+$("zoom").onclick=zoom;
+document.addEventListener("visibilitychange",()=>{if(document.hidden)stop();});
+document.addEventListener("keydown",e=>{
+ if(e.key==="Escape"&&!$("viewer").open&&document.body.classList.contains("cinema")){zoom();return;}
+ if(e.altKey||e.ctrlKey||e.metaKey||$("viewer").open||["INPUT","SELECT","TEXTAREA","SUMMARY"].includes(e.target.tagName))return;
+ if(e.code==="KeyF"&&!e.repeat){e.preventDefault();zoom();}
+ else if(e.code==="Space"&&e.target.tagName!=="BUTTON"){e.preventDefault();toggle();}
+ else if(e.key==="ArrowLeft"||e.key==="ArrowRight"){
+   e.preventDefault();const sign=e.key==="ArrowLeft"?-1:1;e.shiftKey?skip(sign):jump(selected+sign);
+ }else if(e.key==="Home"||e.key==="End"){e.preventDefault();jump(e.key==="Home"?0:run.samples.length-1);}
+});
+makeMatrix();hardware();makeRom();choose(0);
+</script>
+</body>
+</html>

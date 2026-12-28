@@ -82,6 +82,10 @@ def rescale(p, step):
         p.left[a] = i + 2
         p.left[b] = i
         p.fixed[a] = p.coord[a] = p.fixed[b] = p.coord[b] = j
+    if getattr(p, 'lamp_panel', None):
+        from .pixel_panel import switch_sites
+        switch_sites(p, nx, nz)
+        p.coord.update(p.fixed)
     p.grid = (nx, nz)
 
 

@@ -412,6 +412,8 @@ final class Harness {
         enum Stage { RESET_SETUP, RESET_HIGH, RESET_LOW, DATA, RUN, DRAIN, HOLD }
         final LabPlan.Oscillator spec;
         final PrintWriter trace,phaseLog,hold;
+        final PrintWriter reads;
+        final List<BlockPos> addressBus=new ArrayList<>(), dataBus=new ArrayList<>();
         final ArrayList<Wave> waves=new ArrayList<>();
         final HashMap<BlockPos,Integer> monitors=new HashMap<>();
         final List<BlockPos> taps=new ArrayList<>();
@@ -517,6 +519,15 @@ final class Harness {
 
         AutoClock(LabPlan.Oscillator config) throws IOException {
             spec=config;
+            Path pins=Path.of("program-rom.json");
+            if(Files.isRegularFile(pins)) {
+                var rom=com.google.gson.JsonParser.parseString(Files.readString(pins)).getAsJsonObject();
+                if(!rom.get("format").getAsString().equals("minechip/program-rom-1"))
+                    throw new IOException("unsupported instruction tap manifest");
+                loadBus(rom,"address_probes",6,addressBus);
+                loadBus(rom,"data_probes",32,dataBus);
+                reads=csv("rom-reads.csv","edge,sample_gt,address,word");
+            } else reads=null;
             trace=csv("run-trace.csv","edge,segment,rise_gt,fall_gt,period_gt,high_gt,low_gt,sample_gt,run,clock,root,inputs,expected_q,observed_q,expected,observed,status");
             phaseLog=spec.aperture ?
                 csv("bank-pulses.csv","edge,segment,root_gt,bank,name,rise_gt,fall_gt,delay_gt,width_gt,expected_delay_gt,expected_width_gt,status") :
@@ -538,6 +549,19 @@ final class Harness {
             for(int i=0;i<taps.size();i++)monitors.put(taps.get(i),i+1);
         }
 
+        void loadBus(JsonObject rom,String key,int width,List<BlockPos> bus) throws IOException {
+            for(var item:rom.getAsJsonArray(key)){
+                var xyz=item.getAsJsonArray();
+                if(xyz.size()!=3)throw new IOException("invalid ROM probe coordinate");
+                bus.add(new BlockPos(xyz.get(0).getAsInt(),xyz.get(1).getAsInt(),xyz.get(2).getAsInt()));
+            }
+            if(new HashSet<>(bus).size()!=width||bus.size()!=width)throw new IOException("invalid "+key);
+        }
+        int busValue(List<BlockPos> bus) {
+            int value=0;
+            for(int i=0;i<bus.size();i++)if(repeater(bus.get(i),false))value|=1<<i;
+            return value;
+        }
         String number(int value) {return value<0?"":Integer.toString(value);}
         String bit(boolean value){return value?"1":"0";}
         boolean repeater(BlockPos p,boolean senseLock) {
@@ -726,6 +750,11 @@ final class Harness {
             String q=bits(plan.states),out=bits(plan.outputs),data=inputs(),manual=clock();
             boolean ok=spec.data.equals(data)&&expected.q().equals(q)&&expected.out().equals(out);
             cycle.sample=t;
+            if(reads!=null) {
+                // Read physical repeaters. Neither program words nor expected data are loaded.
+                reads.printf(Locale.ROOT,"%d,%d,%d,%08x%n",cycle.id,t,busValue(addressBus),busValue(dataBus));
+                reads.flush();
+            }
             cycle.row=t+","+bit(lever(spec.run))+","+manual+","+bit(previousRoot)+","+data+","+expected.q()+","+q+
                 ","+expected.out()+","+out;
             String result=ok?"PASS":"FAIL";

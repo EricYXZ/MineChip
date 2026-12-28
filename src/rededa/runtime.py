@@ -602,9 +602,11 @@ def _yosys():
 
 
 def _cpp():
-    from .toolchain import compiler_command
+    from .toolchain import compiler_command, bundled_helper
 
     try:
+        if bundled_helper("channel") and bundled_helper("compact"):
+            return {"compiler": ["MineChip Desktop"], "standard": "C++17", "via_wsl": False}
         args = compiler_command()
     except OSError as exc:
         raise ValueError(str(exc)) from exc
@@ -618,8 +620,9 @@ def _python():
         "pyslang": ("pyslang", "==12.3.0"),
         "nbtlib": ("nbtlib", "==2.0.4"),
         "numpy": ("numpy", ""),
+        "lz4": ("lz4", ">=4.3"),
+        "xxhash": ("xxhash", ">=3.4"),
         "z3-solver": ("z3", ">=4.12"),
-        "python-sat": ("pysat", ">=1.8.dev13"),
         "pytest": ("pytest", ">=8"),
     }
 
@@ -753,10 +756,12 @@ def _plan(
     return _Plan(cfg, client, modules, local, errors)
 
 
-def doctor(**options):
+def doctor(*, native=False, **options):
     """Return readiness diagnostics, including optional tools. Never write caches."""
     plan = _plan(**options)
     packages = _python()
+    if native:
+        packages = {k: v for k, v in packages.items() if k not in ("pyslang", "z3-solver")}
     errors = dict(plan.errors)
     tools = {}
     if sys.version_info[:2] < (3, 11):  # noqa: UP036 - diagnose an older interpreter
@@ -764,7 +769,8 @@ def doctor(**options):
     for name, entry in packages.items():
         if not entry["ok"] and name != "pytest":
             errors[name] = f"{name} {entry['required']} required"
-    for label, test in (("yosys", _yosys), ("cpp", _cpp)):
+    checks = (("cpp", _cpp),) if native else (("yosys", _yosys), ("cpp", _cpp))
+    for label, test in checks:
         try:
             tools.update(test())
         except _BAD as exc:
@@ -957,6 +963,11 @@ def saves():
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("operation", choices=("doctor", "prepare"))
+    mode = parser.add_mutually_exclusive_group()
+    mode.add_argument("--native", dest="native", action="store_true", default=True,
+                      help="check MineChip HDL and RedProof (default)")
+    mode.add_argument("--comparison", dest="native", action="store_false",
+                      help="also require the Slang, Yosys and Z3 comparison environment")
     parser.add_argument(
         "--game-root",
         type=Path,
@@ -984,6 +995,9 @@ def main(argv=None):
     options = vars(parser.parse_args(argv))
     operation = options.pop("operation")
     structured = options.pop("json")
+    native = options.pop("native")
+    if operation == "doctor" and native:
+        options["native"] = True
     try:
         result = (doctor if operation == "doctor" else prepare)(**options)
     except _BAD as exc:
@@ -1002,8 +1016,9 @@ def main(argv=None):
                 f"Classpath {lab['source']} | {lab['client_entries']} runtime + {lab['api_modules']} compile modules"
             )
         if operation == "doctor" and "tools" in result:
+            engine = "MineChip HDL + RedProof" if native else "Yosys " + result["tools"].get("yosys_version", "missing")
             print(
-                f"Python {result['python']} | Yosys {result['tools'].get('yosys_version', 'missing')} | "
+                f"Python {result['python']} | {engine} | "
                 f"{result['tools'].get('standard', 'C++ unavailable')}"
             )
             print(

@@ -287,6 +287,28 @@ def verify(out, layout, report, recipe, extractor, stats):
     try:
         timing_fields(report, stats)
         _bindings(layout, extractor, stats)
+        phases = recipe.get("physical", {}).get("wall_phases", 1)
+        _require(type(phases) is int and 1 <= phases <= 4, "invalid folded wall phases")
+        shifts = {
+            name: path["return_shift_rt"] for name,path in stats.get("clock_paths", {}).items()
+            if "return_shift_rt" in path
+        }
+        schedule = report.get("core", {}).get("wall_schedule")
+        if phases == 1:
+            _require(not shifts and schedule is None, "unexpected post-slave delay")
+        else:
+            physical = recipe["physical"]
+            _require(
+                physical.get("return_path") == "critical"
+                and physical.get("clock_source") == "ring"
+                and physical.get("activity_edges",0) > 0
+                and schedule["model"] == "wall-post-slave-1"
+                and schedule["phases"] == phases
+                and schedule["edges"] == physical["activity_edges"]
+                and schedule["shifts_rt"] == shifts
+                and all(0 < shift < phases for shift in shifts.values()),
+                "wall schedule differs from extracted output delays",
+            )
         _oscillator(Path(out), layout, report, recipe, stats)
     except (
         KeyError,

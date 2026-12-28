@@ -16,7 +16,7 @@ DATA = HERE / "data"
 
 
 def _native(path, top, pdk):
-    graph = rtl.read_design(path, top, adder="auto", case_style="priority")
+    graph = rtl.read_design(path, top, adder="auto", case_style="priority", frontend="slang")
     choices = selection.candidates(
         graph, pdk["fanin"], limit=5, objective=mapping.SETTINGS["objective"]
     )

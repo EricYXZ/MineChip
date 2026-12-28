@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self' data: file:; media-src 'self' file:; style-src 'unsafe-inline'; base-uri 'none'">
+<title>余烬双井 · MineChip</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#101213;color:#faf6ed;font:15px/1.65 "Segoe UI","Microsoft YaHei",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit;text-decoration:none}a:focus-visible,video:focus-visible{outline:3px solid #fbd391;outline-offset:4px}
+main,header,footer{width:min(1170px,92%);margin:auto}header,footer,.row,nav,.top{display:flex;align-items:center;justify-content:space-between;gap:16px}
+header,footer{min-height:76px}header{border-bottom:1px solid #393c3c}.brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:21px;letter-spacing:-.7px}
+.icon{width:26px;height:26px;background:conic-gradient(#ffc685 25%,#fd904e 0 50%,transparent 0 75%,#fcac61 0);box-shadow:0 0 20px #cf7c2126}
+nav{gap:28px;color:#c6c6c1;font-size:14px}nav a:hover,.link:hover{color:#ffbf78;text-decoration:underline;text-underline-offset:4px}
+.hero{display:grid;grid-template-columns:4fr 5fr;align-items:center;gap:5%;padding:52px 0}
+h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(50px,5.2vw,76px);letter-spacing:-.041em;line-height:1.14;margin:14px 0 18px}
+h2{font-size:25px;letter-spacing:-.025em;line-height:1.34}h3{font-size:17px}p{color:#c1c5c6}.hero p{max-width:27em;font-size:16px}
+code,small,.label,.stat{font-family:Consolas,"Microsoft YaHei",monospace;font-variant-numeric:tabular-nums}
+.label{color:#ffb974;font-size:13px;letter-spacing:.13em;font-weight:600}small{font-size:12px;color:#a9b0b0}
+.buttons{display:flex;gap:11px;flex-wrap:wrap;margin-top:26px}.action,.row a{display:inline-flex;align-items:center;justify-content:center;border:1px solid #414547;border-radius:7px;background:#1b1e20;min-height:43px;padding:9px 15px;font-weight:500}
+.action:hover,.row a:hover{background:#323639;border-color:#9fa5a3}.action.primary,.row .primary{background:#ffc082;color:#241b13;border-color:#ffc082;font-weight:650}
+.action.primary:hover,.row .primary:hover{background:#ffd7a2}.media{background:#171b1d;border:1px solid #383c3d;border-radius:12px;overflow:hidden}
+video{background:#080b0b;display:block;width:100%;aspect-ratio:16/9;object-fit:contain}.media figcaption, .gallery figcaption{padding:11px 16px;color:#d8d9d6;font-size:13px;display:flex;gap:12px;align-items:center;justify-content:space-between}
+.green{color:#8bcfbc}.top{margin:0 0 18px}section:not(.hero){padding:30px 0;border-top:1px solid #393c3c}section .desc{margin:12px 0 0;font-size:14px;color:#b3babb}
+.table{border:1px solid #414547;border-radius:10px;overflow:hidden}.row{padding:16px 20px;display:grid;grid-template-columns:1.55fr 1.05fr .85fr 1fr .9fr;gap:12px;background:#191c1e}
+.row+.row{border-top:1px solid #393d40}.row small{display:block;font-size:12px;margin-top:4px}.row a{font-size:14px;min-height:42px;padding:7px}
+.note{padding:16px 0 0;color:#bfc4c3;font-size:14px}.link{color:#ffbf78}
+.stats,.gallery,.guide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}.guide{grid-template-columns:1fr 1fr;gap:36px}.guide p{margin:9px 0}
+.gallery a{min-width:0;border:1px solid #414547;border-radius:9px;display:block;overflow:hidden;background:#171b1d}
+.gallery a:hover{border-color:#ffc082}.gallery img{width:100%;aspect-ratio:16/9;object-fit:cover;display:block}
+.stat{color:#ffbf78;font-size:26px;line-height:1.4}.stats{margin:24px 0}.stats div{border-left:2px solid #855f3e;padding-left:15px}
+.stats small{display:block;font-size:13px}.steps{padding:0 0 0 22px;margin:10px 0;color:#c1c5c6}.steps li+li{margin-top:7px}
+code{color:#ffcd98;word-break:break-word}footer{font-size:13px;color:#b6b9b6;border-top:1px solid #393c3c}
+@media(max-width:930px){.hero{gap:23px;padding:32px 0}.hero p{font-size:15px}.row{padding:14px;gap:8px}.row a{font-size:13px}.row small{font-size:11px}.gallery figcaption small{display:none}h1{font-size:46px}}
+@media(max-width:780px){.hero,.guide{grid-template-columns:1fr}.hero p{max-width:none}.hero{gap:25px}.row{grid-template-columns:repeat(4,1fr);gap:9px}.row>div{grid-column:1/-1}.row small{font-size:12px;display:inline;margin:0 0 0 14px}.row h3{display:inline}.top{align-items:start;flex-wrap:wrap;gap:7px}.gallery{grid-template-columns:1fr 1fr}.gallery a:last-child{grid-column:1/-1}.guide{gap:20px}.stats{gap:8px}.stat{font-size:22px}.stats small{font-size:12px}.stats div{padding-left:9px}nav{gap:16px}nav a:last-child{display:none}}
+@media(max-width:500px){body{font-size:14px}.row{grid-template-columns:repeat(2,1fr);padding:14px}.row a{font-size:14px}.row small{display:block;margin:2px 0 5px}.brand{font-size:18px;gap:8px}.icon{width:22px;height:22px}header{min-height:60px}nav{font-size:13px;gap:12px}h2{font-size:22px}.gallery{grid-template-columns:1fr}.gallery figcaption small{display:inline}.stats small{font-size:11px}.stat{font-size:19px}.action{padding:9px 12px}.media figcaption,footer{flex-wrap:wrap;gap:4px}.buttons{margin-top:17px;gap:8px}footer{padding:14px 0}.label{letter-spacing:.07em}}
+</style>
+</head>
+<body>
+<header><a class="brand" href="#top"><span class="icon"></span>MineChip</a><nav><a href="#files">硬件下载</a><a href="#run">原版操作</a><a href="#report">实测结果</a></nav></header>
+<main id="top">
+<section class="hero">
+<div><div class="label">VEXRISCV &nbsp; / &nbsp; MINECRAFT JAVA 26.4</div>
+<h1>余烬双井</h1>
+<p>看一条指令如何点亮一盏灯。五级流水线从实体 ROM 取指，驱动 8 × 16 红石灯屏。先看实机画面，再逐拍查看程序、总线和灯值。</p>
+<div class="buttons"><a class="action primary" href="replay.html">打开交互回放 ↗</a><a class="action" href="#files">下载投影 ↓</a></div></div>
+<figure class="media"><video controls playsinline preload="none" poster="photos/edge-00082.png" src="run.mp4" aria-label="出厂固件的红石灯屏实机加速录像"></video>
+<figcaption><span>出厂程序 · 实机截图加速回放</span><a class="link" href="run.mp4" download>21.56 秒 &nbsp; ↓ MP4</a></figcaption></figure>
+</section>
+<section id="files"><div class="top"><h2>选择版图</h2><small>211 × 142 × 255 格 &nbsp; / &nbsp; 64 × 32 位指令 ROM</small></div>
+<div class="table">@@ROWS@@</div>
+<p class="note">推荐从火把出厂版开始。结构方块单轴上限为 48 格，大型版图请使用分片包内的 <code>placements.csv</code> 定位。请先留出整片空区，保持原朝向并关闭时钟。逐片施工可能触发更新，完整上电过程以验收世界为准。</p>
+</section>
+<section id="run">
+<div class="guide"><article><h2>在原版里开机</h2>
+<ol class="steps"><li>将出厂世界 ZIP 解压到 Java 26.4 的 saves 下，确认新文件夹中直接含有 level.dat。交替版压缩包内的文件夹同名，导入时请另取新名，保留原有存档。</li>
+<li>面向灯屏，保持 STEP 和下排开关关闭。只开绿色 RUN，位置为 <code>108, 70, −22</code>。</li>
+<li>原版速度到第一帧约 15 分 40 秒。关闭 RUN 等末次脉冲走完即可停钟。退出世界可以释放加载区块。</li></ol>
+<p>堆肥桶实验世界只有裸板，没有展示台。进入后以创造模式前往同一坐标。</p>
+</article>
+<article><h2>给同一块板换程序</h2>
+<p>一份程序让左右拼块先后下落，另一份让它们交替下落。两者共用处理器、时钟和走线，差异位于 229 个火把位置。</p>
+<p>在交互回放里选择「拼块编程」即可得到实体拉杆表。普通复位保留改写。需要更换完整固件时，在 MineChip 工程中运行 <code>minechip flash</code>。</p>
+<p>红石核支持 x0–x3、ADDI、SLLI、指定显示地址的 SW 和页内 JAL x0。</p>
+<p><a class="link" href="factory/firmware/well.S" download>出厂汇编 ↓</a>　<a class="link" href="paired/firmware/well.S" download="paired.S">交替汇编 ↓</a>　<a class="link" href="README.txt">操作说明 ↗</a></p></article></div>
+</section>
+<section id="report"><div class="top"><h2>从版图到实物</h2><small class="green">同一程序 · 94 个板钟上升沿</small></div>
+<div class="gallery">
+<a href="photos/layer-stack.png"><img loading="lazy" src="photos/layer-stack.png" alt="整块处理器的多层布线实拍"><figcaption>多层处理器 <small>482,137 个方块 ↗</small></figcaption></a>
+<a href="photos/rom-array.png"><img loading="lazy" src="photos/rom-array.png" alt="底层的实体指令阵列"><figcaption>指令存储阵列 <small>2,048 个位置 ↗</small></figcaption></a>
+<a href="photos/programmer.png"><img loading="lazy" src="photos/programmer.png" alt="灯屏下面的拉杆编程面板"><figcaption>实体操作台 <small>拉杆输入 ↗</small></figcaption></a>
+</div>
+<div class="stats"><div><span class="stat">−18.07%</span><small>整轮方块变化</small></div><div><span class="stat">−21.72%</span><small>邻居更新</small></div><div><span class="stat">+5.76%</span><small>单刻变化峰值</small></div></div>
+<p>对照相同出厂固件和可烧录主板的原始布线。优化后，板钟周期从 1,844 缩至 1,568 游戏刻。更新次数反映这段演示的计算负载，不能换算为瓦数。堆肥桶版另省 665 个方块，但整轮状态变化增加 21.03%。</p>
+<p class="note"><a class="link" href="evidence/clock-activity.json">时钟树对照 ↗</a>　<a class="link" href="evidence/rom-activity.json">两种存储实测 ↗</a>　<a class="link" href="evidence/litematica.json">投影读回 ↗</a>　<a class="link" href="evidence/trace.csv" download>逐拍轨迹 ↓</a></p>
+</section></main>
+<footer><span>MineChip &nbsp; / &nbsp; 余烬双井</span><span><a href="SHA256SUMS.txt">校验清单</a>　 <a href="LICENSES.txt">来源与许可</a></span></footer>
+</body></html>

@@ -17,6 +17,8 @@ import zipfile
 from pathlib import Path
 
 from . import qualify, runtime, showcase
+from .camera_plan import clocked_plan as clocked_plan
+from .camera_plan import snake_plan
 from .export import dump
 
 ROOT = qualify.ROOT
@@ -116,7 +118,76 @@ def replay(project, world, trial, sample, key):
                                   observed=row["observed"],observed_q=expected[3] if len(expected)>3 else "")
 
 
-def shoot(project,*,sample=None,full=False,out=None):
+def aerial_plan(layout):
+    """A compact survey of a static board from above and at the storage deck."""
+    low, high = layout["low"], layout["high"]
+    width, _, depth = layout["size"]
+    if width > 300 or depth > 300:
+        raise ValueError("aerial profile supports boards up to 300 by 300 blocks")
+    views = [
+        dict(name="die-top",pose=showcase._shot(low,high,(0,1,-.01),1.29),fov=86,settleTicks=160),
+        dict(name="clock-array",pose=showcase._shot(low,high,(.21,1,-.34),1.39),fov=92),
+        dict(name="layer-stack",pose=showcase._shot(low,high,(.22,.46,-1),1.53),fov=97),
+    ]
+    if rom := layout.get("program_rom"):
+        x,y=rom["x"],rom["y"]
+        front=rom["data_z"][0]
+        az=rom["address_z"][-1]
+        # Camera positions fit inside the air gap below the logic. The
+        # selected bits are standing torches under the cyan read buses.
+        views.extend([
+            dict(name="rom-array",pose=showcase._look((x-30,y+32,front-27),
+                (x-61,y+6,front+15)),fov=86,settleTicks=125),
+            dict(name="rom-decoder",pose=showcase._look((x-13,y+18,az-18),
+                (x-22,y+3,az-5)),fov=73),
+            dict(name="rom-word-zero",pose=showcase._look((x+5.25,y+7.6,front-1.2),
+                (x-4.5,y+5.6,front+5)),fov=74),
+            dict(name="rom-torches",pose=showcase._look((x-1.35,y+5.48,front+3.45),
+                (x-10,y+5.25,front+4.5)),fov=76),
+            dict(name="rom-bus",pose=showcase._look((x-108,y+18,front-6),
+                (x-132,y+9,front+17)),fov=77),
+        ])
+    walls=[e for e in layout.get("events",()) if e.get("folded")]
+    if walls:
+        center=(low[2]+high[2])/2
+        wall=max(walls,key=lambda e:(e["source"][0],-abs(e["source"][2]-center)))
+        x,y,z=wall["source"]
+        views.append(dict(name="wall-driver",pose=showcase._shot(
+            (x-10,y-5,z-7),(x+1,y+2,z+7),(1,.8,-.48),.92),fov=68))
+    return dict(views=views,width=1600,height=1000,renderDistance=16,heapMB=1792,
+                time=4600,gamma=.6,nightVision=True,renderReadyTicks=5,settleTicks=90,
+                timeoutSeconds=1200,maxRenderTicks=2400)
+
+
+def _check_clocked(cfg, check, spec, *, snake=False):
+    """Bind each saved view to the actual server sample, including duplicate angles."""
+    origin = None
+    for shot, receipt in zip(cfg["views"], check["saved"], strict=True):
+        edge = shot["edge"]
+        if edge != receipt.get("edge") or (
+            edge and receipt.get("lamps") != spec["expected"][edge - 1]["out"]
+        ):
+            raise ValueError("camera missed the expected board output")
+        if not snake:
+            continue
+        if (
+            receipt.get("file", "").replace("\\", "/") != f"screenshots/{shot['name']}.png"
+            or receipt.get("width") != cfg["width"]
+            or receipt.get("height") != cfg["height"]
+        ):
+            raise ValueError("wrong snake framebuffer receipt")
+        if edge:
+            gt = receipt.get("sample_gt")
+            if type(gt) is not int or gt < 0:
+                raise ValueError("missing snake game time")
+            baseline = gt - spec["sampleDelay"] - (edge - 1) * spec["period_gt"]
+            if origin is None:
+                origin = baseline
+            if baseline < 0 or baseline != origin:
+                raise ValueError("snake camera left the sampled clock edge")
+
+
+def shoot(project,*,sample=None,full=False,out=None,clocked=False,aerial=False,snake=False):
     from minechip import verify as verify_v2
     project=Path(project).resolve()
     key=uuid.uuid4().hex[:10]
@@ -124,9 +195,28 @@ def shoot(project,*,sample=None,full=False,out=None):
     if dest.exists():raise ValueError("use a fresh photo directory")
     status=read(project/"closure.json")
     if status.get("status")!="CLOSED":raise ValueError("a released chip is required")
+    if snake and (status.get("top") != "vex_snake" or aerial or full or sample is not None):
+        raise ValueError("--snake needs a released vex_snake without --sample, --aerial or --full")
     result=verify_v2.verify(project)
-    layout=read(project/"layout.json")
-    cfg=plan(layout,read(project/"showcase.json"),full)
+    # verify() has already audited the full layout and ROM. The square camera
+    # only needs the signed display pins and trace, not a second 100+ MB parse.
+    layout=None if snake else read(project/"layout.json")
+    if snake:
+        clocked=True
+        spec=read(project/"osc.json")
+        cfg=snake_plan(read(project/"showcase.json"),spec)
+    elif aerial:
+        if clocked or full or sample is not None:
+            raise ValueError("aerial views use the stopped board without other photo modes")
+        cfg=aerial_plan(layout)
+    elif clocked:
+        if sample is not None or layout.get("lamp_panel") not in ("4x6","8x16","16x16"):
+            raise ValueError("clocked camera needs a clean panel board without --sample")
+        spec=read(project/"osc.json")
+        cfg=clocked_plan(read(project/"showcase.json"),spec,full=full)
+    else:
+        cfg=plan(layout,read(project/"showcase.json"),full)
+    del layout
     archive=(project/(status["top"]+".zip")).read_bytes()
     if hashlib.sha256(archive).hexdigest()!=result["archive"]["sha256"]:
         raise ValueError("save changed after verification")
@@ -146,6 +236,8 @@ def shoot(project,*,sample=None,full=False,out=None):
     recorded=ROOT/"build/lab"/take
     check=read(recorded/"shot-status.json")
     if check["status"]!="PASS":raise ValueError("incomplete capture")
+    if clocked:
+        _check_clocked(cfg,check,spec,snake=snake)
     dest.mkdir(parents=True)
     dump(dest/"photo-views.json",cfg)
     images={}
@@ -164,6 +256,9 @@ def shoot(project,*,sample=None,full=False,out=None):
 def main(args=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("project",type=Path)
+    p.add_argument("--clocked",action="store_true",help="photograph each changed lamp word from the free-running display board")
+    p.add_argument("--snake",action="store_true",help="photograph the 16x16 snake at startup, first move and visible growth using only RUN")
+    p.add_argument("--aerial",action="store_true",help="survey the parked register array, stack and wall driver")
     p.add_argument("--sample",type=int,help="replay through this 1-based manual vector before photography")
     p.add_argument("--full",action="store_true",help="include the clock, IO and macro close-ups")
     p.add_argument("--out",type=Path)

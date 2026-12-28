@@ -1,0 +1,60 @@
+{
+  "status": "PASS",
+  "torch": {
+    "status": "PASS",
+    "template_sha256": "a76e6de98e85c71358a28ab885350bf8d01420dee734d673ade68e4ec0b0f82f",
+    "period_gt": 1568,
+    "changes": {
+      "changes": 4212284,
+      "neighbor_calls": 57759634,
+      "max_changes_per_gt": 1947,
+      "dust_changes": 0,
+      "observer_changes": 282334,
+      "repeater_changes": 2990578,
+      "torch_changes": 906531,
+      "bulb_changes": 3676,
+      "comparator_changes": 1838,
+      "rail_changes": 0
+    },
+    "lab": "rom_power_b34cdeeb70",
+    "edges": 94,
+    "commands": 0,
+    "chunks": 218,
+    "meter_sha256": "9a00a490f6377fe30747b08e6298f8b557f63cf2958e0091496f0c5df4dd0db2",
+    "activity_sha256": "cf05e5038cc69ed010884b204d9294a21da7266d954e39f29357f028b87a830d"
+  },
+  "composter": {
+    "status": "PASS",
+    "template_sha256": "9b365e5088c3ceb9fab0f2feb727258f7319a6a2b7d3a175178bfd569b3dea1c",
+    "period_gt": 1648,
+    "changes": {
+      "changes": 5098067,
+      "neighbor_calls": 71066122,
+      "max_changes_per_gt": 2019,
+      "dust_changes": 0,
+      "observer_changes": 282334,
+      "repeater_changes": 3625732,
+      "torch_changes": 1121755,
+      "bulb_changes": 3676,
+      "comparator_changes": 37243,
+      "rail_changes": 0
+    },
+    "lab": "rom_power_a28b77cb68",
+    "edges": 94,
+    "commands": 0,
+    "chunks": 218,
+    "meter_sha256": "9a00a490f6377fe30747b08e6298f8b557f63cf2958e0091496f0c5df4dd0db2",
+    "activity_sha256": "e85f32ece5f991f2eb7cb8eee48e10fb4e47fc73977bed2fd176cb6b4bb25f15"
+  },
+  "delta_percent": {
+    "changes": 21.029,
+    "neighbor_calls": 23.038,
+    "max_changes_per_gt": 3.698,
+    "observer_changes": 0.0,
+    "repeater_changes": 21.239,
+    "torch_changes": 23.741,
+    "bulb_changes": 0.0,
+    "comparator_changes": 1926.279
+  },
+  "scope": "94 edges each, including one pause and a complete drain. These are counts, not watts."
+}

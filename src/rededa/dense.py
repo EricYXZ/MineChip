@@ -26,7 +26,7 @@ def solve(initial,opt,passes):
         for window,radius in (((5,1),max(2,opt.radius)),((10,2),max(3,opt.radius))):
             clone=deepcopy(q)
             try:
-                sat_route.legalize(clone,radius,window=window,budget_s=5,solver='minisat22')
+                sat_route.legalize(clone,radius,window=window,budget_s=5,solver='native')
                 legal(clone)
             except (ImportError,TimeoutError,negotiated.Congested,ValueError):
                 continue

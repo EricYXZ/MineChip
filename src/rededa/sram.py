@@ -8,14 +8,12 @@ from __future__ import annotations
 
 import argparse
 from pathlib import Path
-from minechip.paths import PROCESS
-import json
 from types import SimpleNamespace
 
 from .layout import TORCH,LAMP
 from .voxel import Chip
 from .clocktree import pad,straight,EAST,WEST,SOUTH
-from . import memrtl,rtl,formal,lvs,emission,patterns
+from . import constraints,memrtl,rtl,formal,lvs,emission,patterns
 from .export import dump
 
 
@@ -180,13 +178,13 @@ class Array(Chip):
                             kind='read_enable',start=(x,y+2,z+2),end=(x,y+4,z+2)))
 
 
-def make(depth,width,*,base=76):
+def make(depth,width,*,base=76,process=None):
     if depth*width>16384 or depth>1024 or width>256:raise ValueError('array exceeds size limit')
     aw=memrtl._address_width(depth,width)
     desc=SimpleNamespace(clock='clk',state=dict.fromkeys(memrtl.state_names(depth,width)),
         inputs=['we',*[port('addr',i,aw) for i in range(aw)],*[port('din',i,width) for i in range(width)]],
         outputs=[port('dout',i,width) for i in range(width)])
-    pdk=json.loads(PROCESS.read_text())
+    pdk=constraints.array_process('sram',process)
     return Array(desc,pdk,depth,width,base)
 
 
@@ -198,15 +196,25 @@ def dimensions(g):
 
 
 def build_rtl(paths,top,out,*,parameters=None,defines=(),include_dirs=(),base=76,display=True,
-              timeout_ms=60000,profile='full',world_name=None,g=None,process=None):
+              timeout_ms=60000,profile='full',world_name=None,g=None,process=None,
+              proof_engine=None,frontend='native'):
     from time import perf_counter
     from . import inspector, padcheck
     started=perf_counter()
     files=[Path(paths)] if isinstance(paths,(str,Path)) else list(map(Path,paths))
     opts=dict(parameters=parameters or {},include_dirs=include_dirs,defines=defines)
-    if g is None:g=rtl.read_design(files,top,**opts)
     from . import meminfer
-    binding=meminfer.bind(g)
+    if proof_engine is None:
+        proof_engine='redproof-native' if frontend=='native' else 'yosys-z3'
+    if proof_engine not in formal.PROOF_ENGINES:raise ValueError('unknown proof engine')
+    if frontend=='native':
+        from . import sram_bind
+        if g is not None:raise ValueError('native SRAM requires source RTL, not a supplied netlist')
+        binding=sram_bind.bind(files,top,**opts)
+    elif frontend=='slang':
+        if g is None:g=rtl.read_design(files,top,frontend='slang',**opts)
+        binding=meminfer.bind(g)
+    else:raise ValueError('unknown SRAM frontend')
     if not binding:raise ValueError('cannot bind a one-port RAM with positive write-enable and asynchronous read')
     depth,width=binding['depth'],binding['width']
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
@@ -215,21 +223,21 @@ def build_rtl(paths,top,out,*,parameters=None,defines=(),include_dirs=(),base=76
         raise ValueError('choose an output directory separate from the source')
     (out/'input.sv').write_bytes(b'\n'.join(p.read_bytes() for p in files))
     info=memrtl.write_workload(out,depth,width,profile=profile)
-    chip=make(depth,width,base=base)
-    if process and process!=chip.pdk:raise ValueError('the SRAM macro requires the qualified Weave 2 process')
+    chip=make(depth,width,base=base,process=process)
     meminfer.relabel(chip,info,binding)
     dump(out/"memory.json",info)
     design=chip.plan.c
     if list(chip.inputs)!=info['input_order'] or list(chip.outputs)!=info['output_order'] or list(chip.registers)!=info['state_order']:
         raise ValueError('incorrect SRAM port ABI')
     dump(out/'recipe.json',dict(top=top,files=[p.name for p in files],parameters=opts['parameters'],
-        defines=defines,display=display,physical=dict(macro='sram',depth=depth,width=width,profile=profile,base=base)))
+        defines=defines,display=display,proof_engine=proof_engine,frontend=frontend,
+        physical=dict(macro='sram',depth=depth,width=width,profile=profile,base=base)))
     dump(out/'process.json',dict(**chip.pdk,macro=chip.sram))
     dump(out/'netlist.json',dict(inputs=design.inputs,outputs=design.outputs,clock=design.clock,state=design.state,
                                  macro=chip.sram))
     phy=lvs.extract(vars(chip),chip.blocks)
     dump(out/'physical.json',phy.graph)
-    proof=formal.prove(files,top,phy.graph,out/'formal',timeout_ms=timeout_ms,**opts)
+    proof=formal.prove(files,top,phy.graph,out/'formal',timeout_ms=timeout_ms,proof_engine=proof_engine,**opts)
     if proof['status']!='PROVED':
         raise ValueError(f"SRAM function is not verified: {proof['status']}, see {out/'formal'}")
     oracle=patterns.Oracle(out,top,design)
@@ -261,7 +269,9 @@ def build_rtl(paths,top,out,*,parameters=None,defines=(),include_dirs=(),base=76
              maxTicks=max(period*2,512),settleTicks=max(period*3,1024),quietTicks=14,minTicks=16,
              failFast=True,heapMB=2500,timeoutSeconds=2400))
     dump(out/'report.json',report)
-    inspector.render(out)
+    from minechip.paths import desktop_mode
+    if not desktop_mode():
+        inspector.render(out)
     print(f'{top} | SRAM {depth} x {width} | {len(chip.blocks):,} blocks | {chip.size} | PROVED | {len(prog.vectors)} samples',flush=True)
     return report
 
@@ -281,11 +291,14 @@ def main():
     p.add_argument('--width',type=int,required=True)
     p.add_argument('--base',type=int,default=76)
     p.add_argument('--profile',choices=['full','smoke'],default='full')
+    p.add_argument('--frontend',choices=['slang','native'],default='native')
+    p.add_argument('--proof-engine',choices=formal.PROOF_ENGINES)
     p.add_argument('--out',type=Path,required=True)
     p.add_argument('--top')
     p.add_argument('--bare',action='store_true')
     opt=p.parse_args()
-    build(opt.depth,opt.width,opt.out,top=opt.top,base=opt.base,profile=opt.profile,display=not opt.bare)
+    build(opt.depth,opt.width,opt.out,top=opt.top,base=opt.base,profile=opt.profile,
+          display=not opt.bare,proof_engine=opt.proof_engine,frontend=opt.frontend)
 
 
 if __name__=='__main__':main()

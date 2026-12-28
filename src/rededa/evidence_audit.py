@@ -232,7 +232,10 @@ class Prediction:
                 elif q0 != q1:
                     # Slave, output repeater, then one observer per column level
                     # (one observer for a wall). A Java observer pulses for 2 GT.
-                    arrival = 2 * (path["slave_rt"] + 2 + path.get("column_height", 1))
+                    arrival = 2 * (
+                        path["slave_rt"] + 2 + path.get("column_height", 1)
+                        + path.get("return_shift_rt", 0)
+                    )
                     add(arrival, signal, pos, lit=q1, powered="true")
                     add(arrival + 2, signal, pos, lit=q1, powered="false")
         return events

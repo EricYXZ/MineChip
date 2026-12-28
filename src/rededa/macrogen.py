@@ -253,7 +253,7 @@ def digest(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
-def generate(spec,out,*,exports=True,timeout_ms=60000):
+def generate(spec,out,*,exports=True,timeout_ms=60000,proof_engine='redproof-native'):
     spec=describe(spec)
     out=Path(out);out.mkdir(parents=True,exist_ok=True)
     if (out/'manifest.json').exists():raise ValueError('choose a fresh destination for this macro')
@@ -270,11 +270,14 @@ def generate(spec,out,*,exports=True,timeout_ms=60000):
     model.write_text(spec.model,encoding='utf8')
     if spec.kind=='rom':
         (out/'image.hex').write_text(''.join(f'{v:0{(spec.width+3)//4}x}\n' for v in spec.words),encoding='ascii')
-    proof=formal.prove(model,spec.name,phy.graph,out/'formal',timeout_ms=timeout_ms)
+    proof=formal.prove(model,spec.name,phy.graph,out/'formal',timeout_ms=timeout_ms,proof_engine=proof_engine)
     if proof['status']!='PROVED':raise ValueError(f"macro equivalence {proof['status']} in {out/'formal'}")
     if exports:
         from . import macro_export,macro_view
-        macro_export.render(out);macro_view.render(out)
+        from minechip.paths import desktop_mode
+        macro_export.render(out)
+        if not desktop_mode():
+            macro_view.render(out)
     files={path.relative_to(out).as_posix():digest(path) for path in sorted(out.rglob('*')) if path.is_file()}
     result=dict(format='rededa/library-1',**spec.descriptor,files=files,proof=proof['status'],
                 pins=pins['contacts'],size=p.size,blocks=len(p.blocks))
@@ -331,17 +334,34 @@ def load(path):
 def library(specs,path,**kw):
     """Generate a size sweep into one reusable physical library."""
     root=Path(path);root.mkdir(parents=True,exist_ok=True)
-    entries=[]
-    for item in specs:
-        spec=describe(item)
+    specs=[describe(item) for item in specs]
+    selected=kw.get('proof_engine')
+    for spec in specs:
         out=root/spec.name
         if (out/'manifest.json').is_file():
             if load(out).spec!=spec:raise ValueError('library name collision: '+spec.name)
+            proof=json.loads((out/'formal/equivalence.json').read_bytes())
+            selected=formal.engine_for(proof,selected)
+    kw['proof_engine']=selected if selected is not None else 'redproof-native'
+    if kw['proof_engine'] not in formal.PROOF_ENGINES:raise ValueError('invalid proof engine')
+    previous=root/'library.json'
+    if previous.exists():
+        catalog=json.loads(previous.read_bytes())
+        if (catalog.get('format')!='rededa/catalog-1' or
+            [s['module'] for s in catalog['masters']]!=[s.name for s in specs] or
+            any(not (root/s.name/'manifest.json').is_file() for s in specs)):
+            raise ValueError('choose a fresh --out for a different macro catalogue')
+    entries=[]
+    for spec in specs:
+        out=root/spec.name
+        if (out/'manifest.json').is_file():
             entry=json.loads((out/'manifest.json').read_text(encoding='utf8'))
         else:entry=generate(spec,out,**kw)
         entries.append(dict(**spec.descriptor,size=entry['size'],blocks=entry['blocks'],
                                  path=spec.name,manifest_sha256=digest(out/'manifest.json')))
-    dump(root/'library.json',dict(format='rededa/catalog-1',masters=entries))
+    if previous.exists():
+        if entries!=catalog['masters']:raise ValueError('changed macro catalogue, choose a fresh --out')
+    else:dump(previous,dict(format='rededa/catalog-1',masters=entries))
     return entries
 
 
@@ -387,16 +407,17 @@ def main(args=None):
     parser.add_argument('--spec',type=Path)
     parser.add_argument('--out',type=Path,required=True)
     parser.add_argument('--timeout-ms',type=int,default=60000)
+    parser.add_argument('--proof-engine',choices=formal.PROOF_ENGINES,default='redproof-native')
     o=parser.parse_args(args)
     if o.kind=='library':
         if not o.spec:parser.error('library requires --spec <JSON list>')
         data=json.loads(o.spec.read_text(encoding='utf-8-sig'))
-        entries=library([from_dict(i,o.spec.parent) for i in data],o.out,timeout_ms=o.timeout_ms)
+        entries=library([from_dict(i,o.spec.parent) for i in data],o.out,timeout_ms=o.timeout_ms,proof_engine=o.proof_engine)
     else:
         if not o.width or not o.depth:parser.error('specify --width and --depth')
         if o.kind=='rom' and not o.image:parser.error('ROM needs --image file.hex')
         if o.kind!='rom' and o.image:parser.error('SRAM is uninitialized')
         words=tuple(rom.read_mem(o.image,o.width,depth=o.depth,radix=o.radix)) if o.image else ()
         spec=Spec(o.kind,o.depth,o.width,o.name,words)
-        entries=[generate(spec,o.out,timeout_ms=o.timeout_ms)]
+        entries=[generate(spec,o.out,timeout_ms=o.timeout_ms,proof_engine=o.proof_engine)]
     for entry in entries:print(entry['module'],entry['size'],entry['blocks'],'PROVED',o.out)

@@ -84,7 +84,7 @@ def mappings(g, family):
 
 def archive(out, source, default, extra, tools):
     """Convert two strict Recorder captures into one sequential point index."""
-    g = rtl.read_design(source, source.stem, adder="auto", case_style="priority")
+    g = rtl.read_design(source, source.stem, adder="auto", case_style="priority", frontend="slang")
     searches = {}
     cpu = {}
     offset = 0
@@ -148,7 +148,7 @@ def _prove(source, z, case, rows, target):
         for n in audit.winners(case):
             graph = physical.measure(z, n, rows[n])
             wd = Path(tmp) / str(n)
-            proof = formal.prove(source, source.stem, graph, wd, timeout_ms=60000)
+            proof = formal.prove(source, source.stem, graph, wd, timeout_ms=60000, proof_engine="yosys-z3")
             ensure(
                 proof["status"] == "PROVED",
                 f"{source.stem}/{n}: {proof.get('reason', proof['status'])}",
@@ -211,7 +211,7 @@ def run(out):
     )
     for top, source in audit.sources().items():
         print(f"{top} on CPU {cpu}", flush=True)
-        g = rtl.read_design(source, top, adder="auto", case_style="priority")
+        g = rtl.read_design(source, top, adder="auto", case_style="priority", frontend="slang")
         with tempfile.TemporaryDirectory(prefix="minechip-routing-") as tmp:
             base = Path(tmp) / "baseline.zip"
             more = Path(tmp) / "extra.zip"

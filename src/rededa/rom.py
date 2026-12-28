@@ -19,8 +19,8 @@ import time
 from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
-from minechip.paths import PROCESS
 
+from . import constraints
 from .layout import LAMP, TORCH
 
 _NAME = re.compile(r"[A-Za-z_][A-Za-z_0-9]*")
@@ -132,12 +132,14 @@ def _options(parameters, include_dirs, defines):
     }
 
 
-def _guard(files, top, tmp, options, max_address_bits, max_table_bits):
+def _guard(files, top, tmp, options, max_address_bits, max_table_bits, proof_engine):
     """Inspect word-level ports and memories before memory_map or enumeration."""
     from . import gold
 
     if not _NAME.fullmatch(top):
         raise ValueError("expected a simple module name")
+    if proof_engine not in ("yosys-z3", "redproof", "redproof-native"):
+        raise ValueError(f"unknown proof engine {proof_engine!r}")
     for v, largest, label in (
         (max_address_bits, 10, "max_address_bits"),
         (max_table_bits, 65536, "max_table_bits"),
@@ -152,6 +154,21 @@ def _guard(files, top, tmp, options, max_address_bits, max_table_bits):
     args, digest = gold._stage_sources(
         files, tmp, options["include_dirs"], options["defines"]
     )
+    if proof_engine in ("redproof", "redproof-native"):
+        if proof_engine == "redproof-native":
+            from .reference_rtl_native import rom_shape
+        else:
+            from .reference_rtl import rom_shape
+
+        roots = json.loads((tmp / "rtl" / "manifest.json").read_bytes())["roots"]
+        ports, memory_bits, sequential = rom_shape(
+            [tmp / name for name in roots],
+            top,
+            parameters=options["parameters"],
+            include_dirs=[tmp],
+            defines=options["defines"],
+        )
+        return _bounds(ports, memory_bits, sequential, max_address_bits, max_table_bits, digest)
     script = (
         f"read_verilog -sv {args}\nhierarchy -check -top {top} {' '.join(params)}\n"
         "proc -norom\nflatten\nopt_clean\nwrite_json shape.json\n"
@@ -174,12 +191,21 @@ def _guard(files, top, tmp, options, max_address_bits, max_table_bits):
     if shape.stat().st_size > 32 * 1024**2:
         raise ValueError("word-level ROM candidate exceeds 32 MiB")
     mod = json.loads(shape.read_text(encoding="utf8"))["modules"][top]
-    ports = tuple(mod["ports"].values())
-    addr = [p for p in ports if p["direction"] == "input"]
-    if len(addr) != 1 or any(p["direction"] == "inout" for p in ports):
+    ports = [(p["direction"], len(p["bits"])) for p in mod["ports"].values()]
+    memory_bits = sum(m["width"] * m["size"] for m in mod.get("memories", {}).values())
+    sequential = any(
+        re.search("dff|latch|memwr|^\\$sr$", cell["type"], re.IGNORECASE)
+        for cell in mod["cells"].values()
+    )
+    return _bounds(ports, memory_bits, sequential, max_address_bits, max_table_bits, digest)
+
+
+def _bounds(ports, memory_bits, sequential, max_address_bits, max_table_bits, digest):
+    addr = [size for direction, size in ports if direction == "input"]
+    if len(addr) != 1 or any(direction == "inout" for direction, _ in ports):
         raise ValueError("ROM inference requires exactly one input bus and no inout")
-    n = len(addr[0]["bits"])
-    width = sum(len(p["bits"]) for p in ports if p["direction"] == "output")
+    n = addr[0]
+    width = sum(size for direction, size in ports if direction == "output")
     if not 1 <= n <= max_address_bits:
         raise ValueError(
             f"address width {n} outside inference budget 1..{max_address_bits}"
@@ -188,15 +214,9 @@ def _guard(files, top, tmp, options, max_address_bits, max_table_bits):
         raise ValueError(
             f"output width {width} or lookup table exceeds inference budget"
         )
-    if (
-        sum(m["width"] * m["size"] for m in mod.get("memories", {}).values())
-        > max_table_bits
-    ):
+    if memory_bits > max_table_bits:
         raise ValueError("declared RTL memory exceeds inference budget")
-    if any(
-        re.search("dff|latch|memwr|^\\$sr$", cell["type"], re.IGNORECASE)
-        for cell in mod["cells"].values()
-    ):
+    if sequential:
         raise ValueError("ROM inference requires a stateless combinational module")
     return n, width, digest
 
@@ -272,6 +292,7 @@ def infer(
     defines=(),
     max_address_bits=8,
     max_table_bits=16384,
+    proof_engine="redproof-native",
 ):
     """Recognize a bounded single-input lookup function without executing RTL."""
     from . import gold
@@ -281,9 +302,14 @@ def infer(
     with tempfile.TemporaryDirectory(prefix="rededa-rom-") as scratch:
         folder = Path(scratch)
         n, width, digest = _guard(
-            files, top, folder, options, max_address_bits, max_table_bits
+            files, top, folder, options, max_address_bits, max_table_bits, proof_engine
         )
-        reference = gold.elaborate(files, top, (), folder, **options)
+        try:
+            reference = gold.elaborate(files, top, (), folder, proof_engine=proof_engine, **options)
+        except ValueError as exc:
+            if "reachable X/Z value" in str(exc):
+                raise ValueError(f"unresolved RTL X/Z in ROM {top}: {exc}") from exc
+            raise
         if reference.source_digest != digest:
             raise ValueError("source changed during ROM inference")
         return _table(reference, n, width)
@@ -648,6 +674,8 @@ def build(
     display=True,
     timeout_ms=60000,
     world_name=None,
+    process=None,
+    proof_engine="redproof-native",
 ):
     """Write a complete offline project, eligible for the regular release gate."""
     return _build(
@@ -660,6 +688,8 @@ def build(
         display=display,
         timeout_ms=timeout_ms,
         world_name=world_name,
+        process=process,
+        proof_engine=proof_engine,
         original=None,
         started=time.perf_counter(),
     )
@@ -680,6 +710,8 @@ def build_rtl(
     display=True,
     timeout_ms=60000,
     world_name=None,
+    process=None,
+    proof_engine="redproof-native",
 ):
     """Infer a table, then prove the extracted array against the original RTL."""
     started = time.perf_counter()
@@ -694,6 +726,7 @@ def build_rtl(
         top,
         max_address_bits=max_address_bits,
         max_table_bits=max_table_bits,
+        proof_engine=proof_engine,
         **opts,
     )
     return _build(
@@ -706,6 +739,8 @@ def build_rtl(
         display=display,
         timeout_ms=timeout_ms,
         world_name=world_name,
+        process=process,
+        proof_engine=proof_engine,
         original=(list(map(Path, files)), opts, table),
         started=started,
     )
@@ -722,6 +757,8 @@ def _build(
     display,
     timeout_ms,
     world_name,
+    process,
+    proof_engine,
     original,
     started,
 ):
@@ -735,12 +772,15 @@ def _build(
         raise ValueError(
             "choose a fresh output directory to preserve previous evidence"
         )
+    process = constraints.array_process("rom", process)
     data, n = _image(words, width)
     named = {}
     if original:
         files, opts, table = original
         named = {"input_names": table.inputs, "output_names": table.outputs}
     l = make(data, width, base=base, top=top, compress=compress, **named)
+    if l["low"][1] < process["min_y"] or l["high"][1] > process["max_y"]:
+        raise ValueError("ROM exceeds process height constraints")
     out.mkdir(parents=True, exist_ok=True)
     src = out / "input.sv"
     if original:
@@ -760,10 +800,6 @@ def _build(
     (out / "image.hex").write_text(
         "".join(f"{v:0{(width + 3) // 4}x}\n" for v in data), encoding="ascii"
     )
-    process = json.loads(
-        PROCESS.read_text(encoding="utf-8-sig")
-    )
-    process.update(process="Weave 2 / mask ROM / Java 26.4", layer_height=2)
     dump(out / "process.json", process)
     dump(
         out / "recipe.json",
@@ -772,6 +808,8 @@ def _build(
             "files": [f.name for f in files],
             "parameters": opts["parameters"],
             "defines": opts["defines"],
+            "proof_engine": proof_engine,
+            "frontend": {"yosys-z3": "yosys", "redproof": "slang", "redproof-native": "native"}[proof_engine],
             "display": display,
             "limit": 1 << n,
             "physical": {
@@ -794,7 +832,8 @@ def _build(
     physical = lvs.extract(l)
     dump(out / "physical.json", physical.graph)
     proof = formal.prove(
-        files, top, physical.graph, out / "formal", timeout_ms=timeout_ms, **opts
+        files, top, physical.graph, out / "formal", timeout_ms=timeout_ms,
+        proof_engine=proof_engine, **opts
     )
     if original and proof.get("rtl_sha256", table.rtl_sha256) != table.rtl_sha256:
         raise ValueError("RTL source or image changed between inference and proof")
@@ -818,7 +857,7 @@ def _build(
     report = {
         **stats,
         "top": top,
-        "engine": "yosys-rom" if original else "native",
+        "engine": "yosys-rom" if original and proof_engine == "yosys-z3" else "native",
         "format": "weave/2",
         "stages": 3,
         "area": area,
@@ -893,7 +932,9 @@ def _build(
     dump(out / "lab.json", cfg)
     report["elapsed_s"] = round(time.perf_counter() - started, 3)
     dump(out / "report.json", report)
-    inspector.render(out)
+    from minechip.paths import desktop_mode
+    if not desktop_mode():
+        inspector.render(out)
     return report
 
 
@@ -935,6 +976,7 @@ def main(argv=None):
     parser.add_argument("--no-display", action="store_true")
     parser.add_argument("--no-merge", action="store_true")
     parser.add_argument("--timeout-ms", type=int, default=60000)
+    parser.add_argument("--proof-engine", choices=("yosys-z3", "redproof", "redproof-native"), default="redproof-native")
     args = parser.parse_args(args[1:] if rtl else args)
     top = args.top or (args.files[0] if rtl else args.image).stem
     out = args.out or Path("build") / top
@@ -943,6 +985,7 @@ def main(argv=None):
         "display": not args.no_display,
         "compress": not args.no_merge,
         "timeout_ms": args.timeout_ms,
+        "proof_engine": args.proof_engine,
     }
     try:
         if rtl:

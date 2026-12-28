@@ -1,22 +1,26 @@
-# 从源码生成自己的世界
+# 从源码生成投影、NBT 与可选世界
 
 以下命令在 MineChip 根目录用 PowerShell 7 运行。从 Git 克隆后先生成本地工艺视图。完整本地工程包含 `build/v2`、`build/memory-pdk`、`build/pdk/cells` 和离线页。仓库提供工具、例程、工艺定义和小型回归输入。核对 45 个既有世界、查看整片记录或使用已布好的 SERV 坐标时请用完整工程。
 
 ## 检查本机依赖
 
-已配置好的电脑可以直接启动 `MineChip.cmd`。新环境先准备 Python 3.11+、Yosys、C++17 编译器和 PowerShell 7。构建并验收存档还需要本机的 Java Edition 26.4、Fabric Loader 0.20.1、相应的 Fabric API 和 JDK 25。独立 RTL 仿真使用 Icarus Verilog。工具不会下载或分发游戏程序。
+Windows 用户可以直接解压[桌面包](../desktop/README.md)运行。源码版先安装 .NET 8 SDK，再用 `MineChip.cmd` 构建窗口。新环境先准备 Python 3.11+、C++17 编译器和 PowerShell 7。构建并验收存档还需要本机的 Java Edition 26.4、Fabric Loader 0.20.1、相应的 Fabric API 和 JDK 25。原生编译不依赖外部 EDA 工具。独立对照可使用 Icarus Verilog 或 Yosys。工具不会下载或分发游戏程序。
 
 ```powershell
 python -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -e .
 .venv\Scripts\Activate.ps1
 python -m minechip pdk
 python -m minechip doctor
 python -m minechip prepare
-python -m minechip studio
+python -m minechip desktop
 ```
 
 如果当前会话没有激活虚拟环境，直接用 `.venv\Scripts\python.exe` 代替 `python`。启动器会优先使用项目内的虚拟环境。`doctor` 区分游戏和编译环境，`prepare` 写入本机类路径与实例位置。非默认位置见[环境参数](runtime.md)。离线编译可以略过游戏部分。
+
+## 复现方形灯阵的 RISC-V 主板
+
+[示例指南](../examples/snake/README.md)列出了硬件、原版装载和换固件的完整顺序。已有签核工程时，用 `--proof` 指向其 `phase` 目录可重放相位证明，用 `--checkpoint` 指向 `route.json` 可复用已验证的轨道坐标。修改硬件后请从原始 RTL 重新证明。仅改变程序时直接使用 `minechip flash`。
 
 ## 一条命令
 
@@ -24,12 +28,12 @@ python -m minechip studio
 python -m minechip examples/clocked/shift_lights.sv
 ```
 
-默认用首文件名作为顶层名。读取可信 RTL，执行搜索、提取、证明，启动隔离的游戏测试，检查存档，最后安装。结果放在 `build/v2/shift_lights`。若已有同名工程，另建带标识的目录。原存档和新世界分开保存。`--no-install` 保留完整世界 ZIP 并跳过安装。`--offline` 停在离线版图证明，不创建世界。
+默认使用首文件名作为顶层名，目录为 `build/v2/shift_lights`。已有同名工程时自动分配新目录。离线证明通过后，`exports/` 中依次生成 [Litematica 投影和原版结构 NBT](implementation.md)。`--offline` 可省略。加 `--world` 另做实机验收并生成存档 ZIP，加 `--install` 还会安装到新目录。
 
 | 需要的功能 | 命令示例 |
 | --- | --- |
 | 自动生成 SRAM 自检板 | `python -m minechip examples/macros/rtl/march_bist.sv` |
-| 自动推断 3 块宏并运行 2 圈程序 | `python -m minechip examples/processor/behavioral_cpu.sv --cycles 188 --auto-edges 186` |
+| 自动推断 3 块宏并运行 2 圈程序 | `python -m minechip examples/processor/behavioral_cpu.sv --cycles 188 --auto-edges 186 --world` |
 | 直接绑定随附母版 | `python -m minechip examples/macros/rtl/digit_history.sv` |
 | 多层宏阵列 | `python -m minechip examples/macros/rtl/bank_array.sv --banks-per-tier 2 --offline` |
 | 新规格的两读一写 SRAM | `python -m minechip macro sram_2r1w --name rf13 --depth 13 --width 7 --out build/rf13` |
@@ -38,7 +42,7 @@ python -m minechip examples/clocked/shift_lights.sv
 
 ## 把验证分成两步
 
-在新的输出目录中试编译。检查尺寸、控制与数据布线、时钟、宏与签核记录后，再从同一目录生成世界。直接运行上面的一条命令时两步会自动衔接。
+在新的输出目录中试编译。检查尺寸、控制与数据布线、时钟、宏与签核记录后，再从同一目录生成世界。如需要自动衔接两步，给上一节的 RTL 命令加 `--world`。
 
 ```powershell
 python -m minechip examples/clocked/bcd_counter.sv --clock-source ring --objective speed --offline --out build/my_bcd
@@ -64,7 +68,7 @@ print(out["directory"], out["closure"]["status"])
 
 | 参数 | 作用 |
 | --- | --- |
-| `--mapper auto` / `select` / `refine` / `portfolio` | 默认原生、结构筛选、额外多输出优化、联合 ABC 搜索。Yosys 仍负责独立参考 |
+| `--mapper auto` / `select` / `refine` / `portfolio` | 默认使用原生映射、结构筛选或额外多输出优化。联合 ABC 搜索仅供显式对照。原生参考由 ReferenceRTL Native 生成 |
 | `--objective compact` / `speed` / `quiet` / `balanced` | 调整面积体积、延迟、活动器件或均衡权重。实际开销要看实验计数 |
 | `--effort fast` / `normal` / `high` | 改变候选预算。速度优先或高搜索力度会对适用的网格尝试不同回送方案 |
 | `--return-path column` / `wall` / `critical` / `auto` | 保留侦测器列、转换所有合法墙柱、按时序挑选、自动选择。critical 仅限折叠寄存器网格 |
@@ -118,7 +122,7 @@ python -m pytest -q
 
 ## 离线工程库与打包
 
-如果同时保留原工程和 32 个默认模板的实测库，使用下面的命令。它会重做模板签核复核，读取已有的原工程验证记录，刷新两库的离线入口和对照数据，再生成发布包。只看结果可直接打开 模板实测库（本机 `templates.html`）。[模板重建与拍摄](studio.md)
+如果同时保留原工程和 32 个默认模板的实测库，使用下面的命令。它会重做模板签核复核，读取已有的原工程验证记录，刷新两库的离线入口和对照数据，再生成发布包。只看结果可直接打开 模板实测库（本机 `templates.html`）。[模板重建与拍摄](studio-legacy.md)
 
 ```powershell
 python -m benchmarks.studio.delivery --extend-kit
@@ -134,4 +138,4 @@ python -m tools.distribute --reuse-validation
 
 `catalog` 从 `build/v2` 的已闭合工程刷新 `index.html`。设计台工作目录 `build/studio` 和私有草稿不会进入离线发布。验证默认要求有序源码与归档的参考、真实存档、形式解和记录相符。打包器对缓存和当前证据再次比对，为完整工程、仅世界、源码包分别生成 SHA-256 清单。只打源码可运行 `python -m tools.distribute --only source`。同一次发布中应避免重复的顶层名。
 
-[像素设计台操作](studio.md) · [本机接口](studio-api.md) · [时钟与工艺原理](physical.md) · 完整清单（本机 `docs/catalog.md`）
+[桌面端操作](studio.md) · [本机接口](studio-api.md) · [时钟与工艺原理](physical.md) · 完整清单（本机 `docs/catalog.md`）

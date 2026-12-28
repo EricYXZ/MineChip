@@ -86,7 +86,12 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False):
     p.wall_torch((ctrl,yt,k-2),SOUTH)
     p.diode((ctrl,yt,k-1),SOUTH,'support_clock')
     if north:
-        edge=k-(4 if direct_enable else 6)
+        panel=getattr(getattr(p,'pack',None),'lamp_panel',None)
+        if panel:
+            from .pixel_panel import north_edge
+            edge=north_edge(panel)
+        else:
+            edge=k-(4 if direct_enable else 6)
         run=ctrl,yt,edge
         inlet=ctrl,yt,edge+1
         p.put(run,'lever[face=wall,facing=north]')

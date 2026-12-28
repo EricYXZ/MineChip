@@ -1,12 +1,16 @@
 """Reference tests use handwritten implementation graphs, never the RTL mapper."""
 
+from functools import partial
 import json
 import shutil
 from pathlib import Path
 
 import pytest
 
-from rededa.formal import prove
+from rededa.formal import prove as prove_with_engine
+
+# These historical checks explicitly replay SMT2 with Z3 and inject Yosys failures.
+prove = partial(prove_with_engine, proof_engine="yosys-z3")
 
 z3 = pytest.importorskip("z3")
 requires_yosys = pytest.mark.skipif(

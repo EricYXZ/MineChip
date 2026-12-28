@@ -5,7 +5,6 @@ from __future__ import annotations
 import csv
 import io
 import json
-from dataclasses import asdict
 from pathlib import Path
 from statistics import geometric_mean
 
@@ -61,11 +60,7 @@ def _sites(batch, records, graph, words, offset):
         ensure(batch == "extra", "missing default search")
         return [], []
     opt = optimize.Options(mapper="auto" if batch == "default" else "select")
-    expected = asdict(opt)
-    # Older combinational captures predate the optional sequential console
-    # depth. With no console, this option never reaches placement.
-    if not expected["console"] and "console_depth" not in records["options"]:
-        expected.pop("console_depth", None)
+    expected = physical.comparable_options(opt, records["options"])
     ensure(records["options"] == expected, "non-default search options")
     modes = records["candidates"]
     ensure(modes == list(records["circuits"]), "candidate order mismatch")
@@ -210,7 +205,7 @@ def analyze(z, path, *, remap=False):
         and meta["weights"] == list(optimize.WEIGHTS["balanced"]),
         "different experiment",
     )
-    g = rtl.read_design(path, path.stem, adder="auto", case_style="priority")
+    g = rtl.read_design(path, path.stem, adder="auto", case_style="priority", frontend="slang")
     ensure(g.clock is None, "expected combinational graph")
     words = selection._lanes(g)
     ensure(words is not None, "unbounded exhaustive verification")

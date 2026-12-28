@@ -14,6 +14,7 @@ from tempfile import TemporaryDirectory
 
 from . import (
     clock_preflight,
+    constraints,
     die,
     emission,
     lvs,
@@ -54,7 +55,9 @@ def floorplan(out, layout, *, derive=False, legacy_unsealed=False):
     want = _plain(die.manifest(layout))
     if derive and not target.exists():
         dump(target, want)
-        macro_view.render(out)
+        from minechip.paths import desktop_mode
+        if not desktop_mode():
+            macro_view.render(out)
     # Pre-signoff releases did not ship a floorplan. Derive it only in
     # memory during readonly verification. A missing frozen view still fails.
     plan = want if legacy_unsealed and not target.exists() else read(target)
@@ -131,6 +134,47 @@ def _commands(out, layout):
     _check(
         actual == expected,
         "construction instructions differ from certified layout or power-up order",
+    )
+
+
+def _lamp_panel(layout, recipe, pins):
+    """Check display orientation in physical space after electrical pad extraction."""
+    wanted = recipe.get("physical", {}).get("lamp_panel")
+    actual = layout.get("lamp_panel")
+    if wanted is None and actual is None:
+        return None
+    _check(wanted == actual and actual in ("4x6","8x16","16x16"), "lamp panel and physical recipe differ")
+    width,height = map(int,actual.split("x"))
+    total = width * height
+    _check(
+        pins and pins["outputs"] == total and pins["run"] == pins["clocks"] == 1,
+        f"lamp panel needs {total} physical outputs and both clock controls",
+    )
+    _check(
+        all(pin["facing"] == "north" for pin in pins["pins"]),
+        "lamp panel and switches must face north",
+    )
+    contacts = {
+        pin["name"]: tuple(pin["contact"])
+        for pin in pins["pins"]
+        if pin["kind"] == "output" and pin["material"] == "redstone_lamp"
+    }
+    names = list(layout["outputs"])
+    _check(len(names) == total and contacts.keys() == layout["outputs"].keys(), "lamp panel pins differ")
+    x, y, z = contacts[names[0]]
+    for index, name in enumerate(names):
+        row, col = divmod(index, width)
+        _check(
+            contacts[name] == (x - 2 * col, y - 2 * row, z),
+            f"lamp panel row {row} column {col} differs for {name}",
+        )
+    return dict(
+        status="PASS",
+        size=[width, height],
+        pitch=2,
+        facing="north",
+        top_left=[x, y, z],
+        rows=[names[i : i + width] for i in range(0, total, width)],
     )
 
 
@@ -236,8 +280,10 @@ def _bindings(out):
     roots = (
         "input.sv",
         "recipe.json",
+        "constraints.json",
         "process.json",
         "netlist.json",
+        "program-rom.json",
         "layout.json",
         "floorplan.json",
         "physical.json",
@@ -258,7 +304,7 @@ def _bindings(out):
         "memory-models.v",
     )
     files = {name: digest(out / name) for name in roots if (out / name).is_file()}
-    for folder in ("formal", "masters"):
+    for folder in ("formal", "masters", "phase", "socket-formal", "firmware"):
         for item in sorted((out / folder).rglob("*")):
             if item.is_file() and item.suffix not in (".log", ".html"):
                 _check(
@@ -324,6 +370,10 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         and r["vias"] == len(layout["vias"]),
         "reported clocks, stages or via counts differ",
     )
+    bounds = None
+    if layout.get("program_rom", {}).get("socket"):
+        from . import socket_proof
+        bounds = socket_proof.all_masks(layout, r)
     extractor = lvs.Extractor(layout)
     actual = extractor.extract()
     stats = _plain(actual.stats)
@@ -388,6 +438,19 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
     if body:
         _master_views(out, layout)
     timing = _timing(out, layout, r, stats)
+    budgets = constraints.verify(
+        out,
+        recipe,
+        r,
+        dict(
+            area=area,
+            volume=area * size[1],
+            delay_rt=stats["delay_rt"],
+            blocks=len(layout["blocks"]),
+            period_gt=timing.get("oscillator_gt"),
+        ),
+        plan["die"],
+    )
     clock_preflight.verify(out, layout, r, recipe, extractor, stats)
     contract = {
         "top": r["top"],
@@ -418,6 +481,23 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         "samples_per_load": r["vectors"] + int(r["return_to_zero"]),
         "bindings": _bindings(out),
     }
+    if budgets is not None:
+        contract["constraints"] = budgets
+    panel = _lamp_panel(layout, recipe, pins)
+    if panel is not None:
+        contract["lamp_panel"] = panel
+    if (out / "input.sv").is_file() or (out / "phase").exists():
+        from .phase_proof import audit_project
+
+        binding = audit_project(out, recipe, replay=derive or not (out / "signoff.json").exists())
+        if binding is not None:
+            contract["phase"] = binding
+    from . import program_bus
+    program = program_bus.audit(out, layout, contract.get("phase"), extractor, actual)
+    if program is not None:
+        if bounds is not None:
+            program["all_masks_timing"] = bounds
+        contract["program_rom"] = program
     return contract
 
 
@@ -494,6 +574,12 @@ def publish(out, contract, *, verification=None):
             cold_reload=verification.get("cold_reload"),
             retention=verification.get("retention"),
         )
+        if contract.get("program_rom"):
+            rom = verification["program_readback"]
+            _check(rom["hex_sha256"] == contract["program_rom"]["program_sha256"]
+                   and rom["mask_torches"] == contract["program_rom"]["mask_torches"],
+                   "ROM readback differs from signoff")
+            result["program_readback"] = {k:v for k,v in rom.items() if k != "words"}
     elif result["game"] == "FAILED":
         result["status"] = "FAILED"
     if (out / "memory.json").is_file() or (contract.get("macros") or {}).get(

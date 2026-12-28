@@ -5,6 +5,9 @@ from importlib import import_module
 __version__ = "2.1.0"
 _EXPORTS = {
     "build": ("rededa", "build"),
+    "export_hardware": ("rededa.delivery", "export"),
+    "verify_hardware": ("rededa.delivery", "audit"),
+    "burn": ("minechip.flash", "burn"),
     "MemorySpec": ("rededa.macrogen", "Spec"),
     "generate_macro": ("rededa.macrogen", "generate"),
     "generate_library": ("rededa.macrogen", "library"),

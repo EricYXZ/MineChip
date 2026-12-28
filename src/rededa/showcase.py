@@ -906,6 +906,9 @@ def _views(stage, layout, box, spawn, rule):
 
 def design(layout: dict) -> dict:
     """Compile a freestanding exhibition from actual voxel and terminal positions."""
+    if layout.get("lamp_panel") in ("4x6","8x16","16x16"):
+        from .panel_stage import design as panel_stage
+        return panel_stage(layout)
     lo, hi = _bounds(tuple(v[:3]) for v in layout["blocks"])
     if lo[1] < 61 or hi[1] > 319:
         raise ValueError(

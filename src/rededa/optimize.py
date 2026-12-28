@@ -14,6 +14,7 @@ WEIGHTS={
     'balanced':(20,26,18,12,24),
     'compact':(36,42,12,5,5),
     'speed':(5,6,5,6,78),
+    'throughput':(5,6,5,6,78),
     'quiet':(8,12,10,60,10)
 }
 
@@ -39,6 +40,14 @@ class Options:
     max_area:int|None=None
     max_delay:int|None=None
     max_volume:int|None=None
+    max_blocks:int|None=None
+    max_period_gt:int|None=None
+    lamp_panel:str|None=None
+    panel_deck:bool=True
+    activity_edges:int=0
+    activity_wall_peak:int=0
+    wall_phases:int=1
+    activity_inputs:str|None=None
     clock_source:str='auto'
     half_rt:int=0
     cts:str='auto'
@@ -51,6 +60,8 @@ class Options:
 
 
 def score(row,objective):
+    if objective=='throughput' and 'period_gt' in row:
+        return row['period_gt']
     values=[row[k] for k in ['area','volume','blocks','active','delay_rt']]
     # Dimensionless weighted geometric mean, used only to compare this design.
     return round(math.exp(sum(w*math.log(max(1,v)) for w,v in zip(WEIGHTS[objective],values))/100),5)
@@ -60,7 +71,16 @@ def pareto(rows):
     keys=('area','volume','blocks','active','delay_rt')
     ok=[r for r in rows if 'score' in r]
     for r in ok:
-        r['pareto']=not any(all(s[k]<=r[k] for k in keys) and any(s[k]<r[k] for k in keys) for s in ok)
+        axes=keys+('period_gt',) if 'period_gt' in r else keys
+        r['pareto']=not any(('period_gt' in s)==('period_gt' in r) and
+                            all(s[k]<=r[k] for k in axes) and any(s[k]<r[k] for k in axes) for s in ok)
+
+
+def rank(row,objective):
+    # Preserve established scores while allowing a strict cycle-first order.
+    if objective=='throughput' and 'period_gt' in row:
+        return row['period_gt'],row.get('pulse_skew_rt',0),row['active'],row['blocks'],row['area']
+    return int('period_gt' in row and row.get('pulse_skew_rt',0)>0),row['score']
 
 
 def grids(plan,opt,front=False):
@@ -81,14 +101,25 @@ def grids(plan,opt,front=False):
         # high-fanout pins before the shrink passes. Fanout across several
         # timing layers is amortized by vertical relay cells.
         side=max(math.ceil(math.sqrt(peak)*3.25),math.ceil(math.sqrt(n*12)),k+1)
+        if opt.lamp_panel=='16x16':
+            # The large display's decoder rails are fanned out locally after
+            # landing stages are inserted. Only first-stage Q loads are fixed.
+            side=max(math.ceil(math.sqrt(peak)*4.5),math.ceil(math.sqrt(n*12)))
         factors={'fast':[1.17],'normal':[1,1.16],'high':[.94,1.04,1.18]}[opt.effort]
     seen=set()
     for scale in factors:
         t=max(4,round(side*scale),math.ceil(math.sqrt(n*8)))
         cols=(max(1,min(t//4,round(math.sqrt(n/2))))) if n else 0
         if n and deep:cols=max(1,min(t//4,round(math.sqrt(n*.84))))
+        if opt.lamp_panel:
+            if opt.lamp_panel in ('8x16','16x16'):
+                width = int(opt.lamp_panel.split('x')[0])
+                cols=max(width+int(bool(getattr(plan.c,'program',None))),min(t//5,cols,n//16))
+            else:
+                cols=max(12,min(t//5,cols))
+            t=max(t,5*cols)
         if front:cols=1
-        h=max(t,math.ceil(n/max(1,cols))*2,2*len(plan.c.inputs) if front else 0)
+        h=max(t,math.ceil(n/max(1,cols))*(4 if opt.cts=='htree' else 2),2*len(plan.c.inputs) if front else 0)
         q=(t,h,cols)
         if q not in seen:
             seen.add(q);yield q
@@ -107,7 +138,7 @@ def continue_grid(p,opt):
     passes=opt.shrink_passes
     if passes is None:
         passes=0 if opt.grid else (6 if opt.effort=='high' else 3 if deep and opt.effort=='normal' else 0)
-    if deep and not opt.grid and opt.effort!='fast' and p.columns:
+    if deep and (not opt.grid or opt.lamp_panel) and opt.effort!='fast' and p.columns:
         from . import dense
         return dense.solve(p,opt,passes)
     if p.collisions or opt.router=='continuation' or opt.effort=='high':
@@ -127,7 +158,7 @@ def continue_grid(p,opt):
             history.append(record(q,'shrink'))
             if q.collisions:
                 if q.collisions>40 or opt.repair not in ('auto','sat'):break
-                sat_route.legalize(q,1,budget_s=12,solver='minisat22')
+                sat_route.legalize(q,1,budget_s=12,solver='native')
                 q.collisions=0
                 history.append(record(q,'sat'))
             q.validate()
@@ -146,14 +177,26 @@ def run_grid(plan,grid,opt,front=False):
     if nc and opt.bank_order=='vertical':
         nrows=math.ceil(len(names)/nc)
         names=sorted(names,key=lambda v:(list(plan.c.state).index(v)%nrows,list(plan.c.state).index(v)//nrows))
+    if opt.lamp_panel:
+        from .pixel_panel import bank_order
+        names=bank_order(plan.c,names,nc,opt.lamp_panel)
+        if opt.lamp_panel=='16x16' and not opt.floorplan and opt.bank_order=='normal':
+            from .panel_distribution import bank_affinity
+            names=bank_affinity(plan.c,names,nc,nx,nz)
     from .checkpoint import settings
     replay=settings(opt.floorplan) if opt.floorplan else None
     deep=sum(map(len,plan.rows))>=1000
-    auto_bank=bool(nc and deep and not opt.grid and not replay and not front)
+    auto_bank=bool(nc and deep and (not opt.grid or opt.lamp_panel) and not replay and not front)
     dense=auto_bank and opt.effort!='fast' and opt.router!='classic'
-    p=negotiated.Packed(plan,nx,nz,nc,seed=opt.seed,iters=max(opt.iters,650) if dense else opt.iters,padding=opt.padding,
+    seed_rounds=max(opt.iters,650) if dense else opt.iters
+    if opt.lamp_panel=='16x16' and opt.effort=='fast' and opt.router=='adaptive':
+        # Starting at physical bank locations leaves relatively few hot
+        # crossings. Spend the longer pass on sliding the two-plane handoff.
+        seed_rounds=min(220,seed_rounds)
+    p=negotiated.Packed(plan,nx,nz,nc,seed=opt.seed,iters=seed_rounds,padding=opt.padding,
         diagnose=True,escape=opt.escape or ((2 if dense else 1) if auto_bank and opt.padding>0 else 0),
-        spread=opt.spread or auto_bank,permutation=names,front=front,checkpoint=replay)
+        spread=opt.spread or auto_bank or bool(opt.lamp_panel) or opt.cts=='htree',permutation=names,front=front,checkpoint=replay,
+        lamp_panel=opt.lamp_panel)
     if not replay and max(nx,nz)<=512 and (opt.router=='continuation' or
             (opt.router=='adaptive' and (deep or opt.effort=='high' or
                 (p.collisions and opt.effort!='fast') or opt.shrink_passes))):
@@ -162,15 +205,21 @@ def run_grid(plan,grid,opt,front=False):
             if opt.router=='continuation':raise
     if p.collisions:
         if opt.repair=='none':raise negotiated.Congested(f'{p.collisions} conflicting incidences')
-        if opt.repair=='sat' or (opt.repair=='auto' and p.collisions<=80):
+        if opt.repair=='split' or (opt.lamp_panel and opt.repair=='auto'):
+            from .track_split import split
+            p=split(p)
+        elif opt.repair=='sat' or (opt.repair=='auto' and p.collisions<=80):
             try:
-                sat_route.legalize(p,opt.radius,budget_s=25 if opt.effort!='fast' else 4,solver='minisat22')
+                sat_route.legalize(p,opt.radius,budget_s=25 if opt.effort!='fast' else 4,solver='native')
             except (ImportError,TimeoutError,negotiated.Congested):
                 if opt.repair=='sat' or front:raise
                 legalize.repair(p)
         elif front:raise negotiated.Congested('need more tracks for exterior pins')
         else:legalize.repair(p)
     p.validate()
+    if opt.activity_edges:
+        from .activity_route import trim
+        p=trim(p,opt.activity_edges,opt.activity_inputs)
     return p
 
 
@@ -189,23 +238,39 @@ def portfolio(g,fanin,opt,*,workdir=None):
 
 def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
     """Extract and score one vertical return policy on an existing placement."""
-    def instantiate(half=150):
+    def instantiate(half=150, *, final=False):
         from .breakout import base_height
         base=max(74 if ring else 68,base_height(place)) if opt.io=='pads' and not front else 72 if front else opt.base
+        if opt.lamp_panel:base=max(110 if opt.lamp_panel in ('8x16','16x16') else 78,base)
         p=Chip(place,pdk,opt.io,max(base,opt.base),half)
         if p.packed and p.clock and return_path in ('wall','critical'):
             from . import wallgrid
             selected=None
+            margins={} if opt.wall_phases>1 else None
             if return_path=='critical':
-                selected,row['wall_timing']=wallgrid.select_critical(p,opt.cycle,wall_budget,opt.half_rt)
+                selected,row['wall_timing']=wallgrid.select_critical(p,opt.cycle,wall_budget,opt.half_rt,margins=margins)
+                if opt.activity_wall_peak:
+                    from .activity_route import extra_walls
+                    selected,row['activity_walls']=extra_walls(
+                        p,selected,opt.activity_edges,opt.activity_inputs,opt.activity_wall_peak,wall_budget)
             counts=row['wallgrid']=wallgrid.retrofit(p,selected)
+            if margins is not None:
+                from .activity_route import stagger_walls
+                row['wall_schedule']=stagger_walls(p,margins,opt.activity_edges,opt.activity_inputs,opt.wall_phases)
             if not counts.get('converted'):
                 if return_path=='wall':raise ValueError('no legal folded wall return in this grid')
                 row['return_path']='column'
             else:
                 row['return_path']='wall' if not counts.get('retained') else 'mixed'
+        if opt.lamp_panel:
+            from .chunk_fit import place_panel
+            row["chunk_fit"]=place_panel(p,opt.panel_deck)
         pins=dict(inputs=p.inputs,outputs=p.outputs,registers=p.registers,clock=p.clock,
                   oscillator=p.oscillator,pads=p.pads)
+        if final and getattr(p,'program_rom',{}).get('socket'):
+            from . import socket_proof
+            row['socket_timing']=socket_proof.bounds(lvs.extract(pins,p.blocks).stats)
+            socket_proof.paint(p)
         result=lvs.extract(pins,p.blocks)
         if 'wall_timing' in row:
             after=result.stats['delay_rt']
@@ -226,11 +291,14 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
         place.buried=False
         p,physical=instantiate()
     if grid:row['buried']=place.buried
+    if hasattr(p,'clock_schedule'):row['htree']=p.clock_schedule
     if ring:
         minimum=physical.stats['cts']['min_half_rt']
         if opt.cycle=='settled':minimum=max(minimum,(physical.stats['delay_rt']+16)//2)
         if opt.half_rt and opt.half_rt<minimum:raise ValueError(f'half period below conservative limit {minimum} RT')
-        p,physical=instantiate(opt.half_rt or minimum)
+        # Do not retain a whole provisional chip while building its final ring.
+        del p,physical
+        p,physical=instantiate(opt.half_rt or minimum,final=True)
         if p.oscillator['half_rt']<physical.stats['cts']['min_half_rt']:
             raise ValueError('oscillator too fast for extracted feedback')
         row['period_gt']=p.oscillator['period_gt']
@@ -239,15 +307,26 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
     active=stats['devices']+mat.get('observer',0)+mat.get('powered_rail',0)+mat.get('waxed_copper_bulb',0)
     row.update(size=p.size,volume=p.volume,area=p.area,blocks=len(p.blocks),active=active,
                stages=p.depth,delay_rt=stats['delay_rt'],vias=len(p.vias))
-    for attr in ('area','volume','delay'):
-        limit=getattr(opt,'max_'+attr)
-        value=row[attr if attr!='delay' else 'delay_rt']
-        if limit is not None and value>limit:raise ValueError(f'{attr}: {value} > {limit}')
+    from .constraints import check_candidate
+    check_candidate(row,opt)
     row['score']=score(row,opt.objective)
     return p,physical
 
 
 def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
+    if type(opt.wall_phases) is not int or not 1<=opt.wall_phases<=4:
+        raise ValueError('wall phase count must be 1..4')
+    if opt.wall_phases>1 and (not opt.activity_edges or return_path!='critical' or opt.clock_source!='ring'):
+        raise ValueError('staggered walls require activity profiling, critical returns and a board clock')
+    if type(opt.activity_wall_peak) is not int or not 0<=opt.activity_wall_peak<=65536:
+        raise ValueError('invalid wall transition allowance')
+    if opt.activity_wall_peak and (not opt.activity_edges or return_path!='critical'):
+        raise ValueError('profiled walls require --activity-edges and --return-path critical')
+    if opt.activity_edges and (not g.clock or opt.topology=='matrix' or opt.io=='rail'):
+        raise ValueError('activity profiling requires a clocked grid')
+    if opt.lamp_panel and (opt.lamp_panel not in ('4x6','8x16','16x16') or opt.console or opt.io!='pads' or not g.clock or
+                           opt.clock_source=='external' or opt.topology=='matrix' or opt.cts=='trunk'):
+        raise ValueError('lamp panel requires a clocked register grid with ring, tree and pads')
     if return_path not in ('wall','column','critical','auto'):raise ValueError('unknown vertical return path')
     if wall_budget is not None and (return_path!='critical' or type(wall_budget) is not int or wall_budget<0):
         raise ValueError('a nonnegative wall budget requires --return-path critical')
@@ -260,6 +339,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         from .checkpoint import settings
         from dataclasses import replace
         replay=settings(opt.floorplan)
+        if replay.get('htree') and opt.cts=='auto':opt=replace(opt,cts='htree')
         if return_path=='auto':
             return_path=replay.get('return_path','auto')
             wall_budget=replay.get('wall_budget')
@@ -270,7 +350,8 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                     schedule='alap' if replay['schedule']=='all' else replay['schedule'],padding=replay['padding'])
     if opt.io=='rail' and opt.topology=='grid':
         raise ValueError('rail edge links need an accessible boundary, choose matrix')
-    if g.clock and opt.cts in ('tree','buried') and (opt.topology=='matrix' or opt.io=='rail'):
+    if opt.cts=='htree' and not g.clock:raise ValueError('H-tree requires registers')
+    if g.clock and opt.cts in ('tree','buried','htree') and (opt.topology=='matrix' or opt.io=='rail'):
         raise ValueError('the balanced clock tree requires the folded grid')
     if opt.shrink_passes is not None and not 0<=opt.shrink_passes<=64:
         raise ValueError('shrink passes must be between 0 and 64')
@@ -313,13 +394,19 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
             from . import selection
             c=selection.cover(g,mode,pdk['fanin'],objective=(replay or {}).get('mapping_objective',opt.objective))
         else:c=fabric.cover(g,mode,fanin=pdk['fanin'])
+        if getattr(g,'program_rom',None):
+            from .program_bus import bind
+            c=bind(c,g.program_rom)
+        if opt.lamp_panel=='16x16':
+            from .panel_distribution import share_decoders
+            c=share_decoders(c,pdk['fanin'])
         supported=(bool(c.state) and len(c.state)<=24 and
                    set(c.outputs.values())<=set(c.state.values()) and len(set(c.outputs.values()))==len(c.outputs))
         auto=bool(c.state) and (set(c.outputs.values())<=set(c.state.values()) or
              (opt.io=='pads' and len(c.inputs)<=8 and len(c.outputs)<=32))
-        ring=opt.clock_source=='ring' or (opt.clock_source=='auto' and auto and opt.topology!='matrix'
+        ring=bool(opt.lamp_panel) or opt.clock_source=='ring' or (opt.clock_source=='auto' and auto and opt.topology!='matrix'
                 and opt.io!='rail' and opt.cts!='trunk')
-        front=ring and supported and not opt.spread and opt.cts!='buried' and (not opt.grid or opt.grid[2]==1)
+        front=ring and not opt.lamp_panel and supported and not opt.spread and opt.cts not in ('buried','htree') and (not opt.grid or opt.grid[2]==1)
         if replay and front!=replay['front']:raise ValueError('board type disagrees with checkpoint')
         if ring and (not c.state or opt.io=='rail' or opt.topology=='matrix' or opt.cts=='trunk'):
             raise ValueError('clock board requires a sequential grid and balanced tree')
@@ -330,7 +417,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
             if key in seen:continue
             seen.add(key)
             trial=[]
-            if not ring and opt.topology!='grid' and not (g.clock and return_path in ('column','critical')) and (opt.topology=='matrix' or opt.io=='rail' or
+            if opt.cts!='htree' and not ring and opt.topology!='grid' and not (g.clock and return_path in ('column','critical')) and (opt.topology=='matrix' or opt.io=='rail' or
                     (not c.clock and (max(map(len,plan.rows))<=72 or not plan.depth))):
                 trial.append(('matrix',None))
             if opt.topology!='matrix' and opt.io!='rail' and plan.depth>0:
@@ -343,16 +430,22 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                     place=packing.Placement(plan) if topology=='matrix' else run_grid(plan,grid,opt,front)
                     if grid:
                         place.tree=bool(c.state) and opt.cts!='trunk'
-                        place.buried=bool(c.state) and (opt.cts=='buried' or (opt.cts=='auto' and bool(replay and replay.get('buried'))) or
+                        place.htree=opt.cts=='htree'
+                        place.buried=bool(c.state) and (opt.cts in ('buried','htree') or (opt.cts=='auto' and bool(replay and replay.get('buried'))) or
                           (opt.cts=='auto' and large and not replay and not front and
                            not opt.grid and opt.router!='classic' and place.plan.depth>=12))
                         place.ring=ring
-                        place.console=opt.console
+                        place.console=opt.console or bool(opt.lamp_panel)
                         place.console_depth=opt.console_depth
                         row['negotiation_overflow']=place.collisions
                         row['sat']=getattr(place,'sat_stats',None)
                         row['padding']=opt.padding
                         row['final_grid']=place.grid
+                        if hasattr(place,'activity'):row['activity']=place.activity
+                        if hasattr(c,'decoder_stats'):row['decoder_sharing']=c.decoder_stats
+                        if hasattr(place.plan,'distribution'):row['distribution']=place.plan.distribution
+                        if hasattr(place,'split_count'):
+                            row['track_split']=dict(extra=place.split_count,rounds=place.split_rounds)
                         row['continuation']=getattr(place,'history',[])
                     if opt.console and (not grid or not ring or front or opt.io!='pads'):
                         raise ValueError('the panel needs a multi-column oscillator grid and external pads')
@@ -361,7 +454,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                     policies=[return_path]
                     if (return_path=='auto' and grid and c.clock and not replay
                             and opt.router!='classic' and opt.effort!='fast'
-                            and (opt.objective=='speed' or opt.effort=='high')):
+                            and (opt.objective in ('speed','throughput') or opt.effort=='high')):
                         policies=['column','critical','wall']
                     clean=row.copy()
                     accepted=False
@@ -381,7 +474,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                             row['rejected']=str(exc)
                             continue
                         accepted=True
-                        if best is None or row['score']<best[0]['score']:
+                        if best is None or rank(row,opt.objective)<rank(best[0],opt.objective):
                             best=(row,p,physical)
                     if (accepted and large and grid and opt.effort!='high' and opt.router!='classic' and
                         not opt.grid and not place.collisions and not replay):

@@ -13,10 +13,12 @@ from zipfile import BadZipFile, ZipFile
 from . import distribute
 
 ROOT = Path(__file__).resolve().parents[1]
-ROOTS = {"src", "tools", "tests", "examples", "benchmarks", "docs"}
+ROOTS = {"desktop", "src", "tools", "tests", "examples", "benchmarks", "docs"}
 TOP_FILES = {
     "README.md",
     "CONTRIBUTING.md",
+    "PRODUCT.md",
+    "DESIGN.md",
     "THIRD_PARTY_NOTICES.md",
     "LICENSE",
     ".editorconfig",

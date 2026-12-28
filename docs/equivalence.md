@@ -1,6 +1,6 @@
 # RTL 与红石电路的形式等价检查
 
-[验证器](../src/rededa/formal.py) 比较两条独立路径。第一条把原始 SystemVerilog 交给 [Yosys 参考前端](../src/rededa/gold.py)，展开层次、过程块和存储器并拆成位级门。第二条从红石方块的类型、支撑和朝向提取有向逻辑图。验证器只接收该图和端口对应关系。原生综合器的布尔图、门选择和布线标签都不参与参考电路的生成。
+[验证器](../src/rededa/formal.py) 比较两条独立路径。第一条默认把原始 SystemVerilog 交给[原生参考解释器](reference-rtl.md)，重新展开层次、过程块和存储器。第二条从红石方块的类型、支撑和朝向提取有向逻辑图。验证器只接收该图和端口对应关系。原生综合器的布尔图、门选择和布线标签都不参与参考电路的生成。
 
 ## 判定范围
 
@@ -21,7 +21,7 @@ bad(I,Q) = OR_i (O_rtl[i](I,Q) XOR O_redstone[i](I,Q))
 | COUNTEREXAMPLE | 找到确定的二值反例 | 查看输入、当前状态、错误端点与物理位置 |
 | UNKNOWN | 超时、工具缺失、数据不完整或超出模型范围 | 停止签核，先检查报告中的 reason |
 
-默认每组比较 8 个端点。已证分组只向后续求解添加逻辑上已成立的结论，全部分组共用一个求解时间预算。设置 partition_bits=0 可改用单个完整查询。导出的 proof.smt2 始终包含完整的不等条件，不依赖分组顺序或缓存引理。它是可独立重放的求解问题，未提供机器可校验的 UNSAT 推导证书。
+默认使用 [RedProof](redproof.md) 检查可观测端点，并保留可独立重放的归结记录。旧版 Yosys/Z3 对照流程默认每组比较 8 个端点。已证分组只向后续求解添加逻辑上已成立的结论，全部分组共用一个求解时间预算。设置 partition_bits=0 可改用单个完整查询。导出的 proof.smt2 始终包含完整的不等条件，不依赖分组顺序或缓存引理。它是可独立重放的求解问题，未提供机器可校验的 UNSAT 推导证书。
 
 ## 从游戏记录回到原始 RTL
 
@@ -43,7 +43,7 @@ python -m pytest -q tests/test_template_replay.py tests/test_source_binding.py
 
 第一次建立新的完整批次报告时用 `python -m benchmarks.studio.replay --write`。打包器发现此文件时会重新运行全部仿真并核对结果。仅发布未做 Icarus 复验的自有批次时，可以不生成这个补充报告。
 
-## 运行和复核
+## 复现 Yosys/Z3 对照实验
 
 请在 MineChip 根目录运行。需要本机可调用的 Yosys 和 Python 包 z3-solver。接口允许提供有序的 RTL 文件列表、整数参数、包含目录和预定义宏。原始模块端口按位名匹配，位名区分大小写。
 
@@ -64,7 +64,7 @@ if result["status"] != "PROVED":
 对于单文件的默认参数设计，也可以用命令行。
 
 ```powershell
-python -m rededa.formal examples/full_adder.sv physical.json --out build/check
+python -m rededa.formal examples/full_adder.sv physical.json --out build/check --proof-engine yosys-z3
 python -c "import z3; s=z3.Solver(); s.from_file('build/check/proof.smt2'); print(s.check())"
 python -m pytest -q tests/test_formal.py
 ```

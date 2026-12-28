@@ -1,0 +1,33 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net8.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <RootNamespace>MineChip.Desktop</RootNamespace>
+    <AssemblyName>MineChip</AssemblyName>
+    <AssemblyTitle>MineChip</AssemblyTitle>
+    <Description>MineChip · RTL to Redstone</Description>
+    <Product>MineChip</Product>
+    <Version>2.1.0</Version>
+    <PlatformTarget>x64</PlatformTarget>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <UseSharedCompilation>false</UseSharedCompilation>
+    <ApplicationIcon Condition="Exists('MineChip.ico')">MineChip.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Deterministic>true</Deterministic>
+    <NuGetAudit>false</NuGetAudit>
+    <SatelliteResourceLanguages>zh-Hans;en</SatelliteResourceLanguages>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- The sample RTL and evidence are accessible from the library. No game runtime. -->
+    <Page Remove="Views/SnakeWorkbench.xaml"/>
+    <Compile Remove="Views/SnakeWorkbench.xaml.cs;Views/SnakeWorkbenchDisplays.cs;Views/ISnakeMachine.cs;Services/SnakeMachine.cs"/>
+    <EmbeddedResource Include="../../examples/snake/snake.S" LogicalName="MineChip.Desktop.snake.S"/>
+    <EmbeddedResource Include="../../examples/snake/cached.S" LogicalName="MineChip.Desktop.cached.S"/>
+    <EmbeddedResource Include="../../examples/snake/short.S" LogicalName="MineChip.Desktop.short.S"/>
+    <EmbeddedResource Include="../../examples/vexrom/well.S" LogicalName="MineChip.Desktop.well.S"/>
+    <EmbeddedResource Include="../../examples/vexrom/paired.S" LogicalName="MineChip.Desktop.paired.S"/>
+    <EmbeddedResource Include="../../examples/clocked/bcd_counter.sv" LogicalName="MineChip.Desktop.bcd_counter.sv"/>
+  </ItemGroup>
+</Project>

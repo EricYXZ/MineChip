@@ -135,7 +135,10 @@ def main(argv=None):
         action="store_true",
         help="stop after extraction and RTL comparison",
     )
+    a.add_argument("--world", action="store_true", help="also run the legacy Java installer")
     args = a.parse_args(argv)
+    if args.world and args.offline:
+        a.error("--offline cannot build a world")
     top = args.top or args.rtl.stem
     out = (
         args.out or ROOT / "build" / (top if args.engine == "native" else top + "-yosys")
@@ -153,7 +156,11 @@ def main(argv=None):
         f"{len(vectors)} {stats['coverage']} vectors",
         flush=True,
     )
-    if not args.offline:
+    from . import delivery
+    implementation = delivery.export(out)
+    for artifact in delivery.paths(out, implementation):
+        print(artifact)
+    if args.world:
         stats["game"] = {"status": "RUNNING"}
         dump(out / "report.json", stats)
         try:

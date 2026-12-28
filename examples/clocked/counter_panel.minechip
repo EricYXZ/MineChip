@@ -1,0 +1,52 @@
+{
+  "format": "minechip/rtl-project-1",
+  "top": "counter_panel",
+  "active": 1,
+  "sources": [
+    {
+      "name": "bcd_counter.sv",
+      "text": "// Count 0..9. Synchronous reset and invalid BCD states return to zero.\nmodule bcd_counter(input wire clk, reset, output logic [3:0] q);\n    always_ff @(posedge clk) begin\n        if (reset || q \u003E= 4\u0027d9) q \u003C= 4\u0027d0;\n        else q \u003C= q \u002B 4\u0027d1;\n    end\nendmodule\r\n",
+      "directory": "."
+    },
+    {
+      "name": "counter_panel.v",
+      "text": "// Four physical lamps, one reset lever, one board clock.\nmodule counter_panel(input wire clk, input wire reset, output wire [3:0] q);\n    bcd_counter digit(.clk(clk), .reset(reset), .q(q));\nendmodule\n",
+      "directory": "."
+    }
+  ],
+  "options": {
+    "--objective": "balanced",
+    "--effort": "fast",
+    "--macro": "auto",
+    "--mapper": "auto",
+    "--adder": "auto",
+    "--case-style": "priority",
+    "-P": "",
+    "-D": "",
+    "--topology": "auto",
+    "--router": "adaptive",
+    "--return-path": "auto",
+    "--io": "pads",
+    "--schedule": "auto",
+    "--grid": "",
+    "--wall-budget": "",
+    "--seed": "17",
+    "--iters": "350",
+    "--bare": "false",
+    "--clock-source": "ring",
+    "--cts": "auto",
+    "--cycle": "settled",
+    "--max-blocks": "",
+    "--max-area": "",
+    "--max-volume": "",
+    "--max-delay": "",
+    "--max-period-gt": "",
+    "--limit": "512",
+    "--cycles": "",
+    "--auto-edges": "24",
+    "--auto-inputs": "",
+    "--power-on": "false"
+  },
+  "includes": [],
+  "trace": ""
+}

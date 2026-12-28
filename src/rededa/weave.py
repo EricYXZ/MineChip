@@ -3,24 +3,21 @@ from __future__ import annotations
 import argparse, json, sys, re, time, uuid, shutil
 from pathlib import Path
 from dataclasses import asdict, fields
-from . import rtl,optimize,formal,patterns,emission,qualify,lvs,inspector
+from . import rtl,optimize,formal,patterns,emission,qualify,lvs,inspector,constraints
 from .export import dump
 
-from minechip.paths import ROOT, PROCESS as PDK
+from minechip.paths import ROOT, PROCESS as PDK, desktop_mode
 
 
 def load_process(path):
     process=json.loads(Path(path).read_text(encoding='utf-8-sig'))
-    if (process['pitch']!=2 or process['layer_height']!=4 or not 2<=process['fanin']<=8
-        or process['rail_max']!=9 or process['clock_guard_gt']<12):
-        raise ValueError('geometry is incompatible with the two-block-pitch Java process')
-    return process
+    return constraints.validate_process(process)
 
 
 def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_dirs=(),defines=(),
                  adder='auto',case_style='priority',limit=512,trace=None,cycles=None,
                  display=True,timeout_ms=60000,world_name=None,auto_edges=24,auto_inputs=None,macro='auto',power_on=False,
-                 libraries=(),bank_limit=None,return_path='auto',wall_budget=None):
+                 libraries=(),bank_limit=None,return_path='auto',wall_budget=None,proof_engine=None,frontend='native'):
     opts=opts or optimize.Options()
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',top):raise ValueError('invalid top name')
     if not 2<=limit<=65536 or (cycles is not None and not 1<=cycles<=65536):
@@ -32,28 +29,62 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     t=time.perf_counter()
     tech=load_process(process)
     opts_kw=dict(parameters=parameters or {},include_dirs=include_dirs,defines=defines)
+    if frontend not in ('slang','native'):
+        raise ValueError('unknown HDL frontend')
+    if proof_engine is None:
+        proof_engine='redproof-native' if frontend=='native' else 'yosys-z3'
+    if frontend=='native':
+        if opts.mapper=='portfolio' or opts.mapper.startswith('abc-'):
+            raise ValueError('native HDL flow requires a native mapper')
+        if macro=='rom' and proof_engine!='redproof-native':
+            raise ValueError('native ROM recognition requires the native reference model')
+    if proof_engine not in formal.PROOF_ENGINES:
+        raise ValueError('unknown proof engine')
+    if type(opts.wall_phases) is not int or not 1<=opts.wall_phases<=4:
+        raise ValueError('wall phase count must be 1..4')
+    if opts.wall_phases>1 and (not opts.activity_edges or return_path!='critical' or opts.clock_source!='ring'):
+        raise ValueError('staggered walls need --activity-edges, --return-path critical and --clock-source ring')
+    if opts.activity_wall_peak and not opts.activity_edges:
+        raise ValueError('profiled walls require --activity-edges')
+    if opts.activity_edges:
+        if macro not in ('logic','auto') or not 1<=opts.activity_edges<=65536:
+            raise ValueError('activity profiling requires a logic grid and 1..65536 edges')
+        from dataclasses import replace
+        opts=replace(opts,activity_inputs=auto_inputs)
+        macro='logic'
     if macro not in ('auto','logic','sram','rom','chip','inferred'):raise ValueError('unknown macro')
+    if getattr(opts,'lamp_panel',None) is not None:
+        from dataclasses import replace
+        opts=replace(opts,panel_deck=display)
+        if opts.lamp_panel not in ('4x6','8x16','16x16'):raise ValueError('unrecognized lamp panel size')
+        if macro not in ('auto','logic'):raise ValueError('lamp panel requires --macro auto or logic')
+        macro='logic'
     if bank_limit is not None and bank_limit<1:raise ValueError('at least one bank per tier is required')
     if return_path not in ('auto','column','wall','critical'):raise ValueError('unknown controller return path')
     replay={}
     if opts.floorplan:
         from .checkpoint import settings
         replay=settings(opts.floorplan)
+        if frontend=='native' and replay.get('mapper','').startswith('abc-'):
+            raise ValueError('cannot replay an ABC mapping with the native HDL flow')
         if return_path=='auto':
             return_path=replay.get('return_path','auto')
             if wall_budget is None:wall_budget=replay.get('wall_budget')
     if wall_budget is not None and return_path!='critical':raise ValueError('use --wall-budget with --return-path critical')
+    request=constraints.prepare(out,top,tech,opts)
+    def finish(report):
+        return constraints.finish(out,report,request)
     src='\n'.join(f.read_text(encoding='utf-8-sig') for f in files)
     clean=re.sub(r'/\*.*?\*/|//[^\n]*',' ',src,flags=re.S)
     if macro in ('auto','chip') and not libraries:
-        from .masterbook import bindings
-        libraries=bindings(clean)
+        from .masterbook import bindings,bundled_bindings
+        libraries=(bundled_bindings if frontend=='native' else bindings)(clean)
     if macro=='chip' or (macro=='auto' and (libraries or re.search(r'\b(?:minechip|rededa)_(sram|sram_1r1w|sram_2r1w|rom)\b',clean))):
         if return_path=='critical':raise ValueError('critical returns require a folded register grid, use auto or wall for memory assemblies')
         from . import hierarchy
-        return hierarchy.build_rtl(files,top,out,opts,tech,libraries=libraries,bank_limit=bank_limit,return_path=return_path,
+        return finish(hierarchy.build_rtl(files,top,out,opts,tech,libraries=libraries,bank_limit=bank_limit,return_path=return_path,
              display=display,timeout_ms=timeout_ms,world_name=world_name,trace=trace,limit=limit,cycles=cycles,
-             auto_edges=auto_edges,auto_inputs=auto_inputs,**opts_kw)
+             auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,**opts_kw))
     if macro=='auto' and not trace and not opts.grid and not re.search(r'\b(posedge|negedge)\b',clean) and (
             re.search(r'\$readmem[hb]\s*\(',clean) or
             (re.search(r'\bcase\s*\(',clean) and re.search(r'\bfunction\b',clean) and
@@ -64,41 +95,70 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         from . import rom
         if trace is not None or opts.grid or opts.clock_source=='ring':
             raise ValueError('ROM uses its own matrix and exhaustive address verification')
-        return rom.build_rtl(files,top,out,base=opts.base,display=display,timeout_ms=timeout_ms,
-                             world_name=world_name,**opts_kw)
+        return finish(rom.build_rtl(files,top,out,base=opts.base,display=display,timeout_ms=timeout_ms,
+                             world_name=world_name,process=tech,proof_engine=proof_engine,**opts_kw))
+    if (frontend=='native' and macro=='auto' and not trace and not opts.grid and
+            opts.clock_source!='ring' and 'posedge' in clean and '[' in clean):
+        from . import sram_bind
+        if sram_bind.probe(files,top,**opts_kw) is not None:
+            macro='sram'
     inferred=None
     def assemble_inferred():
         if return_path=='critical':raise ValueError('critical returns require a folded register grid, use auto or wall for memory assemblies')
         from . import hierarchy
-        return hierarchy.build_rtl(files,top,out,opts,tech,design=inferred,bank_limit=bank_limit,return_path=return_path,
+        return finish(hierarchy.build_rtl(files,top,out,opts,tech,design=inferred,bank_limit=bank_limit,return_path=return_path,
              display=display,timeout_ms=timeout_ms,world_name=world_name,trace=trace,limit=limit,cycles=cycles,
-             auto_edges=auto_edges,auto_inputs=auto_inputs,**opts_kw)
+             auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,**opts_kw))
     if macro=='inferred' or (macro=='auto' and opts.io=='pads' and not opts.grid and
              ('`include' in clean or re.search(r'\]\s*<=|\+\s*:|\bcase\s*\(|\b(?:localparam|parameter)\s+[^;]*\[',clean))):
         from . import arrayinfer
-        inferred=arrayinfer.split(files,top,allow_feedback=True,allow_dual=True,allow_two_reads=True,allow_rom=True,**opts_kw)
+        inferred=arrayinfer.split(files,top,allow_feedback=True,allow_dual=True,allow_two_reads=True,allow_rom=True,frontend=frontend,**opts_kw)
         if macro=='inferred' and inferred is None:
             raise ValueError('cannot prove a supported synchronous SRAM interface for this array')
         # Prefer the dedicated, exhaustive word sweep for a whole-chip RAM.
-        if inferred and (macro=='inferred' or inferred.registers or len(inferred.instances)>1 or
+        if inferred and (frontend=='native' or macro=='inferred' or inferred.registers or len(inferred.instances)>1 or
                          any(i.kind in ('sram_1r1w','sram_2r1w') for i in inferred.instances) or trace or opts.clock_source=='ring'):
             return assemble_inferred()
-    g=rtl.read_design(files,top,adder=adder,case_style=case_style,**opts_kw)
+    g=None if frontend=='native' and macro=='sram' else rtl.read_design(
+        files,top,adder=adder,case_style=case_style,frontend=frontend,**opts_kw)
     if macro in ('auto','sram'):
         from . import sram
         if macro=='sram' or (sram.dimensions(g) and not trace and not opts.grid and opts.clock_source!='ring'):
             if return_path=='critical':raise ValueError('critical returns require a folded register grid, SRAM uses a dedicated matrix')
             if trace is not None or opts.grid or opts.clock_source=='ring':
                 raise ValueError('SRAM uses an externally clocked array and its own read/write workload')
-            return sram.build_rtl(files,top,out,base=max(76,opts.base),display=display,timeout_ms=timeout_ms,
-                                  world_name=world_name,g=g,process=tech,**opts_kw)
+            return finish(sram.build_rtl(files,top,out,base=max(76,opts.base),display=display,timeout_ms=timeout_ms,
+                                  world_name=world_name,g=g,process=tech,proof_engine=proof_engine,frontend=frontend,**opts_kw))
     if inferred:return assemble_inferred()
     dump(out/'process.json',tech)
+    recipe_physical=asdict(opts)
+    if opts.floorplan:
+        # The validated route is re-exported with the project. Keep the
+        # machine-local input path out of the portable build recipe.
+        recipe_physical['floorplan']='route.json'
     dump(out/'recipe.json',dict(top=top,files=[f.name for f in files],parameters=parameters or {},defines=defines,
         adder=adder,case_style=case_style,limit=limit,cycles=cycles,display=display,
         trace=Path(trace).name if trace else None,auto_edges=auto_edges,auto_inputs=auto_inputs,
-        power_on=power_on,physical={**asdict(opts),'return_path':return_path,'wall_budget':wall_budget}))
+        power_on=power_on,frontend=frontend,proof_engine=proof_engine,physical={**recipe_physical,'return_path':return_path,'wall_budget':wall_budget}))
     (out/'input.sv').write_bytes(b'\n'.join(f.read_bytes() for f in files))
+    binding=out/'phase'/'binding.json'
+    phase=json.loads(binding.read_text(encoding='utf-8')) if binding.is_file() else {}
+    if phase.get('rom') or phase.get('socket'):
+        if (macro!='logic' or frontend!='native' or proof_engine!='redproof-native'
+                or opts.lamp_panel!=('16x16' if top=='vex_snake' else '8x16')
+                or opts.mapper not in (('cut4','cut4d') if phase.get('socket') else ('cut4d',))):
+            raise ValueError('physical instruction port requires the certified native core and folded grid')
+        if phase.get('socket'):
+            from . import open_program, socket_proof
+            _,rom=socket_proof.factory(out,phase)
+            g=open_program.read_core(out/'phase',top)
+        else:
+            from . import program_cut
+            if (out/'input.sv').read_bytes()!=(out/'phase'/'projected.sv').read_bytes():
+                raise ValueError('physical instruction port differs from its certified implementation')
+            g=program_cut.read_core(out/'phase',top)
+            rom=phase['rom']
+        g.program_rom=rom
     print(f'{top} | {len(g.nodes)} RTL nodes | {len(g.inputs)} data inputs | {len(g.state_bits)} state bits | {len(g.outputs)} outputs',flush=True)
     rows=[]
     try:
@@ -120,8 +180,11 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         dump(out/'route.json',route)
     dump(out/'physical.json',physical.graph)
     if chip.pads:dump(out/'pin-map.json',chip.pad_result)
-    proof=formal.prove(files,top,physical.graph,out/'formal',timeout_ms=timeout_ms,**opts_kw)
-    period=max(64,2*stats['delay_rt']+tech['clock_guard_gt']+4)
+    proof=formal.prove(files,top,physical.graph,out/'formal',timeout_ms=timeout_ms,proof_engine=proof_engine,**opts_kw)
+    if phase.get('socket'):
+        socket_proof.prove(out,top,physical,chip.program_rom,phase['socket'],timeout_ms)
+    settle=max(stats['delay_rt'],row.get('socket_timing',{}).get('delay_rt',0))
+    period=max(64,2*settle+tech['clock_guard_gt']+4)
     report=dict(**stats,top=top,engine='abc' if row['mapper'].startswith('abc-') else 'native',format='weave/2',stages=chip.depth,area=chip.area,
         volume=chip.volume,size=chip.size,vias=len(chip.vias),registers=len(c.state),core=row,
         objective=opts.objective,period_gt=period,formal=proof,drc_errors=0,
@@ -154,11 +217,16 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     cfg=dict(fast=True,dynamic=True,forceChunks=True,keepChunks=True,
              maxTicks=max(period*2,512),settleTicks=max(period*3,1024),quietTicks=14,minTicks=16,
              failFast=True,heapMB=2700 if chip.area>10000 else 2200,timeoutSeconds=1800)
+    if opts.lamp_panel:
+        cfg.update(lowImpact=True,heapMB=1536,chunksPerTick=6,blocksPerTick=4096,timeoutSeconds=7200)
+        from .evidence_audit import required_chunks
+        actual=len(required_chunks((out/'place.mcfunction').read_text(encoding='utf8').splitlines()))
+        if actual!=row['chunk_fit']['after']:raise ValueError('panel construction footprint differs from chunk plan')
     dump(out/'lab.json',cfg)
     report['elapsed_s']=round(time.perf_counter()-t,3)
     dump(out/'report.json',report)
     print(f"{row['mapper']} / {row['topology']} | {chip.size} | {len(chip.blocks):,} blocks | area {chip.area:,} | volume {chip.volume:,} | {stats['delay_rt']} RT | {proof['status']} | {len(prog.vectors)} samples",flush=True)
-    return report
+    return finish(report)
 
 
 def generate_clock_test(out,data,oracle,edges,auto_inputs=None,power_on=False):
@@ -218,12 +286,29 @@ def release(out,install=True,runs=2):
         raise
     finally:
         dump(out/'report.json',r)
-        inspector.render(out)
+        if not desktop_mode():inspector.render(out)
     print('PASS |',r['game']['save'] or out/(r['top']+'.zip'))
     return r
 
 
-def build(paths,*,top=None,out=None,physical=None,offline=False,install=True,runs=2,**kwargs):
+def install_release(out):
+    """Install a previously qualified ZIP, without recompiling or running a lab."""
+    from minechip import verify as verification
+    out=Path(out).resolve()
+    report=qualify.read(out/'report.json')
+    if qualify.read(out/'closure.json').get('status')!='CLOSED':
+        raise ValueError('install needs a CLOSED release')
+    checked=verification.verify(out,rtl=True)
+    if checked['status']!='PASS' or checked.get('closure')!='CLOSED':
+        raise ValueError('archive has not passed verification')
+    dest=qualify.install_archive(out,report,checked['archive']['sha256'])
+    report['game']['save']=dest
+    dump(out/'report.json',report)
+    if not desktop_mode():inspector.render(out)
+    return dest
+
+
+def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,runs=2,**kwargs):
     """Single API for trusted local RTL, proof, game acceptance and delivery.
 
     Each implicit output directory is unique. A failed signoff never invokes
@@ -239,16 +324,16 @@ def build(paths,*,top=None,out=None,physical=None,offline=False,install=True,run
     path=(Path(out) if out is not None else ROOT/'build/v2'/top).resolve()
     if out is None and path.exists():path=path.with_name(top+'-'+uuid.uuid4().hex[:8])
     r=compile_chip(files,top,path,options,**kwargs)
-    # Dedicated word-array backends also obey explicit budgets.
-    for attr in ('area','volume','delay'):
-        limit=getattr(options,'max_'+attr)
-        if limit is not None and r['delay_rt' if attr=='delay' else attr]>limit:
-            raise ValueError(f'{attr} budget exceeded: {limit}')
     closure.publish(path,closure.gate(path))
-    inspector.render(path)
-    print(path/'index.html',flush=True)
+    from . import delivery
+    artifacts=delivery.export(path)
+    for file in delivery.paths(path,artifacts):
+        print(file,flush=True)
+    if not desktop_mode():
+        inspector.render(path)
+        print(path/'index.html',flush=True)
     if not offline:r=release(path,install,runs)
-    return dict(directory=path,report=r,closure=qualify.read(path/'closure.json'))
+    return dict(directory=path,report=r,closure=qualify.read(path/'closure.json'),implementation=artifacts)
 
 
 def _parameter(arg):
@@ -288,7 +373,7 @@ def main(argv=None):
     if args and args[0]=='macro':
         from .macrogen import main as macros
         return macros(args[1:])
-    if args and args[0] in ('release','view','audit','check','signoff'):
+    if args and args[0] in ('release','install','view','audit','check','signoff'):
         name=args.pop(0)
         a=argparse.ArgumentParser(prog='minechip '+name)
         a.add_argument('directory',type=Path)
@@ -306,6 +391,7 @@ def main(argv=None):
         opt=a.parse_args(args);out=opt.directory.resolve()
         if name=='view':inspector.render(out);print(out/'index.html')
         if name=='release':release(out,not opt.no_install,opt.runs)
+        if name=='install':print('PASS |',install_release(out))
         if name=='signoff':
             from . import closure
             status=closure.certify(out,installed=opt.installed,reprove=opt.reprove)
@@ -325,11 +411,12 @@ def main(argv=None):
                 dump(dest/'drc.json',dict(status='FAIL',**e.info));raise
             dump(dest/'physical.json',result.graph)
             proof=formal.prove(opt.rtl,recipe['top'],result.graph,dest,
-                parameters=recipe.get('parameters'),defines=recipe.get('defines'))
+                parameters=recipe.get('parameters'),defines=recipe.get('defines'),
+                proof_engine=recipe.get('proof_engine','yosys-z3'))
             print(proof['status'],dest)
             if proof['status']!='PROVED':raise ValueError('equivalence not established')
         return
-    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Commands include studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
+    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, export, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
     a.add_argument('rtl',nargs='+',type=Path)
     a.add_argument('--top',help='default: first file stem')
     a.add_argument('-P','--parameter',type=_parameter,action='append',default=[])
@@ -357,36 +444,51 @@ def main(argv=None):
     a.add_argument('--shrink-passes',type=int,help='maximum number of progressive compaction passes')
     a.add_argument('--schedule',choices=['early','late','alap','balanced','auto'],default='auto')
     a.add_argument('--clock-source',choices=['auto','ring','external'],default='auto')
-    a.add_argument('--cts',choices=['auto','tree','trunk','buried'],default='auto')
+    a.add_argument('--cts',choices=['auto','tree','trunk','buried','htree'],default='auto')
     a.add_argument('--cycle',choices=['settled','capture'],default='settled',
                    help='budget to full quiescence or next physical capture with static controls')
     a.add_argument('--auto-edges',type=int,default=24)
     a.add_argument('--auto-inputs',help='constant data switches during a free-running test, excluding CLK')
     a.add_argument('--power-on',action='store_true',help='start the oscillator with zero Q without a preliminary reset edge')
     a.add_argument('--console',action='store_true',help='route a small register bus and controls onto a north-facing board')
+    a.add_argument('--frontend',choices=['native','slang'],default='native',help='MineChip HDL (default) or Slang for comparison')
+    a.add_argument('--proof-engine',choices=formal.PROOF_ENGINES,help='defaults to redproof-native for --frontend native and yosys-z3 otherwise')
+    a.add_argument('--activity-edges',type=int,default=0,help='profile settled transitions over this many rising edges and shorten high-activity grid routes')
+    a.add_argument('--wall-phases',type=int,choices=range(1,5),default=1,help='share folded wall updates across post-slave repeater delays')
+    a.add_argument('--activity-wall-peak',type=int,default=0,help='admit optional active walls only below this per-edge transition budget')
+    a.add_argument('--lamp-panel',choices=['4x6','8x16','16x16'],help='attach a static redstone lamp matrix (uses the logic backend)')
     a.add_argument('--console-depth',type=int,choices=[6,8,10],default=10,help='north console escape depth in blocks')
     a.add_argument('--half-rt',type=int,default=0)
-    a.add_argument('--bank-order',choices=['normal','snake','vertical'],default='normal')
-    a.add_argument('--repair',choices=['auto','sat','expand','none'],default='auto')
+    a.add_argument('--bank-order',choices=['normal','rtl','snake','vertical'],default='normal')
+    a.add_argument('--repair',choices=['auto','sat','expand','split','none'],default='auto')
     a.add_argument('--spread',action='store_true')
+    a.add_argument('--max-blocks',type=int,help='maximum non-air circuit blocks including pins, excluding scenery')
+    a.add_argument('--max-period-gt',type=int,help='maximum actual on-board oscillator period in game ticks (requires a ring)')
     for k,n in [('base',68),('seed',17),('iters',350),('escape',0),('radius',2),('padding',1),
                 ('limit',512),('max-area',None),('max-volume',None),('max-delay',None),('cycles',None),('timeout-ms',60000)]:
         a.add_argument('--'+k,type=int,default=n)
     a.add_argument('--out',type=Path)
     a.add_argument('--pdk',type=Path,default=PDK)
     a.add_argument('--trace',type=Path)
-    a.add_argument('--offline',action='store_true')
-    a.add_argument('--no-install',action='store_true')
+    mode=a.add_mutually_exclusive_group()
+    mode.add_argument('--offline',action='store_true',help='only export the .litematic and structure .nbt (default)')
+    mode.add_argument('--world',action='store_true',help='also qualify a Java 26.4 save ZIP, after the hardware exports')
+    install=a.add_mutually_exclusive_group()
+    install.add_argument('--install',action='store_true',help='also qualify and install a new single-player world')
+    install.add_argument('--no-install',action='store_true',help='leave the save outside the game directory (default)')
     a.add_argument('--bare',action='store_true')
     a.add_argument('--runs',type=int,default=2,choices=range(1,21))
     opt=a.parse_args(args)
     top=opt.top or opt.rtl[0].stem
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',top):raise ValueError('invalid top name')
     if opt.grid:opt.topology='grid'
+    opt.panel_deck=not opt.bare
+    opt.activity_inputs=opt.auto_inputs if opt.activity_edges else None
     opts=optimize.Options(**{f.name:getattr(opt,f.name) for f in fields(optimize.Options)})
-    build(opt.rtl,top=top,out=opt.out,physical=opts,offline=opt.offline,install=not opt.no_install,runs=opt.runs,
+    if opt.offline and opt.install:a.error('--offline cannot install a world')
+    build(opt.rtl,top=top,out=opt.out,physical=opts,offline=not (opt.world or opt.install),install=opt.install,runs=opt.runs,
                  process=opt.pdk,parameters=dict(opt.parameter),
                  include_dirs=opt.include,defines=opt.define,adder=opt.adder,case_style=opt.case_style,
                  limit=opt.limit,trace=opt.trace,cycles=opt.cycles,display=not opt.bare,timeout_ms=opt.timeout_ms,
-                 auto_edges=opt.auto_edges,auto_inputs=opt.auto_inputs,macro=opt.macro,power_on=opt.power_on,
+                 auto_edges=opt.auto_edges,auto_inputs=opt.auto_inputs,macro=opt.macro,power_on=opt.power_on,proof_engine=opt.proof_engine,frontend=opt.frontend,
                  libraries=opt.library,bank_limit=opt.banks_per_tier,return_path=opt.return_path,wall_budget=opt.wall_budget)

@@ -8,7 +8,7 @@ from functools import lru_cache
 from itertools import combinations
 
 from . import fabric, rtl
-from .frontend import trim as _trim_graph
+from .rtl import trim as _trim_graph
 
 
 def _trim(g):

@@ -1,0 +1,2 @@
+upstream/** -text -whitespace linguist-vendored
+VexRiscv_redstone.v -text -whitespace linguist-generated

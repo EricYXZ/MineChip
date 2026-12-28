@@ -22,6 +22,8 @@ def proof(tmp_path_factory):
             str(HERE / "examples/full_adder.sv"),
             "--out",
             str(dst),
+            "--frontend",
+            "slang",
             "--offline",
             "--effort",
             "fast",

@@ -26,6 +26,11 @@ Thumbs.db
 *.jar
 *.cp
 *.pdb
+/desktop/**/obj/
+/desktop/**/bin/
+/desktop/**/.vs/
+*.csproj.user
+*_wpftmp.csproj
 *.tmp
 *.bak
 *.swp
@@ -40,6 +45,7 @@ Thumbs.db
 *.pid
 
 # Generated artefacts, player data, private compiler workspaces
+/.impeccable/
 /build/
 /dist/
 /index.html
@@ -77,6 +83,9 @@ Thumbs.db
 !benchmarks/portfolio/data/proofs/*.zip
 !benchmarks/native_refine/data/proofs/*.zip
 !examples/board/board-proofs.zip
+!examples/snake/evidence/joystick.evidence.zip
+!examples/snake/evidence/victory.evidence.zip
+!examples/snake/evidence/cached.evidence.zip
 !examples/processor/*.evidence.zip
 !examples/processor/*.logic-proof.zip
 !examples/macros/traces/*.evidence.zip

@@ -26,6 +26,7 @@ def encode(pack,mapper,schedule,padding):
     return dict(format='weave/channel-1',binding=fingerprint(pack.plan),mapper=mapper,schedule=schedule,
         padding=padding if pack.plan.c.state else 0,grid=[nx,nz,pack.columns],front=getattr(pack,'front',False),
         buried=bool(getattr(pack,'buried',False)),
+        **({'htree':True} if getattr(pack,'htree',False) else {}),
         sites=pack.sites,keys=[[d,n,pack.coord[d,n],pack.spans[d,n].launch,pack.spans[d,n].step]
                            for d,n in pack.keys])
 
@@ -44,13 +45,15 @@ def settings(path):
     if len(raw['grid'])!=3 or any(type(x) is not int or x<0 or x>16384 for x in raw['grid']):
         raise ValueError('invalid checkpoint grid')
     if type(raw.get('front')) is not bool:raise ValueError('invalid board type')
+    if 'htree' in raw and (raw['htree'] is not True or not raw.get('buried') or raw['front']):
+        raise ValueError('invalid H-tree checkpoint')
     if type(raw.get('buried',False)) is not bool:raise ValueError('invalid clock type')
     if raw.get('return_path','column') not in ('column','critical','wall'):
         raise ValueError('invalid return path in checkpoint')
     if 'wall_budget' in raw and (raw.get('return_path')!='critical' or
             type(raw['wall_budget']) is not int or raw['wall_budget']<0):
         raise ValueError('invalid wall budget in checkpoint')
-    if 'mapping_objective' in raw and raw['mapping_objective'] not in ('balanced','compact','speed','quiet'):
+    if 'mapping_objective' in raw and raw['mapping_objective'] not in ('balanced','compact','speed','quiet','throughput'):
         raise ValueError('invalid mapper objective in checkpoint')
     return raw
 
@@ -94,6 +97,11 @@ def restore(pack,raw):
         points=[launch,launch-step,*[pack.coord[v] for v in pack.neighbors(k)]]
         if k in pack.left:points.append(pack.left[k])
         pack.spans[k]=Span(min(points),max(points),launch-step,launch)
+    if getattr(pack,'lamp_panel',None):
+        for v in (*c.inputs.values(),*getattr(c,'program_pins',{}).values()):
+            k=0,v
+            pack.fixed[k]=pack.coord[k]
+            pack.left[k]=pack.spans[k].launch
     pack.collisions=0
     pack.length=sum(s.hi-s.lo+1 for s in pack.spans.values())
     pack.validate()

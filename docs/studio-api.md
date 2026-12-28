@@ -1,10 +1,12 @@
-# 本机工作台与 HTTP 接口
+# 早期工作台的 HTTP 兼容接口
+
+[MineChip 桌面端](studio.md)无须 HTTP 服务。下文仅供重放历史实验。
 
 在 MineChip 目录运行。
 
 ```powershell
-python -m minechip studio
-python -m minechip studio --no-open --port 8765
+python -m rededa.studio
+python -m rededa.studio --no-open --port 8765
 ```
 
 第一条命令使用空闲端口，并在浏览器打开终端打印的地址。第二条命令指定端口，保留手动打开浏览器的选择。工作台只绑定 `127.0.0.1`，按 Ctrl+C 关闭，无后台常驻服务。使用终端输出的完整地址，包括端口。

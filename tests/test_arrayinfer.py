@@ -561,14 +561,14 @@ def test_dual_read_to_write_feedback_only_through_checked_capture(
 def test_inconclusive_address_check_does_not_justify_port_selection(
     tmp_path, monkeypatch
 ):
-    import z3
+    from rededa import redproof
 
     p = fixture(
         tmp_path,
         "always @(posedge c) if(en) storage[other]<=data; assign out=storage[a];",
     )
     assert arrayinfer.split(p, "dut", allow_dual=True) is not None
-    monkeypatch.setattr(z3.Solver, "check", lambda *args, **kwargs: z3.unknown)
+    monkeypatch.setattr(redproof, "guards", lambda nodes, tests: ["unknown" for _ in tests])
     assert arrayinfer.split(p, "dut", allow_dual=True) is None
 
 

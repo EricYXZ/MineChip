@@ -34,7 +34,7 @@ def manifest(data):
     decorative plate, aisle and signage out of silicon metrics."""
     outer=dict(low=data['low'],high=data['high'])
     points=[tuple(v[:3]) for v in data['blocks'] if v[5] not in
-            ('pad_in','pad_out','input','output','oscillator','clock')]
+            ('pad_in','pad_out','pad_trim','input','output','oscillator','clock')]
     # Clock distribution may extend beyond the cell rows. Include the data
     # pins and every storage device even when its local role is a clock.
     points.extend(tuple(v[k]) for v in data.get('registers',{}).values()

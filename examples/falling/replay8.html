@@ -1,0 +1,200 @@
+<!-- Twin-well extension for the shared portable player. No external scripts. -->
+<style>
+:root{--tile:clamp(20px,2.55vh,29px)}
+.matrix{padding:15px 0;min-height:calc(16 * var(--tile) + 62px)}
+.matrix-grid{grid-template-columns:40px repeat(8,var(--tile)) 40px;gap:2px}
+.matrix-grid .axis{font-size:12px}
+.screen-foot .word{min-width:0}
+#led{display:block;white-space:normal;overflow-wrap:anywhere;max-width:18ch;font-size:13px;line-height:1.25}
+.camera-link img,.photo-original,.guide-photo{aspect-ratio:8/9}
+.camera-link img{max-height:calc(16 * var(--tile) + 48px);object-fit:contain}
+.guide-photo{max-height:420px}
+.camera-caption{max-width:480px;margin-inline:auto}
+.story{grid-template-columns:repeat(32,minmax(0,1fr));gap:3px}
+.scene{flex-direction:column;gap:4px;height:72px;font-size:12px}
+.scene svg{width:22px;height:45px}
+.steer{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:12px;color:var(--muted);font-size:13px}
+.steer button{min-width:78px;height:32px;border:1px solid var(--edge);border-radius:4px;flex:1}
+.steer [aria-pressed=true]{color:var(--copper);border-color:var(--copper)}
+.editor-foot{margin-top:11px}
+.console-command{display:flex;align-items:center;gap:8px;margin-top:8px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
+.console-command input{width:20ch;padding:0;font:600 14px/1.45 ui-monospace,monospace;color:var(--copper);background:transparent;border:0;user-select:all}
+.console-command button{margin-left:auto;font-size:13px}
+.guide{padding-top:11px}
+.guide .edges{margin-top:7px}
+.help .caption,.help p{overflow-wrap:anywhere}
+.switch-row{height:29px}
+@media(max-height:815px) and (min-width:1001px){
+ :root{--tile:clamp(18px,2.6vh,23px)}
+ .matrix{padding:9px 0;min-height:calc(16 * var(--tile) + 48px)}
+ .scene{height:63px}.scene svg{height:39px;width:19px}
+ .tile button{height:26px}.switch-row{height:26px}.guide .edges{margin-top:4px}
+}
+@media(max-width:1030px){
+ .story{grid-template-columns:repeat(16,1fr);gap:4px}
+ .scene{height:62px}.scene svg{width:18px;height:37px}
+ .screen-foot{align-items:flex-start;flex-direction:column;gap:7px}
+ .screen-foot .word{text-align:left}.screen-foot .word code{font-size:12px}
+ #led{max-width:100%}
+}
+@media(max-width:940px){
+ :root{--tile:clamp(20px,2.8vw,25px)}
+ .matrix-grid{grid-template-columns:26px repeat(8,var(--tile)) 26px}
+ .matrix{padding-inline:0}
+ .steer button{height:37px}
+}
+@media(max-width:730px){
+ :root{--tile:clamp(20px,6.4vw,26px)}
+ .story{grid-template-columns:repeat(8,1fr)}
+ .matrix.camera{min-height:0}
+ .matrix{padding-block:14px}
+ .screen-foot{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+ .screen-foot .word{text-align:right}
+ #led{max-width:18ch;font-size:12px}
+ .steer button{height:44px}
+}
+</style>
+<script>
+"use strict";
+window.EmberTwin = {
+  steer: 0,
+  rules: "左、右井各占四列，共用八格底行。SERV 用 ADDI 装入两枚图案，SLLI 对齐右井数据。CPU 每次向显示外设提交一条下落命令，对应一侧就下降一行。两枚落地后，CPU 发出消行命令，底行全亮才会消除。JAL 跳回开头。",
+  decode(data) {
+    // LED words cross the JSON boundary as fixed-width hexadecimal text.
+    // No 128-bit pixel state is rounded via a JavaScript Number.
+    const parse = text=>{
+      if(typeof text!=="string"||!/^[0-9A-F]{32}$/.test(text))throw Error("灯字必须是 128 位");
+      return BigInt("0x"+text);
+    };
+    for(const run of data.runs) {
+      for(const row of run.samples)row[0]=parse(row[0]);
+      for(const row of run.writes)row[3]=parse(row[3]);
+      for(const row of Object.values(run.observed))row[0]=parse(row[0]);
+    }
+    for(const item of data.camera?.entries||[])if(item.edge)item.led=parse(item.led);
+  },
+  init(refresh) {
+    document.title="余烬双井 · 8×16 红石灯阵 | MineChip";
+    document.querySelector("h1").textContent="余烬双井 · 8×16 红石灯阵";
+    document.querySelector("#panelBar .edge").textContent="8 × 16";
+    const row=document.createElement("div");
+    const text=document.createElement("span");
+    text.textContent="临时镜像上行";row.className="steer";row.append(text);
+    this.buttons=["左井 A","右井 B"].map((v,index)=>{
+      const btn=document.createElement("button");
+      btn.textContent=v;btn.type="button";
+      btn.title="切换 "+v+" 的上行镜像，保留写入的指令字段";
+      btn.onclick=()=>{this.steer ^= (1<<index);refresh();};
+      row.append(btn);return btn;
+    });
+    document.querySelector(".tile-pair").after(row);
+    const launch=document.createElement("div");
+    launch.className="console-command";
+    const hint=document.createElement("span");
+    hint.textContent="限速试玩";
+    const input=document.createElement("input");
+    input.id="wellPlay";input.readOnly=true;
+    input.setAttribute("aria-label","本地试玩命令");
+    input.onclick=()=>input.select();
+    const copy=document.createElement("button");
+    copy.type="button";copy.className="quiet";copy.id="copyPlay";
+    copy.textContent="复制命令";
+    copy.onclick=async()=>{
+      try{
+        await navigator.clipboard.writeText(input.value);
+        copy.textContent="已复制";
+      }catch{
+        input.focus();input.select();copy.textContent="请按 Ctrl+C";
+      }
+      setTimeout(()=>copy.textContent="复制命令",2200);
+    };
+    launch.append(hint,input,copy);
+    row.after(launch);
+    document.querySelector("#restore").addEventListener("click",()=>this.sync());
+  },
+  sync(){
+    this.buttons.forEach((b,i)=>{
+      const active=Boolean((1<<i)&this.steer);
+      b.textContent=(i===0?"左井 A":"右井 B")+(active?" · 已开":" · 关");
+      b.setAttribute("aria-pressed",String(active));
+    });
+  },
+  pieces(tiles) {
+    return tiles.map((v,i)=>(this.steer&(1<<i))?
+      (v&240)|((v&1)<<3)|((v&2)<<1)|((v&4)>>1)|((v&8)>>3):v);
+  },
+  playLine(tiles){
+    return "/well play "+this.pieces(tiles).map(v=>v.toString(16).toUpperCase().padStart(2,"0")).join(" ");
+  },
+  steeringTip() {
+    const bits=String(this.steer&1)+String((this.steer>>>1)&1);
+    return "临时镜像只翻转下一次装入图案的上行，不改写指令。操作前关闭 RUN 和手动 clk，等稳后保持 reset 关闭。打开 prog 后，slot[0] 镜像 A，slot[1] 镜像 B。"+
+      (this.steer?" 本次预演要求在普通复位结束后、重新开 RUN 前，保持 reset 关、prog 开、slot 0→1 为 "+bits+"，数据全关。":" 本次未开启镜像，复位后将输入全关。");
+  },
+  predict(tiles,basis,steps) {
+    const samples=basis.samples.map(()=>[0n,null,null,0]);
+    const fetches=[], writes=[];
+    for(const item of steps)samples[item.slot][3]=item.encoded;
+    samples[4][3]=1;
+    for(let i=5;i<samples.length;i++)samples[i][3]=this.steer?(this.steer<<2)|2:0;
+    const shapes=this.pieces(tiles);
+    let pc=0,x=0,screen=0n;
+    const all=(1n<<128n)-1n, aMask=all/17n,bMask=all^aMask;
+    for(const [t,address,instruction] of basis.fetches) {
+      if(address!==pc)throw Error("双井指令地址错误");
+      const inst=pc===0 || pc===64 ? (shapes[pc===0?0:1]<<20)|0x93 : instruction;
+      const op=inst&127, row=[t,pc,inst,x];
+      if(op===0x13) {
+        if(((inst>>>12)&7)===1){
+          const shift=(inst>>>20)&31;
+          x=(x<<shift)>>>0;row.push("slli x1,x1,"+shift);
+        }else{
+          x=inst>>>20;row.push("addi x1,x0,"+x);
+        }
+        pc+=4;
+      } else if(op===0x23) {
+        const addr=(inst>>>25)<<5|((inst>>>7)&31), rs=(inst>>>20)&31;
+        const data=rs?x:0;
+        let clear=false;
+        if(addr===0x100)screen=BigInt((data&15)|((data&240)<<4));
+        else if(addr===0x104)screen=(screen&bMask)|((screen<<8n)&aMask);
+        else if(addr===0x108)screen=(screen&aMask)|BigInt((data&240)|((data&0xf00)<<4));
+        else if(addr===0x10c)screen=(screen&aMask)|((screen<<8n)&bMask);
+        else if(addr===0x110){
+          clear=(screen>>120n)===255n;
+          if(clear)screen=(screen<<8n)&all;
+        } else throw Error("双井显示地址错误");
+        writes.push([basis.writes[writes.length][0],addr,data,screen,clear]);
+        row.push("sw x"+rs+","+addr+"(x0)");pc+=4;
+      } else if(op===0x6f){
+        const u=((inst>>>31)<<20)|(((inst>>>12)&255)<<12)|(((inst>>>20)&1)<<11)|(((inst>>>21)&1023)<<1);
+        const delta=(u<<11)>>11;
+        row.push("jal x0,"+delta);pc+=delta;
+      } else throw Error("双井操作码错误");
+      fetches.push(row);
+    }
+    let j=0,led=0n;
+    samples.forEach((row,i)=>{if(j<writes.length&&i===writes[j][0])led=writes[j++][3];row[0]=led;});
+    return {samples,fetches,writes,rf:[],observed:{},tiles:[...tiles],model:true};
+  },
+  frameName(i,run) {
+    if(i<0)return "等待首次写屏";
+    if(i===14)return "左井 A 落地";
+    if(i===29)return (run.writes[i][3]>>120n)===255n ? "八格底行已填满" : "两枚落地，底行仍有空格";
+    if(i===30)return run.writes[i][4]?"双井消行完成":"底行未满，保留图案";
+    if(i===31)return "新一轮开始";
+    return (i<15?"左井 A":"右井 B")+" · 第 "+(1+i%15)+" 行";
+  },
+  describe(asm){
+    if(!asm)return "处理器复位，等待取指。";
+    if(asm.startsWith("addi"))return "将下一枚图案的八位立即数载入 x1。";
+    if(asm.startsWith("slli"))return "左移四位，对齐右井的数据通道。";
+    if(asm.startsWith("jal"))return "跳回地址 0，开始下一轮。";
+    if(asm.includes(",256"))return "清屏，写入左井起始图案。";
+    if(asm.includes(",260"))return "向左井发出一次下落命令，右井保持。";
+    if(asm.includes(",264"))return "从 x1 的第 4 至 11 位装入右井图案。";
+    if(asm.includes(",268"))return "向右井发出一次下落命令，左井保持。";
+    return "检查八格底行，全部点亮才能消行。";
+  }
+};
+</script>

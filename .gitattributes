@@ -15,6 +15,7 @@ src/minechip/web/*-LICENSE.txt -whitespace
 *.ps1 text eol=lf
 *.woff2 binary
 *.png binary
+*.ico binary
 *.zip binary
 *.jpg binary
 *.svg text eol=lf

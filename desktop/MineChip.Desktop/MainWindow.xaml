@@ -1,0 +1,186 @@
+<Window x:Class="MineChip.Desktop.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:v="clr-namespace:MineChip.Desktop.Views"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="MineChip" Width="1440" Height="910" MinWidth="940" MinHeight="620"
+        WindowStartupLocation="CenterScreen" WindowStyle="None" ResizeMode="CanResize"
+        SnapsToDevicePixels="True" UseLayoutRounding="True" TextOptions.TextFormattingMode="Display"
+        Background="{StaticResource CanvasInk}" Foreground="{StaticResource MainInk}"
+        FontFamily="{StaticResource UI}" FontSize="13"
+        AllowDrop="True" PreviewDragOver="OnFileDrag" PreviewDrop="OnFileDrop"
+        PreviewKeyDown="OnHotkey" Closing="OnClosing" Closed="OnWindowClosed"
+        SizeChanged="ResizeShell" StateChanged="StateChangedShell">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="51" CornerRadius="0" ResizeBorderThickness="6" GlassFrameThickness="0" UseAeroCaptionButtons="False"/>
+  </shell:WindowChrome.WindowChrome>
+  <Window.Resources>
+    <FontFamily x:Key="IconFont">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+    <Style x:Key="WinBtn" TargetType="Button" BasedOn="{StaticResource FlatButton}">
+      <Setter Property="FontFamily" Value="{StaticResource IconFont}"/><Setter Property="FontSize" Value="11"/>
+      <Setter Property="Padding" Value="6,8"/><Setter Property="Width" Value="41"/>
+    </Style>
+    <Style x:Key="PageTab" TargetType="Button" BasedOn="{StaticResource BaseButton}">
+      <Setter Property="Padding" Value="12,5"/><Setter Property="MinHeight" Value="40"/>
+      <Setter Property="Margin" Value="0,0,3,0"/>
+    </Style>
+  </Window.Resources>
+  <Grid Name="FrameGrid" Background="{StaticResource CanvasInk}">
+    <Grid.RowDefinitions>
+      <RowDefinition Height="53"/><RowDefinition Height="59"/><RowDefinition Height="*"/><RowDefinition Height="33"/>
+    </Grid.RowDefinitions>
+    <Grid.ColumnDefinitions>
+      <ColumnDefinition x:Name="SidebarWidth" Width="0"/><ColumnDefinition Width="*"/>
+    </Grid.ColumnDefinitions>
+    <Border Grid.ColumnSpan="2" BorderBrush="#0C0C0C" BorderThickness="0,0,0,2" Background="#202022">
+      <Grid>
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <StackPanel Orientation="Horizontal" Margin="14,0,12,0">
+          <v:BlockStamp Kind="chip" Width="40" Height="40" VerticalAlignment="Center"/>
+          <v:BlockStamp Kind="wordmark" Width="132" Height="27" Margin="8,0,0,0" VerticalAlignment="Center" AutomationProperties.Name="MineChip"/>
+          <Border Width="2" Background="#48484A" Margin="21,13,12,13"/>
+          <Button x:Name="ToggleRail" Style="{StaticResource FlatButton}" Content="&#xE700;" FontFamily="{StaticResource IconFont}" ToolTip="工程列表   Ctrl+B"
+                  FontSize="15" Click="ToggleSidebar" shell:WindowChrome.IsHitTestVisibleInChrome="True"/>
+        </StackPanel>
+        <Grid Grid.Column="1" Margin="0,0,10,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+            <TextBlock x:Name="WorkspaceName" MaxWidth="178" Foreground="{StaticResource SubInk}" FontSize="13" TextTrimming="CharacterEllipsis"/>
+            <TextBlock Text="/" Foreground="#7F7F7F" FontSize="14" VerticalAlignment="Center" Margin="12,0"/>
+          </StackPanel>
+          <TextBlock Grid.Column="1" x:Name="TitleProject" VerticalAlignment="Center" FontFamily="{StaticResource MonoUI}" TextTrimming="CharacterEllipsis" FontSize="15" Text="新建工程"/>
+        </Grid>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button x:Name="SettingsTitle" Style="{StaticResource FlatButton}" ToolTip="工作区与本地编译器" Margin="0,0,7,0" Click="OpenSettings">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Rectangle Width="8" Height="8" Fill="#83CB48" x:Name="EngineDot"/>
+              <TextBlock x:Name="EngineCaption" Margin="9,0,0,0" Foreground="#E0E0DA" FontSize="12" Text="本地引擎"/></StackPanel>
+          </Button>
+          <Button x:Name="EnvBtn" Style="{StaticResource FlatButton}" Tag="Settings" ToolTip="工作区与设置" Padding="6,2" Click="OpenSettings">
+            <v:BlockStamp Kind="settings" Height="23" Width="23"/>
+          </Button>
+          <Border Width="2" Background="#414143" Margin="9,7,6,7"/>
+          <Button Style="{StaticResource WinBtn}" ToolTip="最小化" Content="&#xE921;" Click="MinimizeWindow"/>
+          <Button Style="{StaticResource WinBtn}" x:Name="MaxBtn" ToolTip="最大化" Content="&#xE922;" Click="MaximizeWindow"/>
+          <Button Style="{StaticResource WinBtn}" ToolTip="关闭" Content="&#xE8BB;" Click="CloseWindow" Margin="0,0,6,0"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#333335" BorderBrush="#101011" BorderThickness="0,0,0,2">
+      <Grid Margin="12,0,13,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+        <StackPanel x:Name="Tabs" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="HomeBtn" Style="{StaticResource PageTab}" Tag="Home" Click="ChangePage" ToolTip="管理源文件与顶层模块"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="work" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="工作台"/></StackPanel></Button>
+            <Button x:Name="CodeBtn" Style="{StaticResource PageTab}" Tag="Code" Click="ChangePage" ToolTip="编辑 RTL 源码和工艺参数"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="file" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="RTL"/></StackPanel></Button>
+            <Button x:Name="LayoutBtn" Style="{StaticResource PageTab}" Tag="Layout" Click="ChangePage" ToolTip="查看实际方块和信号走线"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="layout" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="版图"/></StackPanel></Button>
+            <Button x:Name="SimBtn" Style="{StaticResource PageTab}" Tag="Sim" Click="ChangePage" ToolTip="拨动拉杆，驱动提取的电路"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="lever" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="仿真"/></StackPanel></Button>
+            <Button x:Name="WaveBtn" Style="{StaticResource PageTab}" Tag="Wave" Click="ChangePage" ToolTip="逐拍查看输出与输入"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="wave" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="波形"/></StackPanel></Button>
+            <Button x:Name="PinsBtn" Style="{StaticResource PageTab}" Tag="Pins" Click="ChangePage" ToolTip="按信号名查找方块"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="torch" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="引脚"/></StackPanel></Button>
+            <Button x:Name="StockBtn" Style="{StaticResource PageTab}" Tag="Materials" Click="ChangePage" ToolTip="统计原版方块用量，检查区块范围"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="chest" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="材料"/></StackPanel></Button>
+            <Button x:Name="ProofBtn" Style="{StaticResource PageTab}" Tag="Proof" Click="ChangePage" ToolTip="检查物理规则、时序与逻辑功能"><StackPanel Orientation="Horizontal"><v:BlockStamp Kind="proof" Width="24" Height="24" Margin="0,0,7,0"/><TextBlock VerticalAlignment="Center" Text="签核"/></StackPanel></Button>
+        </StackPanel>
+        <StackPanel Grid.Column="1" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Button x:Name="NewBtn" Style="{StaticResource BaseButton}" Click="NewDraft" Padding="9,5" Height="39" ToolTip="新建空工程    Ctrl+N">
+            <StackPanel Orientation="Horizontal"><v:BlockStamp Kind="new" Width="22" Height="22" Margin="0,0,6,0"/><TextBlock Text="新建" VerticalAlignment="Center"/></StackPanel>
+          </Button>
+          <Button x:Name="BrowseBtn" Style="{StaticResource BaseButton}" Margin="4,0,0,0" Padding="10,5" Height="39" Click="OpenFile" ToolTip="打开 RTL、工程、投影或结构    Ctrl+O">
+            <StackPanel Orientation="Horizontal"><v:BlockStamp Kind="folder" Width="22" Height="22" Margin="0,0,6,0"/><TextBlock Text="打开" VerticalAlignment="Center"/></StackPanel>
+          </Button>
+          <Button x:Name="LibraryBtn" Style="{StaticResource BaseButton}" Tag="Library" Click="ChangePage" Height="39" Padding="10,5" Margin="4,0,0,0" ToolTip="浏览真实 RTL 源码模板">
+            <StackPanel Orientation="Horizontal"><v:BlockStamp Kind="book" Width="23" Height="23" Margin="0,0,6,0"/><TextBlock Text="模板库" VerticalAlignment="Center"/></StackPanel>
+          </Button>
+          <Button x:Name="FolderBtn" Style="{StaticResource FlatButton}" Click="Reveal" ToolTip="在资源管理器中显示工程" Padding="6,4" Margin="7,0,0,0">
+            <v:BlockStamp Kind="folder" Width="24" Height="24"/>
+          </Button>
+          <Button x:Name="ProjectSaveBtn" Style="{StaticResource BaseButton}" Visibility="Collapsed" Click="SaveSnapshot" Padding="10,5" Height="39" Margin="5,0,0,0" Content="保存工程" ToolTip="保存 RTL、顶层和工艺选项    Ctrl+Alt+S"/>
+          <Button x:Name="SaveRtlBtn" Style="{StaticResource BaseButton}" Click="SaveRtl" Padding="10,5" Height="39" Margin="5,0,0,0" Content="另存为" ToolTip="另存为    Ctrl+Shift+S"/>
+          <Button x:Name="BuildBtn" Style="{StaticResource PrimaryButton}" Height="39" Margin="6,0,0,0" Click="BuildRtl" ToolTip="综合并生成方块版图    Ctrl+Enter" Content="综合与布线"/>
+          <Button x:Name="VerifyBtn" Style="{StaticResource BaseButton}" Click="RunChecks" Height="39" ToolTip="复核所有导出文件与方块坐标" Padding="9,5" Margin="5,0,0,0" Content="复核"/>
+          <Button x:Name="ExportBtn" Style="{StaticResource PrimaryButton}" Height="39" Margin="5,0,0,0" Click="ShowExport" Content="导出版图"/>
+        </StackPanel>
+      </Grid>
+    </Border>
+    <Border x:Name="Sidebar" Grid.Row="2" Background="#252527" BorderBrush="#0D0D0D" BorderThickness="0,0,3,0">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+        <StackPanel>
+          <Grid Margin="12,11,8,7">
+            <TextBlock Text="工程列表" FontSize="15" FontWeight="SemiBold" VerticalAlignment="Center"/>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Style="{StaticResource FlatButton}" Padding="6,3" Click="OpenProjectFolder" ToolTip="打开工程目录"><v:BlockStamp Kind="folder" Width="20" Height="20"/></Button>
+              <Button Style="{StaticResource FlatButton}" Content="&#xE72C;" FontFamily="{StaticResource IconFont}" Padding="6,3" ToolTip="刷新工程    F5" Click="RefreshProjects"/>
+            </StackPanel>
+          </Grid>
+          <Grid Margin="10,0,10,8">
+            <TextBox x:Name="Search" Style="{StaticResource InputField}" Padding="29,3,6,3" TextChanged="FilterChanged" ToolTip="筛选工程    Ctrl+K"/>
+            <TextBlock IsHitTestVisible="False" FontFamily="{StaticResource IconFont}" FontSize="12" Text="&#xE721;" Margin="10,0" Foreground="{StaticResource LowInk}" VerticalAlignment="Center"/>
+            <TextBlock x:Name="FilterHint" IsHitTestVisible="False" Text="筛选工程" Margin="30,0,0,0" FontSize="12" Foreground="#AAA9A2" VerticalAlignment="Center"/>
+          </Grid>
+        </StackPanel>
+        <Grid Grid.Row="1">
+          <TextBlock x:Name="NoProjects" Visibility="Collapsed" Margin="14,14" Foreground="{StaticResource SubInk}" TextWrapping="Wrap" Text="暂无工程。添加 RTL 后生成首份版图。"/>
+          <ListBox x:Name="Projects" BorderThickness="0" Background="Transparent" Padding="0" Margin="5,0" VerticalContentAlignment="Center"
+                   SelectionChanged="OnProjectChanged" ItemContainerStyle="{StaticResource RailItem}" ScrollViewer.HorizontalScrollBarVisibility="Disabled">
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid ToolTip="{Binding Folder}">
+                  <Grid.ColumnDefinitions><ColumnDefinition Width="26"/><ColumnDefinition Width="*"/><ColumnDefinition Width="10"/></Grid.ColumnDefinitions>
+                  <v:BlockStamp Kind="layout" Width="20" Height="20" Margin="0,0,6,0"/>
+                  <StackPanel Grid.Column="1">
+                    <TextBlock Text="{Binding Title}" FontFamily="{StaticResource MonoUI}" FontSize="14" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding Subtitle}" Foreground="{StaticResource SubInk}" FontSize="11" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                  </StackPanel>
+                  <Rectangle Grid.Column="2" Width="7" Height="7" Fill="{Binding Mark}" ToolTip="{Binding GroupHint}"/>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+        </Grid>
+        <Button x:Name="FlashBtn" Grid.Row="2" Style="{StaticResource SideAction}" Tag="Flash" Click="ChangePage" Margin="9" Visibility="Collapsed">
+          <StackPanel Orientation="Horizontal"><v:BlockStamp Kind="rom" Width="22" Height="22" Margin="0,0,8,0"/><TextBlock Text="实体 ROM 烧录" VerticalAlignment="Center"/></StackPanel>
+        </Button>
+      </Grid>
+    </Border>
+    <Grid Grid.Column="1" Grid.Row="2" x:Name="Body">
+      <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition x:Name="LogHeight" Height="0"/></Grid.RowDefinitions>
+      <ContentControl x:Name="ContentPanel" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False"/>
+      <Border x:Name="ConsoleArea" Grid.Row="1" Visibility="Collapsed" Background="#111112" BorderBrush="#6A6A6A" BorderThickness="0,2,0,0">
+        <Grid>
+          <Grid.RowDefinitions><RowDefinition Height="37"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+          <Grid Margin="16,0,7,0">
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <TextBlock Text="构建输出" FontWeight="SemiBold"/><TextBlock x:Name="JobLabel" Margin="15,0,0,0" Foreground="{StaticResource SubInk}"/>
+            </StackPanel>
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+              <Button Style="{StaticResource FlatButton}" x:Name="StopBtn" Content="停止任务" Foreground="{StaticResource ErrorInk}" Visibility="Collapsed" Click="StopJob"/>
+              <Button Style="{StaticResource FlatButton}" Click="CopyLog" ToolTip="复制日志" FontFamily="{StaticResource IconFont}" Content="&#xE8C8;"/>
+              <Button Style="{StaticResource FlatButton}" Click="ToggleLog" ToolTip="收起日志" FontFamily="{StaticResource IconFont}" Content="&#xE70D;"/>
+            </StackPanel>
+          </Grid>
+          <TextBox x:Name="Log" Grid.Row="1" FontFamily="{StaticResource MonoUI}" FontSize="13" IsReadOnly="True" Background="Transparent"
+                   TextWrapping="Wrap" BorderThickness="0" Foreground="#DFDED8" CaretBrush="#99D858" Margin="14,1,10,9" VerticalScrollBarVisibility="Auto"/>
+        </Grid>
+      </Border>
+    </Grid>
+    <Border Grid.Row="3" Grid.ColumnSpan="2" BorderBrush="#0D0D0D" BorderThickness="0,2,0,0" Background="#232325">
+      <Grid Margin="10,0,15,0">
+        <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+        <Button x:Name="LogButton" Style="{StaticResource FlatButton}" Click="ToggleLog" Padding="7,2" MinHeight="22" ToolTip="构建输出    Ctrl+J">
+          <StackPanel Orientation="Horizontal"><TextBlock FontFamily="{StaticResource MonoUI}" Text="&gt;_" Foreground="{StaticResource AccentInk}" FontSize="15" Margin="0,0,7,0"/>
+            <TextBlock x:Name="LogCaption" FontSize="12" Text="构建输出"/></StackPanel>
+        </Button>
+        <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+          <TextBlock Text="MineChip HDL" Foreground="#CCCCC8" FontFamily="{StaticResource MonoUI}" FontSize="12"/>
+          <TextBlock Text="  /  RedProof" Foreground="#CCCCC8" FontFamily="{StaticResource MonoUI}" FontSize="12"/>
+          <Border Width="2" Background="#454547" Margin="16,1"/>
+          <TextBlock Text="Java 26.4" FontSize="12" Foreground="#CECDC8"/>
+        </StackPanel>
+        <Grid Grid.Column="1" Margin="11,0,14,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <ProgressBar Width="78" Height="6" x:Name="BusyBar" Visibility="Collapsed" IsIndeterminate="False" BorderThickness="0" Background="#484847" Foreground="#9AC958" Margin="0,0,10,0"/>
+          <TextBlock Grid.Column="1" x:Name="StateText" Foreground="{StaticResource SubInk}" FontSize="12" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" Text="正在打开工作区"/>
+        </Grid>
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

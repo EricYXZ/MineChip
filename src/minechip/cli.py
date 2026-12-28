@@ -27,10 +27,26 @@ def main(argv=None):
             from .technology import main as technology
 
             return technology(args[1:])
-        if mode == "studio":
-            from rededa.studio import main as studio
+        if mode in ("studio", "desktop"):
+            from .desktop import launch
 
-            return studio(args[1:])
+            return launch(args[1:])
+        if mode == "export":
+            from rededa.delivery import main as export
+
+            return export(args[1:])
+        if mode == "flash":
+            from .flash import main as flash
+
+            return flash(args[1:])
+        if mode == "snake":
+            from .snake_play import main as snake
+
+            return snake(args[1:])
+        if mode == "play":
+            from .play import main as play
+
+            return play(args[1:])
         if mode == "photo":
             from rededa.photo import main as photo
 

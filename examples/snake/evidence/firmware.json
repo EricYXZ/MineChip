@@ -1,0 +1,377 @@
+{
+  "format": "minechip/snake-firmware-1",
+  "reference": "0ee8f9f89e517fdaf7fae1a413c580a3d3475dc5943b2f6ab1a1bc6d00310cac",
+  "moves": 223,
+  "repeats": 20,
+  "q_count": 685,
+  "factory": {
+    "edges": 3172,
+    "q_changes": 78611,
+    "pc_changes": 1873,
+    "rom_changes": 5935,
+    "torches": 438
+  },
+  "candidates": [
+    {
+      "head": 1,
+      "delta": 2,
+      "delta_first": false,
+      "edges": 2719,
+      "q_changes": 67292,
+      "pc_changes": 1411,
+      "rom_changes": 5397,
+      "torches": 435
+    },
+    {
+      "head": 1,
+      "delta": 2,
+      "delta_first": true,
+      "edges": 2719,
+      "q_changes": 62078,
+      "pc_changes": 1411,
+      "rom_changes": 4949,
+      "torches": 435
+    },
+    {
+      "head": 1,
+      "delta": 3,
+      "delta_first": false,
+      "edges": 2719,
+      "q_changes": 67195,
+      "pc_changes": 1411,
+      "rom_changes": 5374,
+      "torches": 475
+    },
+    {
+      "head": 1,
+      "delta": 3,
+      "delta_first": true,
+      "edges": 2719,
+      "q_changes": 62875,
+      "pc_changes": 1411,
+      "rom_changes": 5374,
+      "torches": 475
+    },
+    {
+      "head": 2,
+      "delta": 1,
+      "delta_first": false,
+      "edges": 2719,
+      "q_changes": 67382,
+      "pc_changes": 1411,
+      "rom_changes": 5419,
+      "torches": 435
+    },
+    {
+      "head": 2,
+      "delta": 1,
+      "delta_first": true,
+      "edges": 2719,
+      "q_changes": 62168,
+      "pc_changes": 1411,
+      "rom_changes": 4971,
+      "torches": 435
+    },
+    {
+      "head": 2,
+      "delta": 3,
+      "delta_first": false,
+      "edges": 2719,
+      "q_changes": 67261,
+      "pc_changes": 1411,
+      "rom_changes": 5396,
+      "torches": 475
+    },
+    {
+      "head": 2,
+      "delta": 3,
+      "delta_first": true,
+      "edges": 2719,
+      "q_changes": 62941,
+      "pc_changes": 1411,
+      "rom_changes": 5396,
+      "torches": 475
+    },
+    {
+      "head": 3,
+      "delta": 1,
+      "delta_first": false,
+      "edges": 2719,
+      "q_changes": 68477,
+      "pc_changes": 1411,
+      "rom_changes": 5845,
+      "torches": 496
+    },
+    {
+      "head": 3,
+      "delta": 1,
+      "delta_first": true,
+      "edges": 2719,
+      "q_changes": 63709,
+      "pc_changes": 1411,
+      "rom_changes": 5397,
+      "torches": 496
+    },
+    {
+      "head": 3,
+      "delta": 2,
+      "delta_first": false,
+      "edges": 2719,
+      "q_changes": 68453,
+      "pc_changes": 1411,
+      "rom_changes": 5845,
+      "torches": 496
+    },
+    {
+      "head": 3,
+      "delta": 2,
+      "delta_first": true,
+      "edges": 2719,
+      "q_changes": 63685,
+      "pc_changes": 1411,
+      "rom_changes": 5397,
+      "torches": 496
+    }
+  ],
+  "selected": {
+    "head": 1,
+    "delta": 2,
+    "delta_first": true,
+    "edges": 2719,
+    "q_changes": 62078,
+    "pc_changes": 1411,
+    "rom_changes": 4949,
+    "torches": 435
+  },
+  "program_sha256": "b0f9d071102267c6a4ea7d8c717f9c75ebba8478a58af55545b4f60aadf8cca5",
+  "controls": [
+    [
+      7,
+      64
+    ],
+    [
+      86,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      37,
+      80
+    ],
+    [
+      62,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      37,
+      80
+    ],
+    [
+      62,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      40,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      28,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      37,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      87,
+      80
+    ],
+    [
+      132,
+      96
+    ],
+    [
+      38,
+      68
+    ],
+    [
+      11,
+      96
+    ],
+    [
+      51,
+      80
+    ],
+    [
+      144,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      28,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      37,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      62,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      37,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      62,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      37,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      28,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      25,
+      80
+    ],
+    [
+      59,
+      72
+    ],
+    [
+      37,
+      80
+    ],
+    [
+      62,
+      72
+    ],
+    [
+      24,
+      80
+    ]
+  ]
+}

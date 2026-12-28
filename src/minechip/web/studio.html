@@ -653,6 +653,10 @@ dialog .note{margin:12px 0;color:#202629}
 .traceSelect button{height:28px;padding-inline:9px}
 @media(max-width:760px){.traceSelect button{height:34px}}
 </style>
+<style>
+.exportRow{display:flex;justify-content:space-between;align-items:center;gap:18px;padding:15px 0;border-bottom:1px solid var(--line)}
+.exportRow .note{margin:5px 0 0}.exportRow a{white-space:nowrap;flex-shrink:0}
+</style>
 </head>
 <body>
 <header class="top">
@@ -829,7 +833,7 @@ const tabs={overview:'设计概览',edit:'RTL 源码',layout:'三维版图',macr
 let library=[],templates=[],current=null,active=null,job=null,view='overview',scope=0,playId=null,watchId=null,waveObserver=null,clockObserver=null;
 let drafts=new Map(),series=null,cursor=0,offset=0,dirty=false,previewMode='layout',photoIndex=0;
 let showSegments=false;
-const defaults={macro:'auto',mapper:'auto',objective:'balanced',effort:'normal',clockSource:'auto',display:true,autoEdges:24,cycles:null,banksPerTier:null,returnPath:'auto',wallBudget:null};
+const defaults={frontend:'native',macro:'auto',mapper:'auto',objective:'balanced',effort:'normal',clockSource:'auto',display:true,autoEdges:24,cycles:null,banksPerTier:null,returnPath:'auto',wallBudget:null};
 const sourceSeed="module circuit(input wire a, b, output wire y);\n    assign y = a ^ b;\nendmodule\n";
 function notify(message='',bad=false){
  const box=$('notice');box.hidden=!message;box.classList.toggle('bad',bad);box.textContent=message;
@@ -1018,8 +1022,10 @@ function chrome(){
  }else if(p.hasSource){
   a+=button('edit','编辑 RTL','code','plain narrow');
  }
- if(p.hasZip&&view!=='edit')a+='<a class="btn primary" href="'+esc(p.zipUrl)+'" download="'+esc(p.top)+'.zip">'+svg('download')+'下载存档</a>';
- if(p.canRelease&&view!=='edit')a+=button('release','游戏验收','play','primary',active?'disabled':'');
+ const formats=!staticData&&p.artifacts?.litematic;
+ if(view!=='edit'&&formats)a+=button('artifacts','导出版图','download','primary');
+ else if(p.hasZip&&view!=='edit')a+='<a class="btn primary" href="'+esc(p.zipUrl)+'" download="'+esc(p.top)+'.zip">'+svg('download')+'下载存档</a>';
+ if(p.canRelease&&view!=='edit')a+=button('release','游戏验收','play',formats?'':'primary',active?'disabled':'');
  $('actions').innerHTML=a;
  if(!staticData)for(const node of $('actions').querySelectorAll('[download]'))node.onclick=e=>downloadVerified(e,p,node.id==='libraryDownload');
  $('tabs').innerHTML=Object.entries(tabs).filter(([id])=>(id!=='memory'||current.heatmap?.banks?.length)&&(id!=='signoff'||current.signoff?.timing)).map(([id,label])=>{
@@ -1240,7 +1246,7 @@ function compareLayouts(detail){
  const fields=Object.keys(layoutMetrics).filter(k=>rows.some(r=>Number.isFinite(r[k])));
  const axes=['area','volume','blocks'].filter(k=>fields.includes(k));
  const mappings=[...new Set(rows.map(r=>r.mapper).filter(Boolean))].sort();
- const objectives={balanced:'均衡',speed:'低延迟',quiet:'低活动量',compact:'紧凑'};
+ const objectives={balanced:'均衡',speed:'低延迟',throughput:'最短板钟周期',quiet:'低活动量',compact:'紧凑'};
  const objective=Object.hasOwn(objectives,search.objective)?objectives[search.objective]:'—';
  let axis=axes[0]||'area',viewed=base||rows[0],shown=[],plotData,ascending=true;
  const initialSort=fields.includes('score')?'score':'id';
@@ -1951,7 +1957,7 @@ function plainSource(){
 function edited(){
  if(view!=='edit'||!$('code'))return;
  const a=plainSource();
- const opt={macro:$('macro').value,mapper:$('mapper').value,objective:$('objective').value,effort:$('effort').value,clockSource:$('clockSource').value,
+ const opt={frontend:$('frontend').value,macro:$('macro').value,mapper:$('mapper').value,objective:$('objective').value,effort:$('effort').value,clockSource:$('clockSource').value,
   returnPath:$('returnPath').value,autoEdges:+$('edges').value,cycles:$('cycles').value===''?null:+$('cycles').value,banksPerTier:$('banks').disabled||$('banks').value===''?null:+$('banks').value,display:$('display').checked};
  if(wallBudgetAvailable&&$('returnPath').value==='critical'&&$('wallBudget').value!=='')opt.wallBudget=+$('wallBudget').value;
  const b={top:$('top').value,source:$('code').value,options:opt};
@@ -1984,20 +1990,21 @@ function cursorPosition(){
 function editor(){
  const p=current.project,d=drafts.get(p.id)||plainSource(),o=d.options,large=new TextEncoder().encode(d.source).length>65536;
  const form= '<h2>编译设置</h2><label>顶层模块<input class="field code" id="top" autocomplete="off" spellcheck="false" value="'+esc(d.top)+'"></label>'+
+ selector('frontend','编译与证明',{native:'MineChip HDL + RedProof',slang:'对照 · Slang + Yosys + Z3'},o.frontend)+
  selector('macro','电路实现',{auto:'自动识别',logic:'通用逻辑',sram:'1RW SRAM',rom:'掩模 ROM'},o.macro)+
  '<div class="pair">'+selector('mapper','逻辑映射',{auto:'原生自动',select:'原生多方案',refine:'原生重综合',portfolio:'原生与 ABC'},o.mapper)+
  selector('returnPath','垂直回传',{auto:'自动',column:'侦测器列',wall:'墙柱',critical:'关键墙柱·网格'},o.returnPath)+'</div>'+
  '<p class="minor" id="criticalNote" hidden>关键墙柱适用于有时钟的折叠网格。上限留空时按时序选择，填 0 保留全部侦测器列。存储宏请用自动回传。</p>'+
- '<div class="pair">'+selector('objective','优化目标',{balanced:'均衡',compact:'紧凑',speed:'低延迟',quiet:'低活动量'},o.objective)+
+ '<div class="pair">'+selector('objective','优化目标',{balanced:'均衡',compact:'紧凑',speed:'低延迟',throughput:'最短板钟周期',quiet:'低活动量'},o.objective)+
  selector('effort','搜索强度',{fast:'快速',normal:'标准',high:'深入'},o.effort)+'</div>'+
  '<div class="pair">'+selector('clockSource','时钟源',{auto:'自动',ring:'板载振荡器',external:'外接时钟'},o.clockSource)+
  '<label id="bankLimit" title="每层并排的存储宏数量上限，留空则自动搜索">每层存储宏上限<input class="field" type="number" min="1" max="256" id="banks" value="'+esc(o.banksPerTier??'')+'" placeholder="自动"></label>'+
  '<label id="wallLimit" hidden>墙柱上限（条）<input class="field" type="number" min="0" max="9007199254740991" step="1" id="wallBudget" value="'+esc(o.wallBudget??'')+'" placeholder="按时序选择" aria-describedby="criticalNote"></label></div>'+
  '<div class="pair"><label>自主时钟沿<input class="field" type="number" min="4" max="1024" id="edges" value="'+esc(o.autoEdges??24)+'"></label><label>手动测试周期<input class="field" id="cycles" type="number" value="'+esc(o.cycles??'')+'" min="1" max="512" placeholder="自动"></label></div>'+
  '<label class="check"><input id="display" type="checkbox" '+(o.display?'checked':'')+'>生成接线标牌和操作平台</label>'+
- (staticData?'':button('build','生成并安装到 MC','play','primary','id="buildMC" '+(active||large?'disabled':'')))+
- '<div class="toolrow">'+button('compile','离线编译与证明','code','','id="compile" '+(active||large?'disabled':''))+'</div>'+
- '<p id="edHelp" class="note">'+(large?'工程超过 64 KiB。大工程及多文件构建请使用命令行。':'请使用可信的本地源码。生成会启动隔离游戏客户端，验收通过后另存新世界。Ctrl + Enter 仅运行离线编译。')+'</p>';
+ button('compile','生成投影与 NBT','code','primary','id="compile" '+(active||large?'disabled':''))+
+ (staticData?'':'<div class="toolrow">'+button('build','另生成并安装世界','play','','id="buildMC" '+(active||large?'disabled':''))+'</div>')+
+ '<p id="edHelp" class="note">'+(large?'工程超过 64 KiB。大工程及多文件构建请使用命令行。':'Ctrl + Enter 离线编译并验证投影与 NBT。仅在选择生成世界时启动隔离游戏客户端。')+'</p>';
  $('workspace').innerHTML='<div class="editor"><section class="codepane"><div class="line codehead"><span class="row ell">'+svg('file')+'<span class="ell" id="filename">'+esc(d.top)+'.sv</span></span><div class="row">'+iconButton('import','导入本地源码','upload')+iconButton('restore','还原本工程的源码','refresh')+'</div></div>'+
  '<div class="source"><pre id="nums" class="nums" aria-hidden="true"></pre><pre id="paint" class="paint" aria-hidden="true"></pre><textarea id="code" class="write" aria-label="SystemVerilog 源码" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" wrap="off"></textarea></div>'+
  '<div class="line codefoot"><span id="fileSize"></span><span id="loc"></span></div></section><section class="form">'+form+'</section></div>';
@@ -2012,12 +2019,18 @@ function editor(){
  };
  $('returnPath').querySelector('[value=critical]').title=$('criticalNote').textContent;
  $('returnPath').setAttribute('aria-describedby','criticalNote');
+ const toolHint=()=>{
+  const internal=$('frontend').value==='native';
+  $('mapper').querySelector('[value=portfolio]').disabled=internal;
+  if(internal&&$('mapper').value==='portfolio')$('mapper').value='select';
+ };
+ $('frontend').onchange=()=>{toolHint();edited()};toolHint();
  $('returnPath').onchange=pathHint;pathHint();
  area.value=d.source;updateCode();cursorPosition();
  area.addEventListener('input',()=>{updateCode();cursorPosition();edited();
   const size=new TextEncoder().encode(area.value).length;
   $('compile').disabled=!!active||size>65536;if($('buildMC'))$('buildMC').disabled=$('compile').disabled;
-  $('edHelp').textContent=size>65536?'本页接受单文件 64 KiB 以内的 RTL，大型工程请用命令行。':'请使用可信的本地源码。生成会启动隔离游戏客户端，验收通过后另存新世界。Ctrl + Enter 仅运行离线编译。';
+  $('edHelp').textContent=size>65536?'本页接受单文件 64 KiB 以内的 RTL，大型工程请用命令行。':'Ctrl + Enter 离线编译并验证投影与 NBT。仅在选择生成世界时启动隔离游戏客户端。';
  });
  area.addEventListener('scroll',alignCode);
  for(let event of ['keyup','click','select'])area.addEventListener(event,cursorPosition);
@@ -2201,15 +2214,49 @@ function memoryForm(){
  form.addEventListener('input',preview);form.addEventListener('change',preview);preview();
  $('memoryTop').focus();$('memoryTop').select();
 }
+function hardwareDownloads(p){
+ const files=p.artifacts||{};
+ const item=(key,title,detail,primary=false)=>{
+   const f=files[key];if(!f)return '';
+   const size=f.size>1048576?(f.size/1048576).toFixed(2)+' MiB':Math.ceil(f.size/1024)+' KiB';
+   return '<div class="exportRow"><div><b>'+esc(title)+'</b><p class="note">'+esc(detail)+'</p></div>'+
+     '<a class="btn '+(primary?'primary':'')+'" data-export="'+key+'" aria-label="下载'+esc(title)+'" href="'+esc(f.url)+'" download="'+esc(f.name)+'">'+svg('download')+esc(size)+'</a></div>';
+ };
+ const content=item('litematic','Litematica 投影','整机 .litematic，按最低角定位。',true)+
+   item('nbt','原版结构','整机 .nbt，保留方块方向、数值和方块实体。')+
+   item('parts','原版结构分片',String(files.parts?.count||0)+' 片，每轴最多 48 格，含拼接坐标表。')+
+   (p.hasZip?'<div class="exportRow"><div><b>世界存档</b><p class="note">通过游戏验收的独立世界。</p></div><a class="btn" id="worldDownload" href="'+esc(p.zipUrl)+'" download="'+esc(p.top)+'.zip">'+svg('download')+'ZIP</a></div>':'');
+ modal('导出版图',content+'<p class="note">使用空白区域，保持原朝向。分片放置可能触发电路更新，整机上电验证以存档为准。</p>');
+ if(!staticData)$('dialog').querySelectorAll('[data-export]').forEach(a=>{
+  a.onclick=async e=>{
+   e.preventDefault();
+   if(a.getAttribute('aria-busy')==='true')return;
+   a.setAttribute('aria-busy','true');
+   try{
+    const item=files[a.dataset.export];
+    const response=await fetch(item.url,{mode:'same-origin',redirect:'error',cache:'no-store'});
+    if(!response.ok)throw Error('无法下载版图，请刷新工程后再试。');
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    if(bytes.length!==item.size)throw Error('版图文件大小与清单不一致。');
+    await saveVerified(bytes,item.sha256,item.name,a.dataset.export==='parts'?'application/zip':'application/octet-stream');
+   }catch(err){notify(err.message,true)}
+   finally{a.removeAttribute('aria-busy')}
+  };
+ });
+ if(p.hasZip)$('worldDownload').onclick=e=>downloadVerified(e,p,false);
+}
+async function saveVerified(bytes,sha,name,type){
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
+ if(hash!==sha||(type==='application/zip'&&(bytes[0]!==80||bytes[1]!==75)))throw Error('文件校验失败，请重新下载。');
+ const file=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type}));
+ file.href=url;file.download=name;document.body.append(file);file.click();file.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
 async function downloadVerified(e,p,masters){
  e.preventDefault();
  try{
    const packet=await api(apiPath(p.id)+(masters?'/bundle':'/archive'));
    const bytes=Uint8Array.from(atob(packet.payload),c=>c.charCodeAt(0));
-   const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes)),v=>v.toString(16).padStart(2,'0')).join('');
-   if(hash!==packet.sha256||bytes[0]!==80||bytes[1]!==75)throw Error('归档校验失败，请重新下载。');
-   const file=document.createElement('a'),url=URL.createObjectURL(new Blob([bytes],{type:'application/zip'}));
-   file.href=url;file.download=packet.filename;document.body.append(file);file.click();file.remove();setTimeout(()=>URL.revokeObjectURL(url),30000);
+   await saveVerified(bytes,packet.sha256,packet.filename,'application/zip');
  }catch(err){notify(err.message,true)}
 }
 
@@ -2280,7 +2327,7 @@ function saveFile(){
  const a=document.createElement('a');a.download=d.top+'.sv';const u=URL.createObjectURL(new Blob([d.source],{type:'text/plain;charset=utf-8'}));a.href=u;a.click();setTimeout(()=>URL.revokeObjectURL(u),3000);
 }
 function help(){
- modal('从源码到单人世界','<p class="note">1　从新建设计中选择模板、存储宏，或导入可信的单文件 RTL。点击「生成并安装到 MC」可自动完成签核和建造。按 Ctrl + Enter 只做离线验证。</p><p class="note">2　形式验证通过后，可在三维版图中点击方块，沿信号查找上游和下游。在「平面规划与宏」中查看 DIE、CORE 和引脚，包含硬宏的工程还可导出整套宏库。</p><p class="note">3　游戏中先关闭手动时钟，再打开 RUN。使用单步时先关 RUN，等时钟完全停止，拨动 clk 的上升沿触发一次。</p><p class="note">1 RT 为 2 个游戏刻，20 TPS 下约为 0.1 秒。大型 CPU 较慢，可在已开启命令的世界使用 /tick sprint 加速。</p><p class="note">MineChip 只在本机运行。多文件、参数化构建和大型核心请用命令行。模板源码和本次编辑可以保存为 .sv。</p><a class="link" target="_blank" rel="noopener" href="/cells/index.html">标准单元图鉴</a>　<a class="link" target="_blank" rel="noopener" href="/MineChip-LICENSE.txt">像素字体许可</a>');
+ modal('从源码到红石版图','<p class="note">1　从新建设计中选择模板、存储宏，或导入可信的单文件 RTL。点击「生成投影与 NBT」或按 Ctrl + Enter 完成离线签核，再从「导出版图」下载。另选生成世界会启动游戏验收并安装新存档。</p><p class="note">2　形式验证通过后，可在三维版图中点击方块，沿信号查找上游和下游。在「平面规划与宏」中查看 DIE、CORE 和引脚，包含硬宏的工程还可导出整套宏库。</p><p class="note">3　游戏中先关闭手动时钟，再打开 RUN。使用单步时先关 RUN，等时钟完全停止，拨动 clk 的上升沿触发一次。</p><p class="note">1 RT 为 2 个游戏刻，20 TPS 下约为 0.1 秒。大型 CPU 较慢，可在已开启命令的世界使用 /tick sprint 加速。</p><p class="note">MineChip 只在本机运行。多文件、参数化构建和大型核心请用命令行。模板源码和本次编辑可以保存为 .sv。</p><a class="link" target="_blank" rel="noopener" href="/cells/index.html">标准单元图鉴</a>　<a class="link" target="_blank" rel="noopener" href="/MineChip-LICENSE.txt">像素字体许可</a>');
 }
 $('file').addEventListener('change',async e=>{
  const file=e.target.files?.[0];if(!file)return;e.target.value='';
@@ -2323,6 +2370,7 @@ document.addEventListener('click',async e=>{
   else if(a==='photoZoom')$('photoViewer').open?closePhotoViewer():openPhotoViewer();
   else if(a==='memory')memoryForm();
   else if(a==='memoryRTL'){const t=macroCode();$('dialog').close();newDraft(t)}
+  else if(a==='artifacts')hardwareDownloads(current.project);
   else if(a==='build')await compile(true);
   else if(a==='compile')await compile();
   else if(a==='release')releaseDialog();

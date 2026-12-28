@@ -1,0 +1,12 @@
+MineChip 2.1 · Windows x64
+
+This package contains the MineChip desktop host, a local compiler and verification
+tools. The sample RTL and software are in runtime/Code/examples/. Third-party
+notices for the RISC-V cores and the project are included under licenses/.
+Runtime license files accompany .NET, CPython, nbtlib, NumPy and the native
+routing helpers. Consult runtime/routers/NOTICE.txt for the MinGW runtime.
+
+No Minecraft client or server, game assets, launcher credentials, player profiles
+or Fabric installation are included. A compatible local Java Edition installation
+is required only for in-game tests and loading the optional world. MineChip is an
+independent project and is not approved by or affiliated with Mojang or Microsoft.

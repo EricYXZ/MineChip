@@ -308,7 +308,7 @@ def generate(top, out, *, repo=SERV, stores=5, restart=-1, prove=True):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
     files = sources(repo)
-    g = read_design(files, top)
+    g = read_design(files, top, frontend="slang")
     compile_bench(top, files, g, out)
     stdout = command(
         [

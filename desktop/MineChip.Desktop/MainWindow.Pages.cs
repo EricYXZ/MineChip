@@ -1,0 +1,406 @@
+using System.Diagnostics;
+using System.IO;
+using System.Text.Json;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using Microsoft.Win32;
+using MineChip.Desktop.Services;
+using MineChip.Desktop.Views;
+using static MineChip.Desktop.Views.Ui;
+
+namespace MineChip.Desktop;
+
+public partial class MainWindow
+{
+    private static string Fmt(long n,string suffix="")=>n>0?n.ToString("N0")+suffix:"—";
+    internal static string ClockUnits(long ticks)=>ticks<=0?"—":$"{ticks/2d:#,0.#} 红石刻 ({ticks:N0} GT)";
+    private static string Pretty(string word)=>word switch{
+        "PASS"=>"通过","PROVED"=>"已证明","CLOSED"=>"实机通过","LAYOUT_PROVED"=>"离线证明通过",
+        "VERIFIED"=>"实机复验通过","BURNED"=>"回读通过","EXPORTED"=>"投影已生成",
+        "NOT_RUN"=>"未运行","NOT_REQUESTED"=>"未请求","RUNNING"=>"运行中","FAILED" or "FAIL"=>"失败",
+        "STATIC_PASS"=>"静态检查通过","IMPORTED"=>"外部文件","LOCAL_TERMINALS"=>"局部端子",
+        ""=>"无记录",_=>word
+    };
+    private static string Tone(string status)=>status switch{
+        "PASS" or "PROVED" or "CLOSED" or "LAYOUT_PROVED" or "VERIFIED" or "STATIC_PASS" or "EXPORTED" or "BURNED"=>"Accent",
+        "FAILED" or "FAIL"=>"Error",_=>"Sub"
+    };
+    private static (string Label,string Sprite) MaterialCountFor(string raw)
+    {
+        string kind=raw.Split('[')[0].Replace("minecraft:","");
+        return kind switch {
+            "redstone_wall_torch"=>("墙上红石火把","torch"),
+            "redstone_wire"=>("红石粉","dust"),
+            ""=>("接触点","stone"), _=>BlockInventory.Label(kind)
+        };
+    }
+    private static string PinClass(string kind)=>kind switch{
+        "clock"=>"手动时钟","run"=>"自动运行","input"=>"输入","output"=>"输出",_=>kind
+    };
+    private FrameworkElement DesignInspector(DesignData data)
+    {
+        var p=data.Project;
+        var main=Column(Text("设计概览",15,strong:true),Text(p.Top,15,"Main",true,true).Gap(17,3),
+                        Text(data.Kind,12,"Sub"),Rule(16),
+                        Text("版图尺寸  ·  X × Y × Z",12,"Sub"),
+                        Text(data.Size==""?"—":data.Size,16,"Main",true,true).Gap(7,9),
+                        Pair("方块数",Fmt(data.Count)),Pair("寄存器位",Fmt(data.Registers)),
+                        Pair("输出端",Fmt(data.Pins.Int("outputs",data.Manifest.Get("ports").Get("outputs").ValueKind==JsonValueKind.Object?
+                            data.Manifest.Get("ports").Get("outputs").EnumerateObject().Count():0))),
+                        Pair("板钟周期",ClockUnits(data.Period),"Main",false),Rule(15));
+        if(p.State=="IMPORTED")
+        {
+            main.Children.Add(Text("导入文件",13,strong:true));main.Children.Add(Text(data.Summary.Text("source"),12,"Sub").Gap(6));
+            main.Children.Add(Text("外部版图仅供浏览，不带 RTL 证明。",12,"Warm").Gap(10));
+        }
+        else
+        {
+            main.Children.Add(Text("验证状态",13,strong:true).Gap(0,7));
+            if(p.IsBurn)
+            {
+                main.Children.Add(Pair("机器字",Fmt(data.Summary.List("changed_words").Count()," 个变化")));
+                main.Children.Add(Pair("掩模位",Fmt(data.Summary.Int("changed_bits"))));
+                main.Children.Add(Pair("烧录",Pretty(p.State),Tone(p.State),false));
+            }
+            else
+            {
+                string formal=data.Summary.Get("formal").Text("status");
+                foreach(var (title,state) in new[]{("DRC",data.Summary.Text("drc")),("LVS",data.Summary.Text("lvs")),
+                                                ("逻辑等价",formal),("世界实测",data.Summary.Text("game"))})
+                    main.Children.Add(Pair(title,Pretty(state),Tone(state),false));
+            }
+        }
+        var block=data.Manifest.Int("block_entities");
+        if(data.Files.Count>0)
+        {
+            main.Children.Add(Rule(15));main.Children.Add(Text("实现文件",13,strong:true).Gap(bottom:7));
+            foreach(var f in data.Files)
+            {
+                var a=AsyncButton("",()=>SaveOutput(f),"FlatButton","用系统另存为对话框保存 "+f.Name);
+                a.HorizontalContentAlignment=HorizontalAlignment.Stretch;
+                a.Padding=new Thickness(1,5,3,5);
+                var title=f.Kind=="parts"?$"分片 · {f.Count}":f.Kind=="litematic"?"投影":f.Kind=="nbt"?"NBT":"世界";
+                a.Content=Split(Text(title,12.5,f.Kind=="litematic"?"Accent":"Main"),
+                                Horizontal(Text(f.Size,11.5,"Sub",true,wrap:false),Icon("\uE74E","Sub",12).Gap(left:9)));
+                main.Children.Add(a);
+            }
+            if(block>0)main.Children.Add(Text($"含 {block:N0} 个方块实体",11.5,"Sub").Gap(8));
+        }
+        if(p.IsOpenBoard || p.IsBurn)
+        {
+            main.Children.Add(Rule(12));
+            main.Children.Add(AsyncButton("打开实体 ROM 烧录器",()=>Navigate("Flash")));
+        }
+        if(p.State!="IMPORTED" && File.Exists(Path.Combine(p.Folder,"physical.json")))
+            main.Children.Add(AsyncButton("拨杆仿真",()=>Navigate("Sim"),"PrimaryButton").Gap(9));
+        main.Children.Add(AsyncButton("材料与区块",()=>Navigate("Materials")).Gap(6));
+        var panel=Box(Scroll(main.Gap(17,16,16,16)),0,false,"Panel",0);
+        panel.BorderThickness=new Thickness(1,0,0,0);return panel;
+    }
+
+    private FrameworkElement ExportPage(DesignData data)
+    {
+        var p=data.Project;
+        var panel=Column(Bar("导出版图",p.Title+"    /    "+data.Size+"    /    "+Fmt(data.Count," 个方块")));
+        var list=new StackPanel().Gap(0,0,21,21);
+        if(data.Files.Count==0)
+        {
+            if(p.State=="IMPORTED")list.Children.Add(Box(Text("当前打开的是只读外部文件，没有可信的导出清单。",14,"Warm")));
+            else list.Children.Add(Box(Column(Text("该工程尚未生成投影",15,strong:true),
+               Text("直接读取现有版图，保留原有综合与布线结果。",13,"Sub").Gap(8),
+               AsyncButton("从已有工程生成投影与 NBT",()=>ExportAssets(data),"PrimaryButton").Gap(12))));
+        }
+        else
+        {
+            foreach(var file in data.Files)
+            {
+                string detail=file.Kind switch{
+                    "litematic"=>"Litematica 整机投影，保留引脚与蓝图相对原点。",
+                    "nbt"=>"完整的 Java 结构模板，包含朝向、方块属性和比较器输出。",
+                    "parts"=>$"{file.Count} 个非空分片，每轴不超过 48 格。拼接偏移见 placements.csv。",
+                    _=>"Java 26.4 独立存档，建议解压到新的存档目录。"
+                };
+                var text=Column(Text(file.Title,15,strong:true),Text(detail,12.5,"Sub").Gap(5,6),
+                    Text($"{file.Name}   ·   {file.Size}",12,"Sub",mono:true));
+                var save=AsyncButton("另存为…",()=>SaveOutput(file),file.Kind=="litematic"?"PrimaryButton":"BaseButton",file.Sha256);
+                save.MinWidth=104;save.VerticalAlignment=VerticalAlignment.Center;
+                list.Children.Add(Box(Split(text,save,gap:18),16).Gap(bottom:9));
+            }
+            string mode=data.Manifest.Text("state") switch{
+                "parked-layout"=>"由电路计算的停钟态","parked-world"=>"实机读回的停钟态","construction"=>"施工态，首次使用请按接线说明复位",_=>"无初态记录"
+            };
+            list.Children.Add(Text($"初态    {mode}    ·    导入时保持原朝向，使用完整空白区。",12,"Sub").Gap(7,9));
+            var actions=new WrapPanel();
+            if(!p.IsBurn || MasterFor(p)!=null)
+                actions.Children.Add(AsyncButton("验证文件与方块",()=>VerifyOutputs(data)).Gap(4,4,0,8));
+            actions.Children.Add(Button("打开输出目录",()=>RevealPath(Path.Combine(p.Folder,"exports"))).Gap(4,4,0,8));
+            if(p.CanRelease||p.State=="EXPORTED")
+                actions.Children.Add(AsyncButton(p.IsBurn?"补充世界副本":"实机验收并生成世界",()=>World(data)).Gap(4,4,0,8));
+            if(p.IsOpenBoard || p.IsBurn)actions.Children.Add(AsyncButton("实体 ROM 烧录",()=>Navigate("Flash")).Gap(4,4,0,8));
+            list.Children.Add(actions);
+            var ports=data.Manifest.Get("ports");
+            if(ports.Get("run").ValueKind==JsonValueKind.Array)
+                list.Children.Add(Text("RUN 位于版图最小角 + ("+ports.Coordinates("run")+")。分片放置可能触发更新，施工时请关闭时钟。",12,"Warm").Gap(15));
+        }
+        panel.Children.Add(list);
+        return Scroll(panel.Gap(0,24));
+    }
+
+    private FrameworkElement ProofPage(DesignData d)
+    {
+        var p=d.Project;
+        var header=Bar("签核与红石时序",p.Top+"    ·    "+p.GroupHint);
+        var checks=Column();var routes=Column();
+        StackPanel Section(string title,string icon="proof",bool right=false)
+        {
+            var titleBar=Horizontal(BlockArt.Icon(icon,26).Gap(right:9),Text(title,16,strong:true));
+            var section=Column(titleBar.Gap(bottom:8));
+            (right?routes:checks).Children.Add(Box(section).Gap(0,12));
+            return section;
+        }
+        static string Value(JsonElement source,string field,string unit)=>
+            source.Get(field).ValueKind==JsonValueKind.Number ? source.Int(field).ToString("N0")+" "+unit : "—";
+        if(p.IsBurn)
+        {
+            var section=Section("ROM 副本","rom");
+            section.Children.Add(Pair("来源",d.Summary.Text("file")));
+            section.Children.Add(Pair("变化字数",d.Summary.List("changed_words").Count().ToString()));
+            section.Children.Add(Pair("变化位置",d.Summary.Int("changed_bits").ToString()));
+            section.Children.Add(Pair("程序火把",d.Summary.Int("mask_torches").ToString()));
+            section.Children.Add(Pair("验证范围",Pretty(p.State),Tone(p.State),false));
+            section.Children.Add(Text("固件摘要",12,"Sub").Gap(12));
+            section.Children.Add(Text(d.Summary.Text("program_sha256"),12,"Main",true));
+        }
+        else if(p.State=="IMPORTED")
+        {
+            var section=Section("外部结构");
+            section.Children.Add(Pair("文件",d.Summary.Text("source")));
+            section.Children.Add(Pair("方块实体",d.Summary.Int("block_entities").ToString()));
+            section.Children.Add(Text("外部文件未做逻辑等价证明。",13,"Warm"));
+        }
+        else
+        {
+            var gate=Section("版图与逻辑","proof");
+            foreach(var (name,r) in new[]{("红石规则 DRC",d.Summary.Text("drc")),("方块连通 LVS",d.Summary.Text("lvs")),
+                  ("逻辑等价 · "+d.Recipe.Text("proof_engine","RedProof"),d.Summary.Get("formal").Text("status")),
+                  ("硬约束",d.Summary.Get("constraints").Text("status")),("世界实测",d.Summary.Text("game"))})
+                gate.Children.Add(Pair(name,Pretty(r),Tone(r),false));
+            gate.Children.Add(Pair("证明端点",Fmt(d.Summary.Get("formal").Int("checked_bits"))));
+            gate.Children.Add(Pair("占地 / 包围盒",Fmt(d.Summary.Int("area")," 格²")+" / "+Fmt(d.Summary.Int("volume")," 格³")));
+            gate.Children.Add(Pair("映射器 / 目标",d.Recipe.Get("physical").Text("mapper","—")+" / "+d.Recipe.Get("physical").Text("objective","—")));
+            var signal=Section("方块与信号传递","repeater");
+            signal.Children.Add(Pair("版图内方块",Fmt(d.Count," 个")));
+            signal.Children.Add(Pair("提取的有源器件",Value(d.Report,"devices","个")));
+            if(d.Report.Get("max_dust").ValueKind==JsonValueKind.Number)
+                signal.Children.Add(Pair("最长连续红石粉",Value(d.Report,"max_dust","格")));
+            signal.Children.Add(Pair("板钟接收端",Value(d.Timing,"clock_sinks","个")));
+            signal.Children.Add(Pair("静态时钟偏差",Value(d.Timing,"static_sink_skew_gt","GT")));
+            signal.Children.Add(Pair("采样保护时间",Value(d.Timing,"sample_guard_gt","GT")));
+            signal.Children.Add(Text("稳定时间由实际器件延迟和连通关系计算。方块更新的先后顺序、毛刺和读档行为由世界实测检查。",12,"Sub").Gap(8));
+            var time=Section("红石时序","clock",true);
+            time.Children.Add(Pair("最坏传播延时",ClockUnits(2*d.Report.Int("delay_rt")),"Main",false));
+            time.Children.Add(Pair("板钟周期",ClockUnits(d.Period),"Main",false));
+            time.Children.Add(Pair("采样等待",ClockUnits(d.Timing.Int("sample_gt")),"Main",false));
+            time.Children.Add(Pair("反馈建立余量",Value(d.Timing,"feedback_setup_slack_rt","RT")));
+            time.Children.Add(Pair("最小保持",Value(d.Timing,"min_feedback_hold_rt","RT")));
+            if(d.Clock.Get("skew_gt").ValueKind==JsonValueKind.Number)
+                time.Children.Add(Pair("实测时钟偏差",d.Clock.Int("skew_gt")+" GT"));
+            time.Children.Add(Text("1 红石刻 (RT) = 2 游戏刻 (GT)。"+(d.Period>0?$"按每秒 20 GT，每个板钟周期约 {d.Period/20d:0.##} 秒。":""),12,"Sub").Gap(8));
+            if(p.Top=="vex_snake")
+            {
+                var rom=Section("RV32I 取指与输入输出","rom");
+                var socket=d.Summary.Get("program_rom").Get("socket");
+                rom.Children.Add(Pair("开放指令口",Pretty(socket.Text("status")),Tone(socket.Text("status")),false));
+                rom.Children.Add(Pair("有效 ROM 数据",Fmt(d.Summary.Get("program_rom").Int("read_bits")," bit")));
+                rom.Children.Add(Pair("物理取指观测",Fmt(d.Clock.Get("program_rom").Int("samples")," 拍")));
+                rom.Children.Add(Text("0x100  读蛇头坐标     0x104  读方向增量     0x108  写新位置     0x10C  初始化",13,"Accent",true).Gap(top:7));
+            }
+            var core=d.Report.Get("core");
+            var activity=core.Get("activity");
+            var measured=d.Report.Get("activity");
+            if(core.Get("chunk_fit").Int("after")>0 || measured.Int("tests")>0)
+            {
+                var load=Section("区块与更新负载","chest");
+                var chunks=core.Get("chunk_fit");
+                if(chunks.Int("after")>0)
+                    load.Children.Add(Pair("平移前后占用区块",$"{chunks.Int("before"):N0} → {chunks.Int("after"):N0}"));
+                var distribution=core.Get("distribution");
+                if(distribution.Int("initial_peak")>0)
+                    load.Children.Add(Pair("单层最大负载",$"{distribution.Int("initial_peak")} → {distribution.Int("final_peak")}"));
+                if(activity.Int("edges")>0)
+                    load.Children.Add(Pair($"估算翻转距离 · {activity.Int("edges")} 拍",
+                        $"{activity.Get("before").Int("switched_steps"):N0} → {activity.Get("after").Int("switched_steps"):N0}"));
+                if(measured.Int("tests")>0)
+                {
+                    load.Children.Add(Pair("读档实测输入组数",Fmt(measured.Int("tests"))));
+                    load.Children.Add(Pair("单刻方块变化峰值",measured.Int("peak").ToString("N0")));
+                    load.Children.Add(Pair("总邻居更新调用",measured.Int("neighbor_calls").ToString("N0")));
+                }
+                load.Children.Add(Text("翻转距离用于布线估算。实测统计取自重新载入的独立世界，耗时随电脑负载变化。",12,"Sub").Gap(7));
+            }
+            if(d.Report.List("critical_path").Any())
+            {
+                var points=d.Report.List("critical_path").Where(v=>v.ValueKind==JsonValueKind.Array&&v.GetArrayLength()>=3).ToArray();
+                var critical=Section("最长传播路径","dust",true);
+                critical.Children.Add(Text($"{points.Length:N0} 个接触点    ·    双击任一行，在三维版图定位",12,"Sub").Gap(bottom:10));
+                var pathList=new ListBox{MaxHeight=319,BorderThickness=new Thickness(0),Background=Brush("Canvas"),
+                    ItemContainerStyle=Ui.Style("RailItem")};
+                ScrollViewer.SetHorizontalScrollBarVisibility(pathList,ScrollBarVisibility.Disabled);
+                for(int i=0;i<points.Length;i++)
+                {
+                    string xyz=string.Join(", ",points[i].EnumerateArray().Take(3));
+                    string raw=points[i].GetArrayLength()>3?points[i][3].ToString():"";
+                    var mat=MaterialCountFor(raw);
+                    var point=Split(Horizontal(Fixed(Text($"{i+1:00}",12,"Low",true),34),
+                        BlockArt.Icon(mat.Sprite,23).Gap(right:9),Text(mat.Label,13,wrap:false)),
+                        Text(xyz,13,"Warm",true));
+                    point.Tag=xyz;point.ToolTip=raw+"  ·  "+xyz;pathList.Items.Add(point);
+                }
+                pathList.MouseDoubleClick+=async(_,_)=>{if(pathList.SelectedItem is Grid{Tag:string point})await Safe(()=>Locate(point));};
+                critical.Children.Add(pathList);
+            }
+            var test=Section("验证范围","file");
+            test.Children.Add(Text("布线从实际方块重新提取。单时钟逻辑证明比较输出和下一状态。游戏测试单独覆盖红石更新顺序、初态、存盘和重载。",13,"Sub"));
+            test.Children.Add(Pair("实机采样总数",Fmt(d.Summary.Int("sampled_vectors"))));
+            test.Children.Add(Pair("自动上升沿",Fmt(d.Clock.Int("edges"))));
+            if(p.State=="CLOSED")test.Children.Add(AsyncButton("从 RTL 重新验证工程",()=>Run("重建证明并核对存档",["verify",p.Folder,"--rtl"])).Gap(9));
+            else if(p.State=="LAYOUT_PROVED")test.Children.Add(AsyncButton("重新检查签核",()=>Run("复核版图签核",["signoff",p.Folder,"--reprove"])).Gap(9));
+        }
+        FrameworkElement content=routes.Children.Count==0 ? checks : Even(checks.Gap(right:7),routes.Gap(left:7));
+        return Rows(Scroll(content.Gap(0,10,20,20)),header);
+    }
+
+    private FrameworkElement PinsPage(DesignData info)
+    {
+        var pins=info.Pins.List("pins").ToList();
+        if(pins.Count==0 && info.Manifest.Get("ports").ValueKind==JsonValueKind.Object)
+        {
+            var ports=info.Manifest.Get("ports");
+            var low=info.Manifest.List("low").Select(v=>v.GetInt32()).ToArray();
+            void Add(string name,string kind,JsonElement pos)
+            {
+                if(pos.ValueKind!=JsonValueKind.Array)return;
+                var contact=pos.EnumerateArray().Select((v,i)=>v.GetInt32()+low[i]).ToArray();
+                pins.Add(JsonSerializer.SerializeToElement(new{name,kind,contact}));
+            }
+            foreach (var portGroup in new[]{"inputs","outputs"})
+                if(ports.Get(portGroup).ValueKind==JsonValueKind.Object)
+                    foreach (var kv in ports.Get(portGroup).EnumerateObject())
+                        Add(kv.Name,kv.Name=="clk"?"clock":portGroup=="inputs"?"input":"output",kv.Value);
+            Add("RUN","run",ports.Get("run"));
+        }
+        if(pins.Count==0)return Empty("没有物理端口记录","外部投影缺少与 RTL 对应的引脚名称，可在版图中直接点选方块。");
+        var query=Input();query.MinWidth=190;query.VerticalAlignment=VerticalAlignment.Center;query.ToolTip="按名称、坐标或方向过滤";
+        var side=Pick(["全部类型","输入","输出","时钟和 RUN"]);side.Width=121;side.VerticalAlignment=VerticalAlignment.Center;
+        var rows=new ListBox{Background=Brush("Canvas"),BorderThickness=new Thickness(0),ItemContainerStyle=Ui.Style("RailItem")};
+        var data=pins.Select(p=>(Name:p.Text("name"),Kind:p.Text("kind"),Position:p.Coordinates("contact"),Side:p.Text("facing","—"),
+                                     Material:p.Text("material","—"))).ToList();
+        void FilterRows()
+        {
+            rows.Items.Clear();
+            foreach(var pin in data)
+            {
+                if(side.SelectedIndex==1&&pin.Kind!="input"||side.SelectedIndex==2&&pin.Kind!="output"
+                    ||side.SelectedIndex==3&&pin.Kind is not("clock" or "run"))continue;
+                var label=PinClass(pin.Kind);
+                if(!(pin.Name+" "+pin.Position+" "+label+" "+pin.Material).Contains(query.Text.Trim(),StringComparison.OrdinalIgnoreCase))continue;
+                string search=info.Project.IsBurn ? Relative(pin.Position,info) : pin.Position;
+                var row=Split(Horizontal(Fixed(Text(pin.Name,13,"Main",true,wrap:false),176),
+                                        Fixed(Text(label,12,pin.Kind=="output"?"Warm":"Accent"),100),
+                                        Fixed(Text(pin.Position,13,"Main",true),165),Text(pin.Side+"   "+pin.Material,12,"Sub")),
+                              AsyncButton("定位",()=>Locate(search),"FlatButton"));
+                row.Tag=search;
+                rows.Items.Add(row);
+            }
+        }
+        rows.MouseDoubleClick+=async(_,_)=>{if(rows.SelectedItem is Grid{Tag:string pt})await Safe(()=>Locate(pt));};
+        query.TextChanged+=(_,_)=>FilterRows();side.SelectionChanged+=(_,_)=>FilterRows();
+        FilterRows();
+        var head=Column(Bar("实体引脚",$"{data.Count} 个触点    ·    双击定位到方块",query.Gap(right:8),side),
+            Box(Horizontal(Fixed(Text("端口",12,"Sub"),176),Fixed(Text("类型",12,"Sub"),100),
+                           Fixed(Text("世界坐标  X, Y, Z",12,"Sub"),165),Text("朝向与材料",12,"Sub")),10).Gap(0,5,18,18));
+        return Rows(rows.Gap(0,10,18,18),head);
+    }
+    private static T Fixed<T>(T element,double width) where T:FrameworkElement {element.Width=width;return element;}
+    private static string Relative(string point,DesignData info)
+    {
+        var parts=point.Split(',').Select(int.Parse);
+        return string.Join(",",parts.Zip(info.Manifest.List("low"),(v,q)=>v-q.GetInt32()));
+    }
+
+    private FrameworkElement LibraryPage()
+    {
+        var root=Column(Bar("设计模板","从真实 RTL 开始。打开示例后编辑副本，不改变原始文件。"));
+        var files=new List<(string group,string path)>();
+        foreach(var (group,folder) in new[]{("入门电路",""),("时序控制","clocked"),("处理器","processor"),
+                 ("存储宏","macros/rtl"),("只读存储","memory/rom"),("随机存储","memory/sram"),("参考设计","reference")})
+        {
+            string dir=Path.Combine(_env.Samples,folder);
+            if(!Directory.Exists(dir))continue;
+            foreach(string f in Directory.EnumerateFiles(dir,"*.sv").OrderBy(x=>x))
+                if(!Path.GetFileName(f).StartsWith("tb",StringComparison.OrdinalIgnoreCase) &&
+                   !Path.GetFileName(f).StartsWith("bench",StringComparison.OrdinalIgnoreCase))files.Add((group,f));
+        }
+        foreach(var group in files.GroupBy(x=>x.group))
+        {
+            root.Children.Add(Text(group.Key,14,strong:true).Gap(15,7,21));
+            var wrap=new WrapPanel().Gap(0,3,20,15);
+            foreach(var item in group)
+            {
+                string top=Path.GetFileNameWithoutExtension(item.path);
+                var btn=AsyncButton(top,async()=>{
+                    if(!DiscardRtl())return;
+                    await LoadRtl([item.path],false);
+                },"BaseButton",item.path);
+                btn.FontFamily=Token<System.Windows.Media.FontFamily>("MonoUI");
+                btn.HorizontalContentAlignment=HorizontalAlignment.Left;
+                btn.MinWidth=167;btn.Margin=new Thickness(0,0,7,7);
+                wrap.Children.Add(btn);
+            }
+            root.Children.Add(wrap);
+        }
+        string demo=_env.FrozenBoard;
+        if(!File.Exists(Path.Combine(demo,"layout.json")))demo=Path.Combine(_env.Home,"build","snake","release");
+        if(File.Exists(Path.Combine(demo,"layout.json")))
+        {
+            root.Children.Add(Text("系统级参考工程",15,strong:true).Gap(21,8,21));
+            root.Children.Add(Box(Split(Column(Text("VexRiscv  ·  CPU 贪吃蛇演示板",15,strong:true),
+                Text("查看三份 RTL、取指总线、实体 ROM 和 256 盏红石灯的布线。大型工程需较长加载时间。",12,"Sub").Gap(6)),
+                AsyncButton("查看 CPU 版图",()=>OpenPathAsync(demo)),gap:18)).Gap(0,16,20,20));
+        }
+        return Scroll(root.Gap(0,14));
+    }
+
+    private FrameworkElement SettingsPage()
+    {
+        var page=Column(Bar("工作区与设置","MineChip   ·   Windows x64   ·   本机离线编译"));
+        var change=AsyncButton("更换工作区…",async()=>{
+            if(_active!=null)throw new InvalidOperationException("请等待当前工作完成。");
+            var d=new OpenFolderDialog{Title="选择工作区"};
+            if(d.ShowDialog(this)!=true)return;
+            if(!DiscardRtl())return;
+            _env=_env.ChangeWorkspace(d.FolderName);_rtl.Reset("",[]);DetachProject();
+            WorkspaceName.Text=new DirectoryInfo(_env.Home).Name;WorkspaceName.ToolTip=_env.Home;
+            _env.SaveSettings(null,ActualWidth,ActualHeight,WindowState==WindowState.Maximized);
+            await ReloadList();await Navigate("Settings");
+        });
+        var home=Column(Text("本地工作区",16,strong:true),Text(_env.Home,13,"Accent",true).Gap(7,8),
+                 Text("新工程写入 build / desktop-projects，每次编译与烧录会分配独立目录。",12,"Sub"),
+                 Horizontal(change,Button("显示文件夹",()=>{Directory.CreateDirectory(_env.Home);RevealPath(_env.Home);},"FlatButton").Gap(left:8)).Gap(13));
+        page.Children.Add(Box(home).Gap(0,13,20,20));
+        var env=Column(Text("本机引擎",16,strong:true),Pair("编译后端",_env.CanCompile?"已连接":"未找到",_env.CanCompile?"Accent":"Error",false),
+            Pair("运行方式",_env.Packaged?"随附 Python 与原生布线器":"源码工作区", "Main",false),
+            Text(_env.Python,12,"Sub",true).Gap(4,10),
+            Text("默认离线完成综合、布线、证明和投影导出。游戏验收另需 Minecraft Java 26.4、JDK 和本机实验实例。",13,"Sub"),
+            Horizontal(AsyncButton("检查环境",()=>Run("环境检查",["doctor","--native"])),
+                 AsyncButton("配置游戏实例",()=>Run("识别本地游戏环境",["prepare"])).Gap(left:7)).Gap(12));
+        page.Children.Add(Box(env).Gap(0,13,20,20));
+        var help=Column(Text("快捷键",16,strong:true).Gap(bottom:9));
+        foreach(var (k,t) in new[]{("Ctrl + N / O","新建 / 打开 RTL、工程或版图"),("Ctrl + S","保存当前源文件"),
+            ("Ctrl + Alt + S","保存工程快照"),("Ctrl + Enter","编译 RTL 或检查汇编"),("Ctrl + F","查找代码或定位版图"),("Ctrl + B / J","折叠侧栏 / 查看任务输出"),("F5","刷新工程")})
+            help.Children.Add(Pair(t,k));
+        page.Children.Add(Box(help).Gap(0,17,20,20));
+        return Scroll(page);
+    }
+}

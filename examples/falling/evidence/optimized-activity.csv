@@ -1,0 +1,3 @@
+vector,until_last_change_gt,changes,dust_changes,repeater_changes,comparator_changes,torch_changes,rail_changes,observer_changes,bulb_changes,neighbor_calls,dust_neighbor_calls,max_changes_per_gt,server_cpu_ns
+0,374500,12325817,0,8353750,5486,2972362,0,827046,10972,180066652,0,1646,22375000000
+1,375780,12606034,0,8533367,5801,3021628,0,861634,11602,183429244,0,1644,20875000000

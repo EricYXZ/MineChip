@@ -373,7 +373,7 @@ def test_clocked_abc_route_and_checkpoint_replay(tmp_path):
             clock_source="ring",
             **extra,
         )
-        report = weave.compile_chip(source, "bcd_counter", out, opts)
+        report = weave.compile_chip(source, "bcd_counter", out, opts, frontend="slang")
         assert report["engine"] == "abc"
         assert report["core"]["mapper"] == "abc-simple-cut4d"
         assert report["formal"]["status"] == "PROVED"

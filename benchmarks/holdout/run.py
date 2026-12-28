@@ -17,7 +17,7 @@ import z3
 
 from benchmarks.mapping import adapter
 from benchmarks.mapping import run as m
-from rededa import fabric, formal, gold, lvs, padcheck, rtl, selection
+from rededa import fabric, formal, gold, lvs, padcheck
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -44,6 +44,8 @@ RELOCATED_RUNNER = "4958787709ec1dbfadf4c7cb8a0d67fb477a464a4dfe0c123b257f9c44a3
 
 
 def _source(name):
+    if name in {"rededa/selection.py", "rededa/frontend.py", "rededa/rtl.py"}:
+        return HERE / "frozen_v2" / Path(name).name
     if name == "rededa/weave26.json":
         return m.PDK
     return m.ROOT / ("src" if name.startswith("rededa/") else "") / name
@@ -76,6 +78,8 @@ def _reason(exc):
 
 
 def _native(path, top, plan, pdk):
+    from .frozen_v2 import rtl, selection
+
     g = rtl.read_design(path, top, **plan["frontend"])
     _check(not g.clock and not g.state_bits, "the holdout is combinational")
     variants = selection.candidates(
@@ -335,7 +339,7 @@ def _equivalence(z, top, engine, row, source, case, tmp, reprove):
     if reprove:
         path = tmp / (top + ".sv")
         path.write_bytes(source)
-        report = formal.prove(path, top, graph, tmp / key)
+        report = formal.prove(path, top, graph, tmp / key, proof_engine="yosys-z3")
         _check(report["status"] == "PROVED", f"fresh proof failed: {key}")
 
 

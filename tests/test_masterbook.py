@@ -48,7 +48,8 @@ def custom(tmp_path_factory):
         minechip.MemorySpec("sram_2r1w", 3, 2, "left3"),
         minechip.MemorySpec("rom", 3, 2, "font3", (2, 1, 3)),
     ]
-    minechip.generate_library(specs, lib)
+    # Exercise tampering of the historical proof.smt2 catalogue.
+    minechip.generate_library(specs, lib, proof_engine="yosys-z3")
     from rededa import macrogen
 
     macrogen.bundle(lib)
@@ -62,7 +63,7 @@ def test_minechip_hard_macro_is_imported(tmp_path):
     rtl = tmp_path / (tmpl["top"] + ".sv")
     rtl.write_text(tmpl["source"], encoding="utf8")
     result = minechip.build(
-        rtl, out=tmp_path / "assembly", offline=True, physical={"effort": "fast"}
+        rtl, out=tmp_path / "assembly", offline=True, physical={"effort": "fast"}, frontend="slang"
     )
     d = result["directory"]
     imported = json.loads((d / "library.json").read_bytes())["masters"][0]

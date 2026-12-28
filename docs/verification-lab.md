@@ -4,6 +4,31 @@
 
 以下命令在 MineChip 目录用 PowerShell 7 执行。每次选择新的 `-Take` 名称，记录写在 `build/lab/<Take>/`。这里使用一次性的本地 Fabric 客户端。脚本只把测试模组放入新实验目录，`-Reload` 会复制整个目标世界。请勿用游戏正在写入的存档作为源。
 
+## 16×16 灯阵的取指与操纵检查
+
+[控制器](../src/minechip/lab/java/eda/SnakeConsole.java)仅操作板上的方向、模式、复位等输入拉杆和 RUN。正式存档中的几何、程序与运行时状态保留在方块中。测试副本会预先加载整片电路。Fabric 在副本保存时可能登记自己的标签，程序读回检查以未运行过验收模组的交付 ZIP 为准。`--verify` 不启动 Java。它逐行重算已记录的实际输入，核对地址、机器字、全部寄存器和灯位。
+
+~~~powershell
+$board = "build/snake-example"
+uv run minechip snake $board --check --rate 600 --out build/controls
+uv run minechip snake $board --verify build/controls
+uv run minechip snake $board --key-check --rate 600 --out build/keys
+uv run minechip snake $board --verify build/keys
+~~~
+
+`--check` 以稳定输入和上升沿数分段检查。实验选项 `--key-check` 在同一个交互控制器内注入按键事件和失焦事件，计划运行 460 个实机板钟。它独立于默认验收，本轮未完成整段按键测试。控制器要自己跨过第 256 拍的连续运行批次，处理转向、失焦停钟、单步、复位、撞墙后停钟和重启。它不操作用户键盘，也不覆盖操作系统的物理按键扫描。实时适配器与控制器的测试边界分开。
+
+从 `build/lab` 中选择已结束并通过签核的 `snake_` 实验名称作为 `$take`。下面的拍摄程序重新验证该次记录，比较关机后的区块数据与最后的实测状态。然后只把该世界的副本交给相机，使用空输入列表，不提供时钟表或图像。拍完再次读盘确认状态相同。若原实验使用烧录固件，需同时提供 `--burn` 和对应目录。
+
+~~~powershell
+uv run python -m examples.snake.parked $board --take $take --photo build/parked-panel
+./tools/check_square_frame.ps1 -Photo build/parked-panel -Image square.png
+~~~
+
+[方屏图像复核](../tools/check_square_frame.ps1)针对原版材质、正视镜头和 1080×1080 的原始 PNG。先从纹理检测行列与间距，再按亮度还原 256 个像素，和对应的物理灯读数比较。初次开局、首步和首次增长三幅实拍的两端灯心跨度均为 804×804 像素，各 256 位全部一致。更换材质包、光影或视角时，应直接检查方块坐标与物理采样。
+
+脚本会阻止同一工作区内多个 MineChip 实验客户端同时启动。它检查已记录的实例目录和进程号，不会终止正在使用的游戏。需要开下一份副本时先保存退出上一份。
+
 ## 零初态与复测分开
 
 ```powershell

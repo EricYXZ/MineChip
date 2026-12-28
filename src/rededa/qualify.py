@@ -72,7 +72,9 @@ def run_lab(out,take,*,build_only=False,reload=None,osc=False,_retry=True):
     if reload:args.extend(['-Reload',str(reload.resolve())])
     target=ROOT/'build/lab'/take
     print(f'Java 26.4 | {take} | {target}',flush=True)
-    status=subprocess.run(args,cwd=ROOT,timeout=read(out/'lab.json')['timeoutSeconds']+120,check=False)
+    lab=read(out/'lab.json')
+    wait_for_memory=min(900,lab['timeoutSeconds']/4) if lab.get('lowImpact') else 0
+    status=subprocess.run(args,cwd=ROOT,timeout=lab['timeoutSeconds']+120+wait_for_memory,check=False)
     if _retry and (target/'teardown-stall.txt').exists():
         return run_lab(out,take+'_retry',build_only=build_only,reload=reload,osc=osc,_retry=False)
     evidence=target/'status.json'
@@ -175,6 +177,13 @@ def run(out,*,install=True,stress=2):
         aperture=read(out/'osc.json').get('mode')=='aperture'
         for f in ['bank-pulses.csv' if aperture else 'clock-skew.csv','run-trace.csv','clock-hold.csv']:
             shutil.copyfile(auto/f,out/f)
+        if (out/'program-rom.json').is_file():
+            shutil.copyfile(auto/'rom-reads.csv',out/'rom-reads.csv')
+        # Preserve aggregate activity at both sides of the physical RUN
+        # pause, independently of the manual lever workload. Older releases
+        # remain comparable through their original isolated lab records.
+        if (auto/'activity.csv').is_file():
+            shutil.copyfile(auto/'activity.csv',out/'osc-activity.csv')
         s=read(auto/'status.json')
         dump(out/'osc-status.json',s)
         from . import bankaudit, clockaudit

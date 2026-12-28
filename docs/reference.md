@@ -127,7 +127,7 @@ python benchmarks/reference/compact.py --top serv_beacon --check
 
 ### 把 200 位计数板缩到 52 × 51 轨
 
-先按上文完成 `serv_counter` 的 52 × 53 轨构建，再从其 `route.json` 开始。此步骤需要 python-sat 的 MiniSat22 后端。
+先按上文完成 `serv_counter` 的 52 × 53 轨构建，再从其 `route.json` 开始。当前版本使用[原生轨道区间求解器](native-legalizer.md)。下述次数和几何来自原先使用 MiniSat22 的历史实验，新求解器可能选择其他合法布线。
 
 ```powershell
 python benchmarks/reference/compact.py --top serv_counter --narrow-from build/reference/serv_counter/route.json --check
