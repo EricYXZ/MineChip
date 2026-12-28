@@ -308,7 +308,7 @@ def install_release(out):
     return dest
 
 
-def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,runs=2,**kwargs):
+def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,runs=2,target_version='26.4',**kwargs):
     """Single API for trusted local RTL, proof, game acceptance and delivery.
 
     Each implicit output directory is unique. A failed signoff never invokes
@@ -316,6 +316,10 @@ def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,run
     """
     from . import closure
     files=[Path(paths)] if isinstance(paths,(str,Path)) else list(map(Path,paths))
+    from .export.profiles import target, DEFAULT
+    profile=target(target_version)
+    if not offline and profile != DEFAULT:
+        raise ValueError("world qualification is only available for Java 26.4. Use --offline for older targets")
     if not files:raise ValueError('provide one or more RTL files')
     top=top or files[0].stem
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',top):raise ValueError('invalid top name')
@@ -326,7 +330,7 @@ def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,run
     r=compile_chip(files,top,path,options,**kwargs)
     closure.publish(path,closure.gate(path))
     from . import delivery
-    artifacts=delivery.export(path)
+    artifacts=delivery.export(path,target_version=target_version)
     for file in delivery.paths(path,artifacts):
         print(file,flush=True)
     if not desktop_mode():
@@ -417,6 +421,8 @@ def main(argv=None):
             if proof['status']!='PROVED':raise ValueError('equivalence not established')
         return
     a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, export, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
+    from .export.profiles import add_target_option
+    add_target_option(a)
     a.add_argument('rtl',nargs='+',type=Path)
     a.add_argument('--top',help='default: first file stem')
     a.add_argument('-P','--parameter',type=_parameter,action='append',default=[])
@@ -486,7 +492,7 @@ def main(argv=None):
     opt.activity_inputs=opt.auto_inputs if opt.activity_edges else None
     opts=optimize.Options(**{f.name:getattr(opt,f.name) for f in fields(optimize.Options)})
     if opt.offline and opt.install:a.error('--offline cannot install a world')
-    build(opt.rtl,top=top,out=opt.out,physical=opts,offline=not (opt.world or opt.install),install=opt.install,runs=opt.runs,
+    build(opt.rtl,top=top,out=opt.out,target_version=opt.target_version,physical=opts,offline=not (opt.world or opt.install),install=opt.install,runs=opt.runs,
                  process=opt.pdk,parameters=dict(opt.parameter),
                  include_dirs=opt.include,defines=opt.define,adder=opt.adder,case_style=opt.case_style,
                  limit=opt.limit,trace=opt.trace,cycles=opt.cycles,display=not opt.bare,timeout_ms=opt.timeout_ms,

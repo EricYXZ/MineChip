@@ -192,6 +192,7 @@ def _sources():
         "minechip/lab/run.ps1",
         "minechip/lab/flat.snbt",
         "minechip/lab/java/eda/**/*.java",
+        "rededa/export/*.py",
         "rededa/native/channel.cpp",
         "rededa/native/compact.cpp",
     ):

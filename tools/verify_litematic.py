@@ -211,6 +211,8 @@ def _prepare(source, work, index):
     names = {"litematic": top + ".litematic", "nbt": top.lower() + ".nbt"}
     if max(size) > 48:
         names["parts"] = top.lower() + "-structures.zip"
+        if "target" in meta:
+            names["datapack"] = top.lower() + "-datapack.zip"
     _need(set(files) == set(names), "missing or unexpected export artifacts")
     hashes = {manifest: _sha(manifest)}
     paths = {}

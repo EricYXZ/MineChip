@@ -96,7 +96,7 @@ def _scan(e,*,branches_only):
         expect({p for p,v in e.kinds.items() if v==kind}==valid,'RAM.ORPHAN',None,'unrecognized '+kind)
     expect(set(e.locks)==set(e.qpins)|set(e.sample_pins) and e.locks,'RAM.LOCK',None,'every stored bit needs exactly one side lock')
     expect(all(k in {'repeater','lever','redstone_lamp',TIE,'observer',TRAP,BULB,WALL,'comparator'}|TORCH or p not in deps and
-               (k.endswith(('_concrete','_terracotta','_glass')) or k in ('glass','smooth_quartz','polished_deepslate'))
+               (k.endswith(('_concrete','_terracotta','_wool','_glass')) or k in ('glass','smooth_quartz','polished_deepslate'))
                for p,k in e.kinds.items()),'RAM.DEVICE',None,'unsupported memory primitive')
     states={};samples={}
     for p,name in (e.qpins|e.sample_pins).items():

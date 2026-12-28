@@ -29,7 +29,9 @@ import zlib
 import nbtlib as n
 import numpy as np
 
-VERSION = 7
+from .export.profiles import BY_VERSION, DEFAULT
+
+VERSION = DEFAULT.schematic_version
 SUB_VERSION = 1
 _MASK = (1 << 64) - 1
 _ID = re.compile(r"(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+")
@@ -285,7 +287,7 @@ def _digest(path):
 
 def _summary(path, *, name, size, data_version, block_count, block_entity_count, palette_size):
     return dict(
-        version=VERSION,
+        version=BY_VERSION.get(data_version, DEFAULT).schematic_version,
         sub_version=SUB_VERSION,
         data_version=data_version,
         name=name,
@@ -300,8 +302,8 @@ def _summary(path, *, name, size, data_version, block_count, block_entity_count,
     )
 
 
-def write(path, *, name, low, high, blocks, block_entities=None, data_version=5136, description=""):
-    """Write a deterministic, compressed v7.1 selection. Bounds include air margins.
+def write(path, *, name, low, high, blocks, block_entities=None, data_version=DEFAULT.data_version, description=""):
+    """Write a deterministic, compressed single-region selection. Bounds include air margins.
 
     The caller owns the world-space mapping. Only top-level block entity
     coordinates are relocated. Timestamps are zero for reproducible builds.
@@ -315,7 +317,7 @@ def write(path, *, name, low, high, blocks, block_entities=None, data_version=51
         "invalid schematic name or description",
     )
     _require(
-        type(data_version) is int and 0 < data_version < 2**31, "invalid Minecraft data version"
+        type(data_version) is int and data_version in BY_VERSION, "invalid Minecraft data version"
     )
     _require(isinstance(blocks, Mapping), "expected a block position mapping")
     block_entities = {} if block_entities is None else block_entities
@@ -324,7 +326,10 @@ def write(path, *, name, low, high, blocks, block_entities=None, data_version=51
     _require(
         not any(v.partition("[")[0] in _AIR for v in aliases.values()), "supply only non-air blocks"
     )
+    profile = BY_VERSION[data_version]
     palette = ["air", *sorted(set(aliases.values()))]
+    for state in palette:
+        profile.check(state)
     ids = {text: i for i, text in enumerate(palette)}
     lookup = {raw: ids[text] for raw, text in aliases.items()}
     packed = _pack(blocks, low, size, lookup, _bits(len(palette)))
@@ -364,7 +369,7 @@ def write(path, *, name, low, high, blocks, block_entities=None, data_version=51
         PendingFluidTicks=n.List[n.Compound](),
     )
     root = n.Compound(
-        Version=n.Int(VERSION),
+        Version=n.Int(profile.schematic_version),
         SubVersion=n.Int(SUB_VERSION),
         MinecraftDataVersion=n.Int(data_version),
         Metadata=metadata,

@@ -49,7 +49,7 @@ def parse(block):
 
 
 def conductor(b):
-    return b.endswith(('_concrete','_terracotta')) or b in {LAMP,'polished_deepslate','smooth_quartz'}
+    return b.endswith(('_concrete','_terracotta','_wool')) or b in {LAMP,'polished_deepslate','smooth_quartz'}
 
 
 def glass(b):

@@ -1,4 +1,4 @@
-"""Stream sparse Java 26.4 structure templates, including whole-chip files.
+"""Stream sparse Java structure templates, including whole-chip files.
 
 Only the palette and optional block entities need NBT object trees. There
 is no volume-sized array or Python Compound per ordinary block. The 48-block
@@ -20,8 +20,9 @@ import zlib
 import nbtlib as nbt
 import numpy as np
 
+from .export.profiles import BY_VERSION, DEFAULT
 
-DATA_VERSION = 5136
+DATA_VERSION = DEFAULT.data_version
 MAX_SIZE_PER_AXIS = 48
 _MAX_INT = (1 << 31) - 1
 _BLOCK_ID = re.compile(r"[a-z0-9_.-]+(?:/[a-z0-9_.-]+)*")
@@ -84,10 +85,12 @@ def _payload(out, value, depth=0):
         value.write(out, byteorder="big")
 
 
-def _state(raw):
+def _state(raw, profile):
+    profile.check(raw)
+    id_key, props_key = profile.palette
     name, sep, attrs = raw.removeprefix("minecraft:").partition("[")
     _need(_BLOCK_ID.fullmatch(name), f"invalid vanilla block id {name!r}")
-    result = nbt.Compound(id=nbt.String("minecraft:" + name))
+    result = nbt.Compound({id_key: nbt.String("minecraft:" + name)})
     if sep:
         _need(attrs.endswith("]"), "unterminated state properties")
         props = nbt.Compound()
@@ -98,22 +101,24 @@ def _state(raw):
                 f"bad or duplicate block property {item!r}",
             )
             props[key] = nbt.String(value)
-        result["properties"] = props
+        result[props_key] = props
     return result
 
 
-def _label(item):
+def _label(item, profile):
+    id_key, props_key = profile.palette
     # NbtUtils.readBlockState reads id/properties in 26.4 and silently
     # substitutes air for the old Name/Properties encoding.
     _need(
         isinstance(item, nbt.Compound)
-        and set(item) <= {"id", "properties"}
-        and isinstance(item.get("id"), nbt.String),
-        "expected a Java 26.4 palette entry with id",
+        and set(item) <= {id_key, props_key}
+        and isinstance(item.get(id_key), nbt.String),
+        f"expected a Java {profile.java} palette entry with {id_key}",
     )
-    name = str(item["id"]).removeprefix("minecraft:")
+    name = str(item[id_key]).removeprefix("minecraft:")
+    profile.check(name)
     _need(_BLOCK_ID.fullmatch(name), "invalid vanilla palette id")
-    props = item.get("properties")
+    props = item.get(props_key)
     if props is None:
         return name
     _need(
@@ -131,7 +136,7 @@ def _label(item):
     return name + "[" + ",".join(f"{key}={value}" for key, value in props.items()) + "]"
 
 
-def _encode(out, origin, size, blocks, entities):
+def _encode(out, origin, size, blocks, entities, profile):
     out.write(b"\x0a\0\0")
     out.write(b"\x09" + _utf("size") + struct.pack(">Biiii", 3, 3, *size))
     out.write(b"\x09" + _utf("entities") + b"\0" * 5)
@@ -149,9 +154,9 @@ def _encode(out, origin, size, blocks, entities):
         label = raw.removeprefix("minecraft:")
         index = indices.get(label)
         if index is None:
-            value = _state(raw)
+            value = _state(raw, profile)
             _need(
-                value["id"] not in ("minecraft:air", "minecraft:cave_air", "minecraft:void_air"),
+                value[profile.palette[0]] not in ("minecraft:air", "minecraft:cave_air", "minecraft:void_air"),
                 "omit air from the sparse block map",
             )
             indices[label] = index = len(palette)
@@ -165,7 +170,7 @@ def _encode(out, origin, size, blocks, entities):
     out.write(b"\x09" + _utf("palette") + struct.pack(">Bi", 10, len(palette)))
     for entry in palette:
         _payload(out, entry)
-    out.write(b"\x03" + _utf("DataVersion") + struct.pack(">i", DATA_VERSION) + b"\0")
+    out.write(b"\x03" + _utf("DataVersion") + struct.pack(">i", profile.data_version) + b"\0")
     return len(palette)
 
 
@@ -178,8 +183,8 @@ def write(path, *, name, low, high, blocks, block_entities=None, data_version=DA
     No free-moving entities, commands or placement offsets are synthesized.
     """
     _need(
-        type(data_version) is int and data_version == DATA_VERSION,
-        "requires Java 26.4 DataVersion 5136",
+        type(data_version) is int and data_version in BY_VERSION,
+        "unsupported Java structure DataVersion",
     )
     _need(isinstance(name, str) and bool(name), "expected a nonempty structure name")
     origin, end = _xyz(low), _xyz(high)
@@ -206,7 +211,7 @@ def write(path, *, name, low, high, blocks, block_entities=None, data_version=DA
                 filename="", mode="wb", fileobj=tmp, compresslevel=6, mtime=0
             ) as stream:
                 with io.BufferedWriter(stream, buffer_size=128 * 1024) as out:
-                    count = _encode(out, origin, size, blocks, entities)
+                    count = _encode(out, origin, size, blocks, entities, BY_VERSION[data_version])
             length = tmp.tell()
             tmp.seek(0)
             digest = hashlib.file_digest(tmp, "sha256").hexdigest()
@@ -338,15 +343,15 @@ def _decode(stream, origin):
     _need(not stream.read(1), "trailing data after structure root")
     version = root.get("DataVersion")
     _need(
-        isinstance(version, nbt.Int) and version == DATA_VERSION,
-        "requires Java 26.4 DataVersion 5136",
+        isinstance(version, nbt.Int) and int(version) in BY_VERSION,
+        "unsupported Java structure DataVersion",
     )
     size = _triplet(root.get("size"))
     _need(min(size) > 0, "invalid structure dimensions")
     _need("blocks" in root and "palettes" not in root, "expected a single-palette structure")
     ids = root.get("palette")
     _need(isinstance(ids, nbt.List) and (ids.subtype is nbt.Compound or not ids), "invalid palette")
-    palette = [_label(item) for item in ids]
+    palette = [_label(item, BY_VERSION[int(version)]) for item in ids]
     other = root.get("entities")
     _need(
         isinstance(other, nbt.List) and (other.subtype is nbt.Compound or not other),
@@ -375,7 +380,7 @@ def _decode(stream, origin):
 
 
 def read(path, *, origin=(0, 0, 0)):
-    """Read one Java 26.4 palette and map its local zero to the world origin.
+    """Read one Java palette and map its local zero to the world origin.
 
     Returned labels omit the minecraft: namespace. The reader preserves
     property order, explicit air, and optional typed block-entity payloads.

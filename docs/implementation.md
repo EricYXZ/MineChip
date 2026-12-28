@@ -14,11 +14,43 @@ uv run minechip export build/my-bcd --verify
 | 1 | `exports/bcd_counter.litematic` | 在 [Litematica](https://modrinth.com/mod/litematica) 中加载。一个区域，坐标从硬件包围盒的最小角开始。 |
 | 2 | `exports/bcd_counter.nbt` | Java 版整片结构，保留所有非空气电路方块、朝向、属性和比较器输出。 |
 | 2a | `exports/bcd_counter-structures.zip` | 任一轴超过 48 格时自动提供。含尺寸最多 48×48×48 的非空分片、偏移清单和摘要。 |
+| 2b | `exports/bcd_counter-datapack.zip` | 与分片包同时生成。放入世界的 `datapacks/` 目录后可用一条函数命令放置全部分片。 |
+| 2c | `exports/construction.txt` | 放置角点、引脚绝对坐标、加载命令、建议站位和生存备料。 |
 | 3 | `bcd_counter.zip` | 可选的已验收世界，另含展示台、出生点和必要的加载区块。 |
 
-同目录下的 `exports/implementation.json` 给出尺寸、原工程坐标、相对引脚、方块数、方块实体数、各文件大小及 SHA-256。以 `ports.run` 为例，投影放在 `(ox,oy,oz)` 后，RUN 的绝对位置等于放置点与该三元组逐分量相加。保持朝向不变。投影使用顶层原名，结构文件名和结构标识使用小写。目标为 Java 26.4，DataVersion 5136。
+同目录下的 `exports/implementation.json` 给出尺寸、原工程坐标、相对引脚、方块数、方块实体数、各文件大小及 SHA-256。以 `ports.run` 为例，投影放在 `(ox,oy,oz)` 后，RUN 的绝对位置等于放置点与该三元组逐分量相加。清单中的端口已包含导出旋转。投影使用顶层原名，结构文件名和结构标识使用小写。默认目标为 Java 26.4，DataVersion 5136。
 
 **导入前先留出空区。** 整片 NBT 只列非空气方块，不会帮你清理旧结构中的多余方块。原版结构方块无法一次加载整块大型 CPU。将分片包中的 `generated/` 放在关闭的目标世界目录内，按 `placements.csv` 的 `name` 加载。每一行的 `dx,dy,dz` 都相对于同一个最小角，不能累加。可在每片附近单独设置结构方块。整片导入和分片手动施工的更新顺序不同，拼接期间应保持 RUN、CLK 关闭，并避免部分区块被卸载。首次尝试推荐使用空白测试世界。
+
+## 指定版本、位置和朝向
+
+~~~powershell
+uv run minechip export --list-targets
+uv run minechip examples/full_adder.sv --target-version 1.20.4 --out build/adder-120
+uv run minechip export build/my-bcd --target-version 1.21.4 --at -16 64 -32 --rotate 90 --replace blue_concrete=blue_wool --out build/bcd-east
+uv run minechip export build/my-bcd --out build/bcd-east --verify
+~~~
+
+| Java | DataVersion | 数据包版本 | 结构调色板 | 铜灯 | 严格放置 |
+| --- | ---: | ---: | --- | --- | --- |
+| 26.4 | 5136 | 129.0 | `id/properties` | 有 | 有 |
+| 1.21.4 | 4189 | 61 | `Name/Properties` | 有 | 无 |
+| 1.21.1 | 3955 | 48 | `Name/Properties` | 有 | 无 |
+| 1.20.4 | 3700 | 26 | `Name/Properties` | 无 | 无 |
+
+目标配置用于文件互换。1.20.4 遇到铜灯接收器会明确报错。普通组合设计可用 `--io pads`，需要铜灯的寄存器请用较新版本。编译时可指定目标版本，只有 26.4 能生成实机验收世界。旧版本的投影写入 v6，26.4 写入 v7.1。各版本回读检查覆盖调色板、方块实体、分片和数据包路径。旧版客户端及不同版本的 Litematica 仍需各自试贴。
+
+`--rotate` 按俯视顺时针旋转 0、90、180 或 270 度，保持最低角不动。方向属性、墙臂、铁轨、引脚与比较器实体一起移动。旋转的程序 ROM 用 `word_0_bits` 与 `word_step` 表示位坐标和字间距。`--replace` 可重复指定，允许混凝土、羊毛、染色陶瓦之间以及玻璃系列内部的同类替换。黑色陶瓦属于逻辑零器件，禁止替换。Weave 在变换后将器件放回单元局部坐标系做 LVS，比较提取图与延迟。没有对应提取器的布局将旋转检查标成 `UNAVAILABLE`，不能改色。导出不会更改源版图、物理预算或实机证据。
+
+## 区块加载与分片拼装
+
+1. 先在空白测试世界选定最低角，用 `--at X Y Z` 生成放置指引。默认坐标来自原版图的最低角。该选项只影响指引，投影和每个分片仍是相对坐标。检查高度范围、边界和周围空间。
+2. 查看 `construction.txt`，记录已有加载票据。按列出的 `/forceload add` 命令加载目标范围，再等区块就绪。单条最多覆盖 256 个区块，分片额外覆盖原版放置命令检查的远端边界。建议站位处的模拟距离已加一圈余量，服务器上限不足时应保留加载票据。
+3. 大型版图可把 `*-datapack.zip` 保持压缩放入世界的 `datapacks/`，执行 `/reload`，照抄指引中的 `/execute positioned … run function minechip:模块名/assemble`。也可以站在最低角执行 `/function minechip:模块名/assemble`。函数依次加载 `data/minechip/` 内的结构。包内另有手动施工所用的 `generated/` 和 `placements.csv`，两份结构与手动分片包逐字节核对。不要同时安装同名顶层的多份包。
+4. 函数不清场、不拉动 RUN 或 CLK，也不永久改动加载票据。Java 26.4 使用严格放置，较旧版本会触发邻居更新，请检查跨片支撑、接缝和启动状态。停机后只移除本次新增的票据。不要在原有电路上覆盖施工。
+5. `implementation.json` 中的 `materials.ingredients` 按整批配方合并原料，`surplus` 列出余量。估算使用切石机、预先涂蜡的铜块和同色染料，不含燃料、施工辅助材料与装填堆肥桶的消耗。未拆分的物品按成品计。
+
+版本依据为对应发行包的 `version.json` 和[旧版数据包格式](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-5)、[1.21.4 发布记录](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-4)、[严格放置命令](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-5)、[新版 pack.mcmeta](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-9)。
 
 ## 上电状态和复核
 

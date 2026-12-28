@@ -45,7 +45,7 @@ uv run minechip export build/bcd --verify
 uv run minechip signoff build/bcd
 ```
 
-**默认先导出 Litematica 投影，接着导出原版结构 NBT，世界存档按需生成。** 产物在 `build/bcd/exports/`，任一轴超过 48 格时还会生成分片与坐标表。离线生成无需启动游戏。详见[坐标、上电与格式验证](docs/implementation.md)。
+**默认先导出 Litematica 投影，接着导出原版结构 NBT，世界存档按需生成。** 产物在 `build/bcd/exports/`，附有 `construction.txt` 加载指引与备料表。任一轴超过 48 格时还会生成分片、坐标表及一键拼装数据包。用 `minechip export --list-targets` 查看版本能力，`--at X Y Z`、`--rotate 90` 和 `--replace` 可调整放置坐标、朝向与色块。离线生成无需启动游戏。详见[坐标、上电与格式验证](docs/implementation.md)。
 
 在桌面端打开 `build/bcd` 检查多层版图，在「签核」或 `closure.json` 查看验证范围。再次运行时请换一个空的输出目录，或省略 `--out` 自动分配。使用 pip 的安装方法见[从源码生成世界](docs/reproduce.md)。
 
