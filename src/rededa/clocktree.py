@@ -146,7 +146,10 @@ def tree(p):
     xt=1-2*levels
     zt=2*(1<<levels)
     yt=p.base-8
-    west=xt-7
+    # At xt-5 the manual socket is still two cells from the first bend.
+    # A single isolated repeater bridges that gap. The two outer columns
+    # formerly held only redundant approach wires and their supports.
+    west=xt-(5 if getattr(p.pack,"tight_spine",False) else 7)
     p.pad_x=west
     ring(p,xt,yt,zt,west,p.half_rt)
     # Odd number of inverters, so the distribution spine is active low.

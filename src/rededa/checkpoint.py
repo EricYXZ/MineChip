@@ -27,6 +27,7 @@ def encode(pack,mapper,schedule,padding):
         padding=padding if pack.plan.c.state else 0,grid=[nx,nz,pack.columns],front=getattr(pack,'front',False),
         buried=bool(getattr(pack,'buried',False)),
         **({'htree':True} if getattr(pack,'htree',False) else {}),
+        **({'tight_spine':True} if getattr(pack,'tight_spine',False) else {}),
         sites=pack.sites,keys=[[d,n,pack.coord[d,n],pack.spans[d,n].launch,pack.spans[d,n].step]
                            for d,n in pack.keys])
 
@@ -45,6 +46,8 @@ def settings(path):
     if len(raw['grid'])!=3 or any(type(x) is not int or x<0 or x>16384 for x in raw['grid']):
         raise ValueError('invalid checkpoint grid')
     if type(raw.get('front')) is not bool:raise ValueError('invalid board type')
+    if "tight_spine" in raw and (raw["tight_spine"] is not True or not raw["front"]):
+        raise ValueError("invalid compact clock spine checkpoint")
     if 'htree' in raw and (raw['htree'] is not True or not raw.get('buried') or raw['front']):
         raise ValueError('invalid H-tree checkpoint')
     if type(raw.get('buried',False)) is not bool:raise ValueError('invalid clock type')

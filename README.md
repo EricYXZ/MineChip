@@ -2,7 +2,7 @@
 
 **面向 Minecraft Java 26.4 的红石 EDA。用 SystemVerilog 或 Verilog 描述电路，生成能在原版世界中搭建的方块版图。**
 
-[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [投影与 NBT](docs/implementation.md)
+[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [时序优化实测](docs/feedback-optimization.md) · [投影与 NBT](docs/implementation.md)
 
 ![MineChip 空工程工作台，左侧添加 RTL 源文件，右侧选择顶层、优化目标和时钟源](docs/images/eda-workbench.png)
 

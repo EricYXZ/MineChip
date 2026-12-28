@@ -372,6 +372,15 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         limit=1 if opt.effort=='fast' else 2 if large else 5
         choices=selection.candidates(g,pdk['fanin'],limit=limit,objective=opt.objective)
         modes=list(choices)+([] if opt.mapper=='select' else modes)
+    screen=None
+    if (opt.mapper=='auto' and opt.effort=='fast' and not opt.grid and not replay and not opt.lamp_panel
+            and not opt.activity_edges and opt.router!='classic' and not getattr(g,'program_rom',None)):
+        from .synth.fast import compact_feedback
+        alternative=compact_feedback(g,pdk['fanin'],opt.objective)
+        if alternative:
+            name,circuit,screen=alternative
+            choices[name]=circuit
+            modes.insert(0,name)
     if opt.mapper=='refine':
         from . import native_refine
         extra=native_refine.candidates(g,pdk['fanin'],limit=1 if opt.effort=='fast' else 2,objective=opt.objective)
@@ -382,6 +391,9 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
     if opt.grid:schedules=schedules[:1]
     seen=set()
     for mode in modes:
+        # Spend the same two scheduling trials on one cover. The original
+        # cut is a fallback only if no refined placement satisfies all limits.
+        if screen and best is not None:break
         if mode in choices:c=choices[mode]
         elif mode.startswith('refine-'):
             from . import native_refine
@@ -425,6 +437,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
             for topology,grid in trial:
                 row=dict(mapper=mode,topology=topology,grid=grid,schedule=late if isinstance(late,str) else 'late' if late else 'early',
                          seed=opt.seed,gates=len(c.gates))
+                if screen and mode in choices:row['cover_screen']=screen
                 rows.append(row)
                 try:
                     place=packing.Placement(plan) if topology=='matrix' else run_grid(plan,grid,opt,front)
@@ -435,6 +448,9 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                           (opt.cts=='auto' and large and not replay and not front and
                            not opt.grid and opt.router!='classic' and place.plan.depth>=12))
                         place.ring=ring
+                        place.tight_spine=bool(front and ((replay or {}).get("tight_spine") or
+                            (not replay and opt.mapper=="auto" and opt.router!="classic")))
+                        if place.tight_spine:row["tight_spine"]=True
                         place.console=opt.console or bool(opt.lamp_panel)
                         place.console_depth=opt.console_depth
                         row['negotiation_overflow']=place.collisions
@@ -456,6 +472,10 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                             and opt.router!='classic' and opt.effort!='fast'
                             and (opt.objective in ('speed','throughput') or opt.effort=='high')):
                         policies=['column','critical','wall']
+                    if (return_path=='auto' and grid and c.clock and not replay and opt.router!='classic'
+                            and opt.effort=='fast' and not large and opt.mapper=='auto'
+                            and opt.objective in ('speed','throughput')):
+                        policies=['column','critical']
                     clean=row.copy()
                     accepted=False
                     for variant,policy in enumerate(policies):

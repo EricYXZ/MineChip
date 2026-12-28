@@ -423,7 +423,7 @@ def main(argv=None):
             print(proof['status'],dest)
             if proof['status']!='PROVED':raise ValueError('equivalence not established')
         return
-    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, export, simulate, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
+    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, export, simulate, compare, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
     from .export.profiles import add_target_option
     add_target_option(a)
     a.add_argument('rtl',nargs='+',type=Path)

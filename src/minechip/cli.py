@@ -35,6 +35,10 @@ def main(argv=None):
             from rededa.delivery import main as export
 
             return export(args[1:])
+        if mode == "compare":
+            from .compare import main as compare
+
+            return compare(args[1:])
         if mode in ("simulate","sim"):
             from .circuit_sim import main as simulate
 
