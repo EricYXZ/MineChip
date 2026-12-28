@@ -20,7 +20,8 @@ def profile(c, cycles, inputs=None, *, state_changes=None):
         )
     if not isinstance(inputs, str) or len(inputs) != len(c.inputs) or set(inputs) - set("01"):
         raise ValueError("wrong profiling input word")
-    values = dict.fromkeys(c.state.values(), 0)
+    presets = getattr(c, "initial_state", {})
+    values = {v: presets.get(k, 0) for k, v in c.state.items()}
     values.update((v, int(x)) for v, x in zip(c.inputs.values(), inputs, strict=True))
     values.update((v, int(x)) for x, v in c.ties.items())
     gates = list(c.gates.items())

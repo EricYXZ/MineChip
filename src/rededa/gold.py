@@ -14,7 +14,7 @@ import json
 import re
 import shutil
 import subprocess
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from graphlib import TopologicalSorter
 from pathlib import Path
 
@@ -61,6 +61,7 @@ class Reference:
     source_digest: str
     tool: str
     alias_matches: dict[str, str]
+    initial_state: dict[str, int] = field(default_factory=dict)
 
 
 def _stage_sources(path, out: Path, include_dirs, defines):
@@ -398,6 +399,16 @@ def decode(module, state_names, source_digest="", tool=""):
         raise ValueError(
             f"non-bijective DFF correspondence; missing {sorted(k for k, v in aliases.items() if v in missing)[:12]}"
         )
+    presets = module.get("minechip_initial", {})
+    if not isinstance(presets, dict):
+        raise ValueError("invalid reference initialization")
+    by_wire = {wire: label for label, wire in state.items()}
+    initial_state = {}
+    for alias, bit in presets.items():
+        label = by_wire.get(aliases.get(alias))
+        if label is None or label in initial_state or type(bit) is not int or bit not in (0, 1):
+            raise ValueError(f"invalid reference initialization for {alias}")
+        initial_state[label] = bit
     next_state = {k: q_to_d[v] for k, v in state.items()}
     primary = set(inputs.values()) | set(q_to_d)
     if primary.intersection(by_bit) or set(inputs.values()).intersection(q_to_d):
@@ -429,6 +440,7 @@ def decode(module, state_names, source_digest="", tool=""):
         source_digest,
         tool,
         alias_matches,
+        initial_state,
     )
 
 

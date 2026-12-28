@@ -35,7 +35,24 @@ pixels = read_design("examples/frontend/raster.sv", "raster",
 * `adder` 可取 `ripple`、`prefix`（Brent–Kung）、`kogge-stone` 或 `auto`。自动模式在 8 位起使用 Brent–Kung。并行前缀缩短逻辑深度，同时增加节点和布线需求，最终方案仍需按实际工艺评估。
 * 先建立带符号引用的逻辑图，再迭代连接驱动，跨 Q→D 求所有可观测输出的传递扇入。由此可剔除不会在未来影响输出或活跃寄存器的状态，同时保留多拍依赖。
 
-不支持多时钟、生成时钟、异步复位、时钟兼作数据、可观察到的未知电平、三态网、锁存器、时延、活动 initial 初始化、动态循环和任意任务。同步复位可用条件表达式或 if 语句描述。仿真测试台的上电初态需要单独记录。形式验证对前后端声明的二值模型成立，红石实际稳定时间、信号传播、更新顺序和铜灯初态由物理验证与游戏测试检查。
+不支持多时钟、生成时钟、异步复位、时钟兼作数据、可观察到的未知电平、三态网、锁存器、时延、带运行时行为的 `initial`、动态循环和任意任务。同步复位可用条件表达式或 if 语句描述。形式验证对前后端声明的二值模型成立，红石实际稳定时间、信号传播、更新顺序和铜灯初态由物理验证与游戏测试检查。
+
+## 寄存器上电初值
+
+原生前端支持 `reg [7:0] pattern = 8'h5A;`，也可在 `initial begin ... end` 内用阻塞赋值设置时钟寄存器的常量初态。支持参数、静态条件、拼接和不重叠的固定切片。目标须是由单上升沿驱动的打包 `reg` 或 `logic`。同一位只写一次。动态输入、非阻塞初始赋值、X/Z、延时和未打包数组赋初值均会报错。ROM 图像继续走专门的存储宏流程。省略初值的位在 MineChip 出厂板上为 0。
+
+```powershell
+minechip examples/clocked/preset_ring.sv --clock-source ring --effort fast --return-path wall --power-on --out build/preset
+minechip simulate build/preset --steps 1
+minechip simulate build/preset --gt --steps 8
+minechip export build/preset --verify
+minechip release build/preset --runs 2 --no-install
+minechip verify build/preset --rtl
+```
+
+[八灯旋转示例](../examples/clocked/preset_ring.sv)上电为 `0x5A`，第一拍为 `0xB4`，第二拍为 `0x69`，第八拍回到 `0x5A`。它没有复位端口。按位读取时请按端口下标解码，`states.json` 中的位序遵循寄存器表。命令行省略 `--state` 或桌面点击「重新上电」均使用工程初值。`--power-on` 仅省略板钟验收的前置复位沿，初值由 RTL 决定。
+
+Java 26.4 上两种回传布线均通过 24 个自动时钟沿和两次各 34 个手动稳态采样。墙柱版为 1,520 方块、168 GT/拍，改用 `--return-path column` 后为 1,132 方块、212 GT/拍。两者的[停钟投影与出厂存档](implementation.md)逐方块一致。相位专用化仍要求全零启动，非零初态会被拒绝。
 
 ## 例程
 

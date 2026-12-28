@@ -67,6 +67,8 @@ def cover(graph, *, reset, phases, loop, aliases=True, max_steps=8192):
         or not 1 <= max_steps <= 65536
     ):
         raise ValueError("invalid phase partition or reset interface")
+    if any(getattr(graph, "initial_state", {}).values()):
+        raise ValueError("phase specialization requires all-zero power-on state")
     state = dict.fromkeys(graph.state_bits, (1, 0))
     full = (1 << phases) - 1
 

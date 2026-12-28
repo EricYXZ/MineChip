@@ -412,6 +412,8 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         if opt.lamp_panel=='16x16':
             from .panel_distribution import share_decoders
             c=share_decoders(c,pdk['fanin'])
+        if getattr(g,'initial_state',None):
+            c.initial_state=g.initial_state
         supported=(bool(c.state) and len(c.state)<=24 and
                    set(c.outputs.values())<=set(c.state.values()) and len(set(c.outputs.values()))==len(c.outputs))
         auto=bool(c.state) and (set(c.outputs.values())<=set(c.state.values()) or

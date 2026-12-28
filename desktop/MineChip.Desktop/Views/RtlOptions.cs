@@ -118,7 +118,7 @@ internal sealed class RtlOptions : Grid
         _pages[3].Children.Add(Text("板载环振验收",14,strong:true).Gap(0,4));
         TextField(3,"--auto-edges","上升沿数","生成板载红石时钟验收序列，最少需要 4 个上升沿。","24",4,65536);
         TextField(3,"--auto-inputs","恒定输入","按输入端口位序填写 0 和 1，不含时钟。留空由引擎决定。");
-        Check(3,"--power-on","从全零状态启动","从 Q 全零启动板载环振，省略预先复位的时钟沿。");
+        Check(3,"--power-on","从上电初值启动","从工程上电初值启动板载环振，省略预先复位的时钟沿。");
         Hint(3,"板载环振激励不含 CLK。外部时钟电路使用上方的测试向量。");
         ShowPage(0);
     }

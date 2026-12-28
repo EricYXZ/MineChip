@@ -164,6 +164,9 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     try:
         row,chip,physical=optimize.search(g,tech,opts,rows,workdir=out/'abcmap',return_path=return_path,wall_budget=wall_budget)
     finally:dump(out/'candidates.json',rows)
+    if getattr(g,'initial_state',None):
+        from .pnr.presets import apply
+        physical=apply(chip,g.initial_state)
     c=chip.plan.c
     stats=physical.stats
     dump(out/'netlist.json',c.as_dict())
@@ -202,13 +205,15 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     report.update(vectors=len(prog.vectors),coverage=prog.coverage,clock_edges=prog.edges,
                   trace=prog.label,return_to_zero=prog.restore,transitions=prog.exhaustive if chip.clock else 0,
                   clock=chip.clock)
+    if getattr(chip,'initial_state',None):
+        report.update(return_to_initial=prog.restore,return_to_zero=prog.restore and '1' not in oracle.initial)
     if chip.pads:report['pads']={k:v for k,v in chip.pad_result.items() if k!='pins'}
     if chip.die:report['pre_breakout']=chip.die
     if trace and Path(trace).is_file():shutil.copyfile(trace,out/'trace.csv')
     dump(out/'vectors.json',prog.vectors)
     dump(out/'states.json',prog.states)
     data=emission.chip_files(chip,top,out,prog.vectors,period,program=prog,display=display)
-    initial=oracle.step('0'*len(c.inputs),'0'*len(c.state))[0]
+    initial=oracle.step('0'*len(c.inputs),oracle.initial)[0]
     data['idle_outputs']=dict(zip(c.outputs,map(int,initial),strict=True))
     if world_name:data['world_name']=world_name
     if chip.oscillator:
@@ -242,7 +247,7 @@ def generate_clock_test(out,data,oracle,edges,auto_inputs=None,power_on=False):
         if len(auto_inputs)!=len(controls) or set(auto_inputs)-set('01'):
             raise ValueError(f'--auto-inputs expects bits in this order: {controls}')
         front=auto_inputs
-    q='0'*oracle.m
+    q=oracle.initial
     resets=[k for k in controls if k.lower() in ('reset','rst','i_rst')]
     if resets and not power_on:
         pin=resets[0]
@@ -458,7 +463,7 @@ def main(argv=None):
                    help='budget to full quiescence or next physical capture with static controls')
     a.add_argument('--auto-edges',type=int,default=24)
     a.add_argument('--auto-inputs',help='constant data switches during a free-running test, excluding CLK')
-    a.add_argument('--power-on',action='store_true',help='start the oscillator with zero Q without a preliminary reset edge')
+    a.add_argument('--power-on',action='store_true',help='start the oscillator with power-on Q without a preliminary reset edge')
     a.add_argument('--console',action='store_true',help='route a small register bus and controls onto a north-facing board')
     a.add_argument('--frontend',choices=['native','slang'],default='native',help='MineChip HDL (default) or Slang for comparison')
     a.add_argument('--proof-engine',choices=formal.PROOF_ENGINES,help='defaults to redproof-native for --frontend native and yosys-z3 otherwise')

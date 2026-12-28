@@ -135,8 +135,11 @@ class Circuit:
             if type(value) is not int or value not in (0, 1):
                 raise ValueError(f"拉杆 {name} 的电平只能是 0 或 1。")
             levels[name] = value
-        bits = "0" * len(g.state) if state is None else _bits(state, len(g.state), "寄存器状态")
-        current = dict(zip(g.state, map(int, bits), strict=True))
+        if state is None:
+            current = {name: g.initial_state.get(name, 0) for name in g.state}
+        else:
+            bits = _bits(state, len(g.state), "寄存器状态")
+            current = dict(zip(g.state, map(int, bits), strict=True))
         outputs, following, values = self._settle(levels, current)
         for _ in range(steps):
             # With levers held constant, a fixed point persists on later edges.
@@ -199,7 +202,7 @@ def main(argv=None) -> int:
     drive = parser.add_mutually_exclusive_group()
     drive.add_argument("--inputs", help='按引脚名指定拉杆电平，例如 {"a":1,"b":0}')
     drive.add_argument("--bits", help="按 physical.json 中的输入顺序指定所有拉杆")
-    parser.add_argument("--state", help="上次返回的寄存器状态，省略时清零")
+    parser.add_argument("--state", help="上次返回的寄存器状态，省略时使用工程上电初值")
     parser.add_argument("--design", help="上次返回的网表摘要，防止跨工程沿用状态")
     parser.add_argument("--steps", type=int, default=0, help="板钟上升沿数，0 表示仅求值")
     parser.add_argument("--levels", action="store_true", help="按版图顺序返回稳定电平位图")

@@ -693,10 +693,12 @@ def _program(out, r, layout):
                     else receivers[tuple(q)]
                 )
             )
+    if "initial_state" in layout:
+        expected.append("init " + "".join(str(layout["idle_state"][k]) for k in regs))
     v = _read(out / "vectors.json")
     q = _read(out / "states.json")
     _check(len(q) == len(v) == r["vectors"] > 0, "wrong vector count")
-    if r["return_to_zero"]:
+    if r.get("return_to_initial", r["return_to_zero"]):
         v.append(v[0])
         q.append(q[0])
     _check(len(v) == r["game"]["vectors_per_run"], "inconsistent sample count")
@@ -720,10 +722,11 @@ def _program(out, r, layout):
     idle = layout.get("idle_state", {})
     _check(
         idle.keys() <= regs.keys()
-        and all(type(value) is int and value == 0 for value in idle.values()),
-        "unexpected power-on state for the zero-start hardware program",
+        and all(type(value) is int and value in (0, 1) for value in idle.values())
+        and "".join(str(idle.get(k, 0)) for k in regs) == oracle.initial,
+        "unexpected power-on state for the hardware program",
     )
-    idle_y = oracle.step("0" * oracle.n, "0" * oracle.m)[0]
+    idle_y = oracle.step("0" * oracle.n, oracle.initial)[0]
     _match(
         layout,
         "power-on contract",
@@ -886,7 +889,11 @@ def _construction(out, r, layout, temp, proof_hash):
             if packed
             else (x - 1, y, z)
         )
-    first, last = [], []
+    seed = {
+        tuple(layout["registers"][name]["slave"])
+        for name, bit in layout.get("initial_state", {}).items() if bit
+    }
+    first, presets, last = [], [], []
 
     def order(row):
         x, y, z, b, *_ = row
@@ -894,9 +901,12 @@ def _construction(out, r, layout, temp, proof_hash):
 
     for x, y, z, b, *_ in sorted(layout["blocks"], key=order):
         target = last if emission.layer(b) == 6 or (x, y, z) in late else first
+        if (x, y, z) in seed:
+            target = presets
         target.append(f"setblock {x} {y} {z} minecraft:{b}")
-    if last:
-        first.extend(["# @settle", *last])
+    for batch in (presets, last):
+        if batch:
+            first.extend(["# @settle", *batch])
     _check(
         commands == first,
         "construction file has missing, extra or misordered commands",

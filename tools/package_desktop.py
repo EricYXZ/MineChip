@@ -195,6 +195,7 @@ def _sources():
         "rededa/export/*.py",
         "rededa/verify/*.py",
         "rededa/synth/*.py",
+        "rededa/pnr/*.py",
         "rededa/native/channel.cpp",
         "rededa/native/compact.cpp",
     ):

@@ -74,6 +74,7 @@ def _read_pair(gold, physical, top):
             next=data.next_state,
             clock=data.clock,
             nodes=data.nodes,
+            initial_state=data.initial_state,
         )
     p = formal._read_graph(data)
     positions = data.get("positions", {})
@@ -244,7 +245,9 @@ class _Circuit:
                 ["matching starting state", "one synchronous rising edge per step"]
                 if p.state
                 else []
-            ),
+            )
+            + (["parked registers match explicit RTL initial values"] if p.initial_state else []),
+            **({"initial_state": p.initial_state} if p.initial_state else {}),
             "physical_graph_sha256": _digest(
                 [p.inputs, p.outputs, p.state, p.next_state, p.clock, p.nodes]
             ),

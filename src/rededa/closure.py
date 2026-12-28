@@ -122,14 +122,17 @@ def _commands(out, layout):
         x, y, z, b = row[:4]
         return emission.layer(b), -y if b.startswith("observer") else y, x, y, z
 
-    last = []
+    seed = {tuple(layout["registers"][name]["slave"])
+            for name, bit in layout.get("initial_state", {}).items() if bit}
+    presets, last = [], []
     for row in sorted(layout["blocks"], key=key):
         q = tuple(row[:3])
         block = row[3]
-        batch = last if emission.layer(block) == 6 or q in later else expected
+        batch = presets if q in seed else last if emission.layer(block) == 6 or q in later else expected
         batch.append("setblock " + xyz(q) + " minecraft:" + block)
-    if last:
-        expected.extend(["# @settle", *last])
+    for batch in (presets, last):
+        if batch:
+            expected.extend(["# @settle", *batch])
     actual = (out / "place.mcfunction").read_text(encoding="utf-8-sig").splitlines()
     _check(
         actual == expected,
@@ -396,6 +399,10 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         )
     g = _plain(actual.graph)
     _check(
+        g.get("initial_state", {}) == r["formal"].get("initial_state", {}),
+        "power-on state differs from initial RTL contract",
+    )
+    _check(
         g == read(out / "physical.json"),
         "extraction disagrees with saved physical graph",
     )
@@ -478,7 +485,7 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
                 "miter_sha256",
             )
         },
-        "samples_per_load": r["vectors"] + int(r["return_to_zero"]),
+        "samples_per_load": r["vectors"] + int(r.get("return_to_initial", r["return_to_zero"])),
         "bindings": _bindings(out),
     }
     if budgets is not None:

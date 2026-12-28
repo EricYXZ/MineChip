@@ -39,6 +39,8 @@ def as_physical(graph: Graph) -> dict:
         "next": dict(graph.next_bits),
         "nodes": nodes,
     }
+    if getattr(graph, "initial_state", None):
+        model["initial_state"] = dict(graph.initial_state)
     # Reject unbound/aliased leaves and incomplete state cuts even when
     # this adapter is used separately from prove().
     formal._read_graph(model)

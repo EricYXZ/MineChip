@@ -84,10 +84,12 @@ def _park(layout,blocks):
     from . import lvs
     e=lvs.Extractor(layout,blocks)
     e.extract()
-    from .verify.levels import settled
+    from .verify.levels import settled, passive_levels
     initial=layout.get("idle_state",{})
-    _need(not any(initial.values()),"only zero-start register banks can be auto-parked")
+    _need(not any(initial.values()) or layout.get("initial_state"),
+          "nonzero parking requires a verified register preset")
     values=settled(e,{},initial)
+    passive_levels(e,values)
     @lru_cache(maxsize=8192)
     def update(raw, high, locked):
         kind,attrs=anvil._parse(raw)
@@ -98,8 +100,21 @@ def _park(layout,blocks):
         return anvil._state(kind,{**attrs,**flags})
     for q,value in values.items():
         kind=e.kind(q)
-        if kind in lvs.TORCH or kind in ("lever","redstone_lamp","repeater","comparator"):
+        if kind in lvs.TORCH or kind in ("lever","redstone_lamp","repeater","comparator",lvs.RAIL):
             blocks[q]=update(blocks[q],bool(value),q in e.locks and bool(values[e.locks[q]]))
+        elif kind in (lvs.BULB,lvs.TRAP):
+            flag="true" if value else "false"
+            attrs=anvil._parse(blocks[q])[1]
+            flags=dict(lit=flag,powered="false") if kind==lvs.BULB else dict(open=flag,powered=flag)
+            blocks[q]=anvil._state(kind,{**attrs,**flags})
+    contacts=anvil._wall_contacts(layout)
+    for q,value in values.items():
+        if e.kind(q)==lvs.WALL:
+            attrs=anvil._parse(blocks[q])[1].copy()
+            attrs["up"]="true" if value else "false"
+            if q in contacts:
+                attrs[contacts[q]]="low" if value else "none"
+            blocks[q]=anvil._state(lvs.WALL,attrs)
     # A wall segment reaches the full height only on arms also present
     # on the wall just above it. This matters at every folded-axis turn.
     for q,kind in e.kinds.items():
@@ -165,6 +180,15 @@ def _snapshot(layout, world=None, words=None):
             _need(tuple(words)==found,"wrong mask in the projection")
         layout["program_sha256"]=hashlib.sha256("".join(f"{w:08x}\n" for w in found).encode()).hexdigest()
     return blocks,entities,low,high
+
+
+def check_parked(layout,world):
+    """Require every parked device state and comparator signal to match the save."""
+    parked,signals,*_=_snapshot(dict(layout))
+    saved,actual,*_=_snapshot(dict(layout),world=world)
+    for q,state in parked.items():
+        _need(saved.get(q)==state and signals.get(q)==actual.get(q),
+              f"parked layout differs from the power-on save at {q}")
 
 
 def _check(result,block_map,entities,size,profile=DEFAULT):
@@ -288,6 +312,8 @@ def _manifest(layout, path, blocks, entities, low, high, files, state, profile, 
 
     if legacy:
         return record
+    if "initial_state" in layout:
+        record["power_on"]=dict(registers=layout["idle_state"],outputs=layout["idle_outputs"])
     process_file=path.with_name("process.json")
     process=json.loads(process_file.read_bytes()).get("process") if process_file.is_file() else None
     record.update(target=profile.describe(), process=process or layout.get("format","unspecified"),

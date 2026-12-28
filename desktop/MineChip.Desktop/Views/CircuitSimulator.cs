@@ -174,7 +174,7 @@ internal sealed partial class CircuitSimulator : Grid
 
     private void BuildPanel(long nodes,bool bound)
     {
-        var reset=Button("清零试验台",async ()=>await RunControl(ResetAsync),tip:"所有拉杆和存储位清零，拍数归零。若要测试 RTL 的复位逻辑，请拨动对应拉杆。");
+        var reset=Button("重新上电",async ()=>await RunControl(ResetAsync),tip:"拉杆和拍数归零，存储位恢复为工程上电初值。若要测试 RTL 的复位逻辑，请拨动对应拉杆。");
         reset.Tag="sim-reset";
         var eval=Button("求值",async ()=>await RunControl(()=>EvaluateAsync()),_clock==""?"PrimaryButton":"BaseButton",
             "保持板钟不动，计算当前拉杆与存储位对应的灯态。");
@@ -329,7 +329,7 @@ internal sealed partial class CircuitSimulator : Grid
 
     private void RecordSample(bool first,bool reset,int steps)
     {
-        string operation=first?"初始":reset?"清零":steps==0?"求值":
+        string operation=first?"初始":reset?"上电":steps==0?"求值":
             steps==1?"板钟 +1 拍":$"板钟 +{steps} 拍 · 末拍";
         string edge=_clock==""?"":Cycle.ToString(CultureInfo.InvariantCulture);
         var sample=new TraceSample(edge,string.Concat(InputNames.Select(n=>_inputs[n])),

@@ -27,7 +27,7 @@ final class Harness {
     private Phase phase=Phase.LOADING;
     private int t,streak,start,nextBlock,index=-1,errors,pending=-1;
     private long baseline;
-    private boolean afterBarrier;
+    private int barrierIndex;
     private boolean assembling;
     private long placementTime;
     private ServerLevel level;
@@ -202,16 +202,18 @@ final class Harness {
             case SETTLE -> {
                 if(!ready(plan.settleTicks,true))return;
                 event(t,"SETTLED","elapsed="+(t-start)+", quiet="+quiet()+", writes="+(Meter.epoch()-baseline));
-                if(!plan.reload && plan.barrier>=0 && !afterBarrier) {
-                    afterBarrier=true;
+                if(!plan.reload && barrierIndex<plan.barriers.size()) {
+                    ++barrierIndex;
                     install(server);
                     return;
                 }
                 String a=inputs(),o=bits(plan.outputs),q=bits(plan.states);
-                boolean ok=!plan.requireZero || a.indexOf('1')<0 && q.indexOf('1')<0;
+                boolean ok=plan.initialQ!=null
+                    ? a.indexOf('1')<0 && q.equals(plan.initialQ)
+                    : !plan.requireZero || a.indexOf('1')<0 && q.indexOf('1')<0;
                 initial.println(t+","+a+","+clock()+","+o+","+q+","+(t-start)+","+quiet()+","+pending+","+(ok?"PASS":"FAIL"));
                 initial.flush();
-                if(!ok)throw new IllegalStateException("nonzero initial inputs="+a+" or registered state="+q);
+                if(!ok)throw new IllegalStateException("unexpected initial inputs="+a+" or registered state="+q);
                 if(plan.buildOnly)finish();
                 else if(osc!=null){phase=Phase.AUTO;osc.prepare();}
                 else {phase=Phase.DRIVE;status("RUNNING","ready to drive");}
@@ -251,7 +253,7 @@ final class Harness {
     private void install(MinecraftServer server) throws Exception {
         phase=Phase.INSTALL;
         if(!plan.loadStep(level))throw new IllegalStateException("lost active chunk during build: "+plan.waiting);
-        int target=plan.barrier>=0&&!afterBarrier?plan.barrier:plan.commands.size();
+        int target=barrierIndex<plan.barriers.size()?plan.barriers.get(barrierIndex):plan.commands.size();
         int end=plan.blocksPerTick==0?target:nextBlock+Math.min(target-nextBlock,plan.blocksPerTick);
         // Optional batching must not allow scheduled signal changes in a
         // half-built bank. Hold vanilla world time between server callbacks,
@@ -265,7 +267,7 @@ final class Harness {
         }
         if(assembling && level.getGameTime()!=placementTime)
             throw new IllegalStateException("game time advanced during a split installation");
-        if(nextBlock==0 || plan.barrier>=0 && nextBlock==plan.barrier) {
+        if(nextBlock==0 || plan.barriers.contains(nextBlock)) {
             baseline=Meter.epoch();
             status("RUNNING","placing commands through "+target);
             event(t,"INSTALL","from "+nextBlock+" to "+target);
@@ -278,7 +280,7 @@ final class Harness {
                 assembling=false;
                 event(t,"RESUME_INSTALL","world GT="+level.getGameTime());
             }
-            settle(afterBarrier?"AFTER_SETTLE":"BEFORE_SETTLE");
+            settle(barrierIndex>0?"AFTER_SETTLE":"BEFORE_SETTLE");
         }
     }
 

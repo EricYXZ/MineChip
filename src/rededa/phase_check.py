@@ -91,6 +91,8 @@ def check(graph, certificate):
     always targets phase 1. An ordinary edge advances one phase, with the
     last phase looping to the first of the final L phases.
     """
+    _require(not any(getattr(graph, "initial_state", {}).values()),
+             "phase specialization requires all-zero power-on state")
     c = certificate
     _require(type(c) is dict and c.keys() == _SCHEMA, "wrong certificate schema")
     _require(type(c["format"]) is str and c["format"] == "minechip/phase-cover-1", "wrong format")

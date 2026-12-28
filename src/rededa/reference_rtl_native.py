@@ -61,6 +61,7 @@ class _Design:
         self.modules = modules
         self.shape_only = shape_only
         self.net = Equations()
+        self.presets = {}
         self.stack = []
         self.calls = set()
         self.instances = 0
@@ -81,7 +82,17 @@ class _Design:
             raise ValueError(f"{self.where}: {exc}") from exc
         if self.shape_only:
             return self.ports, self.storage, self.sequential
-        return self.net.encode()
+        if self.presets.keys() - self.net.flops.keys():
+            raise ValueError("native reference initialization requires clocked registers")
+        module = self.net.encode()
+        presets = {
+            self.net.labels[pin]: bit
+            for pin, bit in self.presets.items()
+            if self.net.labels[pin] in module["netnames"]
+        }
+        if presets:
+            module["minechip_initial"] = presets
+        return module
 
 
 class _Scope(Values):
@@ -121,10 +132,12 @@ class _Scope(Values):
                 self.parameter(param, self, param.init)
         for port in module.ports:
             design.where = port.where
-            if port.direction not in ("input", "output") or port.unpacked or port.init:
+            if port.direction not in ("input", "output") or port.unpacked:
                 raise ValueError(f"unsupported native port {port.name}")
             signal = self.declare(port)
             self.kinds[port.name] = "input" if port.direction == "input" else port.kind
+            if port.init and not design.shape_only:
+                self.preset(Expr("id", value=port.name), port.init)
             if not self.path:
                 t = signal.dtype
                 design.ports.append((port.direction, t.width))
@@ -230,11 +243,14 @@ class _Scope(Values):
                 and item.init
                 and item.kind not in ("parameter", "localparam")
             ):
-                if item.kind != "wire" or item.unpacked:
-                    raise ValueError("active HDL variable initialization is unsupported")
+                if item.unpacked:
+                    raise ValueError("unpacked array initialization is unsupported")
                 if not self.design.shape_only:
-                    dest = self.symbols[item.name].pins
-                    self.drive(dest, self.value(item.init, {}, len(dest)))
+                    if item.kind == "wire":
+                        dest = self.symbols[item.name].pins
+                        self.drive(dest, self.value(item.init, {}, len(dest)))
+                    else:
+                        self.preset(Expr("id", value=item.name), item.init)
 
     def instance(self, item):
         if item.module in _PRIMITIVES:
@@ -559,10 +575,36 @@ class _Scope(Values):
         finally:
             self.design.calls.remove(expr.value)
 
+    def preset(self, lhs, rhs):
+        def check_variable(expr):
+            if expr.op == "concat":
+                for field in expr.args:
+                    check_variable(field)
+            elif expr.op in ("[]", ":", "+:", "-:"):
+                check_variable(expr.args[0])
+            elif (
+                expr.op != "id"
+                or self.kinds.get(expr.value) not in ("reg", "logic")
+                or self.lookup(expr).addresses is not None
+            ):
+                raise ValueError("native preset requires a packed register variable")
+
+        check_variable(lhs)
+        self.check_constant(rhs)
+        dest = self.targets(lhs, procedural=True)
+        values = self.value(rhs, {}, len(dest))
+        for pin, bit in zip(dest, values, strict=True):
+            if bit not in ("0", "1") or pin in self.design.presets:
+                raise ValueError("invalid or duplicate initial register value")
+            self.design.presets[pin] = int(bit)
+
     def initial(self, statements):
         for stmt in statements:
             if stmt.kind == "if":
                 self.initial(stmt.body if self.constant(stmt.expr) else stmt.other)
+                continue
+            if stmt.kind == "=":
+                self.preset(stmt.lhs, stmt.rhs)
                 continue
             if stmt.kind != "call" or stmt.expr.value not in ("$readmemh", "$readmemb"):
                 raise ValueError("active initial statements are unsupported")

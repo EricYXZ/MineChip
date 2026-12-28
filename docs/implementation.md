@@ -68,6 +68,8 @@ Linux、macOS 和 Windows 源码版可直接打开 `exports/layers.html`，或�
 | `parked-world` | 读取通过签核的出厂世界，并只保留硬件坐标上的方块。 |
 | `construction` | 施工态。尚未支持自动计算稳定态的 SRAM、混合宏等设计应按其复位协议启动。需要复现实测启动过程时优先使用验收世界。 |
 
+含[寄存器常量初值](rtl.md)的普通 Weave 设计会在 `implementation.json` 的 `power_on` 中列出寄存器和输出。上电值同时写入从锁存器与回传铜灯，预先计算墙柱、活板门、火把、灯和比较器实体的稳定值。实验室先等待时钟锁定，再放置预置为 1 的从锁存器，待启动脉冲结束后安装接收铜灯和数据通路。出厂存档与离线计算的全部方块状态和比较器值必须相同。手搭或使用会引发方块更新的粘贴工具，开钟前请先按 `construction.txt` 核对灯态。
+
 导出时两种格式都会被重新读取并逐坐标核对。`--verify` 还会从 ZIP 逐片重组，复查每个偏移和文件摘要。`implementation.json` 内的 `PASS` 表示格式回读一致。`LAYOUT_PROVED` 和 `CLOSED` 才是工程的[物理签核状态](physical.md)。修改导出文件不会更新原工程的签核。
 
 ~~~powershell

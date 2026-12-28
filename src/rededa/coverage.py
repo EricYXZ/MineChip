@@ -431,7 +431,7 @@ def _tracks(out, report, layout, oracle, game):
         )
     ]
     _require(len(planned) == report["vectors"] > 0, "wrong manual vector count")
-    if report.get("return_to_zero"):
+    if report.get("return_to_initial", report.get("return_to_zero")):
         planned.append(planned[0])
     if game or (out / "test.txt").exists():
         lines = (out / "test.txt").read_text(encoding="utf-8-sig").splitlines()

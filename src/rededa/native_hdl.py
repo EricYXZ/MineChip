@@ -135,6 +135,7 @@ class Synthesis:
         self.declaration_sites = {}
         self.refs = {}
         self.pending = {}
+        self.initial = {}
         self.inputs = {}
         self.outputs = {}
         self.ports = {}
@@ -884,6 +885,30 @@ class Synthesis:
             else:
                 pending.extend(args)
 
+    def initialize(self, scope, lhs, rhs):
+        # A preset specifies the parked state. It is not another driver on D.
+        if not is_static(rhs, scope):
+            error(rhs, "initial register value must be constant")
+        for name, bit in self.pairs(scope, lhs, rhs, {}).items():
+            decl = self.declaration_sites[name]
+            if decl.kind not in ("logic", "reg") or name in self.array_targets:
+                error(lhs, "initial values require packed reg or logic variables")
+            if name in self.initial:
+                error(lhs, f"duplicate initial assignment to {name}")
+            if bit not in (-ONE, ONE):
+                error(rhs, "initial register value must be binary")
+            self.initial[name] = int(bit == ONE)
+
+    def initial_block(self, scope, statements):
+        for stmt in statements:
+            if stmt.kind == "if":
+                branch = stmt.body if self.constant(stmt.expr, scope) else stmt.other
+                self.initial_block(scope, branch)
+            elif stmt.kind == "=":
+                self.initialize(scope, stmt.lhs, stmt.rhs)
+            else:
+                error(stmt, "only static blocking register assignments in initial blocks")
+
     def items(self, items, scope, path):
         local = set()
         for obj in items:
@@ -899,10 +924,11 @@ class Synthesis:
         for obj in items:
             if isinstance(obj, sv.Decl):
                 if obj.kind not in ("parameter", "localparam", "genvar") and obj.init is not None:
-                    if obj.kind != "wire":
-                        error(obj, "register initialization needs explicit reset")
                     lhs = sv.Expr("id", value=obj.name, where=obj.where)
-                    self.drive(obj, self.pairs(scope, lhs, obj.init, {}))
+                    if obj.kind == "wire":
+                        self.drive(obj, self.pairs(scope, lhs, obj.init, {}))
+                    else:
+                        self.initialize(scope, lhs, obj.init)
             elif isinstance(obj, sv.Function):
                 continue
             elif isinstance(obj, sv.Assign):
@@ -924,12 +950,8 @@ class Synthesis:
                     self.instance(obj, scope, path)
             elif isinstance(obj, sv.Process):
                 if obj.kind == "initial":
-                    if all(
-                        s.kind == "if" and not s.other and not self.constant(s.expr, scope)
-                        for s in obj.body
-                    ):
-                        continue
-                    error(obj, "active initial blocks need an explicit reset")
+                    self.initial_block(scope, obj.body)
+                    continue
                 if obj.event not in ("posedge", "*", "explicit") or (
                     obj.kind == "always_ff" and obj.event != "posedge"
                 ):
@@ -990,6 +1012,9 @@ class Synthesis:
             if port.name in scope:
                 error(port, "duplicate port")
             self.declare(port, scope, path)
+            if port.init is not None:
+                lhs = sv.Expr("id", value=port.name, where=port.where)
+                self.initialize(scope, lhs, port.init)
             if not path:
                 names = scope[port.name].names
                 is_input = port.direction == "input"
@@ -1001,6 +1026,9 @@ class Synthesis:
         return scope
 
     def link(self):
+        for name in self.initial:
+            if name not in self.pending:
+                error(self.declaration_sites[name], f"initialized bit {name} needs a clocked driver")
         g = Graph()
         g.adder = self.logic.adder
         g.instances = self.instances
@@ -1085,7 +1113,9 @@ class Synthesis:
                 g.guard_proofs.append(dict(check=reason, result=result, expr=obj.op))
         if not g.outputs:
             raise ValueError("no primary outputs")
-        return trim(g)
+        g = trim(g)
+        g.initial_state = {k: bit for k, bit in self.initial.items() if k in g.state_bits}
+        return g
 
 
 def elaborate(

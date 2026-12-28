@@ -42,6 +42,7 @@ class Oracle:
         g=gold.decode(raw['modules'][top],c.state.keys())
         self.ins=[g.inputs[k] for k in c.inputs]
         self.states=[g.state[k] for k in c.state]
+        self.initial=''.join(str(g.initial_state.get(k,0)) for k in c.state)
         self.out=[g.outputs[k] for k in c.outputs]
         self.d=[g.next_state[k] for k in c.state]
         self.ops=g.gates
@@ -59,7 +60,7 @@ class Oracle:
         return bits(self.out),bits(self.d)
 
     def drive(self,words):
-        q='0'*self.m;clk='0';vectors=[];states=[];edges=0;last=None
+        q=self.initial;clk='0';vectors=[];states=[];edges=0;last=None
         for a in words:
             if len(a)!=self.n+int(bool(self.clock)) or set(a)-set('01'):
                 raise ValueError(f'invalid input vector {a!r}, expected {self.n+bool(self.clock)} binary digits')
@@ -77,12 +78,11 @@ class Oracle:
         return Program(vectors,states,'trace',edges)
 
     def walk(self,limit):
-        n,m=self.n,self.m
+        n=self.n
         actions=[word(i,n) for i in range(1<<n)]
-        zero='0'*m
-        q=zero
+        q=self.initial
         words=['0'*(n+1)]
-        table={};queue=deque([zero])
+        table={};queue=deque([self.initial])
         while queue:
             s=queue.popleft()
             if s in table:continue
@@ -115,11 +115,11 @@ class Oracle:
                 for b in path:advance(b)
                 advance(a)
                 if len(words)>5*limit:return None
-        for a in path_to(lambda v:v==zero) or []:advance(a)
+        for a in path_to(lambda v:v==self.initial) or []:advance(a)
         t=self.drive(words)
         t.coverage='reachable transitions'
         t.exhaustive=count
-        t.restore=q==zero
+        t.restore=q==self.initial
         return t
 
     def generate(self,limit,trace=None,cycles=None):
@@ -174,7 +174,7 @@ class Oracle:
                 for i,row in enumerate(rows):
                     if row.get('expected') and t.vectors[3*i+2][1]!=row['expected']:
                         raise ValueError(f'RTL disagrees with supplied trace at edge {i+1}')
-                t.restore=not int(t.states[-1],2)
+                t.restore=t.states[-1]==self.initial
             t.label=path.name
             return t
         if cycles is None and 1<<(self.n+self.m)<=min(512,limit):
@@ -192,5 +192,5 @@ class Oracle:
             actions.extend([a+'0',a+'1',a+'0'])
         t=self.drive(actions)
         t.coverage='sampled transitions'
-        t.restore=t.states[-1]=='0'*self.m
+        t.restore=t.states[-1]==self.initial
         return t

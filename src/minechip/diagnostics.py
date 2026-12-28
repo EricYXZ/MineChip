@@ -67,6 +67,8 @@ def explain(exc, args):
         hint = "检查端口方向和位选，确保每一位恰有一个驱动源。"
     elif any(word in lower for word in ("width", "index", "slice", "out of bounds")):
         hint = "核对声明位宽、拼接和下标范围，显式扩展或截取所需位。"
+    elif "initial" in lower or "preset" in lower:
+        hint = "只给时钟驱动的 reg 或 logic 指定常量初值，每位写一次。运行时赋值请使用同步复位。"
     elif "clock" in lower or "edge" in lower:
         hint = "检查时钟端口、触发边沿和复位方式，在同一时钟域内使用同步使能。"
     elif "equivalence" in lower:

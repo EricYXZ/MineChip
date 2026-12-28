@@ -14,7 +14,7 @@ import subprocess
 import time
 from array import array
 from collections import Counter, deque
-from dataclasses import dataclass
+from dataclasses import dataclass, field as data_field
 from graphlib import TopologicalSorter
 from math import isfinite
 from pathlib import Path
@@ -61,6 +61,7 @@ class Extracted:
     clock: str | None
     nodes: dict[int, tuple[str, tuple[int, ...]]]
     order: tuple[int, ...]
+    initial_state: dict[str, int] = data_field(default_factory=dict)
 
 
 def _conductor_order(nodes):
@@ -158,7 +159,14 @@ def _read_graph(data):
         data.get("clock"),
         nodes,
         order,
+        data.get("initial_state", {}),
     )
+    if (
+        not isinstance(p.initial_state, dict)
+        or p.initial_state.keys() - p.state.keys()
+        or any(type(bit) is not int or bit not in (0, 1) for bit in p.initial_state.values())
+    ):
+        raise ValueError("invalid physical initial register state")
     if p.state.keys() != p.next_state.keys():
         raise ValueError("each physical state bit needs exactly one next-state endpoint")
     if not p.outputs:
@@ -178,6 +186,8 @@ def _read_graph(data):
 
 
 def _interfaces(gold, phy):
+    if gold.initial_state != phy.initial_state:
+        raise ValueError("RTL and physical initial register states differ")
     if gold.clock != phy.clock:
         raise ValueError(f"clock mismatch: RTL {gold.clock!r}, physical {phy.clock!r}")
     for section in ["inputs", "outputs", "state", "next_state"]:

@@ -153,6 +153,10 @@ def guide(record):
         "若服务器上限不足，请使用加载票据。先记录已有 /forceload query 结果。",
         *plan["add"],
     ]
+    if "power_on" in record:
+        lines += ["", "首次开钟前请核对灯态。手搭时须保持从锁存器与回传铜灯同相。"]
+        for name, bit in record["power_on"]["outputs"].items():
+            lines.append(f"{name}   {'亮' if bit else '灭'}")
     if not plan["overworld_height_ok"]:
         lines.append("警告：超出主世界高度，请调整最低角或版图高度后再施工。")
     if "datapack" in record["files"]:

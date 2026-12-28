@@ -17,6 +17,8 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
               clock=p.clock,stages=p.stages,events=p.events,cells=p.cells,vias=p.vias,low=p.low,
               high=p.high,size=p.size,spawn=[-14 if p.clock else -5,59,0],
               blocks=[[*q,b,p.tags[q],p.classes[q]] for q,b in p.blocks.items()])
+    if getattr(p,'initial_state',None):
+        data.update(initial_state=p.initial_state,idle_state=p.idle_state)
     if getattr(p,'program_rom',None):
         data['program_rom']=p.program_rom
         dump(out/'program-rom.json',p.program_rom)
@@ -56,7 +58,10 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     from minechip.paths import desktop_mode
     if not data.get('instances') and not desktop_mode():
         macro_view.render(out)
-    first,late=[],[]
+    first,presets,late=[],[],[]
+    # Raise preset slaves only after the clock locks settle. Their startup
+    # pulses must finish before the retained bulbs and the D paths arrive.
+    seed={p.registers[k]['slave'] for k,v in data.get('initial_state',{}).items() if v}
     # The clock and both lock phases must be at rest before any D signal
     # can reach a master. A powered/slave-at-boot would put a toggle receiver
     # one transition out of phase even if its initial lamp appeared dark.
@@ -69,11 +74,12 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
         enable_last.add((x,y-1,z) if getattr(p,'packed',False) else (x-1,y,z))
     for q in sorted(p.blocks,key=lambda a:(layer(p.blocks[a]),-a[1] if p.blocks[a].startswith('observer') else a[1],a)):
         b=p.blocks[q]
-        dest=late if layer(b)==6 or q in enable_last else first
+        dest=presets if q in seed else late if layer(b)==6 or q in enable_last else first
         dest.append(f'setblock {xyz(q)} minecraft:{b}')
     text='\n'.join([*decor,*first])+'\n'
-    if late:
-        text+='# @settle\n'+'\n'.join(late)+'\n'
+    for batch in (presets,late):
+        if batch:
+            text+='# @settle\n'+'\n'.join(batch)+'\n'
     (out/'place.mcfunction').write_text(text,encoding='utf8')
     tasks=[f'wait {period}']
     for kind,ports in [('in',p.inputs),('out',p.outputs)]:
@@ -83,6 +89,8 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
         tasks.append('clock '+xyz(p.inputs[p.clock]))
         receivers={e['destination']:e['receiver'] for e in p.events if e['kind'] in ('column','wall')}
         tasks+=['state '+xyz(p.registers[k]['q'] if 'sram' in data or 'memories' in data else receivers[p.registers[k]['q']]) for k in p.plan.c.state]
+    if 'initial_state' in data:
+        tasks.append('init '+''.join(str(data['idle_state'][k]) for k in p.plan.c.state))
     for i,(a,b) in enumerate(vectors):
         tasks.append(f'test {a or "-"} {b}'+(' '+program.states[i] if p.clock and program else ''))
     if program is None or program.restore:

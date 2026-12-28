@@ -73,7 +73,8 @@ final class LabPlan {
     private final List<LevelChunk> active=new ArrayList<>();
     private List<ChunkPos> chunks;
     private int requested;
-    int barrier=-1;
+    final List<Integer> barriers=new ArrayList<>();
+    String initialQ;
     BlockPos clock;
     int lowY=Integer.MAX_VALUE,highY=Integer.MIN_VALUE;
     String waiting="not requested";
@@ -288,8 +289,9 @@ final class LabPlan {
                 if(cmd.isEmpty())continue;
                 if(cmd.equals("# @settle")) {
                     if(!reload) {
-                        if(barrier>=0)throw new IOException("multiple # @settle markers");
-                        barrier=commands.size();
+                        if(barriers.size()>=2 || commands.isEmpty() || barriers.contains(commands.size()))
+                            throw new IOException("invalid # @settle order");
+                        barriers.add(commands.size());
                     }
                     continue;
                 }
@@ -333,6 +335,11 @@ final class LabPlan {
                     case "out" -> outputs.add(include(a,1));
                     case "probe" -> probes.add(include(a,1));
                     case "state" -> states.add(include(a,1));
+                    case "init" -> {
+                        if(a.length!=2 || initialQ!=null)
+                            throw new IllegalArgumentException("expected a single initial register image");
+                        initialQ=a[1];
+                    }
                     case "clock" -> {
                         if(clock!=null)throw new IllegalArgumentException("multiple clock entries");
                         clock=include(a,1);
@@ -349,6 +356,8 @@ final class LabPlan {
                 throw new IOException("test.txt line "+line+": "+ex.getMessage(),ex);
             }
         }
+        if(initialQ!=null && (states.isEmpty() || !binary(initialQ,states.size())))
+            throw new IOException("invalid initial register bits");
         if(wait<2||wait>10_000_000)throw new IOException("invalid test.txt wait "+wait);
         if(outputs.isEmpty() && states.isEmpty())throw new IOException("no output or state pins");
         for(int i=0;i<cases.size();i++) {

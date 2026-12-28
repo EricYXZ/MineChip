@@ -501,6 +501,25 @@ class Extractor:
             end=self.prev[end]
         self.critical.reverse()
 
+    def presets(self):
+        # Check both copies at the physically identified DFF. Never trust
+        # event labels, register metadata or a power-up output trace here.
+        initial=self.layout['initial_state']
+        idle=self.layout.get('idle_state')
+        expect(isinstance(initial,dict) and initial and initial.keys()<=self.reg.keys()
+               and all(type(v) is int and v in (0,1) for v in initial.values())
+               and isinstance(idle,dict) and idle.keys()==self.reg.keys()
+               and all(type(v) is int and v==initial.get(k,0) for k,v in idle.items()),
+               'FF.INIT',None,'invalid or inconsistent power-on state')
+        for name,r in self.reg.items():
+            bulb=self.rec[r.get('receiver',r['q'])][0]
+            expected='true' if idle[name] else 'false'
+            expect(self.prop(r['slave'],'powered','false')==expected
+                   and self.prop(bulb,'lit','false')==expected
+                   and self.prop(bulb,'powered','false')=='false',
+                   'FF.INIT',r['slave'],f'{name} slave and return bulb must both start at {idle[name]}')
+        return initial.copy()
+
     def netlist(self):
         # Real passive junctions are the union of strong sources. Keep every
         # active diode in the graph so a witness can be mapped back to voxels.
@@ -529,6 +548,8 @@ class Extractor:
             outputs={n:ids[p] for n,p in self.outputs.items()},
             state={n:ids[r['q']] for n,r in self.reg.items()},
             next={n:ids[r['d']] for n,r in self.reg.items()})
+        if 'initial_state' in self.layout:
+            graph['initial_state']=self.presets()
         rt=max(self.arr.values())
         locks=[r[port+'_rt'] for r in self.reg.values() for port in ('master','slave')]
         insertion=self.arr[tuple(self.oscillator['root'])] if self.oscillator else 0
