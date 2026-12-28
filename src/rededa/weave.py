@@ -17,7 +17,7 @@ def load_process(path):
 def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_dirs=(),defines=(),
                  adder='auto',case_style='priority',limit=512,trace=None,cycles=None,
                  display=True,timeout_ms=60000,world_name=None,auto_edges=24,auto_inputs=None,macro='auto',power_on=False,
-                 libraries=(),bank_limit=None,return_path='auto',wall_budget=None,proof_engine=None,frontend='native'):
+                 libraries=(),reuse_macros=None,bank_limit=None,return_path='auto',wall_budget=None,proof_engine=None,frontend='native'):
     opts=opts or optimize.Options()
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',top):raise ValueError('invalid top name')
     if not 2<=limit<=65536 or (cycles is not None and not 1<=cycles<=65536):
@@ -76,6 +76,10 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         return constraints.finish(out,report,request)
     src='\n'.join(f.read_text(encoding='utf-8-sig') for f in files)
     clean=re.sub(r'/\*.*?\*/|//[^\n]*',' ',src,flags=re.S)
+    if reuse_macros:
+        if macro=='auto':macro='chip'
+        if macro not in ('chip','inferred'):
+            raise ValueError('--reuse-macros requires a chip or inferred memory assembly')
     if macro in ('auto','chip') and not libraries:
         from .masterbook import bindings,bundled_bindings
         libraries=(bundled_bindings if frontend=='native' else bindings)(clean)
@@ -84,7 +88,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         from . import hierarchy
         return finish(hierarchy.build_rtl(files,top,out,opts,tech,libraries=libraries,bank_limit=bank_limit,return_path=return_path,
              display=display,timeout_ms=timeout_ms,world_name=world_name,trace=trace,limit=limit,cycles=cycles,
-             auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,**opts_kw))
+             auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,reuse_macros=reuse_macros,**opts_kw))
     if macro=='auto' and not trace and not opts.grid and not re.search(r'\b(posedge|negedge)\b',clean) and (
             re.search(r'\$readmem[hb]\s*\(',clean) or
             (re.search(r'\bcase\s*\(',clean) and re.search(r'\bfunction\b',clean) and
@@ -108,7 +112,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         from . import hierarchy
         return finish(hierarchy.build_rtl(files,top,out,opts,tech,design=inferred,bank_limit=bank_limit,return_path=return_path,
              display=display,timeout_ms=timeout_ms,world_name=world_name,trace=trace,limit=limit,cycles=cycles,
-             auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,**opts_kw))
+             auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,reuse_macros=reuse_macros,**opts_kw))
     if macro=='inferred' or (macro=='auto' and opts.io=='pads' and not opts.grid and
              ('`include' in clean or re.search(r'\]\s*<=|\+\s*:|\bcase\s*\(|\b(?:localparam|parameter)\s+[^;]*\[',clean))):
         from . import arrayinfer
@@ -439,6 +443,7 @@ def main(argv=None):
     a.add_argument('--engine',choices=['native'],default='native')
     a.add_argument('--macro',choices=['auto','logic','sram','rom','chip','inferred'],default='auto')
     a.add_argument('--library',type=Path,action='append',default=[],help='memory specification, master directory or compiled macro library')
+    a.add_argument('--reuse-macros',type=Path,help='reuse proven memory masters and pin their locations from a previous run')
     a.add_argument('--banks-per-tier',type=int,help='limit active macro instances on a single physical tier')
     a.add_argument('--wall-budget',type=int,help='maximum wall returns on a folded grid in critical mode')
     a.add_argument('--return-path',choices=['auto','column','wall','critical'],default='auto',help='vertical clocked feedback for macro assemblies and folded register grids')
@@ -505,4 +510,4 @@ def main(argv=None):
                  include_dirs=opt.include,defines=opt.define,adder=opt.adder,case_style=opt.case_style,
                  limit=opt.limit,trace=opt.trace,cycles=opt.cycles,display=not opt.bare,timeout_ms=opt.timeout_ms,
                  auto_edges=opt.auto_edges,auto_inputs=opt.auto_inputs,macro=opt.macro,power_on=opt.power_on,proof_engine=opt.proof_engine,frontend=opt.frontend,
-                 libraries=opt.library,bank_limit=opt.banks_per_tier,return_path=opt.return_path,wall_budget=opt.wall_budget)
+                 libraries=opt.library,reuse_macros=opt.reuse_macros,bank_limit=opt.banks_per_tier,return_path=opt.return_path,wall_budget=opt.wall_budget)

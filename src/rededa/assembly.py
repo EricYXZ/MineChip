@@ -102,7 +102,7 @@ def partition(design,masters,c,clock,max_banks=0,order='normal',dense=True,sampl
 
 
 class Assembly(Geometry):
-    def __init__(self,design,masters,pdk,*,mode='factor',base=68,mirror='pair',max_banks=0,order='normal',delay=0,half=0,dense=True,commit_delay=64,extensions=None,mapped=None,return_path='column'):
+    def __init__(self,design,masters,pdk,*,mode='factor',base=68,mirror='pair',max_banks=0,order='normal',delay=0,half=0,dense=True,commit_delay=64,extensions=None,mapped=None,return_path='column',anchors=None):
         super().__init__(clock=design.clock,base=base,pdk=pdk)
         self.design=design
         if return_path not in ('wall','column'):raise ValueError('unrecognized return path')
@@ -126,6 +126,14 @@ class Assembly(Geometry):
         self.cap=max(m.high[2] for m in masters.values())//2*2
         self.phases=partition(design,masters,c,self.clock_id,max_banks,order,dense,self.sample,self.early_id)
         self.gx=max(t.width for t in self.phases)
+        self.anchors=anchors or {}
+        if anchors:
+            from .pnr.incremental import offset,base_height
+            self.base=base=base_height(self.phases,anchors)
+            for phase in self.phases:
+                pinned=offset(phase.group,anchors,mirror)
+                if pinned is not None:
+                    self.gx=max(self.gx,phase.width+pinned)
         self.half=half
         self.ff=[*design.registers.items(),*self.sample.items()]
         nreg=len(design.registers)
@@ -342,11 +350,16 @@ class Assembly(Geometry):
             return
         group=ph.group
         offset=2*max(0,(self.gx-ph.width)//4)
+        pinned=None
+        if self.anchors:
+            from .pnr.incremental import offset as pinned_offset
+            pinned=pinned_offset(group,self.anchors,self.mirror)
+            if pinned is not None:offset=pinned
         if self.dense:
             ports=[self.clock_id if k=='clk' else self.c.outputs[tile.inst.inputs[k]]
                    for tile in group for k in tile.master.inputs]
             def position(v):return [self.cur[j][0] for j in driver(v).args]
-            offset,lanes=laneplan.choose(group,ph.carry,self.gx,ports,position,self.mirror)
+            offset,lanes=laneplan.choose(group,ph.carry,self.gx,ports,position,self.mirror,pinned=pinned)
         tasks=[];pins=[];x=offset
         for j,tile in enumerate(group):
             tile.at=x
@@ -546,10 +559,10 @@ class Assembly(Geometry):
         self.top=self.y
 
 
-def build(design,masters,pdk,*,mode='factor',mirror='pair',base=68,max_banks=0,order='normal',half=0,dense=True,mapped=None,prebalance=True,return_path='column'):
+def build(design,masters,pdk,*,mode='factor',mirror='pair',base=68,max_banks=0,order='normal',half=0,dense=True,mapped=None,prebalance=True,return_path='column',anchors=None):
     delay=0;commit_delay=64;extensions=Counter();best=None;tries=0
     for attempt in range(9):
-        p=Assembly(design,masters,pdk,mode=mode,base=base,mirror=mirror,max_banks=max_banks,order=order,delay=delay,half=half,dense=dense,commit_delay=commit_delay,extensions=dict(extensions),mapped=mapped,return_path=return_path)
+        p=Assembly(design,masters,pdk,mode=mode,base=base,mirror=mirror,max_banks=max_banks,order=order,delay=delay,half=half,dense=dense,commit_delay=commit_delay,extensions=dict(extensions),mapped=mapped,return_path=return_path,anchors=anchors)
         try:
             # Solve the actual private clock segments before deciding where
             # data needs hold buffers. An untuned clock can create hundreds

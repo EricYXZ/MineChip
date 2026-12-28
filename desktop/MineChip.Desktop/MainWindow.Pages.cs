@@ -195,6 +195,15 @@ public partial class MainWindow
             gate.Children.Add(Pair("证明端点",Fmt(d.Summary.Get("formal").Int("checked_bits"))));
             gate.Children.Add(Pair("占地 / 包围盒",Fmt(d.Summary.Int("area")," 格²")+" / "+Fmt(d.Summary.Int("volume")," 格³")));
             gate.Children.Add(Pair("映射器 / 目标",d.Recipe.Get("physical").Text("mapper","—")+" / "+d.Recipe.Get("physical").Text("objective","—")));
+            var reuse=d.Summary.Get("incremental");
+            if(reuse.Int("reused_instances")>0)
+            {
+                var macros=Section("增量编译","rom");
+                macros.Children.Add(Pair("复用硬宏",Fmt(reuse.Int("reused_masters")," 种")));
+                macros.Children.Add(Pair("固定实例",Fmt(reuse.Int("reused_instances")," 个")));
+                macros.Children.Add(Pair("保留原位的方块",Fmt(reuse.Int("reused_blocks")," 个")));
+                macros.Children.Add(Text("已核对原位引脚、禁布区和时序信息，重放宏证明并验证新顶层。",12,"Sub").Gap(8));
+            }
             var signal=Section("方块与信号传递","repeater");
             signal.Children.Add(Pair("版图内方块",Fmt(d.Count," 个")));
             signal.Children.Add(Pair("提取的有源器件",Value(d.Report,"devices","个")));

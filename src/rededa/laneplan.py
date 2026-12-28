@@ -41,7 +41,7 @@ def assign(entries,slots):
     return cost,where
 
 
-def choose(group,carries,width,inputs,position,mirror):
+def choose(group,carries,width,inputs,position,mirror,*,pinned=None):
     """Minimize the channel's peak density before optimizing wire length."""
     body=sum(t.master.size[0]+3 for t in group)
     entry=sorted((median_low(position(v)),v) for v in carries)
@@ -59,6 +59,9 @@ def choose(group,carries,width,inputs,position,mirror):
     n=(width-body)//2
     # Large arrays sample offsets uniformly and near the median fan-in.
     offsets=range(n+1) if n<=36 else sorted({round(n*i/36) for i in range(37)})
+    if pinned is not None:
+        if pinned%2 or not 0<=pinned<=width-body:raise ValueError('invalid fixed column')
+        offsets=(pinned//2,)
     for k in offsets:
         offset=2*k
         slots=[x for x in range(0,width,2) if x-offset not in obstacles]

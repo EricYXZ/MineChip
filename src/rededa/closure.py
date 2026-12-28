@@ -291,6 +291,7 @@ def _bindings(out):
         "floorplan.json",
         "physical.json",
         "library.json",
+        "incremental.json",
         "pin-map.json",
         "osc.json",
         "cold-program.json",
@@ -307,7 +308,7 @@ def _bindings(out):
         "memory-models.v",
     )
     files = {name: digest(out / name) for name in roots if (out / name).is_file()}
-    for folder in ("formal", "masters", "phase", "socket-formal", "firmware"):
+    for folder in ("formal", "masters", "phase", "socket-formal", "firmware", "reuse"):
         for item in sorted((out / folder).rglob("*")):
             if item.is_file() and item.suffix not in (".log", ".html"):
                 _check(
@@ -488,6 +489,9 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         "samples_per_load": r["vectors"] + int(r.get("return_to_initial", r["return_to_zero"])),
         "bindings": _bindings(out),
     }
+    if "reuse" in recipe or "incremental" in r or (out / "incremental.json").exists() or (out / "reuse").exists():
+        from .pnr.incremental import audit
+        contract["incremental"] = audit(out, layout, r, recipe)
     if budgets is not None:
         contract["constraints"] = budgets
     panel = _lamp_panel(layout, recipe, pins)

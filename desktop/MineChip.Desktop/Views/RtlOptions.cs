@@ -74,6 +74,7 @@ internal sealed class RtlOptions : Grid
         TextField(0,"-I","头文件目录","自动搜索源文件所在目录。额外目录使用完整路径，多个目录用分号分隔。",browse:ChooseInclude);
         Hint(0,"参数示例  WIDTH=4 DEPTH=16");
 
+        TextField(1,"--reuse-macros","复用存储宏","选择已签核的工程目录，保留相同存储宏的引脚、坐标和证明。留空重新布局。",browse:ChooseParent);
         Choice(1,"--topology","布局拓扑","矩阵或折叠网格。指定网格尺寸时将采用网格布局。",
             ("auto","自动"),("matrix","矩阵"),("grid","折叠网格"));
         Choice(1,"--router","布线器","在红石网格上搜索无碰撞连线，可继续压缩已有合法网格。",
@@ -178,6 +179,12 @@ internal sealed class RtlOptions : Grid
         if(dialog.ShowDialog(Window.GetWindow(this))==true)Set("--trace",dialog.FileName);
     }
 
+    private void ChooseParent()
+    {
+        var dialog=new OpenFolderDialog{Title="选择包含 signoff.json 和 library.json 的已有构建"};
+        if(dialog.ShowDialog(Window.GetWindow(this))==true)Set("--reuse-macros",dialog.FolderName);
+    }
+
     private void ChooseInclude()
     {
         var dialog=new OpenFolderDialog{Title="添加 RTL 头文件目录",Multiselect=true};
@@ -227,7 +234,7 @@ internal sealed class RtlOptions : Grid
 
     // Absolute paths are machine-local. Only portable option values are kept in the project.
     internal Dictionary<string,string> Snapshot() =>
-        _fields.Keys.Where(key=>key!="-I").ToDictionary(key=>key,key=>Get(key));
+        _fields.Keys.Where(key=>key is not ("-I" or "--reuse-macros")).ToDictionary(key=>key,key=>Get(key));
 
     internal void Restore(JsonElement recipe,JsonElement desktop,string? folder)
     {
@@ -246,7 +253,7 @@ internal sealed class RtlOptions : Grid
             if(key=="-P" && recipe.Get("parameters") is {ValueKind:JsonValueKind.Object} parameters)
                 value=string.Join(" ",parameters.EnumerateObject().Select(p=>p.Name+"="+p.Value));
             if(key=="-D")value=string.Join(" ",recipe.List("defines"));
-            if(key=="-I")value="";
+            if(key is "-I" or "--reuse-macros")value="";
             else value=saved.Text(key,value);
             if(field.Keys!=null&&!field.Keys.Contains(value))value=field.Initial;
             if(field.Editor is CheckBox&&!bool.TryParse(value,out _))value=field.Initial;
@@ -312,6 +319,14 @@ internal sealed class RtlOptions : Grid
         foreach(var dir in IncludeDirs())
             if(!Path.IsPathFullyQualified(dir)||!Directory.Exists(dir))
                 throw Error("-I","头文件目录需要使用存在的完整路径。");
+        if(Get("--reuse-macros") is {Length:>0} parent)
+        {
+            if(!Path.IsPathFullyQualified(parent)||new[]{"closure.json","signoff.json","library.json","floorplan.json"}
+                    .Any(file=>!File.Exists(Path.Combine(parent,file))))
+                throw Error("--reuse-macros","选择包含签核记录、宏库和布局文件的构建目录。");
+            if(Get("--macro") is not ("auto" or "chip" or "inferred"))
+                throw Error("--macro","复用存储宏请选择混合存储宏、推断阵列或自动模式。");
+        }
         if(Get("--wall-budget")!=""&&Get("--return-path")!="critical")
             throw Error("--return-path","设置墙柱上限时，请选择“关键路径墙柱”回送。");
         if(Get("--max-period-gt")!=""&&Get("--clock-source")=="external")

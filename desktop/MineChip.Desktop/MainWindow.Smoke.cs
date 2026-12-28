@@ -121,9 +121,12 @@ public partial class MainWindow
             Check(_rtl.GetOption("--clock-source")=="ring","redstone clock did not propagate");
             _rtl.SelectSource(1);
             string snapshot=Path.Combine(reportDir,"counter_panel.minechip");
+            _rtl.SetOption("--reuse-macros",test);
             _rtl.SaveProjectFile(snapshot);
+            Check(!File.ReadAllText(snapshot).Contains("--reuse-macros"),"local macro path leaked into project");
             await NewProject();
             await OpenPathAsync(snapshot);
+            Check(_rtl.GetOption("--reuse-macros")=="","unexpected parent after portable reopen");
             Check(_rtl.Top=="counter_panel" && _rtl.GetOption("--clock-source")=="ring" &&
                 _rtl.SourceNames.SequenceEqual(["bcd_counter.sv","counter_panel.v"]) && _rtl.ActiveIndex==1 &&
                 _rtl.Code.Source.Replace("\r\n","\n")==wrapper,"incomplete project snapshot");

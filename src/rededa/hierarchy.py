@@ -76,16 +76,24 @@ def realize(design,specs,refs,out,timeout_ms,proof_engine='redproof-native'):
         name=spec.name
         if name not in used:
             folder=out/'masters'/name
-            if name in refs and refs[name].resolve()!=folder.resolve() and proof_engine=='yosys-z3':
+            if name in refs and refs[name].resolve()!=folder.resolve():
                 if folder.exists():raise ValueError('existing imported master folder')
                 # Copy only known data views from a verified local master.
-                manifest=qualify.read(refs[name]/'manifest.json')
-                for rel in ['manifest.json',*manifest['files']]:
-                    src=(refs[name]/rel).resolve()
-                    if not src.is_relative_to(refs[name].resolve()) or not src.is_file():
+                src_root=refs[name].resolve()
+                manifest=qualify.read(src_root/'manifest.json')
+                formal.engine_for(qualify.read(src_root/'formal/equivalence.json'),proof_engine)
+                for rel in [*manifest['files'],'manifest.json']:
+                    if ('\\' in rel or ':' in rel or any(k in ('','.','..') for k in rel.split('/'))
+                            or rel=='manifest.json' and rel in manifest['files']):
+                        raise ValueError('invalid library view path')
+                    src=src_root/rel
+                    if src.resolve()!=src or not src.is_file():
                         raise ValueError('invalid library file')
-                    dest=(folder/rel).resolve()
-                    if not dest.is_relative_to(folder.resolve()):raise ValueError('invalid view path')
+                    if rel!='manifest.json' and macrogen.digest(src)!=manifest['files'][rel]:
+                        raise ValueError('changed memory view: '+rel)
+                    dest=folder/rel
+                    if dest.exists() or dest.resolve()!=dest.absolute() or not dest.resolve().is_relative_to(out.resolve()):
+                        raise ValueError('invalid view path')
                     dest.parent.mkdir(exist_ok=True,parents=True)
                     shutil.copyfile(src,dest)
                 status='imported'
@@ -107,7 +115,7 @@ def realize(design,specs,refs,out,timeout_ms,proof_engine='redproof-native'):
     return links,model
 
 
-def search(design,masters,tech,opt,rows,bank_limit=None,*,workdir=None,return_path="auto"):
+def search(design,masters,tech,opt,rows,bank_limit=None,*,workdir=None,return_path="auto",anchors=None):
     from itertools import product
     if opt.io!='pads':raise ValueError('memory assemblies require accessible package pads')
     if opt.clock_source=='ring' and not design.clock:raise ValueError('no clocked logic to drive')
@@ -169,7 +177,7 @@ def search(design,masters,tech,opt,rows,bank_limit=None,*,workdir=None,return_pa
                         def make(half,*,dense=True):
                             return assembly.build(design,masters,tech,mode=mode,mirror=mirror,
                                 base=max(74 if automatic else 66,opt.base),max_banks=limit,order=order,half=half,dense=dense,
-                                mapped=candidates.get(mode),return_path=path)
+                                mapped=candidates.get(mode),return_path=path,anchors=anchors)
                         dense=opt.router!='classic'
                         try:
                             chip,phy=make(150 if automatic else 0,dense=dense)
@@ -185,6 +193,9 @@ def search(design,masters,tech,opt,rows,bank_limit=None,*,workdir=None,return_pa
                             if opt.half_rt and opt.half_rt<minimum:raise ValueError('oscillator too fast for the memory array')
                             chip,phy=make(opt.half_rt or minimum,dense=dense)
                             r['period_gt']=chip.oscillator['period_gt']
+                        if anchors:
+                            from .pnr.incremental import check_positions
+                            check_positions(anchors,chip.instances)
                         s=phy.stats
                         r['pulse_skew_rt']=s['cts'].get('commit_skew_rt',s['cts'].get('bank_skew_rt',0))
                         row=dict(area=chip.area,volume=chip.volume,size=chip.size,blocks=len(chip.blocks),
@@ -251,16 +262,21 @@ def vectors(out,oracle,trace,limit,cycles):
 
 def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=None,include_dirs=(),return_path="auto",
               defines=(),timeout_ms=60000,limit=512,trace=None,cycles=None,display=True,world_name=None,
-              auto_edges=48,auto_inputs=None,design=None,proof_engine='redproof-native',frontend='native'):
+              auto_edges=48,auto_inputs=None,design=None,proof_engine='redproof-native',frontend='native',reuse_macros=None):
     start=time.perf_counter()
     out=Path(out)
     out.mkdir(exist_ok=True,parents=True)
     kw=dict(parameters=parameters or {},include_dirs=include_dirs,defines=defines)
+    from .pnr import incremental
+    if reuse_macros:
+        parent=incremental.prepare(reuse_macros,out,tech)
+        libraries=[*libraries,parent]
     specs,refs=catalog(libraries)
     d=design or macro_rtl.split(files,top,[s.descriptor for s in specs.values()],allow_registers=True,frontend=frontend,**kw)
     if not d.instances:raise ValueError('no memory instances found in the selected top')
     print(f'{top} | {len(d.instances)} memory instances | {len(d.state_bits)} state bits | {len(d.inputs)} data inputs',flush=True)
     masters,model=realize(d,specs,refs,out,timeout_ms,proof_engine)
+    fixed=incremental.anchors(out,masters) if reuse_macros else {}
     source=list(map(Path,files))
     if model is not None:source.append(model)
     (out/'input.sv').write_bytes(b'\n'.join(p.read_bytes() for p in source))
@@ -268,10 +284,10 @@ def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=N
          defines=defines,display=display,proof_engine=proof_engine,frontend=frontend,physical=dict(macro=('inferred' if design else 'chip'),base=opt.base,bank_limit=bank_limit,
                 mapper=opt.mapper,effort=opt.effort,objective=opt.objective,clock_source=opt.clock_source,
                 half_rt=opt.half_rt,router=opt.router,return_path=return_path),trace=Path(trace).name if trace else None,
-         limit=limit,cycles=cycles,auto_edges=auto_edges,auto_inputs=auto_inputs))
+         limit=limit,cycles=cycles,auto_edges=auto_edges,auto_inputs=auto_inputs,**({'reuse':'reuse'} if fixed else {})))
     dump(out/'process.json',tech)
     rows=[]
-    try:row,p,phy=search(d,masters,tech,opt,rows,bank_limit,workdir=out/'abcmap',return_path=return_path)
+    try:row,p,phy=search(d,masters,tech,opt,rows,bank_limit,workdir=out/'abcmap',return_path=return_path,anchors=fixed)
     finally:dump(out/'candidates.json',rows)
     net=p.c.as_dict()
     net['instances']=p.instances
@@ -312,6 +328,9 @@ def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=N
         game={'status':'NOT_RUN'},clock=d.clock,vectors=len(program.vectors),coverage=program.coverage,
         clock_edges=program.edges,trace=program.label,return_to_zero=program.restore,transitions=0,
         elapsed_s=round(time.perf_counter()-start,3))
+    if fixed:
+        report['incremental']=incremental.record(out,data)
+        print(f"Reused {len(fixed)} frozen instances | {report['incremental']['reused_blocks']:,} blocks",flush=True)
     if display:report['display']=data['display']
     if p.oscillator:
         automatic_test(out,data,oracle,auto_edges,auto_inputs,phy.stats['cts'])

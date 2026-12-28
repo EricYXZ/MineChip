@@ -31,6 +31,22 @@ render 返回每份文件的 SHA-256、方块与引脚数、层数、单位换�
 
 工作目录必须有格式为 `rededa/abstract-1` 的 abstract.json，包含宏名、类型、深度、字宽、地址位数、含两端的坐标范围、core、die、pins、obstructions、timing 和 materials。导出前检查接口完整性、端口方向和用途、边界、材料总量与时延合法性。若另有 layout.json，脚本还核对每个体素都位于界内、位置没有重复、材料分项与声明一致、所有接线柱都有导体。没有布局时，SVG 只画声明的区域并标记 ABSTRACT ONLY。完整布局的图使用顶面及东侧可见的实际方块，并提供每个引脚的坐标提示。很宽的总线只显示部分引线文字，所有端子的标记和名称仍保留在 SVG 中。
 
+## 原位复用与增量编译
+
+原生流程可直接读取已有主单元目录、库目录或 `library.json`。用 `--library` 可复用完整的主单元视图和 RedProof 证据，位置由新装配决定。将工程中的 `exports/macros.zip` 解压到独立目录后也可作为宏库。若还要保留原位引脚和禁布区，请用 `--reuse-macros` 指向已签核工程的根目录。
+
+```powershell
+minechip examples/macros/rtl/inline_lookup.sv --macro chip --effort fast --out build/lookup
+minechip examples/macros/rtl/inline_lookup.sv --effort fast --reuse-macros build/lookup --out build/lookup-next
+minechip verify build/lookup-next --rtl
+```
+
+可以在两次构建之间把示例末尾的 `data ^ {4{invert}}` 改成 `data & {4{invert}}`。实测这个 5×4 ROM 的 333 个方块和 7 个引脚保持原位，读延迟上界为 24 RT。原始工程与更改外围逻辑后的工程分别通过 Java 26.4 两次各 17 个采样。两次构建的逻辑功能不同，不能把整片面积差当作映射优化收益。
+
+- `--reuse-macros` 接受 `LAYOUT_PROVED` 或 `CLOSED` 的存储宏装配工程。推断阵列请同时指定 `--macro inferred`。复用按实例路径和主单元身份匹配，ROM 内容也参与身份计算。新实例可以使用新宏。若没有匹配项或无法保留位置，则给出错误。
+- 布线器约束方向和横向走线位置，按逻辑层高反推入口高度。宏的绝对边界、引脚与接线柱坐标须全部保持一致。复用期间不重新生成主单元，也不在主单元内部重新搜索证明。会重放已有证据，并对整片重新做物理提取、边界时序检查和顶层等价证明。
+- `incremental.json` 列出复用实例、坐标、方块数、时序和父工程签核摘要。`reuse/` 保存复核所需的旧版索引，`masters/` 保存本次使用的主单元。移动或清理父工程不影响新工程的独立验证。父工程的游戏验收不自动延续到新工程，需重新 `release`。
+
 ## 坐标与 LEF
 
 使用 [LEF/DEF 5.8 的宏、端口与障碍几何语法](https://coriolis.lip6.fr/doc/lefdef/lefdefref/LEFSyntax.html)。宏采用 CLASS BLOCK，左下角是西南方。一个方块映射到一个 LEF 显示单位，数据库标度为 1000。这里借用 LEF 的 MICRONS 语法作为交换容器，一个方块没有物理微米含义。层名 MCYk 表示相对宏底面的第 k 格，层方向及线宽字段仅用于几何显示。
