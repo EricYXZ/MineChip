@@ -1005,6 +1005,12 @@ class Synthesis:
         g.adder = self.logic.adder
         g.instances = self.instances
         g.ports = self.ports
+        # Editor navigation is separate from the proof DAG. A continuous or
+        # procedural driver is more useful than a port declaration for Q/D.
+        g.source_sites = {
+            k: getattr(self.driver_sites.get(k, decl), "where", "")
+            for k, decl in self.declaration_sites.items()
+        }
         clocks = set()
         for v in self.clocks:
             visited = set()

@@ -70,6 +70,35 @@ public sealed class ChipViewport : UserControl, IDisposable
     private readonly ControlTemplate _buttonTemplate, _sliderTemplate;
     private ChipScene? _scene;
     private ChipFrame? _frame;
+    private readonly Button _highlightToggle;
+    private byte[]? _mask;
+    private string _highlightName="";
+    internal event Action<int,int,int>? SourceRequested;
+    internal bool Highlighted=>_view.Highlight!=null;
+    internal void ShowHighlights(byte[]? values,string label,bool path=false)
+    {
+        if(_scene==null)return;
+        if(values!=null&&values.Length!=(_scene.Blocks.Count+7)/8)
+            throw new InvalidOperationException("调试数据与版图方块数不符。");
+        _mask=values;_highlightName=label;
+        _highlightToggle.Content=label;
+        _highlightToggle.Visibility=values==null?Visibility.Collapsed:Visibility.Visible;
+        _view=_view with {Highlight=values,PathMode=path};
+        Sync();Request();
+    }
+    internal void ShowPath(HashSet<(int X,int Y,int Z)> path,string label)
+    {
+        if(_scene==null)return;
+        var mask=new byte[(_scene.Blocks.Count+7)/8];
+        for(int i=0;i<_scene.Blocks.Count;i++)
+        {
+            var b=_scene.Blocks[i];
+            if(path.Contains((b.X,b.Y,b.Z)))mask[i>>3]|=(byte)(1<<(i&7));
+        }
+        if(!mask.Any(x=>x!=0))throw new InvalidOperationException("没有与当前版图对应的调试接点。");
+        _view=Initial(_scene.MaxY);
+        ShowHighlights(mask,label,true);
+    }
     private ChipView _view = Initial(0);
     private CancellationTokenSource? _load;
     private Task _painting = Task.CompletedTask;
@@ -217,6 +246,12 @@ public sealed class ChipViewport : UserControl, IDisposable
         row.Children.Add(Divider());
         _glass = Tool("玻璃", "显示或隐藏玻璃支撑  (G)", ToggleGlass);
         row.Children.Add(_glass);
+        _highlightToggle=Tool("电平","切换电平或路径高亮。按住 Ctrl 单击器件查找关联 RTL 端点。",()=>{
+            _view=_view with {Highlight=_view.Highlight==null?_mask:null};
+            Sync();Request();
+        });
+        _highlightToggle.Visibility=Visibility.Collapsed;
+        row.Children.Add(_highlightToggle);
         var zoom = Row();
         DockPanel.SetDock(zoom, Dock.Right);
         toolbar.Children.Add(zoom);
@@ -556,6 +591,7 @@ public sealed class ChipViewport : UserControl, IDisposable
         _query.Clear();
         _hover = -1;
         _view = Initial(0);
+        _mask=null;_highlightToggle.Visibility=Visibility.Collapsed;
         _paintError = null;
         _count.Text = _dimensions.Text = _details.Text = "";
         Enable(false);
@@ -704,6 +740,7 @@ public sealed class ChipViewport : UserControl, IDisposable
         for (int i = 0; i < _modes.Length; i++) Active(_modes[i], (int)_view.Slice == i);
         for (int i = 0; i < _colors.Length; i++) Active(_colors[i], (i == 1) == _view.Materials);
         Active(_glass, _view.Glass && _glass.IsEnabled);
+        Active(_highlightToggle,_view.Highlight!=null);
         for (int i = 0; i < _presets.Length; i++)
         {
             var p = Angles(i);
@@ -736,7 +773,7 @@ public sealed class ChipViewport : UserControl, IDisposable
         int id = _view.Selected >= 0 ? _view.Selected : _hover;
         if (id < 0 || id >= data.Blocks.Count)
         {
-            _details.Text = "左键旋转   ·   右键平移   ·   滚轮缩放   ·   单击查看方块   ·   双击聚焦";
+            _details.Text = "左键旋转  ·  右键平移  ·  滚轮缩放  ·  双击聚焦  ·  Ctrl+单击查 RTL";
             _details.Foreground = Muted;
             _details.ToolTip = null;
             return;
@@ -755,7 +792,8 @@ public sealed class ChipViewport : UserControl, IDisposable
             (role.Length > 0 ? $"   ·   {role}" : "");
         if (_view.Selected >= 0)
         {
-            _state.Text = mat.State;
+            bool on=_view.Highlight!=null&&(_view.Highlight[id>>3]&(1<<(id&7)))!=0;
+            _state.Text = mat.State+(on?"  ·  "+(_view.PathMode?_highlightName:"高电平"):"");
             _position.Text = $"X {block.X}   Y {block.Y}   Z {block.Z}      {chunk}";
         }
         _details.ToolTip = $"{coords}     {chunk}     {group}  {role}\n{mat.State}" +
@@ -785,7 +823,7 @@ public sealed class ChipViewport : UserControl, IDisposable
     private void Reset()
     {
         _finder.Visibility = Visibility.Collapsed;
-        _view = Initial(_scene?.MaxY ?? 0);
+        _view = Initial(_scene?.MaxY ?? 0) with {Highlight=_view.Highlight,PathMode=_view.PathMode};
         Fit();
     }
     private void SetMaterials(bool materials)
@@ -954,6 +992,11 @@ public sealed class ChipViewport : UserControl, IDisposable
         if (!_dragged && _held == MouseButton.Left)
         {
             int selected = Pick(e.GetPosition(_surface));
+            if(selected>=0&&Keyboard.Modifiers.HasFlag(ModifierKeys.Control))
+            {
+                var cell=_scene.Blocks[selected];
+                SourceRequested?.Invoke(cell.X,cell.Y,cell.Z);
+            }
             if (selected < 0 && _view.OnlyOwner) RestoreOwner();
             _view = _view with { Selected = selected, OnlyOwner = selected >= 0 && _view.OnlyOwner };
             if (_doubleClick && selected >= 0 && _frame is { } frame)

@@ -406,7 +406,8 @@ internal readonly record struct ChipRegion(int MinX, int MinY, int MinZ, int Max
 internal readonly record struct ChipView(double Yaw, double Pitch, double Zoom, double PanX, double PanY,
                                           int Level, ChipSlice Slice, ChipScene.Group Filter,
                                           bool Materials, int Selected, bool OnlyOwner, int Focus = -1,
-                                          bool Glass = true, ChipRegion? Region = null, (int X, int Z)? Chunk = null);
+                                          bool Glass = true, ChipRegion? Region = null, (int X, int Z)? Chunk = null,
+                                          byte[]? Highlight = null, bool PathMode = false);
 
 internal sealed record ChipFrame(BitmapSource Bitmap, int[] Hits, int Visible, int Width, int Height,
                                  double Unit, double TargetX, double TargetY,
@@ -653,6 +654,16 @@ internal static partial class ChipRaster
             if (selected == i) brightness = 255;
             else if (same && !view.OnlyOwner) brightness = Math.Min(255, brightness + 20);
             else if (selected >= 0 && !view.OnlyOwner) brightness = brightness * 145 / 256;
+            bool highlighted=view.Highlight!=null&&(view.Highlight[i>>3]&(1<<(i&7)))!=0;
+            if(view.Highlight!=null)
+            {
+                if(highlighted)
+                {
+                    color=view.PathMode?0x59E4F6u:material.Shape is ChipScene.Shape.Lamp or ChipScene.Shape.Bulb?0xFFF39Cu:0xFF9B3Eu;
+                    brightness=255;
+                }
+                else if(selected!=i)brightness=brightness*(view.PathMode?66:106)/255;
+            }
             if (stamps[b.State] is not { } stamp)
             {
                 var key = (material.Shape, material.Facing, material.Variant,
@@ -672,11 +683,11 @@ internal static partial class ChipRaster
                 // No depth sorting, extra scene buffer or holes in its frame.
                 if (p.Ink == GlassPane && ((a ^ c) & 1) != 0 && selected != i) continue;
                 int index = c * sw + a;
-                float distance = d + p.Depth;
+                float distance = d + p.Depth + (highlighted&&view.PathMode?(float)(depthRange*3):0);
                 if (depth[index] >= distance) continue;
                 depth[index] = distance;
                 pick[index] = i + 1;
-                uint ink = p.Ink == 0 ? color : Pigment(p.Ink, color, material.Lit);
+                uint ink = highlighted || p.Ink == 0 ? color : Pigment(p.Ink, color, material.Lit);
                 rgb[index] = Shade(ink, p.Light * brightness / 256);
             }
         }

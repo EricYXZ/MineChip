@@ -57,6 +57,12 @@ public partial class MainWindow
         async Task Inspect(ComboBox picker)
         {
             if(picker.SelectedItem is not Entry e)return;
+            if(e.Status=="FAILED"&&ProjectItem.TryOpen(e.Folder)?.State=="COUNTEREXAMPLE")
+            {
+                if(!DiscardRtl())return;
+                _editingNew=false;
+                await ReloadList(e.Folder);await Navigate("Proof");return;
+            }
             if(e.Status is "FAILED" or "CANCELLED" or "RUNNING"){RevealPath(e.Folder);return;}
             if(e.Folder!=Selected?.Folder&&!DiscardRtl())return;
             _editingNew=false;

@@ -53,6 +53,7 @@ public partial class MainWindow : Window
         _rtl.StateChanged+=()=>{if(_loaded && _view=="Code")UpdateActions();};
         _flash=new FirmwareView(this);
         _layout=Split(_viewport,_inspector,264);
+        _viewport.SourceRequested+=async(x,y,z)=>await Safe(()=>SelectSignal(x,y,z));
         _timer.Tick+=(_,_)=>{if(_active!=null)StateText.Text=$"{_taskName}    {_time.Elapsed:mm\\:ss}";};
         var work=SystemParameters.WorkArea;
         MinWidth=Math.Min(940,work.Width);
@@ -256,12 +257,35 @@ public partial class MainWindow : Window
             token.ThrowIfCancellationRequested();
             _loadedLayout=file;
         }
+        if(_sim?.HighLevels is byte[] levels)_viewport.ShowHighlights(levels,"电平");
         Status($"{info.Project.Top}    ·    {info.Count:N0} 个方块    ·    {info.Size}    ·    {info.Project.GroupHint}");
         if(_queuedLocate is string location)
         {
             _queuedLocate=null;
             if(!_viewport.Locate(location))Problem("没有找到 "+location);
         }
+    }
+    private async Task SelectSignal(int x,int y,int z)
+    {
+        if(Selected==null)return;
+        var target=Selected;
+        var site=await Task.Run(()=>SourceMap.Resolve(target.Folder,x,y,z));
+        if(Selected!=target)return;
+        if(site==null){Status("这个方块没有可回溯的 RTL 端点。");return;}
+        await OpenPage("Code");
+        if(_view!="Code")return;
+        int index=_rtl.SourceNames.ToList().FindIndex(f=>f.Equals(site.File,StringComparison.OrdinalIgnoreCase));
+        if(index<0){Status("当前编辑清单没有对应文件 "+site.File);return;}
+        _rtl.SelectSource(index);_rtl.Code.SelectLine(site.Line);
+        Status($"关联端点 {site.Signal}   ·   {site.File} 第 {site.Line} 行"+(_rtl.Modified?"   ·   当前编辑内容可能已移行":""));
+    }
+    private async Task HighlightPath(IEnumerable<System.Text.Json.JsonElement> points,string label)
+    {
+        var path=points.Where(p=>p.ValueKind==System.Text.Json.JsonValueKind.Array&&p.GetArrayLength()>=3)
+                       .Select(p=>(p[0].GetInt32(),p[1].GetInt32(),p[2].GetInt32())).ToHashSet();
+        await Navigate("Layout");
+        _viewport.ShowPath(path,label);
+        Status($"{label}  ·  {path.Count:N0} 个接点  ·  青色路径穿透遮挡显示，Ctrl+单击查关联 RTL 端点");
     }
     private async Task Locate(string name)
     {

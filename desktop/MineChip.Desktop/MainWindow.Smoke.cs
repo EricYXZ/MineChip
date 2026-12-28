@@ -152,6 +152,23 @@ public partial class MainWindow
             await sim.EvaluateAsync(5);
             Check(sim.Cycle==5 && sim.Outputs["q[0]"]==1 && sim.Outputs["q[1]"]==0 && sim.Outputs["q[2]"]==1,"clocked circuit did not count to five");
             await Capture("simulation");
+            if(args.Contains("--extended"))
+            {
+                await ShowSimulationLayout(sim);
+                Check(_viewport.Highlighted,"level mask did not reach the renderer");
+                await Capture("levels");
+                await HighlightPath(design.Report.List("critical_path"),"路径");
+                await Capture("path");
+                var q=sim.OutputNames.First();
+                var contact=design.Pins.List("pins").First(p=>p.Text("name")==q).List("contact").Select(p=>p.GetInt32()).ToArray();
+                await SelectSignal(contact[0],contact[1],contact[2]);
+                Check(_view=="Code"&&_rtl.Code.Entry.SelectionLength>0,"no source association for a physical port");
+                await Navigate("Sim");
+                await sim.PreviewTicks();
+                Check(_view=="Wave"&&sim.TickTrace!=null&&sim.TickTrace.Samples[^1].Outputs=="0110"&&sim.Cycle==5,"GT preview mutated stable simulator or missed a pulse");
+                await Capture("gt");
+                await Navigate("Sim");
+            }
             sim.SetInput("reset",true);await sim.EvaluateAsync(1);
             Check(sim.Outputs.Values.All(v=>v==0),"reset lever did not clear the four physical outputs");
             Check(sim.SessionTrace.Samples.Count==3 && sim.SessionTrace.Samples[1].Edge=="5" &&

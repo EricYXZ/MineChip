@@ -80,7 +80,7 @@ public partial class MainWindow
                 var a=AsyncButton("",()=>SaveOutput(f),"FlatButton","用系统另存为对话框保存 "+f.Name);
                 a.HorizontalContentAlignment=HorizontalAlignment.Stretch;
                 a.Padding=new Thickness(1,5,3,5);
-                var title=f.Kind=="parts"?$"分片 · {f.Count}":f.Kind=="litematic"?"投影":f.Kind=="nbt"?"NBT":"世界";
+                var title=f.Kind switch {"parts"=>$"分片 · {f.Count}","litematic"=>"投影","nbt"=>"NBT","datapack"=>"拼装包","guide"=>"施工指引","world"=>"世界",_=>f.Title};
                 a.Content=Split(Text(title,12.5,f.Kind=="litematic"?"Accent":"Main"),
                                 Horizontal(Text(f.Size,11.5,"Sub",true,wrap:false),Icon("\uE74E","Sub",12).Gap(left:9)));
                 main.Children.Add(a);
@@ -243,6 +243,15 @@ public partial class MainWindow
                 }
                 load.Children.Add(Text("翻转距离用于布线估算。实测统计取自重新载入的独立世界，耗时随电脑负载变化。",12,"Sub").Gap(7));
             }
+            var witness=JsonFiles.Read(Path.Combine(p.Folder,"formal","counterexample.json"));
+            var cone=witness.List("trace").Select(v=>v.Get("position")).Where(v=>v.ValueKind==JsonValueKind.Array).ToArray();
+            if(cone.Length>0)
+            {
+                var debug=Section("等价反例","proof",true);
+                foreach(var mismatch in witness.List("mismatches").Take(10))
+                    debug.Children.Add(Text($"{mismatch.Text("name")}  ·  RTL {mismatch.Int("rtl")}   方块 {mismatch.Int("physical")}",13,"Error"));
+                debug.Children.Add(AsyncButton("高亮反例输入锥",()=>HighlightPath(cone,"反例")).Gap(8));
+            }
             if(d.Report.List("critical_path").Any())
             {
                 var points=d.Report.List("critical_path").Where(v=>v.ValueKind==JsonValueKind.Array&&v.GetArrayLength()>=3).ToArray();
@@ -262,6 +271,7 @@ public partial class MainWindow
                     point.Tag=xyz;point.ToolTip=raw+"  ·  "+xyz;pathList.Items.Add(point);
                 }
                 pathList.MouseDoubleClick+=async(_,_)=>{if(pathList.SelectedItem is Grid{Tag:string point})await Safe(()=>Locate(point));};
+                critical.Children.Add(AsyncButton("在版图高亮整条路径",()=>HighlightPath(points,"路径")).Gap(bottom:8));
                 critical.Children.Add(pathList);
             }
             var test=Section("验证范围","file");

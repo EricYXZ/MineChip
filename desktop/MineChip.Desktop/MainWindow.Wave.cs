@@ -16,15 +16,28 @@ public partial class MainWindow
         return data.Project.IsBurn ? string.Join(",",relative) : string.Join(",",relative.Zip(low,(v,n)=>v+n));
     }
 
+    private bool _preferTickTrace;
+    internal async Task ShowTickTrace(CircuitSimulator view)
+    {
+        if(view!=_sim)return;
+        _preferTickTrace=true;
+        try{await Navigate("Wave");}finally{_preferTickTrace=false;}
+    }
+    internal async Task ShowSimulationLayout(CircuitSimulator view)
+    {
+        if(view==_sim)await Navigate("Layout");
+    }
     private FrameworkElement WavePage(DesignData data)
     {
         var local=TraceData.Read(data.Project.Folder,data.Project.Top=="vex_snake");
         var traces=new List<TraceData>();
         if(local.Samples.Count!=0)traces.Add(local);
         if(_sim?.SessionTrace is {Samples.Count:>0} session)traces.Add(session);
+        if(_sim?.TickTrace is {Samples.Count:>0} ticks)traces.Add(ticks);
         traces.AddRange(RecordedSnake.ForBoard(_env,data));
         if(traces.Count==0)return Empty("此工程还没有波形","外部文件和未经运行的固件镜像不会自动补造实测信号。");
         var pick=Pick(traces.Select(t=>t.Source).ToArray());
+        if(_preferTickTrace)pick.SelectedIndex=Math.Max(0,traces.FindIndex(t=>ReferenceEquals(t,_sim?.TickTrace)));
         pick.Width=205;pick.Tag="trace-picker";
         var first=Pick([]);first.Width=124;first.Tag="output-picker";
         var input=Pick([]);input.Width=120;input.Tag="input-picker";
@@ -50,9 +63,10 @@ public partial class MainWindow
             int n=trace.Samples.Count;
             bool snake=data.Project.Top=="vex_snake" && trace.Samples.All(t=>t.Outputs.Length==256);
             bool manual=ReferenceEquals(trace,_sim?.SessionTrace);
+            bool gt=ReferenceEquals(trace,_sim?.TickTrace);
             int inBits=trace.Samples[0].Inputs.Length,outBits=trace.Samples[0].Outputs.Length;
-            string[] ins=manual?_sim!.InputNames:Ordered("inputs",inBits);
-            string[] outs=manual?_sim!.OutputNames:Ordered("outputs",outBits);
+            string[] ins=gt?_sim!.TickInputs:manual?_sim!.InputNames:Ordered("inputs",inBits);
+            string[] outs=gt?_sim!.TickOutputs:manual?_sim!.OutputNames:Ordered("outputs",outBits);
             var chart=new WaveChart(trace){Inputs=ins,Outputs=outs};
             applyPin=()=>{};
             first.ItemsSource=outs.Length>0?outs:Enumerable.Range(0,outBits).Select(i=>$"OUT[{i}]").ToArray();
@@ -73,7 +87,7 @@ public partial class MainWindow
             var rom=Text("",13,"Main",true);
             var detail=Text("",12,"Sub");
             count.Text=$"{n:N0} 个采样点"+(snake?"    /    点选灯阵查看对应输出":"");
-            int start=manual?n-1:0;
+            int start=gt?_sim!.TickStart:manual?n-1:0;
             if(snake)
             {
                 // Start on the first nonempty observation. No game state is reconstructed here.
@@ -109,7 +123,7 @@ public partial class MainWindow
                 inputs.Text=TraceData.Hex(sample.Inputs);bus.Text=TraceData.Hex(sample.Outputs);
                 comparison.Text=sample.Expected==""?"":"期望  "+TraceData.Hex(sample.Expected);
                 comparison.Visibility=Visible(sample.Expected!="");
-                state.Text=sample.Status switch{"模型"=>"离线参考值","仿真"=>"提取电路 · 稳定态",_=>Pretty(sample.Status)};
+                state.Text=sample.Status switch{"模型"=>"离线参考值","仿真"=>"提取电路 · 稳定态","GT"=>"离线预测 · GT",_=>Pretty(sample.Status)};
                 state.Foreground=Brush(Tone(sample.Status));
                 if(snake)
                 {
@@ -130,6 +144,11 @@ public partial class MainWindow
             var line=Split(go,steps,gap:10);
             var readout=Column(Split(position,state),line.Gap(4,8),
                  Split(bus,Horizontal(Text("输入",12,"Sub").Gap(right:10),inputs),gap:15),comparison.Gap(top:5));
+            if(gt)
+            {
+                readout.Children.Add(Text(_sim!.TickSummary,12,"Sub").Gap(top:4));
+                if(_sim.TickWarning!="")readout.Children.Add(Text(_sim.TickWarning,12,"Warm").Gap(top:3));
+            }
             var footer=Box(readout,15).Gap(12,15,18,18);
             FrameworkElement body=Box(chart,0);
             if(snake)

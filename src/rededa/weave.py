@@ -180,6 +180,8 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         dump(out/'route.json',route)
     dump(out/'physical.json',physical.graph)
     if chip.pads:dump(out/'pin-map.json',chip.pad_result)
+    from .verify import debug_map
+    debug_map.write(out,g,physical,chip,files)
     proof=formal.prove(files,top,physical.graph,out/'formal',timeout_ms=timeout_ms,proof_engine=proof_engine,**opts_kw)
     if phase.get('socket'):
         socket_proof.prove(out,top,physical,chip.program_rom,phase['socket'],timeout_ms)
@@ -191,6 +193,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         timing_scope='stable binary levels, inputs held to quiescence',game={'status':'NOT_RUN'})
     dump(out/'report.json',report)
     if proof['status']!='PROVED':
+        if proof['status']=='COUNTEREXAMPLE':debug_map.failed_layout(out,top,chip)
         raise ValueError(f"equivalence {proof['status']}: {proof.get('reason','see counterexample.json')} ({out/'formal'})")
     oracle=patterns.Oracle(out,top,c)
     prog=oracle.generate(limit,trace,cycles)
@@ -420,7 +423,7 @@ def main(argv=None):
             print(proof['status'],dest)
             if proof['status']!='PROVED':raise ValueError('equivalence not established')
         return
-    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, export, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
+    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, export, simulate, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
     from .export.profiles import add_target_option
     add_target_option(a)
     a.add_argument('rtl',nargs='+',type=Path)

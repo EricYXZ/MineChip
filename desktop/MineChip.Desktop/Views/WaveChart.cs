@@ -108,10 +108,10 @@ internal sealed class WaveChart : FrameworkElement
         {
             if((i+start)%slices!=0)continue;
             var x=LeftEdge+i*step;c.DrawLine(grid,new Point(x,31),new Point(x,h));
-            var label=(i+start+1).ToString();
+            var label=(i+start+(Samples[0].Status=="GT"?0:1)).ToString();
             if(i!=visible && x+7+label.Length*8<w)Label(label,x+3,9);
         }
-        Label("PIN    /  #",14,9);
+        Label(Samples[0].Status=="GT"?"PIN    /  GT":"PIN    /  #",14,9);
         double xhere=LeftEdge+step*(_index-start);
         c.DrawRectangle(new SolidColorBrush(Color.FromArgb(22,255,188,122)),null,new Rect(xhere,30,Math.Max(1,step),h-30));
         int limit=(int)((h-31)/33);

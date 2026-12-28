@@ -2,7 +2,7 @@
 
 **面向 Minecraft Java 26.4 的红石 EDA。用 SystemVerilog 或 Verilog 描述电路，生成能在原版世界中搭建的方块版图。**
 
-[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [投影与 NBT](docs/implementation.md)
+[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [投影与 NBT](docs/implementation.md)
 
 ![MineChip 空工程工作台，左侧添加 RTL 源文件，右侧选择顶层、优化目标和时钟源](docs/images/eda-workbench.png)
 
@@ -24,7 +24,7 @@ MineChip 从 RTL 推导组合逻辑、寄存器和存储阵列，在三维网格
 
 ![由 RTL 编译得到的三维红石版图，按方块材质显示引脚、布线和多层逻辑](docs/images/eda-layout.png)
 
-可以直接将[双文件计数器工程](examples/clocked/counter_panel.minechip)拖到工作台，按 `Ctrl+Enter` 生成带四盏输出灯的 [BCD 计数器](examples/clocked/bcd_counter.sv)。在「仿真」保持 `reset=0`，先推进 4 拍再推进 1 拍，`q[3:0]` 应为 `0101`。拉高 `reset` 后再给 1 拍，四盏灯应全部熄灭。试验台从已布线的方块提取网表并计算稳定电平，逐刻更新和存盘重载由实机验收覆盖。[多文件示例与桌面操作](docs/studio.md)
+可以直接将[双文件计数器工程](examples/clocked/counter_panel.minechip)拖到工作台，按 `Ctrl+Enter` 生成带四盏输出灯的 [BCD 计数器](examples/clocked/bcd_counter.sv)。在「仿真」保持 `reset=0`，先推进 4 拍再推进 1 拍，`q[3:0]` 应为 `0101`。拉高 `reset` 后再给 1 拍，四盏灯应全部熄灭。试验台可查看稳定电平、预演逐刻更新与高亮通电器件。存盘重载和实际游戏行为另由实机验收覆盖。[多文件示例与桌面操作](docs/studio.md)
 
 ## 从源码运行
 

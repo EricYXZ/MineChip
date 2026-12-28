@@ -84,16 +84,10 @@ def _park(layout,blocks):
     from . import lvs
     e=lvs.Extractor(layout,blocks)
     e.extract()
-    values=dict(getattr(e,"idle_ring",{}))
-    values.update(dict.fromkeys(e.inputs,0))
-    for name,r in e.reg.items():
-        q=layout.get("idle_state",{}).get(name,0)
-        _need(q==0,"only zero-start register banks can be auto-parked")
-        values[r["q"]]=values[r["slave"]]=q
-    for p in e.order:
-        if p not in values:
-            incoming=any(values[t] for t in e.inputs_by_device[p])
-            values[p]=int(incoming) ^ int(e.kind(p) in lvs.TORCH)
+    from .verify.levels import settled
+    initial=layout.get("idle_state",{})
+    _need(not any(initial.values()),"only zero-start register banks can be auto-parked")
+    values=settled(e,{},initial)
     @lru_cache(maxsize=8192)
     def update(raw, high, locked):
         kind,attrs=anvil._parse(raw)

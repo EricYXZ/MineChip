@@ -1,0 +1,134 @@
+"""Convert a checked Weave layout to the GT preflight model, without RTL vectors."""
+
+from __future__ import annotations
+
+from .. import lvs
+from .levels import passive_levels, rail_sources, settled, wall_taps
+from .ticks import Device, Network
+
+
+def extract(layout, initial=None):
+    if (
+        layout.get("format") != "weave/2"
+        or layout.get("memories")
+        or layout.get("sram")
+        or layout.get("instances")
+        or layout.get("captures")
+    ):
+        raise ValueError(
+            "GT preview supports extracted Weave logic and registers, not memory macros"
+        )
+    e = lvs.Extractor(layout)
+    checked = e.extract()
+    values = settled(e, {}, initial or layout.get("idle_state", {}))
+    passive_levels(e, values)
+    walls = wall_taps(e)
+    devices = {}
+    for p, kind in e.kinds.items():
+        delay = 1
+        rear = side = ()
+        if kind in ("lever", lvs.TIE):
+            op = "source"
+        elif kind in lvs.TORCH or kind in ("repeater", lvs.LAMP):
+            op = "torch" if kind in lvs.TORCH else ("lamp" if kind == lvs.LAMP else kind)
+            rear = e.pin(p)
+            if kind == "repeater":
+                delay = e.delay[p]
+                side = (e.locks[p],) if p in e.locks else ()
+        elif kind == "observer":
+            op = "observer"
+            rear = (lvs.shift(p, e.facing(p)),)
+        elif kind == lvs.BULB:
+            op = "bulb"
+            rear = e.power(p)
+        elif kind == "comparator":
+            op = e.prop(p, "mode", "compare")
+            rear = (e.rec[p][0],)
+        elif kind == lvs.TRAP:
+            op = "trapdoor"
+            rear = e.power(p)
+        elif kind == lvs.WALL:
+            op = "wall"
+            rear = (walls[p],)
+        elif kind == lvs.RAIL:
+            op = "rail"
+            rear = rail_sources(e, p)
+        else:
+            continue
+        devices[p] = Device(op, rear, side, delay, 15 * int(values.get(p, 0)))
+    return devices, checked.stats
+
+
+def preview(
+    layout,
+    *,
+    inputs=None,
+    state=None,
+    steps=0,
+    stimulus=None,
+    until=None,
+    probes=(),
+    trace_limit=4096,
+):
+    """Generate safe manual pulses or replay precisely timed explicit lever edges."""
+    devices, stats = extract(layout, state)
+    pins = {name: tuple(q) for name, q in layout["inputs"].items()}
+    clock = layout.get("clock")
+    outputs = {k: tuple(v) for k, v in layout["outputs"].items()}
+    if layout.get("oscillator"):
+        if "RUN" in pins:
+            raise ValueError("RUN conflicts with a user-defined input")
+        pins["RUN"] = tuple(layout["oscillator"]["run"])
+    if set(pins) & set(outputs):
+        raise ValueError("ambiguous input and output probe names")
+    watch = {**pins, **outputs}
+    for point in probes:
+        p = tuple(point)
+        if len(p) != 3 or p not in devices:
+            raise ValueError(f"no active device at {point}")
+        watch[",".join(map(str, p))] = p
+    if len(watch) * trace_limit > 4_000_000:
+        raise ValueError("too many GT probes, reduce --trace-limit")
+    drives = []
+
+    def drive(t, values):
+        if not isinstance(values, dict):
+            raise ValueError("expected a GT input object")
+        for name, bit in values.items():
+            if name not in pins or type(bit) is not int or bit not in (0, 1):
+                raise ValueError(f"unknown GT lever or invalid binary input: {name}")
+            drives.append((t, pins[name], 15 * bit))
+
+    hold = max(8, stats["settle_gt"] + 8)
+    if stimulus is not None:
+        if inputs or steps or not isinstance(stimulus, list) or len(stimulus) > 65536:
+            raise ValueError("use either timed --stimulus or generated lever and clock steps")
+        for row in stimulus:
+            if (
+                not isinstance(row, dict)
+                or set(row) != {"gt", "inputs"}
+                or type(row["gt"]) is not int
+                or row["gt"] < 0
+            ):
+                raise ValueError("each GT event requires nonnegative gt and inputs")
+            drive(row["gt"], row["inputs"])
+        horizon = max((r["gt"] for r in stimulus), default=0) + hold
+    else:
+        if type(steps) is not int or not 0 <= steps <= 256 or (steps and not clock):
+            raise ValueError("steps need a physical clock and a count in 0..256")
+        drive(0, inputs or {})
+        for i in range(steps):
+            drive((2 * i + 1) * hold, {clock: 1})
+            drive((2 * i + 2) * hold, {clock: 0})
+        horizon = (2 * steps + 1) * hold
+    network = Network(devices, probes=watch, trace_limit=trace_limit)
+    result = network.run(drives, horizon if until is None else until)
+    result.update(
+        inputs=list(pins),
+        outputs=list(outputs),
+        coordinates=watch,
+        hold_gt=hold,
+        clock=clock,
+        final_outputs={n: int(network.values[q] > 0) for n, q in outputs.items()},
+    )
+    return result

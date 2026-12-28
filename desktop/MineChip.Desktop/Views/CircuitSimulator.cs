@@ -14,7 +14,7 @@ using static MineChip.Desktop.Views.Ui;
 namespace MineChip.Desktop.Views;
 
 /// <summary>Data levers and physical lamp endpoints of one extracted block design.</summary>
-internal sealed class CircuitSimulator : Grid
+internal sealed partial class CircuitSimulator : Grid
 {
     private readonly MainWindow _host;
     private readonly DesignData _data;
@@ -38,6 +38,7 @@ internal sealed class CircuitSimulator : Grid
     public IReadOnlyDictionary<string,int> Outputs=>_outputs;
     public IReadOnlyDictionary<string,int> Inputs=>_inputs;
     public string Clock=>_clock;
+    internal byte[]? HighLevels {get;private set;}
     internal TraceData SessionTrace {get;}=new("试验台 · 本次采样",[]);
     internal string[] InputNames {get;private set;}=[];
     internal string[] OutputNames {get;private set;}=[];
@@ -116,6 +117,7 @@ internal sealed class CircuitSimulator : Grid
         if(steps!=0&&_clock=="")throw new InvalidOperationException("组合电路没有板钟。");
         List<string> args=[_data.Project.Folder,"--steps",steps.ToString(CultureInfo.InvariantCulture)];
         if(_design!="")args.AddRange(["--design",_design]);
+        if(_data.Count is >0 and <=1000000&&_data.Project.State!="COUNTEREXAMPLE")args.Add("--levels");
         if(!reset)
         {
             if(_inputs.Count!=0)args.AddRange(["--bits",string.Concat(_inputs.Values)]);
@@ -140,6 +142,9 @@ internal sealed class CircuitSimulator : Grid
                !first&&(design!=_design||!inputs.Keys.SequenceEqual(_inputs.Keys)||
                          !outputs.Keys.SequenceEqual(_outputs.Keys)||state.Length!=_state.Length))
                 throw new InvalidDataException("引脚或网表发生变化，请重新打开试验台。");
+            var levels=result.Get("levels");
+            if(levels.Int("blocks")==_data.Count&&_data.Count>0)
+                HighLevels=Convert.FromBase64String(levels.Text("high"));
             _design=design;
             _clock=result.Text("clock");
             _state=state;
@@ -217,8 +222,13 @@ internal sealed class CircuitSimulator : Grid
         bank.Children.Add(levers);
         bank.Children.Add(_lamps);
         var scope=bound?"已核对网表和版图摘要":"网表缺少版图校验记录";
-        var hint=Text($"离线稳定态仿真  ·  {scope}  ·  不模拟逐刻传播、毛刺或区块加载。",12,bound?"Sub":"Warm");
-        var footer=Column(_message,hint.Gap(top:5)).Gap(10,14,18,18);
+        var hint=Text($"离线稳定态  ·  {scope}  ·  GT 预检不改变当前拍数，不能代替实机验收。",12,bound?"Sub":"Warm");
+        var gt=AsyncButton("GT 预检",()=>RunControl(()=>PreviewTicks()),tip:"按当前输入和存储位离线预演一拍，在波形页检查毛刺。");
+        var load=AsyncButton("加载 GT 激励",()=>RunControl(LoadTickProgram),tip:"打开指定拉杆变化时刻的 JSON 数组");
+        var signals=AsyncButton("版图电平",()=>_host.ShowSimulationLayout(this));
+        signals.Visibility=Visible(HighLevels!=null);
+        var buttons=Horizontal(signals,gt.Gap(left:6),load.Gap(left:6));
+        var footer=Split(Column(_message,hint.Gap(top:5)),buttons,gap:12).Gap(10,14,18,18);
         var area=new Grid();
         area.RowDefinitions.Add(new RowDefinition{Height=new GridLength(3,GridUnitType.Star)});
         area.RowDefinitions.Add(new RowDefinition{Height=new GridLength(12)});

@@ -46,7 +46,7 @@ internal sealed record ProjectItem(string Folder, string Top, string Title, stri
     public string GroupHint => State switch {
         "CLOSED" => "实机通过", "VERIFIED" => "烧录验证", "BURNED" => "已烧录",
         "EXPORTED" => "烧录投影", "LAYOUT_PROVED" => "版图证明", "STATIC_PASS" => "多电平", "IMPORTED" => "外部版图",
-        "LOCAL_TERMINALS" => "局部端子", _ => "待验证"
+        "COUNTEREXAMPLE" => "等价反例", "LOCAL_TERMINALS" => "局部端子", _ => "待验证"
     };
     public string Mark => State switch {
         "CLOSED" or "VERIFIED" => "#70DDB0", "LAYOUT_PROVED" => "#81AEEA",
@@ -54,7 +54,7 @@ internal sealed record ProjectItem(string Folder, string Top, string Title, stri
     };
     public string BoardLabel => $"{Top}   ·   {GroupHint}   /   {Path.GetFileName(Folder)}";
     public override string ToString() => BoardLabel;
-    public string Layout => Path.Combine(Folder,"layout.json");
+    public string Layout => Path.Combine(Folder,State=="COUNTEREXAMPLE"?"debug-layout.json":"layout.json");
     public bool IsBurn => State is "EXPORTED" or "BURNED" or "VERIFIED";
     public bool IsOpenBoard => (Top is "vex_snake" or "vex_flash8") && !IsBurn && State is ("CLOSED" or "LAYOUT_PROVED");
     public bool HasWorld => State is "CLOSED" or "BURNED" or "VERIFIED";
@@ -91,10 +91,10 @@ internal sealed record ProjectItem(string Folder, string Top, string Title, stri
             else
             {
                 record=JsonFiles.Read(Path.Combine(folder,"report.json"));
-                top=record.Text("top");state="PENDING";
+                top=record.Text("top");state=record.Get("formal").Text("status")=="COUNTEREXAMPLE"?"COUNTEREXAMPLE":"PENDING";
             }
         }
-        if(!SafeTop(top) || (!burn&&!File.Exists(Path.Combine(folder,"layout.json")))) return null;
+        if(!SafeTop(top) || (!burn&&!File.Exists(Path.Combine(folder,state=="COUNTEREXAMPLE"?"debug-layout.json":"layout.json")))) return null;
         var title=burn ? Path.GetFileNameWithoutExtension(record.Text("file","固件"))+" · ROM" : top;
         var subtitle=burn ? $"{record.Int("changed_bits"):N0} 个变化位" :
             top switch {
@@ -169,6 +169,7 @@ internal sealed class DesignData
         Project=project;
         JsonElement Read(string name)=>JsonFiles.Read(Path.Combine(project.Folder,name));
         Summary=Read(project.IsBurn?"flash.json":project.State=="STATIC_PASS"?"assembly.json":
+            project.State=="COUNTEREXAMPLE"?"report.json":
             project.State=="IMPORTED"?"import.json":"closure.json");
         Report=Read("report.json");Recipe=Read("recipe.json");Signoff=Read("signoff.json");
         Clock=Summary.Get("clock");

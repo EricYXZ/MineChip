@@ -37,6 +37,8 @@ class Circuit:
     design: str
     contacts: dict
     bound: bool
+    directory: Path
+    positions: dict
 
     @classmethod
     def load(cls, directory: Path | str) -> Circuit:
@@ -81,16 +83,15 @@ class Circuit:
                             and all(type(n) is int for n in pos)
                         ):
                             contacts[name] = pos
-        del positions
         try:
             # The same reader as equivalence checking validates the topological
             # order, primitive arity, complete Q/D cuts and single clock.
             graph = formal._read_graph(data)
         except (KeyError, ValueError, TypeError) as exc:
             raise ValueError(f"需要有效的组合逻辑或单板钟物理网表。{exc}") from exc
-        return cls(graph, design, contacts, bound)
+        return cls(graph, design, contacts, bound, folder, positions)
 
-    def _settle(self, inputs: dict, state: dict) -> tuple[dict, dict]:
+    def _settle(self, inputs: dict, state: dict) -> tuple[dict, dict, dict]:
         g = self.graph
         values = {node: bool(inputs[name]) for name, node in g.inputs.items()}
         values.update((node, bool(state[name])) for name, node in g.state.items())
@@ -104,7 +105,7 @@ class Circuit:
                 values[node] = formal._physical_gate(redproof._Boolean, op, [read(p) for p in pins])
         outputs = {name: int(read(node)) for name, node in g.outputs.items()}
         following = {name: int(read(node)) for name, node in g.next_state.items()}
-        return outputs, following
+        return outputs, following, values
 
     def evaluate(
         self,
@@ -113,6 +114,7 @@ class Circuit:
         state: str | None = None,
         steps: int = 0,
         design: str | None = None,
+        levels_3d: bool = False,
     ) -> dict:
         """Apply data levers, optionally pulse the clock, then observe settled lamps."""
         g = self.graph
@@ -135,14 +137,14 @@ class Circuit:
             levels[name] = value
         bits = "0" * len(g.state) if state is None else _bits(state, len(g.state), "寄存器状态")
         current = dict(zip(g.state, map(int, bits), strict=True))
-        outputs, following = self._settle(levels, current)
+        outputs, following, values = self._settle(levels, current)
         for _ in range(steps):
             # With levers held constant, a fixed point persists on later edges.
             if current == following:
                 break
             current = following
-            outputs, following = self._settle(levels, current)
-        return {
+            outputs, following, values = self._settle(levels, current)
+        result = {
             "design": self.design,
             "bound": self.bound,
             "nodes": len(g.nodes),
@@ -153,10 +155,46 @@ class Circuit:
             "state": "".join(str(current[name]) for name in g.state),
             "steps": steps,
         }
+        if levels_3d:
+            from rededa.verify.levels import overlay
+
+            layout = redproof._read(self.directory / "layout.json")
+            result["levels"] = overlay(layout, self.positions, values, g)
+        return result
+
+    def ticks(
+        self,
+        inputs=None,
+        *,
+        state=None,
+        design=None,
+        steps=0,
+        stimulus=None,
+        until=None,
+        probes=(),
+        trace_limit=4096,
+    ):
+        from rededa.verify.preview import preview
+
+        checked = self.evaluate(inputs, state=state, design=design)
+        current = dict(zip(self.graph.state, map(int, checked["state"]), strict=True))
+        layout = redproof._read(self.directory / "layout.json")
+        result = preview(
+            layout,
+            inputs=inputs,
+            state=current,
+            steps=steps,
+            stimulus=stimulus,
+            until=until,
+            probes=probes,
+            trace_limit=trace_limit,
+        )
+        result.update(design=self.design, bound=self.bound)
+        return result
 
 
 def main(argv=None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m minechip.circuit_sim", description=__doc__)
+    parser = argparse.ArgumentParser(prog="minechip simulate", description=__doc__)
     parser.add_argument("folder", type=Path, help="MineChip 编译工程目录")
     drive = parser.add_mutually_exclusive_group()
     drive.add_argument("--inputs", help='按引脚名指定拉杆电平，例如 {"a":1,"b":0}')
@@ -164,6 +202,20 @@ def main(argv=None) -> int:
     parser.add_argument("--state", help="上次返回的寄存器状态，省略时清零")
     parser.add_argument("--design", help="上次返回的网表摘要，防止跨工程沿用状态")
     parser.add_argument("--steps", type=int, default=0, help="板钟上升沿数，0 表示仅求值")
+    parser.add_argument("--levels", action="store_true", help="按版图顺序返回稳定电平位图")
+    parser.add_argument("--gt", action="store_true", help="离线逐刻预测，不能代替 Java 实机签核")
+    drive.add_argument("--stimulus", type=Path, help="逐刻拉杆事件 JSON 数组")
+    parser.add_argument("--until", type=int, help="预测的最后一个游戏刻")
+    parser.add_argument(
+        "--probe",
+        nargs=3,
+        action="append",
+        type=int,
+        metavar=("X", "Y", "Z"),
+        help="增加物理器件探针",
+    )
+    parser.add_argument("--trace-limit", type=int, default=4096, help="逐刻预览的最大采样记录数")
+    parser.add_argument("--out", type=Path, help="将 JSON 写到新文件，默认输出至终端")
     args = parser.parse_args(argv)
     try:
         circuit = Circuit.load(args.folder)
@@ -175,8 +227,40 @@ def main(argv=None) -> int:
             inputs = redproof._read(args.inputs.encode("utf8")) if args.inputs is not None else {}
             if not isinstance(inputs, dict):
                 raise ValueError("拉杆输入必须为 JSON 对象。")
-        result = circuit.evaluate(inputs, state=args.state, steps=args.steps, design=args.design)
-        print(json.dumps(result, separators=(",", ":")))
+        if args.gt:
+            if args.levels:
+                raise ValueError("--levels 仅用于稳定态。")
+            if args.stimulus and args.stimulus.stat().st_size > 8 * 1024**2:
+                raise ValueError("逐刻激励文件不能超过 8 MiB。")
+            events = redproof._read(args.stimulus) if args.stimulus else None
+            if args.stimulus and not isinstance(events, list):
+                raise ValueError("逐刻激励须为 JSON 数组。")
+            result = circuit.ticks(
+                inputs,
+                state=args.state,
+                steps=args.steps,
+                design=args.design,
+                stimulus=events,
+                until=args.until,
+                probes=args.probe or (),
+                trace_limit=args.trace_limit,
+            )
+        else:
+            if args.stimulus or args.until is not None or args.probe or args.trace_limit != 4096:
+                raise ValueError("逐刻激励、时长和探针需要 --gt。")
+            result = circuit.evaluate(
+                inputs,
+                state=args.state,
+                steps=args.steps,
+                design=args.design,
+                levels_3d=args.levels,
+            )
+        encoded = json.dumps(result, separators=(",", ":"))
+        if args.out:
+            with args.out.open("x", encoding="utf-8") as stream:
+                stream.write(encoded + "\n")
+        else:
+            print(encoded)
         return 0
     except (OSError, ValueError, TypeError, RecursionError) as exc:
         print(f"红石试验台无法求值。{exc}", file=sys.stderr)

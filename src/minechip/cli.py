@@ -35,6 +35,10 @@ def main(argv=None):
             from rededa.delivery import main as export
 
             return export(args[1:])
+        if mode in ("simulate","sim"):
+            from .circuit_sim import main as simulate
+
+            return simulate(args[1:])
         if mode == "flash":
             from .flash import main as flash
 
