@@ -15,6 +15,8 @@ import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.util.datafix.DataFixTypes;
+import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.level.block.entity.StructureBlockEntity;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 
@@ -30,8 +32,8 @@ public final class VerifyJavaStructure {
         return tag.getList(name).orElseThrow();
     }
 
-    private static int[] dimensions(CompoundTag root) {
-        require(root.getIntOr("DataVersion", -1) == VERSION, "wrong DataVersion");
+    private static int[] dimensions(CompoundTag root, int expected) {
+        require(root.getIntOr("DataVersion", -1) == expected, "wrong DataVersion");
         require(!root.contains("palettes"), "expected a single circuit palette");
         require(list(root, "entities").isEmpty(), "unexpected moving entities");
         ListTag size = list(root, "size");
@@ -50,14 +52,17 @@ public final class VerifyJavaStructure {
     // is a verified voxel. Reassembling the split files consumes each once.
     private static final class Snapshot {
         final int[] size;
+        final String idKey, propertiesKey;
         final ListTag palette;
         final Long2IntOpenHashMap cells;
         final Map<Long, CompoundTag> payloads = new HashMap<>();
         final int count;
         long properties;
 
-        Snapshot(CompoundTag root, Snapshot whole, int[] placement) {
-            size = dimensions(root);
+        Snapshot(CompoundTag root, Snapshot whole, int[] placement, int source) {
+            size = dimensions(root, source);
+            idKey = source == VERSION ? "id" : "Name";
+            propertiesKey = source == VERSION ? "properties" : "Properties";
             palette = list(root, "palette").copy();
             ListTag blocks = list(root, "blocks");
             count = blocks.size();
@@ -105,7 +110,7 @@ public final class VerifyJavaStructure {
         }
 
         void check(CompoundTag saved) {
-            require(Arrays.equals(size, dimensions(saved)), "size changed");
+            require(Arrays.equals(size, dimensions(saved, VERSION)), "size changed");
             ListTag blocks = list(saved, "blocks");
             ListTag canonical = list(saved, "palette");
             require(count == blocks.size(), "block count changed");
@@ -127,10 +132,10 @@ public final class VerifyJavaStructure {
                 if (mapped[a] == -1) {
                     CompoundTag before = palette.getCompound(a).orElseThrow();
                     CompoundTag after = canonical.getCompound(b).orElseThrow();
-                    if (!before.getString("id").orElseThrow().equals(after.getStringOr("id", ""))) {
+                    if (!before.getString(idKey).orElseThrow().equals(after.getStringOr("id", ""))) {
                         throw new IllegalArgumentException("block id changed at " + pos + ": " + before + " -> " + after);
                     }
-                    CompoundTag attrs = before.getCompoundOrEmpty("properties");
+                    CompoundTag attrs = before.getCompoundOrEmpty(propertiesKey);
                     CompoundTag actual = after.getCompoundOrEmpty("properties");
                     for (String field : attrs.keySet()) {
                         if (!attrs.get(field).equals(actual.get(field))) {
@@ -150,16 +155,21 @@ public final class VerifyJavaStructure {
 
     private record Loaded(Snapshot snapshot, StructureTemplate template) {}
 
-    private static Loaded load(Path file, Snapshot whole, int[] placement) throws Exception {
+    private static Loaded load(Path file, Snapshot whole, int[] placement, int source) throws Exception {
         CompoundTag root = NbtIo.readCompressed(file, NbtAccounter.create(768L << 20));
-        Snapshot snapshot = new Snapshot(root, whole, placement);
+        Snapshot snapshot = new Snapshot(root, whole, placement, source);
+        // Record the original palette and payloads first. The DataFixer must
+        // recover them without help from MineChip's own palette converter.
+        if (source != VERSION) {
+            root = DataFixTypes.STRUCTURE.updateToCurrentVersion(DataFixers.getDataFixer(), root, source);
+        }
         return new Loaded(snapshot, StructureTemplate.load(BuiltInRegistries.BLOCK, root));
     }
 
-    private static Snapshot verify(Path file, Snapshot whole, int[] placement) throws Exception {
+    private static Snapshot verify(Path file, Snapshot whole, int[] placement, int source) throws Exception {
         // End the source NBT tree's lifetime before constructing a second
         // tree with the game's save method. No dense volume is allocated.
-        Loaded loaded = load(file, whole, placement);
+        Loaded loaded = load(file, whole, placement, source);
         loaded.snapshot.check(loaded.template.save(new CompoundTag()));
         return loaded.snapshot;
     }
@@ -171,15 +181,16 @@ public final class VerifyJavaStructure {
         require(Files.isSameFile(client, Path.of(args[0])), "unexpected StructureTemplate class origin");
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        Snapshot chip = verify(Path.of(args[1]), null, null);
+        int source = Integer.parseInt(args[2]);
+        Snapshot chip = verify(Path.of(args[1]), null, null, source);
         int parts = 0;
         int splitBlocks = 0;
         int splitEntities = 0;
-        if (args.length == 3) {
-            for (String line : Files.readAllLines(Path.of(args[2]))) {
+        if (args.length == 4) {
+            for (String line : Files.readAllLines(Path.of(args[3]))) {
                 int[] placement = Arrays.stream(line.split(",")).mapToInt(Integer::parseInt).toArray();
                 require(placement.length == 7, "bad placement row");
-                Snapshot part = verify(Path.of("part-" + parts + ".nbt"), chip, placement);
+                Snapshot part = verify(Path.of("part-" + parts + ".nbt"), chip, placement, source);
                 splitBlocks += part.count;
                 splitEntities += part.payloads.size();
                 ++parts;

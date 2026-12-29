@@ -156,6 +156,7 @@ final class Harness {
         j.addProperty("added_tickets",plan.acquiredCount());
         j.addProperty("keep_chunks",plan.keep);
         j.addProperty("commands_placed",nextBlock);
+        if(plan.assembly!=null)j.addProperty("assembly",plan.assembly);
         j.addProperty("inspected_positions",plan.readback.size());
         j.addProperty("palette_size",plan.palette.size());
         j.addProperty("quiet_ticks",plan.quiet);
@@ -203,7 +204,12 @@ final class Harness {
                 if(osc!=null)ticks+=plan.osc.budget();
                 server.tickRateManager().requestGameToSprint((int)Math.min(Integer.MAX_VALUE,ticks));
                 if(plan.reload)settle("RELOAD");
-                else install(server);
+                else if(plan.assembly!=null) {
+                    baseline=Meter.epoch();
+                    event(t,"ASSEMBLE",plan.assembly);
+                    plan.assemble(server,level);
+                    settle("ASSEMBLY");
+                } else install(server);
             }
             case INSTALL -> install(server);
             case SETTLE -> {

@@ -17,10 +17,15 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parents[1]
+if not __package__:
+    sys.path.insert(0, str(ROOT / "src"))
+from rededa.export.profiles import DEFAULT, PROFILES, target
+
 JAVA = Path(__file__).with_name("VerifyJavaStructure.java").resolve()
 FIELDS = ("name", "dx", "dy", "dz", "size_x", "size_y", "size_z", "blocks", "sha256")
 XMX = 896
@@ -36,7 +41,7 @@ def _need(ok, message):
         raise ValueError(message)
 
 
-def _parts(path, work):
+def _parts(path, work, profile=DEFAULT):
     """Materialize checked payloads under local names, never archive paths."""
     with ZipFile(path) as z:
         names = set(z.namelist())
@@ -53,7 +58,9 @@ def _parts(path, work):
             _need(len(row) == len(FIELDS), "bad placement record")
             resource, *coords, digest = row
             _need(re.fullmatch(r"minechip:[a-z0-9_/-]+", resource), "invalid tile resource name")
-            filename = "generated/minechip/structure/" + resource.split(":", 1)[1] + ".nbt"
+            filename = (
+                f"generated/minechip/{profile.structures}/" + resource.split(":", 1)[1] + ".nbt"
+            )
             _need(filename in available, "missing or repeated tile " + filename)
             available.remove(filename)
             _need(z.getinfo(filename).file_size <= 32 * 1024**2, "oversized tile")
@@ -89,8 +96,9 @@ def _run(args, cwd):
     return process.stdout.splitlines()
 
 
-def verify(file, *, parts=None):
+def verify(file, *, parts=None, source_version=DEFAULT.java):
     """Validate placement, material, supplied properties and all block-entity NBT."""
+    profile = target(source_version)
     file = Path(file).resolve(strict=True)
     archive = Path(parts).resolve(strict=True) if parts is not None else None
     config = ROOT / "build/runtime/runtime.json"
@@ -109,10 +117,10 @@ def verify(file, *, parts=None):
     parts_sha = _sha(archive) if archive else None
     with TemporaryDirectory(prefix="check-structure-") as tmp:
         work = Path(tmp)
-        inputs = [str(jar), str(file)]
+        inputs = [str(jar), str(file), str(profile.data_version)]
         count = 0
         if archive is not None:
-            path, count = _parts(archive, work)
+            path, count = _parts(archive, work, profile)
             inputs.append(str(path))
         _run(
             [
@@ -184,6 +192,13 @@ def verify(file, *, parts=None):
         heap_limit_mib=XMX,
         active_processors=1,
     )
+    if profile != DEFAULT:
+        result.update(
+            source_version=source_version,
+            source_data_version=profile.data_version,
+            scope=f"Java 26.4 DataFixer and StructureTemplate round trip from {source_version}. "
+            "No old client or world was run.",
+        )
     if archive is not None:
         _need((placed, placed_entities) == (blocks, entities), "tile reassembly mismatch")
         result["parts"] = dict(
@@ -204,9 +219,15 @@ def main(argv=None):
         "--parts", type=Path, help="optional MineChip structure ZIP with placements.csv"
     )
     parser.add_argument("--out", type=Path, help="optional new JSON report file")
+    parser.add_argument(
+        "--source-version",
+        choices=tuple(PROFILES),
+        default=DEFAULT.java,
+        help="upgrade an older target through 26.4's own structure DataFixer",
+    )
     args = parser.parse_args(argv)
     try:
-        result = verify(args.file, parts=args.parts)
+        result = verify(args.file, parts=args.parts, source_version=args.source_version)
         text = json.dumps(result, indent=2, ensure_ascii=False)
         if args.out is not None:
             args.out.parent.mkdir(parents=True, exist_ok=True)

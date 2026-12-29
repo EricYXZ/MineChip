@@ -52,6 +52,39 @@ uv run minechip export build/my-bcd --out build/bcd-east --verify
 
 版本依据为对应发行包的 `version.json` 和[旧版数据包格式](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-20-5)、[1.21.4 发布记录](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-4)、[严格放置命令](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-5)、[新版 pack.mcmeta](https://www.minecraft.net/en-us/article/minecraft-java-edition-1-21-9)。
 
+### 数据包实机验收
+
+在源码仓库配置好[本机 Java 26.4 环境](runtime.md)后，可以对默认位置、未旋转改色的普通 Weave 逻辑工程执行以下命令。工程至少一边要超过 48 格，使用 `parked-layout` 导出。
+
+~~~powershell
+uv run minechip examples/clocked/traffic_lights.sv --clock-source ring --effort fast --out build/lights
+uv run python -m tools.verify_assembly build/lights --out build/lights-paste
+uv run python -m tools.verify_assembly build/lights --out build/lights-paste --verify
+~~~
+
+[验收工具](../tools/verify_assembly.py)先重放物理签核，重新生成数据包并与工程导出的 ZIP 逐字节核对。它在隔离的全新空白世界启用重建的包，等全部区块就绪，执行一次指引里的原版函数。装配过程中没有逐块放置指令，RUN 和 CLK 均保持关闭。工具逐格比对游戏读数、磁盘存档和停钟版图，检查比较器实体、加载票据与待执行刻，再从存档重新提取电路并核对证明目标。
+
+第二轮在移除了数据包的存档副本中重放原工程的拉杆序列，核对输出、寄存器、内部探针、时序和活动记录。`assembly.json` 记录两次隔离实验的编号。保留当前工作区 `build/lab/` 下对应的两份实验目录即可用 `--verify` 离线复核。工具不改玩家存档或原工程的签核状态。
+
+| Java 26.4 实测 | 尺寸 X×Y×Z | 分片 | 方块 | 比较器实体 | 加载区块 | 移除数据包后通过的样本 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [BCD 同步复位长线](input-lines.md) | 84×22×21 | 2 | 1,345 | 5 | 12 | 262 |
+| [交通灯](../examples/clocked/traffic_lights.sv) | 25×38×49 | 2 | 1,785 | 9 | 8 | 193 |
+| [单级流水线](pipeline.md) | 37×63×31 | 2 | 6,026 | 4 | 6 | 193 |
+
+三组分别覆盖 X、Z、Y 方向的接缝。交通灯和流水线的板钟根节点也都保持低电平。此处只验证 Java 26.4 的严格放置。
+
+### 检查旧版 NBT 升级
+
+[原版结构读取工具](../tools/verify_java_structure.py)可把旧版整片和分片交给本机 26.4 的 `DataFixer`，再用 `StructureTemplate` 载入、保存并逐坐标核对。输出中 `source_data_version` 是输入版本，`data_version` 是升级后的版本。此流程不启动游戏，不能证明结构已经在旧版客户端运行。
+
+~~~powershell
+uv run minechip export build/lights --target-version 1.21.4 --out build/lights-1214
+uv run python -m tools.verify_java_structure build/lights-1214/traffic_lights.nbt --parts build/lights-1214/traffic_lights-structures.zip --source-version 1.21.4
+~~~
+
+实测 1.20.4 的无铜灯长线保留 116 个方块、154 个属性值。1.21.1 和 1.21.4 的 BCD 长线各保留 1,345 个方块、1,878 个属性值与 5 个比较器实体。三组均分别核对整片和 2 个分片，重组结果一致。
+
 ## 逐层手搭
 
 Linux、macOS 和 Windows 源码版可直接打开 `exports/layers.html`，或从工程的离线 `index.html` 进入「施工图」。文件内嵌方块与引脚数据，不需要服务器或联网。图纸用导出后的 XZ 俯视坐标，Y 从低到高排列。中继器和比较器箭头指向输出，数字为档位。侦测器箭头指向探测面。点选格子能读到完整的原版属性与实体信号强度。窄屏下可先放大，再拖动平移。

@@ -329,7 +329,7 @@ FIXTURES = (
     "examples/processor/*.logic-proof.zip",
     "examples/macros/traces/*.evidence.zip",
 )
-LAB_FILES = {"__init__.py", "run.ps1", "new_world.py", "flat.snbt"}
+LAB_FILES = {"__init__.py", "run.ps1", "new_world.py", "assembly.py", "flat.snbt"}
 LAB_JAVA = {"java/eda", "java/eda/meter"}
 GAME_FILES = {".dat", ".dat_old", ".mca", ".mcc", ".mcworld", ".nbt", ".litematic", ".schem"}
 

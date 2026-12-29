@@ -1,4 +1,4 @@
-param([string]$Take='demo01',[string]$Build='build/full_adder',[switch]$Gallery,[switch]$WaitForExit,[string]$Reload='',[switch]$BuildOnly,[string]$Shots='',[switch]$Osc,[string]$PythonExe='python',[string]$Workspace='',[string]$Play='')
+param([string]$Take='demo01',[string]$Build='build/full_adder',[switch]$Gallery,[switch]$WaitForExit,[string]$Reload='',[switch]$BuildOnly,[string]$Shots='',[switch]$Osc,[string]$PythonExe='python',[string]$Workspace='',[string]$Play='',[switch]$Assemble)
 $ErrorActionPreference='Stop'
 $source = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 $checkout = Split-Path -Parent $source
@@ -85,6 +85,9 @@ function Enter-MineChipLabLaunch([string]$LabRoot) {
 }
 
 if($Take -notmatch '^[A-Za-z0-9_-]+$'){ throw 'Invalid take' }
+if($Assemble -and (-not $BuildOnly -or -not $WaitForExit -or $Reload -or $Gallery -or $Shots -or $Osc -or $Play)){
+    throw 'Assemble requires a fresh, isolated -BuildOnly -WaitForExit trial'
+}
 if($BuildOnly -and ($Reload -or $Gallery)){ throw 'BuildOnly requires a fresh lab world' }
 if($Shots -and (-not $Reload -or $Gallery -or $BuildOnly)){throw 'Shots requires -Reload and a fresh take, without -Gallery or -BuildOnly'}
 if($Osc -and (-not $Reload -or $Gallery -or $BuildOnly -or $Shots)){throw 'Osc requires -Reload and a fresh verification take'}
@@ -203,7 +206,7 @@ if($Play){
 & $runtime.jar cf "$dir\mods\probe.jar" -C "$dir\classes" .
 if($LASTEXITCODE -ne 0){throw 'jar failed'}
 if($hasBuild -and -not $Play){Copy-Item -LiteralPath "$Build\test.txt" -Destination "$dir\test.txt"}
-if(-not $Shots -and -not $Play){Copy-Item -LiteralPath "$Build\place.mcfunction" -Destination "$dir\inspect.mcfunction"}
+if(-not $Shots -and -not $Play -and -not $Assemble){Copy-Item -LiteralPath "$Build\place.mcfunction" -Destination "$dir\inspect.mcfunction"}
 if($Shots){
     Copy-Item -LiteralPath $Shots -Destination "$dir\shots.json"
     if($views['clocked']){
@@ -233,6 +236,11 @@ if($Gallery){ Set-Content "$dir\gallery.txt" -Value "1" }
 if($Reload){
     Copy-Item -Recurse -LiteralPath $Reload -Destination "$dir\saves\chip"
     Set-Content "$dir\place.mcfunction" -Value '' -Encoding ascii
+}elseif($Assemble){
+    # Build a new world and regenerate the only permitted data pack.
+    # Never pass the ordinary setblock program to this trial.
+    & $PythonExe -m minechip.lab.assembly "$Build" --stage "$Take"
+    if($LASTEXITCODE -ne 0){throw 'assembly staging failed'}
 }else{
     & $PythonExe "$PSScriptRoot/new_world.py" "$dir\saves\chip" "$Build"
     if($LASTEXITCODE -ne 0){throw 'world template failed'}

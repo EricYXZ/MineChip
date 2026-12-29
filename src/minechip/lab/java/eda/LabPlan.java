@@ -27,6 +27,7 @@ final class LabPlan {
     record PulsePin(String name,BlockPos pos,int delay,int width) {}
     record EdgeSpec(String q,String out) {}
     final Oscillator osc;
+    final String assembly;
     record Step(int line, BlockPos pos, Spec spec, String command) {}
     static final class Spec {
         final String name;
@@ -101,7 +102,8 @@ final class LabPlan {
         loadTimeout=number("loadTimeoutTicks",4800,1,10_000_000);
         readyTicks=number("readyTicks",4,1,10000);
         timeoutSeconds=number("timeoutSeconds",1800,5,86400);
-        parseSource();
+        assembly=Files.isRegularFile(Path.of("assembly.txt")) ? parseAssembly() : null;
+        if(assembly==null)parseSource();
         period=parseTests();
         quiet=number("quietTicks",14,12,10_000_000);
         minTicks=number("minTicks",Math.max(16,quiet),quiet,10_000_000);
@@ -283,6 +285,37 @@ final class LabPlan {
         Meter.include(p);
         return p;
     }
+    /** A data-pack take receives coordinates, never setblock commands. */
+    private String parseAssembly() throws IOException {
+        if(!buildOnly || !force || Files.exists(inspect) || Files.exists(place))
+            throw new IOException("assembly requires an empty build-only trial");
+        try(var file=Files.newBufferedReader(Path.of("assembly.txt"))) {
+            String top=file.readLine();
+            if(top==null || !top.matches("[a-z_][a-z0-9_]*"))
+                throw new IOException("invalid assembly function");
+            for(String line;(line=file.readLine())!=null;) {
+                String[] words=line.split(" ");
+                if(words.length!=3)throw new IOException("expected an inspection coordinate");
+                readback.add(include(words,0));
+            }
+            if(readback.isEmpty())throw new IOException("missing inspection positions");
+            // Vanilla also checks origin+size, including at a chunk boundary.
+            for(int z=minZ>>4;z<=(maxZ+1)>>4;z++)
+                for(int x=minX>>4;x<=(maxX+1)>>4;x++)includeChunk(x,z);
+            return "execute positioned "+minX+" "+lowY+" "+minZ+
+                    " run function minechip:"+top+"/assemble";
+        }
+    }
+
+    void assemble(MinecraftServer s,ServerLevel w) {
+        if(assembly==null || !commands.isEmpty())throw new IllegalStateException("unexpected install path");
+        for(var p:readback)if(!w.getBlockState(p).isAir())
+            throw new IllegalStateException("occupied assembly site at "+p.toShortString());
+        s.getCommands().performPrefixedCommand(s.createCommandSourceStack(),assembly);
+        for(var p:readback)if(w.getBlockState(p).isAir())
+            throw new IllegalStateException("function left a missing block at "+p.toShortString());
+    }
+
     private void parseSource() throws IOException {
         if(!reload && Files.mismatch(inspect,place)!=-1)
             throw new IOException("placement and inspection sources differ");
