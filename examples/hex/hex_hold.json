@@ -1,0 +1,11 @@
+{
+  "format": "minechip/hex-1",
+  "top": "hex_hold",
+  "input": "a",
+  "stages": [
+    {
+      "op": "latch",
+      "enable": "write"
+    }
+  ]
+}

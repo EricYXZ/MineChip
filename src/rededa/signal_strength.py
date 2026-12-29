@@ -60,6 +60,7 @@ _DEFAULTS = {
     "repeater": {"powered": "false", "locked": "false", "delay": "1", "facing": "north"},
     "comparator": {"powered": "false", "mode": "compare", "facing": "north"},
     "composter": {"level": "0"},
+    "barrel": {"facing": "north", "open": "false"},
 }
 
 
@@ -108,6 +109,9 @@ def _parse(raw):
             props[k] = value
     for k in ("lit", "powered"):
         _require(props.get(k, "false") in ("true", "false"), f"invalid {k}: {raw}")
+    if name == "barrel":
+        _require(props["facing"] == "up" and props["open"] == "false", f"expected a closed top-loading barrel: {raw}")
+        return "barrel", None, 0
     if name == "composter":
         _require(props["level"] in "0 1 2 3 4 5 6 8".split(), f"unstable composter: {raw}")
         return "composter", None, int(props["level"])
@@ -131,7 +135,8 @@ def _parse(raw):
 
 
 class _Layout:
-    def __init__(self, rows):
+    def __init__(self, rows, *, barrels=()):
+        self.barrels = frozenset(barrels)
         self.cells = {}
         self.controls = set()
         for row in rows:
@@ -171,6 +176,9 @@ class _Layout:
 
     def equation(self, p):
         kind, face, arg = self.at(p)
+        if kind == "barrel":
+            _require(p in self.barrels, f"undeclared analog port at {p}")
+            return "barrel", (), p, 0
         if kind in ("power", "composter", "glass"):
             return "constant", (), arg, 0
         if kind == "solid":
@@ -188,7 +196,7 @@ class _Layout:
         _require(rear not in _DIODES or direction == face, f"misdirected rear diode at {p}")
         _require(rear != "torch" or direction != _neg(face), f"invalid torch attachment at {p}")
         _require(
-            rear != "composter" or kind != "repeater", f"repeater cannot read composter at {p}"
+            rear not in ("composter", "barrel") or kind != "repeater", f"repeater cannot read {rear} at {p}"
         )
         sides = []
         dx, _, dz = face
@@ -205,6 +213,7 @@ class _Layout:
         override = -1
         if kind != "repeater" and rear == "solid":
             beyond, _, level = self.at(_add(back, face))
+            _require(beyond != "barrel", f"indirect barrel connection at {p}")
             if beyond == "composter":
                 override = level
         return kind, (back, *sides), override, arg

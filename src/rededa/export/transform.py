@@ -86,7 +86,8 @@ def transform(layout, blocks, entities, low, high, angle, colors):
         x, y, z = rotate(local, size, turns)
         return x + low[0], y + low[1], z + low[2]
 
-    if colors and layout.get("format") != "weave/2":
+    extractable = layout.get("format") in ("weave/2", "minechip/hex-layout-1")
+    if colors and not extractable:
         raise ValueError("color replacement requires a Weave layout with extractable LVS")
     states = set(blocks.values())
     missing = colors.keys() - {s.partition("[")[0] for s in states}
@@ -100,10 +101,17 @@ def transform(layout, blocks, entities, low, high, angle, colors):
     # The register and RAM decoders describe cells in a fixed local frame.
     # Read the transformed voxels back in that frame and compare the actual
     # DAG (including every Q, D and driver), not just the material count.
-    if layout.get("format") == "weave/2":
-        from .. import lvs
+    if extractable:
+        def recover(cells):
+            if layout.get("format") == "minechip/hex-layout-1":
+                from ..verify.hex import Extracted
+                network = Extracted(layout, cells)
+                return network.graph, network.delay
+            from .. import lvs
+            result = lvs.extract(layout, cells)
+            return result.graph, result.stats["delay_rt"]
 
-        before = lvs.extract(layout, blocks)
+        before, delay = recover(blocks)
         if turns:
 
             def unframe(p):
@@ -119,11 +127,11 @@ def transform(layout, blocks, entities, low, high, angle, colors):
             frame = {unframe(p): rotate_state(s, -turns) for p, s in converted.items()}
         else:
             frame = converted
-        after = lvs.extract(layout, frame)
-        if before.graph != after.graph or before.stats["delay_rt"] != after.stats["delay_rt"]:
+        after, measured = recover(frame)
+        if before != after or delay != measured:
             raise ValueError("transformed layout changes extracted logic or timing")
         layout["_transform_lvs"] = dict(
-            status="PASS", delay_rt=after.stats["delay_rt"], nodes=len(after.graph["nodes"])
+            status="PASS", delay_rt=measured, nodes=len(after["nodes"])
         )
     else:
         layout["_transform_lvs"] = dict(status="UNAVAILABLE", reason="non-Weave layout")

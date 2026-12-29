@@ -12,6 +12,10 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 
@@ -58,6 +62,9 @@ final class Harness {
         events=csv("events.csv","tick,vector,kind,detail");
         if(plan.clock!=null)names.put(plan.clock,"clock");
         for(int i=0;i<plan.states.size();i++)names.put(plan.states.get(i),"Q"+i);
+        for(int i=0;i<plan.watches.size();i++)
+            if(names.putIfAbsent(plan.watches.get(i),"W"+i)!=null)
+                throw new IllegalArgumentException("duplicate watched device");
         osc=plan.osc==null?null:new AutoClock(plan.osc);
         status("RUNNING","start");
     }
@@ -207,10 +214,10 @@ final class Harness {
                     install(server);
                     return;
                 }
-                String a=inputs(),o=bits(plan.outputs),q=bits(plan.states);
+                String a=inputs(),o=outputs(),q=bits(plan.states);
                 boolean ok=plan.initialQ!=null
-                    ? a.indexOf('1')<0 && q.equals(plan.initialQ)
-                    : !plan.requireZero || a.indexOf('1')<0 && q.indexOf('1')<0;
+                    ? a.chars().allMatch(c->c=='0') && q.equals(plan.initialQ)
+                    : !plan.requireZero || a.chars().allMatch(c->c=='0') && q.indexOf('1')<0;
                 initial.println(t+","+a+","+clock()+","+o+","+q+","+(t-start)+","+quiet()+","+pending+","+(ok?"PASS":"FAIL"));
                 initial.flush();
                 if(!ok)throw new IllegalStateException("unexpected initial inputs="+a+" or registered state="+q);
@@ -225,7 +232,7 @@ final class Harness {
                 if(!ready(plan.maxTicks,false))return;
                 Meter.finish(index);
                 var v=plan.cases.get(index);
-                String a=inputs(),o=bits(plan.outputs),q=bits(plan.states);
+                String a=inputs(),o=outputs(),q=bits(plan.states);
                 boolean qok=v.state().isEmpty()||v.state().equals(q);
                 String result=(a.equals(v.drive())&&o.equals(v.expected())&&qok)?"PASS":"FAIL";
                 states.println(index+","+t+","+a+","+clock()+","+v.state()+","+q+","+result+","+(!v.state().isEmpty()));
@@ -329,6 +336,10 @@ final class Harness {
         for(int j=0;j<plan.inputs.size();j++) {
             BlockPos pos=plan.inputs.get(j);
             BlockState st=level.getBlockState(pos);
+            if(plan.barrels.contains(pos)) {
+                setBarrel(pos,Character.digit(drive.charAt(j),16));
+                continue;
+            }
             if(!st.is(Blocks.LEVER))throw new IllegalStateException("expected lever at "+pos.toShortString()+" got "+st);
             if(st.getValue(BlockStateProperties.POWERED)!=(drive.charAt(j)=='1'))
                 ((LeverBlock)st.getBlock()).pull(st,level,pos,player);
@@ -336,9 +347,47 @@ final class Harness {
         Meter.endTick();
     }
 
+    private BarrelBlockEntity barrel(BlockPos p) {
+        if(!level.getBlockState(p).is(Blocks.BARREL) ||
+           !(level.getBlockEntity(p) instanceof BarrelBlockEntity b))
+            throw new IllegalStateException("expected input barrel at "+p.toShortString());
+        return b;
+    }
+
+    // Change only the inventory at a declared input. Read back the vanilla
+    // signal, never set a comparator, lamp, clock or internal state directly.
+    private void setBarrel(BlockPos p,int value) {
+        var b=barrel(p);
+        if(AbstractContainerMenu.getRedstoneSignalFromContainer(b)==value)return;
+        int slots=b.getContainerSize();
+        int total=value==0 ? 0 : value==15 ? slots*64 : 1+(value-1)*slots*64/14;
+        for(int i=0;i<slots;i++) {
+            int count=Math.min(64,total);
+            b.setItem(i,count==0 ? ItemStack.EMPTY : new ItemStack(Items.STONE,count));
+            total-=count;
+        }
+        b.setChanged();
+        level.updateNeighbourForOutputSignal(p,Blocks.BARREL);
+        if(AbstractContainerMenu.getRedstoneSignalFromContainer(b)!=value)
+            throw new IllegalStateException("uncalibrated barrel at "+p.toShortString());
+    }
+
+    private String outputs() {
+        if(!plan.hexOutputs)return bits(plan.outputs);
+        for(var p:plan.outputs)
+            if(!level.getBlockState(p).is(Blocks.COMPARATOR) ||
+                !(level.getBlockEntity(p) instanceof ComparatorBlockEntity))
+                throw new IllegalStateException("invalid analog output at "+p.toShortString());
+        return Probe.read(level,plan.outputs);
+    }
+
     private String inputs() {
         StringBuilder out=new StringBuilder(plan.inputs.size());
         for(BlockPos p:plan.inputs) {
+            if(plan.barrels.contains(p)) {
+                out.append(Integer.toHexString(AbstractContainerMenu.getRedstoneSignalFromContainer(barrel(p))));
+                continue;
+            }
             var st=level.getBlockState(p);
             if(!st.is(Blocks.LEVER))throw new IllegalStateException("missing lever at "+p.toShortString());
             out.append(st.getValue(BlockStateProperties.POWERED)?'1':'0');

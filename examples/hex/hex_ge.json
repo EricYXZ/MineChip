@@ -1,0 +1,11 @@
+{
+  "format": "minechip/hex-1",
+  "top": "hex_ge",
+  "input": "a",
+  "stages": [
+    {
+      "op": "ge",
+      "arg": "b"
+    }
+  ]
+}

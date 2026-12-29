@@ -155,12 +155,8 @@ def install_archive(out,report,verified_sha256):
     return str(target)
 
 
-def run(out,*,install=True,stress=2):
-    """Release the clean pre-test state. A non-resettable machine may end
-    its run at any Q; no internal reset or rewrite occurs during a test."""
-    report=read(out/'report.json')
-    top=report['top'];key=uuid.uuid4().hex[:10]
-    dest=run_lab(out,'fab_'+key,build_only=True)
+def clean_save(dest):
+    """Prepare a vanilla copy of an isolated, never-driven lab world."""
     source=dest/'saves/chip'
     clean=dest/'release'
     shutil.copytree(source,clean,ignore=shutil.ignore_patterns('players','session.lock','level.dat_old'))
@@ -168,6 +164,16 @@ def run(out,*,install=True,stress=2):
     f['Data'].pop('singleplayer_uuid',None)
     f['Data']['DataPacks']['Enabled']=nbt.List[nbt.String]([nbt.String('vanilla')])
     f.save()
+    return clean
+
+
+def run(out,*,install=True,stress=2):
+    """Release the clean pre-test state. A non-resettable machine may end
+    its run at any Q; no internal reset or rewrite occurs during a test."""
+    report=read(out/'report.json')
+    top=report['top'];key=uuid.uuid4().hex[:10]
+    dest=run_lab(out,'fab_'+key,build_only=True)
+    clean=clean_save(dest)
     for a in ['readback.txt','initial.csv','status.json']:
         shutil.copyfile(dest/a,out/('fab_status.json' if a=='status.json' else a))
     audit=audit_world(out,clean)

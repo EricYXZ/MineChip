@@ -53,6 +53,7 @@ _DEFAULTS = {
     "redstone_torch": {"lit": "true"},
     "redstone_wall_torch": {"facing": "north", "lit": "true"},
     "redstone_lamp": {"lit": "false"},
+    "barrel": {"facing": "north", "open": "false"},
     "redstone_wire": dict(power="0", **dict.fromkeys(_EDGES, "none")),
     "iron_trapdoor": {
         "facing": "north",
@@ -336,6 +337,7 @@ def _decode(states):
 class Snapshot:
     blocks: dict[Pos, str] = field(default_factory=dict)
     comparators: dict[Pos, int] = field(default_factory=dict)
+    empty_barrels: set[Pos] = field(default_factory=set)
     ticks: list = field(default_factory=list)
     versions: Counter = field(default_factory=Counter)
     chunks: int = 0
@@ -435,6 +437,11 @@ def _scan(world, low, high, margin):
                                                 f"duplicate comparator block entity {p}"
                                             )
                                         out.comparators[p] = int(item["OutputSignal"])
+                                    elif str(item["id"]).removeprefix("minecraft:") == "barrel":
+                                        if not item.get("Items") and "LootTable" not in item:
+                                            if p in out.empty_barrels:
+                                                raise AnvilError(f"duplicate input barrel {p}")
+                                            out.empty_barrels.add(p)
     return out
 
 

@@ -1,0 +1,11 @@
+{
+  "format": "minechip/hex-1",
+  "top": "hex_compare",
+  "input": "a",
+  "stages": [
+    {
+      "op": "compare",
+      "arg": "b"
+    }
+  ]
+}

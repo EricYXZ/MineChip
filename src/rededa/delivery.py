@@ -154,6 +154,10 @@ def _snapshot(layout, world=None, words=None):
             blocks[q]=_state(cell)
         signals=saved.comparators
         del saved
+    elif layout.get("format")=="minechip/hex-layout-1":
+        from .verify.hex import Extracted
+        blocks,signals=Extracted(layout,blocks).parked()
+        layout["calculated_idle"]=True
     elif layout.get("format")=="minechip/composter-board-1":
         from . import composter_socket
         info=layout["analog_rom"]
@@ -173,6 +177,9 @@ def _snapshot(layout, world=None, words=None):
     else:
         signals={}
     entities={q:_entity(signals.get(q,0)) for q,v in blocks.items() if v.startswith("comparator[")}
+    if layout.get("format")=="minechip/hex-layout-1":
+        entities.update({q:nbt.Compound(id=nbt.String("minecraft:barrel"),Items=nbt.List[nbt.Compound]())
+                         for q,v in blocks.items() if v.startswith("barrel[")})
     if rom:
         from . import program_rom
         found=program_rom.decode(blocks,**{key:rom[key] for key in ("x","y","address_z","data_z")})

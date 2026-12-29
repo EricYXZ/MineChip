@@ -1,0 +1,11 @@
+{
+  "format": "minechip/hex-1",
+  "top": "hex_sub",
+  "input": "a",
+  "stages": [
+    {
+      "op": "sub",
+      "arg": "b"
+    }
+  ]
+}

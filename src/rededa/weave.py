@@ -302,6 +302,9 @@ def generate_clock_test(out,data,oracle,edges,auto_inputs=None,power_on=False):
 def release(out,install=True,runs=2):
     from . import closure
     r=qualify.read(out/'report.json')
+    if r.get("format")=="minechip/hex-board-1":
+        from minechip import hexboard
+        return hexboard.release(out,runs=runs,install=install)
     if r.get('formal',{}).get('status')!='PROVED':raise ValueError('proof gate is not green')
     if r['game']['status']=='PASS':raise ValueError('already qualified, preserve the trace and use a fresh output directory')
     contract=closure.gate(out,derive=True)
@@ -344,6 +347,8 @@ def install_release(out):
     if checked['status']!='PASS' or checked.get('closure')!='CLOSED':
         raise ValueError('archive has not passed verification')
     dest=qualify.install_archive(out,report,checked['archive']['sha256'])
+    if report.get("format")=="minechip/hex-board-1":
+        return dest
     report['game']['save']=dest
     dump(out/'report.json',report)
     if not desktop_mode():inspector.render(out)

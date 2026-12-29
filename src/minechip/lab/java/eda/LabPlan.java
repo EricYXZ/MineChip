@@ -62,6 +62,11 @@ final class LabPlan {
     final List<BlockPos> readback=new ArrayList<>(),inputs=new ArrayList<>(),
         outputs=new ArrayList<>(),probes=new ArrayList<>(),states=new ArrayList<>();
     final List<Vector> cases=new ArrayList<>();
+    // Explicit lab ports only. Ordinary binary fixtures retain their original
+    // parser, lever operations and output format.
+    final Set<BlockPos> barrels=new HashSet<>();
+    final List<BlockPos> watches=new ArrayList<>();
+    boolean hexOutputs;
     final Map<String,Spec> palette=new LinkedHashMap<>();
     private final Map<Long,ChunkPos> required=new LinkedHashMap<>();
     private final List<ChunkPos> acquired=new ArrayList<>();
@@ -332,7 +337,19 @@ final class LabPlan {
             try {
                 switch(a[0]) {
                     case "in" -> inputs.add(include(a,1));
-                    case "out" -> outputs.add(include(a,1));
+                    case "out", "hexout" -> {
+                        boolean analog=a[0].equals("hexout");
+                        if(!outputs.isEmpty() && analog!=hexOutputs)
+                            throw new IllegalArgumentException("cannot mix lamp and strength outputs");
+                        hexOutputs=analog;
+                        outputs.add(include(a,1));
+                    }
+                    case "barrel" -> {
+                        BlockPos pos=include(a,1);
+                        barrels.add(pos);
+                        inputs.add(pos);
+                    }
+                    case "watch" -> watches.add(include(a,1));
                     case "probe" -> probes.add(include(a,1));
                     case "state" -> states.add(include(a,1));
                     case "init" -> {
@@ -362,7 +379,8 @@ final class LabPlan {
         if(outputs.isEmpty() && states.isEmpty())throw new IOException("no output or state pins");
         for(int i=0;i<cases.size();i++) {
             var v=cases.get(i);
-            if(!binary(v.drive,inputs.size()) || !binary(v.expected,outputs.size()) ||
+            if(!validDrive(v.drive) ||
+               !(hexOutputs ? hex(v.expected,outputs.size()) : binary(v.expected,outputs.size())) ||
                (!v.state.isEmpty() && !binary(v.state,states.size())))
                 throw new IOException("bad vector widths or nonbinary payload at test "+i+
                     " (expected "+inputs.size()+" inputs, "+outputs.size()+" outputs, "+states.size()+" Q bits)");
@@ -370,6 +388,16 @@ final class LabPlan {
                 throw new IOException("no expectations at test "+i);
         }
         return wait;
+    }
+    private static boolean hex(String v,int width) {
+        return v.length()==width && v.chars().allMatch(c->(c>='0'&&c<='9')||(c>='a'&&c<='f'));
+    }
+    private boolean validDrive(String data) {
+        if(barrels.isEmpty())return binary(data,inputs.size());
+        if(!hex(data,inputs.size()))return false;
+        for(int i=0;i<inputs.size();++i)
+            if(!barrels.contains(inputs.get(i)) && data.charAt(i)>'1')return false;
+        return true;
     }
     private static boolean binary(String v,int width) {
         return v.length()==width && v.chars().allMatch(c->c=='0'||c=='1');

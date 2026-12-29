@@ -21,6 +21,7 @@ RECIPES = {
     "piston": (1, dict(planks=3, cobblestone=4, iron_ingot=1, redstone=1)),
     "powered_rail": (6, dict(gold_ingot=6, stick=1, redstone=1)),
     "composter": (1, dict(wooden_slab=7)),
+    "barrel": (1, dict(planks=6, wooden_slab=2)),
     "wooden_slab": (6, dict(planks=3)),
     "redstone_torch": (1, dict(stick=1, redstone=1)),
     "stick": (4, dict(planks=2)),

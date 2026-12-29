@@ -1544,6 +1544,19 @@ def verify(out, *, installed=False, reprove=False, rtl=False, _publishing=False)
     """Check one released project and return JSON-ready measurements."""
     out = Path(out).resolve()
     try:
+        if (out/"design.json").is_file() and _read(out/"report.json").get("format")=="minechip/hex-board-1":
+            from . import hexboard
+            from rededa.verify import device_lab
+            board,_,report=hexboard.verify(out,published=True)
+            if reprove:
+                from rededa import formal
+                with tempfile.TemporaryDirectory(prefix="hex-reprove-") as work:
+                    result=formal.prove(out/"input.sv",board.top,device_lab.read(out,"physical.json"),Path(work))
+                    _check(result["status"]=="PROVED","strength reproof failed")
+            summary=device_lab.summary(report)
+            if installed:
+                summary["archive"]=device_lab.validate_archive(out,report["game"],True)
+            return summary
         with tempfile.TemporaryDirectory(prefix="rededa-verify-v2-") as temp:
             return _verify(
                 out, Path(temp), installed, reprove, rtl, publishing=_publishing

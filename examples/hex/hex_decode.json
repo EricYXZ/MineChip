@@ -1,0 +1,10 @@
+{
+  "format": "minechip/hex-1",
+  "top": "hex_decode",
+  "input": "a",
+  "stages": [
+    {
+      "op": "decode"
+    }
+  ]
+}

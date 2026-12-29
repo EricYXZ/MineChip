@@ -31,6 +31,10 @@ def main(argv=None):
             from .desktop import launch
 
             return launch(args[1:])
+        if mode == "hex":
+            from .hexboard import main as hexboard
+
+            return hexboard(args[1:])
         if mode == "export":
             from rededa.delivery import main as export
 

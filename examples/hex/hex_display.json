@@ -1,0 +1,22 @@
+{
+  "format": "minechip/hex-1",
+  "top": "hex_display",
+  "input": "a",
+  "stages": [
+    {
+      "op": "add",
+      "arg": "b"
+    },
+    {
+      "op": "sub",
+      "arg": 3
+    },
+    {
+      "op": "latch",
+      "enable": "write"
+    },
+    {
+      "op": "decode"
+    }
+  ]
+}
