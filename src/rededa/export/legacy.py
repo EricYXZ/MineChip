@@ -1,5 +1,3 @@
-import base64
-import csv
 import json
 
 from ..layout import DUST
@@ -11,26 +9,39 @@ def dump(path, obj):
 
 def render(out):
     """Regenerate the standalone viewer, embedding only the verified trace."""
-    from minechip.paths import WEB as here
-    report, layout, vectors = [
-        json.loads((out / f"{k}.json").read_text(encoding="utf8"))
-        for k in ("report", "layout", "vectors")
+    from minechip.paths import WEB
+    from ..inspector import _trace
+    from ..skin import device
+
+    report, layout = [
+        json.loads((out / f"{k}.json").read_text(encoding="utf-8-sig"))
+        for k in ("report", "layout")
     ]
-    samples = []
-    if report["game"]["status"] == "PASS":
-        with (out / "reloaded.csv").open() as f:
-            samples = list(csv.DictReader(f))[:-1]
-    payload = json.dumps(
-        [report, layout, vectors, samples], ensure_ascii=False
-    ).replace("</", "<\\/")
-    font = base64.b64encode((here / "Geist.woff2").read_bytes()).decode()
-    html = (
-        (here / "viewer.html")
-        .read_text(encoding="utf8")
-        .replace("__CHIP__", payload)
-        .replace("__FONT__", font)
+    # Older runs counted only the user vectors, before the final return-to-zero.
+    # Normalize this one difference and reuse the inspector's trace validation.
+    game = dict(report.pop("game", {}))
+    if (
+        game.get("return_to_zero")
+        and type(game.get("vectors_per_run")) is int
+        and game["vectors_per_run"] == report.get("vectors")
+    ):
+        game["vectors_per_run"] += 1
+    trace = _trace(out, layout, {"game": game})
+    if not trace["lines"]:
+        raise ValueError("no validation vectors for the legacy viewer")
+    # No absolute game paths or server details belong in a shareable page.
+    data = dict(
+        report=report,
+        layout=layout,
+        trace=trace,
+        game_status=game.get("status", "NOT_RUN"),
+        layers=(out / "exports/layers.html").is_file(),
+        source=(out / "input.sv").is_file(),
     )
-    (out / "index.html").write_text(html, encoding="utf8")
+    payload = json.dumps(data, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    payload = payload.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    page = device((WEB / "viewer.html").read_text(encoding="utf8"))
+    (out / "index.html").write_text(page.replace("__CHIP__", payload), encoding="utf8")
 
 
 def xyz(p):
@@ -87,11 +98,7 @@ def export(l, top, out, vectors, period):
                     + name
                     + '","bold":true},""]'
                 )
-                sign = (
-                    "birch_wall_sign[facing=east]{is_waxed:1b,front_text:{messages:"
-                    + sms
-                    + "}}"
-                )
+                sign = "birch_wall_sign[facing=east]{is_waxed:1b,front_text:{messages:" + sms + "}}"
                 cmds.append(f"setblock {x + 1} {y} {z + 1} minecraft:{sign}")
     else:
         for name, (x, y, z) in l.inputs.items():

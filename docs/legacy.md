@@ -2,9 +2,11 @@
 
 > 本文记录早期工艺。现在通过 `python -m minechip --legacy` 使用，默认工艺请看[项目主页](../README.md)。历史对照结果仅供参考。
 
-从一份 SystemVerilog RTL 生成 Minecraft Java 26.4 单人世界。默认运行自研综合、三维布局布线、静态检查、RTL 对照和两次游戏测试。电路使用原版拉杆、红石粉、中继器、火把和灯。玩家打开交付存档后可以直接操作，不需要启动编译器或测试模组。
+早期工艺把 SystemVerilog RTL 映射为原版拉杆、红石粉、中继器、火把和灯。当前的 `--legacy` 默认执行综合、三维布局布线、静态检查、RTL 对照和离线导出。加 `--world` 才会启动 Java 26.4 测试并安装新存档。玩家打开验收存档后可以直接操作，无需编译器或测试模组。
 
 打开全加器分层查看器（本机 `build/full_adder/index.html`） · 四位加法器（本机 `build/add4/index.html`） · 两位 ALU（本机 `build/alu/index.html`） · 计数器（本机 `build/counter/index.html`） · 综合对照数据（本机 `build/comparison.csv`）
+
+打开 `index.html` 即可进入 MineChip 像素风查看器。点击端口名定位方块，组合电路可点击电平切换到对应的已采样向量。时序电路按原始顺序回放。游戏重载数据通过核对后，页面会同时列出 RTL 与实测输出，点击单元信号强度可在版图定位。末尾的回零样本单独标注。缺少回读或记录不一致时，页面只显示 RTL 预测。
 
 游戏内的全加器，两层交叉布线与前置面板（本机 `build/full_adder/stack.png`）
 
@@ -32,7 +34,7 @@
 python -m minechip --legacy examples/full_adder.sv
 ```
 
-无需写约束、网表、方块坐标或测试程序。工具会启动两个隔离的本地 Java 客户端，先生成新世界并测试，再从磁盘重新载入副本复测。两轮都通过才复制到主实例的 saves 并输出 ZIP。同名存档会保留，新版本追加随机后缀。默认构建目录为 build/顶层名，已有报告时新建带后缀的目录。控制台给出实际路径。显式指定 --out 会在该目录写入同名构建文件。
+无需写约束、网表、方块坐标或测试程序。若另加 `--world`，工具会依次启动两个隔离的本地 Java 客户端，先生成新世界并测试，再从磁盘重新载入副本复测。两轮都通过才复制到主实例的 saves 并输出 ZIP。同名存档会保留，新版本追加随机后缀。默认构建目录为 build/顶层名，已有报告时新建带后缀的目录。控制台给出实际路径。显式指定 --out 会在该目录写入同名构建文件。
 
 ```powershell
 python -m minechip --legacy examples/counter.sv
