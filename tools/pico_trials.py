@@ -214,8 +214,9 @@ def _check(source, run, report, expected, names):
     )
 
 
-def replay(out):
+def replay(out, *, selected_route=None):
     data = read(out / "comparison.json")
+    candidate = None
     graph = simulate.graph()
     expected = [dict(q=r.state, out=r.lamps) for r in simulate.run([0] * 240, graph)]
     require(digest(expected) == data["common"]["sustained_boot"]["expected_sha256"], "RTL drift")
@@ -237,6 +238,8 @@ def replay(out):
                             and route.get("distributed_io") is True
                             and placement_digest(route) == board["placement_sha256"],
                             "distributed die geometry changed")
+                    if selected_route and data.get("decision", {}).get("winner") == run["board"]:
+                        candidate = (Path(tmp) / "route.json").read_bytes()
             _check(Path(tmp), run, report, expected, list(graph.state_bits))
         print(f"PASS | {key} | {run['ticks']} GT | {run['measured_hz']:.6f} Hz", flush=True)
     a, b = (data[k]["sustained"]["hz"] for k in ("before", "after"))
@@ -250,6 +253,13 @@ def replay(out):
                 "wallclock selection differs from measured traces")
         if data["before"]["schedule"] == "clustered":
             check_selection(data)
+    if selected_route is not None:
+        require(candidate and data["decision"].get("matched_route")
+                and data["before"]["schedule"] == data["after"]["schedule"] == "clustered",
+                "a matched interconnect comparison with an eligible route is required")
+        selected_route.parent.mkdir(parents=True, exist_ok=True)
+        with selected_route.open("xb") as f:
+            f.write(candidate)
     print(f"PASS | ABBA | {a:.6f} -> {b:.6f} Hz | {b / a:.4f}x")
 
 
@@ -269,10 +279,11 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--out", type=Path, default=DEFAULT)
     parser.add_argument("--pack", type=Path, nargs=3, metavar=("COMPARISON", "A", "B"))
+    parser.add_argument("--selected-route", type=Path, help="write the winning die route after replay")
     args = parser.parse_args()
     if args.pack:
         pack(args.out, *args.pack)
-    replay(args.out)
+    replay(args.out, selected_route=args.selected_route)
 
 
 if __name__ == "__main__":

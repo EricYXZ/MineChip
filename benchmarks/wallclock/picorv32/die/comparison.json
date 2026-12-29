@@ -1,0 +1,575 @@
+{
+  "format": "minechip/picorv32-comparison-1",
+  "common": {
+    "rtl_sha256": "997be330979e9d7a2947b642cec3715630787646ca9b4562b1b78958b9fa4366",
+    "manual_observations": "1a27f1e3ca3baa272a886dd1121da6718afda4474dc44527bdeaa67bd15082f9",
+    "oscillator_vectors": "daf9352fe43c7eb98360ab1a4a25e60580a4cde2e63968170956c8bc2cb97483",
+    "input.sv": "e664d825e8222842e70be7a29d6321177c35277f9466ddc8a6af015811dd9f9d",
+    "process.json": "5baa30c48403ef699465b2139be1cc4c2a24ac57e11420b96872c574da84ab0e",
+    "states.json": "84f4d0252bb27dec3290cde585930574451fa6f47019f9a8f0992cf015292abc",
+    "vectors.json": "55f20d87d7ad170d651071d12f5f45d222deed0fb6ae16f670cd4961a85a66a3",
+    "trace.csv": "2309061bc019b0ff56fe597490004ac71ae7c5aeda5b8558c1dc1f6dfe259ad6",
+    "sustained_boot": {
+      "edges_per_take": 240,
+      "expected_sha256": "a7a0db9746a412845e503489cc0d4f8575844fb0a02308f8a0112363a82fa9a0",
+      "led_writes": [
+        [
+          13,
+          165
+        ],
+        [
+          22,
+          90
+        ],
+        [
+          61,
+          255
+        ],
+        [
+          100,
+          345
+        ],
+        [
+          139,
+          600
+        ],
+        [
+          178,
+          945
+        ],
+        [
+          217,
+          1545
+        ]
+      ]
+    }
+  },
+  "before": {
+    "size": [
+      453,
+      119,
+      463
+    ],
+    "area": 209739,
+    "volume": 24958941,
+    "blocks": 1599059,
+    "sampled_vectors": 362,
+    "loads": 2,
+    "archive_sha256": "e7066c69fd364e10b48ab1b8d0f902c6e3328aa5c127a431dc353e764d91ca09",
+    "physical_graph_sha256": "a1c04b487b3502b5fc0b506d0f7c4adc36db6b64a731cbd2758bf5e946a7db1c",
+    "signoff_sha256": "4466faab98e1782ca501c07725aecf6ddbbde51693e5b6183f8f48fa17b193bb",
+    "snapshot_sha256": "0f866abd23898a9c2f171cd62e480e6f080d488adf61c6132d01802def2e3000",
+    "mapper": "compact",
+    "schedule": "compact",
+    "binding": "55dc612c21b857d2cf0223a97cce476a26eb6bde3303f1cedddc720155c0c104",
+    "grid": [
+      227,
+      223
+    ],
+    "gates": 12084,
+    "routing_layers": 24,
+    "early_bits": 992,
+    "early_layer": 16,
+    "rails": 54819,
+    "wire_steps": 362406,
+    "chunks": 829,
+    "period_gt": 1756,
+    "edges": 62,
+    "skew_gt": 0,
+    "insertion_gt": 796,
+    "pause_gt": 1756,
+    "setup_slack_rt": 12,
+    "nominal_hz": 0.011389521640091117,
+    "feedback_rt": 866,
+    "manual_wait_gt": 2578,
+    "sustained": {
+      "edges": 480,
+      "gt_per_second": 1544.8297782705629,
+      "hz": 0.8797436094934868,
+      "seconds_per_cycle": 1.1366948156358316,
+      "changes_per_cycle": 117321.29166666667,
+      "neighbor_calls_per_cycle": 1511252.175,
+      "peak_changes_per_gt": 7268,
+      "takes": [
+        {
+          "take": "sustained_0_A_26b3de84",
+          "order": 0,
+          "board": "A",
+          "chunks": 829,
+          "period_gt": 1756,
+          "edges": 240,
+          "measured_hz": 0.8791608381930464,
+          "measured_tps": 1543.8064318669894,
+          "ticks": 422376,
+          "elapsed_ns": 273593885400,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "a12ea2f2aa6dfd8661aa5e1b148aea494f25b30db7228088c5cd97dc5858cb4d",
+          "changes": 28157110,
+          "neighbor_calls": 362700522,
+          "peak": 7268,
+          "clock_evidence_sha256": "dc700575026ddf1ced11f8d5fd86d5c2a49311d5db970354f288e3cedeb6172f",
+          "lock_pairs": 853920,
+          "activity_sha256": "40c3ae8a816a368acfd52d02fcab45b6e47a5b4ee28fb8fcd3c9436853cb568a"
+        },
+        {
+          "take": "sustained_3_A_a2f4510d",
+          "order": 3,
+          "board": "A",
+          "chunks": 829,
+          "period_gt": 1756,
+          "edges": 240,
+          "measured_hz": 0.8803271539122224,
+          "measured_tps": 1545.8544822698625,
+          "ticks": 422376,
+          "elapsed_ns": 273231410100,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "3efe67020beab1cbb38186ad30542d52799a42d60fdd430360b6603a4ecbf7e6",
+          "changes": 28157110,
+          "neighbor_calls": 362700522,
+          "peak": 7268,
+          "clock_evidence_sha256": "dc700575026ddf1ced11f8d5fd86d5c2a49311d5db970354f288e3cedeb6172f",
+          "lock_pairs": 853920,
+          "activity_sha256": "d5f5381e1fefafa357b9918d62a036201740d41dceaa6f9498f56de265b84fc1"
+        }
+      ]
+    }
+  },
+  "after": {
+    "size": [
+      331,
+      226,
+      327
+    ],
+    "area": 108237,
+    "volume": 24461562,
+    "blocks": 794792,
+    "sampled_vectors": 362,
+    "loads": 2,
+    "archive_sha256": "63c97fd939fcb4830f42ecc5e3bcdfc9f201ec68f18d5d5fe3cc7a8dba413c9d",
+    "physical_graph_sha256": "aed5d4e0a39ea02f0d3e9eb1d998053b5cf77e25d374fa782a5b01cf90e5f25e",
+    "signoff_sha256": "10935bd88b466d27a77349911fa4e3115bdbf7d4c2a6b170f1640e25a33a8f49",
+    "snapshot_sha256": "c7f5f2fb02ab5eed50259445ac42bad74b5b1b0e2aaf1cad89a5a442efc93663",
+    "mapper": "compact",
+    "schedule": "clustered",
+    "binding": "96e5f42f2086f698ae9d8f2ea3cad8ffb08b557508f56b0b61f057c5262d6f76",
+    "ingress_binding": "262e38a2d4c40052da464ef6ec814c5c422f94ff14ae6fd86b8a9f4032259895",
+    "grid": [
+      166,
+      159
+    ],
+    "gates": 5370,
+    "routing_layers": 24,
+    "ingress_layers": 11,
+    "early_bits": 392,
+    "register_heights": [
+      6,
+      12,
+      18,
+      24
+    ],
+    "rails": 22285,
+    "rail_blocks": 460,
+    "placement_sha256": "990aa86fd67de3bd5dceec05dd5f65e9ee258f8a9d0cc7ed1ec3421c29f90fc0",
+    "route_sha256": "19048a7a841905a656c4699afba5cadc16012cc45c0d3518c19e0e651940b64a",
+    "distributed_io": true,
+    "fast_trunk": true,
+    "wall_returns": 16,
+    "wire_steps": 159422,
+    "storage_boundaries": {
+      "cpu.cpuregs": {
+        "status": "PROVED",
+        "checked_bits": 1024,
+        "state_bits": 992,
+        "blocks": 58323,
+        "graph_sha256": "f0c0c8366d91c9e6019c7d93b33e644036a9cb653202ee9891bc439fe444dada",
+        "evidence_sha256": "60b5535662e517fb241479eaf9bf3812b3f1628a780cffde4900b10ae210c13e"
+      },
+      "ram": {
+        "status": "PROVED",
+        "checked_bits": 288,
+        "state_bits": 256,
+        "blocks": 15198,
+        "graph_sha256": "a6b215bc22880b1440f169e10d7e60341f81129d0fc565eb15cbef5e38c5feff",
+        "evidence_sha256": "166a841a70cd59d3a757699bea0d619b5892bd1a070760bb7911e07fe1ea3f4c"
+      },
+      "$toggle.cursor[0].q": {
+        "status": "PROVED",
+        "checked_bits": 2,
+        "state_bits": 1,
+        "blocks": 51,
+        "graph_sha256": "8ca6764fe25182d7abe6c497080dbf54a0f73d82dda0f63d40bcdbcd88134c32",
+        "evidence_sha256": "68082984c0bd35d1b3a981c25415f08a280ef74f470e33254cddb92fdfa178c0"
+      }
+    },
+    "open_rom": {
+      "format": "minechip/direct-socket-1",
+      "status": "PROVED",
+      "top": "pico_board",
+      "instance": "firmware",
+      "cpu_sha256": "7bf0b4888d6d25a68e04e0fed8bbb1b707325d0cbc6ddf462034604804586a14",
+      "rtl_sha256": "997be330979e9d7a2947b642cec3715630787646ca9b4562b1b78958b9fa4366",
+      "program_sha256": "794be89fc4767835b41afb041920a72ed876c48723c8fb4764917f6d1aaad037",
+      "binary_sha256": "548bccf42e37f3352c4630075766e5b192050910a44229230860439ef8539e04",
+      "assembly_sha256": "546b07324ff582d208073fb551b9d809ba676ea9aa4c1ffe70b7e8dd3e291a1f",
+      "projected_address": [
+        "cpu.mem_addr[2]",
+        "cpu.mem_addr[3]",
+        "cpu.mem_addr[4]",
+        "cpu.mem_addr[5]",
+        "cpu.mem_addr[6]",
+        "cpu.mem_addr[7]"
+      ],
+      "miter": "9d1df0cba58126bd1d8726af67ba71d531a747a2609252aa9f30cb533a871a98",
+      "checked_bits": 1809,
+      "address_bits": 6,
+      "free_instruction_bits": 32,
+      "quantified_undefined_bits": 32
+    },
+    "clusters": {
+      "gate_edges": 9763,
+      "internal_edges": 9112,
+      "intercluster_edges": 651,
+      "groups": [
+        {
+          "name": "cpu.alu_out_q",
+          "height": 22,
+          "gates": 935,
+          "words": [
+            "cpu.alu_out_q"
+          ],
+          "registers": 32
+        },
+        {
+          "name": "cpu.cpu_state",
+          "height": 16,
+          "gates": 753,
+          "words": [
+            "cpu.mem_rdata_q",
+            "cpu.decoded_imm_j",
+            "cpu.decoded_rd",
+            "cpu.decoded_rs1",
+            "cpu.decoded_rs2",
+            "cpu.decoder_trigger",
+            "cpu.reg_pc",
+            "cpu.latched_stalu",
+            "cpu.latched_branch",
+            "cpu.latched_is_lu",
+            "cpu.latched_is_lh",
+            "cpu.latched_is_lb",
+            "cpu.cpu_state",
+            "cpu.mem_do_rinst",
+            "cpu.mem_wordsize",
+            "cpu.latched_rd",
+            "cpu.latched_compr",
+            "cpu.mem_do_prefetch",
+            "cpu.reg_op2"
+          ],
+          "registers": 167
+        },
+        {
+          "name": "cpu.decoded_imm",
+          "height": 10,
+          "gates": 423,
+          "words": [
+            "cpu.instr_waitirq",
+            "cpu.instr_beq",
+            "cpu.instr_bne",
+            "cpu.instr_blt",
+            "cpu.instr_bge",
+            "cpu.instr_bltu",
+            "cpu.instr_bgeu",
+            "cpu.instr_addi",
+            "cpu.instr_slti",
+            "cpu.instr_sltiu",
+            "cpu.instr_xori",
+            "cpu.instr_ori",
+            "cpu.instr_andi",
+            "cpu.instr_slli",
+            "cpu.instr_srli",
+            "cpu.instr_srai",
+            "cpu.instr_add",
+            "cpu.instr_sub",
+            "cpu.instr_sll",
+            "cpu.instr_slt",
+            "cpu.instr_sltu",
+            "cpu.instr_xor",
+            "cpu.instr_srl",
+            "cpu.instr_sra",
+            "cpu.instr_or",
+            "cpu.instr_and",
+            "cpu.instr_fence",
+            "cpu.is_slli_srli_srai",
+            "cpu.is_jalr_addi_slti_sltiu_xori_ori_andi",
+            "cpu.is_sll_srl_sra",
+            "cpu.decoded_imm",
+            "cpu.reg_sh",
+            "cpu.mem_do_rdata",
+            "cpu.mem_do_wdata"
+          ],
+          "registers": 69
+        },
+        {
+          "name": "cpu.mem_wdata",
+          "height": 10,
+          "gates": 397,
+          "words": [
+            "cpu.mem_state",
+            "cpu.mem_valid",
+            "cpu.mem_addr",
+            "cpu.mem_wstrb",
+            "cpu.mem_wdata",
+            "cpu.mem_instr",
+            "cpu.instr_retirq",
+            "cpu.compressed_instr",
+            "cpu.decoder_pseudo_trigger"
+          ],
+          "registers": 75
+        },
+        {
+          "name": "cpu.reg_next_pc",
+          "height": 22,
+          "gates": 628,
+          "words": [
+            "cpu.reg_next_pc"
+          ],
+          "registers": 32
+        },
+        {
+          "name": "cpu.reg_out",
+          "height": 22,
+          "gates": 1413,
+          "words": [
+            "cpu.instr_lui",
+            "cpu.instr_auipc",
+            "cpu.instr_jal",
+            "cpu.instr_jalr",
+            "cpu.is_beq_bne_blt_bge_bltu_bgeu",
+            "cpu.is_lb_lh_lw_lbu_lhu",
+            "cpu.is_sb_sh_sw",
+            "cpu.is_alu_reg_imm",
+            "cpu.is_alu_reg_reg",
+            "cpu.reg_out",
+            "cpu.latched_store",
+            "cpu.reg_op1"
+          ],
+          "registers": 74
+        },
+        {
+          "name": "led",
+          "height": 10,
+          "gates": 125,
+          "words": [
+            "beat",
+            "fetch_word",
+            "led"
+          ],
+          "registers": 21
+        },
+        {
+          "name": "serial",
+          "height": 4,
+          "gates": 111,
+          "words": [
+            "cpu.is_lui_auipc_jal",
+            "cpu.is_lui_auipc_jal_jalr_addi_add_sub",
+            "cpu.is_slti_blt_slt",
+            "cpu.is_sltiu_bltu_sltu",
+            "cpu.is_lbu_lhu_lw",
+            "cpu.is_compare",
+            "cpu.instr_lb",
+            "cpu.instr_lh",
+            "cpu.instr_lw",
+            "cpu.instr_lbu",
+            "cpu.instr_lhu",
+            "cpu.instr_sb",
+            "cpu.instr_sh",
+            "cpu.instr_sw",
+            "cpu.instr_rdcycle",
+            "cpu.instr_rdcycleh",
+            "cpu.instr_rdinstr",
+            "cpu.instr_rdinstrh",
+            "cpu.instr_getq",
+            "cpu.instr_setq",
+            "cpu.instr_maskirq",
+            "cpu.instr_timer",
+            "cpu.trap",
+            "cpu.do_waitirq",
+            "started",
+            "ram_mode",
+            "cursor",
+            "serial",
+            "active"
+          ],
+          "registers": 60
+        }
+      ],
+      "heights": [
+        4,
+        10,
+        16,
+        22
+      ],
+      "saved_landing_stages": 4062
+    },
+    "compound": {
+      "model": "shared-tail-subtract-1",
+      "comparators": 279,
+      "saved_blocks": 2137,
+      "removed_vias": 279,
+      "shared_steps": 578,
+      "added_rt_bound": 3
+    },
+    "pin_map_sha256": "e1fd5cb0e080bbc487014e2763903ab8a2b04fb32e22747a1d99f0eaca06dbb7",
+    "chunks": 398,
+    "period_gt": 1464,
+    "edges": 62,
+    "skew_gt": 0,
+    "insertion_gt": 426,
+    "pause_gt": 1464,
+    "setup_slack_rt": 13,
+    "nominal_hz": 0.01366120218579235,
+    "feedback_rt": 719,
+    "manual_wait_gt": 1914,
+    "sustained": {
+      "edges": 480,
+      "gt_per_second": 4296.32545834129,
+      "hz": 2.9346485371183673,
+      "seconds_per_cycle": 0.34075630773214655,
+      "changes_per_cycle": 58725.17916666667,
+      "neighbor_calls_per_cycle": 836693.8916666667,
+      "peak_changes_per_gt": 2239,
+      "takes": [
+        {
+          "take": "sustained_1_B_e3247647",
+          "order": 1,
+          "board": "B",
+          "chunks": 398,
+          "period_gt": 1464,
+          "edges": 240,
+          "measured_hz": 2.8600934100887425,
+          "measured_tps": 4187.176752369919,
+          "ticks": 351416,
+          "elapsed_ns": 83926717400,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "f07b8cea609669d396d949dda1bbad2fedbbd8f1cb24879c8b36e860bf3bc910",
+          "clock_evidence_sha256": "5e8c85ec147e965091efcc493ef7110babac9636c3a866f8f6849f3b1d331d32",
+          "mixed": {
+            "gated_bits": 1249,
+            "gated_openings": 1312,
+            "gated_changes": 160,
+            "max_gate_skew_gt": 0,
+            "pulse_sources": 3,
+            "qualified_pulses": 720,
+            "gate_width_gt": 8,
+            "program_rom": {
+              "status": "PASS",
+              "samples": 240,
+              "addresses": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+              ],
+              "program_sha256": "794be89fc4767835b41afb041920a72ed876c48723c8fb4764917f6d1aaad037"
+            }
+          },
+          "changes": 14094043,
+          "neighbor_calls": 200806534,
+          "peak": 2239,
+          "lock_pairs": 254400,
+          "activity_sha256": "b12de7474aaa17d67823ed38594fe00d10a5282f0f442a4d4730d973b0828757"
+        },
+        {
+          "take": "sustained_2_B_aad4562f",
+          "order": 2,
+          "board": "B",
+          "chunks": 398,
+          "period_gt": 1464,
+          "edges": 240,
+          "measured_hz": 3.0131946105300313,
+          "measured_tps": 4411.316909815966,
+          "ticks": 351416,
+          "elapsed_ns": 79662379100,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "482a771ff9f817775d8a78390e1e96c1af347da29bd0a9543f24537cfecc8c94",
+          "clock_evidence_sha256": "5e8c85ec147e965091efcc493ef7110babac9636c3a866f8f6849f3b1d331d32",
+          "mixed": {
+            "gated_bits": 1249,
+            "gated_openings": 1312,
+            "gated_changes": 160,
+            "max_gate_skew_gt": 0,
+            "pulse_sources": 3,
+            "qualified_pulses": 720,
+            "gate_width_gt": 8,
+            "program_rom": {
+              "status": "PASS",
+              "samples": 240,
+              "addresses": [
+                0,
+                1,
+                2,
+                3,
+                4,
+                5,
+                6,
+                7,
+                8,
+                9,
+                10,
+                11
+              ],
+              "program_sha256": "794be89fc4767835b41afb041920a72ed876c48723c8fb4764917f6d1aaad037"
+            }
+          },
+          "changes": 14094043,
+          "neighbor_calls": 200806534,
+          "peak": 2239,
+          "lock_pairs": 254400,
+          "activity_sha256": "ce98c985d3419f35cee762ed854ce78ddae27f8f1285620f631fb8e7a22c1382"
+        }
+      ]
+    }
+  },
+  "ratio": {
+    "nominal_frequency": 1.1994535519125684,
+    "sustained_frequency": 3.3357997778557253
+  },
+  "decision": {
+    "objective": "wallclock",
+    "max_peak_per_gt": 7268,
+    "measurements": [
+      {
+        "board": "A",
+        "hz": 0.8797436094934868,
+        "peak": 7268,
+        "eligible": true
+      },
+      {
+        "board": "B",
+        "hz": 2.9346485371183673,
+        "peak": 2239,
+        "eligible": true
+      }
+    ],
+    "winner": "B",
+    "faster_within_budget": true
+  },
+  "telemetry": {
+    "take-0.zip": "a4a82461ef488fc9f5d8524844f6112d8bbbf93c7ffe216b9787265c664fbcd8",
+    "take-1.zip": "d761bb9947c45b81a4f53d6448423e17adf86bb0cd2b96233423714408dc38bc",
+    "take-2.zip": "34287cd38d8a037845008b086145282ab8dad0eb2e87d2d07274d13379d4c510",
+    "take-3.zip": "c0e0d131e16ead543ace2af4bbd42f4ef5b5ccc35c1fdc075eda4ef922e2adfc"
+  }
+}
