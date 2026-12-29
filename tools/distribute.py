@@ -315,6 +315,7 @@ def _manifests(files):
 # arbitrary nested archive (e.g. a captured experiment with an embedded world).
 FIXTURES = (
     "benchmarks/holdout/data/evidence.zip",
+    "benchmarks/wallclock/evidence.zip",
     "benchmarks/mapping/data/evidence.zip",
     "benchmarks/selection/data/evidence.zip",
     "benchmarks/portfolio/data/points/*.zip",

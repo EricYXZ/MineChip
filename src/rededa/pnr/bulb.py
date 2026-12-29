@@ -242,6 +242,8 @@ def candidate(graph, process, opt, rows):
         vias=len(p.vias),
     )
     rows.append(row)
+    from ..synth import wallclock
+    wallclock.candidate(row, p, phy, opt, p.pdk)
     constraints.check_candidate(row, opt)
     row.update(score=score(row, opt.objective), pareto=True, selected=True)
     return row, p, phy

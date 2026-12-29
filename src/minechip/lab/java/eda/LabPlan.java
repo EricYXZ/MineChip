@@ -63,6 +63,8 @@ final class LabPlan {
     final List<BlockPos> readback=new ArrayList<>(),inputs=new ArrayList<>(),
         outputs=new ArrayList<>(),probes=new ArrayList<>(),states=new ArrayList<>();
     final List<Vector> cases=new ArrayList<>();
+    record Burst(int pin,int begin,int end) {}
+    final Map<Integer,List<Burst>> bursts=new HashMap<>();
     // Explicit lab ports only. Ordinary binary fixtures retain their original
     // parser, lever operations and output format.
     final Set<BlockPos> barrels=new HashSet<>();
@@ -395,6 +397,17 @@ final class LabPlan {
                         clock=include(a,1);
                     }
                     case "wait" -> wait=Integer.parseInt(a[1]);
+                    case "pulse" -> {
+                        if(a.length!=4||cases.isEmpty()||dynamic)
+                            throw new IllegalArgumentException("pulse needs a fixed test, input index, start and end GT");
+                        int pin=Integer.parseInt(a[1]),begin=Integer.parseInt(a[2]),end=Integer.parseInt(a[3]);
+                        var row=bursts.computeIfAbsent(cases.size()-1,n->new ArrayList<>());
+                        if(pin<0||pin>=inputs.size()||barrels.contains(inputs.get(pin))
+                           ||begin<1||end<=begin||end>=wait-14||row.size()>=1024
+                           ||row.stream().anyMatch(b->b.pin()==pin&&begin<=b.end()))
+                            throw new IllegalArgumentException("invalid or overlapping input pulse");
+                        row.add(new Burst(pin,begin,end));
+                    }
                     case "test" -> {
                         if(a.length<3 || a.length>4)
                             throw new IllegalArgumentException("test requires input, output and optional state bits");
@@ -417,6 +430,9 @@ final class LabPlan {
                (!v.state.isEmpty() && !binary(v.state,states.size())))
                 throw new IOException("bad vector widths or nonbinary payload at test "+i+
                     " (expected "+inputs.size()+" inputs, "+outputs.size()+" outputs, "+states.size()+" Q bits)");
+            for(var burst:bursts.getOrDefault(i,List.of()))
+                if(burst.end()>=wait-14)
+                    throw new IOException("pulse needs time to settle");
             if(outputs.isEmpty() && v.state.isEmpty())
                 throw new IOException("no expectations at test "+i);
         }

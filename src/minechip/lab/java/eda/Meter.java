@@ -32,6 +32,8 @@ public final class Meter {
     private static long neighbors,wireNeighbors,totalCpu,started,peak,prev;
     private static PrintWriter csv;
     private static PrintWriter events;
+    private static Sprint sprint;
+    private static int entityChanges;
     private static int minX,maxX,minZ,maxZ;
 
     public static void init() throws IOException {
@@ -51,29 +53,75 @@ public final class Meter {
     private static boolean inside(BlockPos p) {
         return p.getX()>=x0 && p.getX()<=x1 && p.getY()>=y0 && p.getY()<=y1 && p.getZ()>=z0 && p.getZ()<=z1;
     }
+    /** Independent wall-clock trace. Keeping timestamps at START_SERVER_TICK
+     * permits measuring real sustained throughput, including vanilla overhead,
+     * separately from the in-tick work used to calibrate relative costs. */
+    private static final class Sprint {
+        final PrintWriter trace;
+        final int chunks,entities;
+        final String mode;
+        final long origin=System.nanoTime();
+        long start,n0,wn0;
+        int c0,r0,d0,b0,segment=-1,rows;
+        Sprint(ServerLevel w,LabPlan plan) throws IOException {
+            trace=new PrintWriter(new BufferedWriter(Files.newBufferedWriter(Path.of("wallclock.csv")),131072));
+            trace.println("gt,segment,mode,start_ns,tick_ns,chunks,block_entities,changes,neighbor_calls,rail_changes,dust_changes,dust_neighbor_calls,block_entity_changes");
+            chunks=plan.chunkCount();
+            entities=(int)plan.readback.stream().filter(p->w.getBlockState(p).hasBlockEntity()).count();
+            mode=plan.osc==null?"vectors":"oscillator";
+        }
+        void snapshot() {
+            c0=writes;r0=rails;d0=dust;b0=entityChanges;
+            n0=neighbors;wn0=wireNeighbors;
+        }
+        void record() {
+            // Limit this optional sidecar for very large signoff campaigns.
+            if(rows++>=250000||start==0)return;
+            long elapsed=System.nanoTime()-start;
+            trace.println(tick+","+segment+","+mode+","+(start-origin)+","+elapsed+","+chunks+","+entities+","+
+                (writes-c0)+","+(neighbors-n0)+","+(rails-r0)+","+(dust-d0)+","+(wireNeighbors-wn0)+","+(entityChanges-b0));
+        }
+    }
+    public static void profile(ServerLevel w,LabPlan plan) {
+        if(plan.buildOnly||sprint!=null)return;
+        try {sprint=new Sprint(w,plan);}
+        catch(IOException e){System.err.println("Optional wallclock trace unavailable: "+e.getMessage());}
+    }
+
     public static void begin(ServerLevel w,int t) {
         tick=begin=t; last=-1;
         writes=dust=repeaters=comparators=torches=rails=observers=bulbs=0;
         neighbors=wireNeighbors=peak=prev=totalCpu=0;
+        entityChanges=0;
+        if(sprint!=null){++sprint.segment;sprint.snapshot();}
         level=w;
         started=cpu.getCurrentThreadCpuTime();
     }
     public static void serverTick(int t) {
         tick=t;
+        if(sprint!=null){sprint.start=System.nanoTime();sprint.snapshot();}
         if(level!=null)started=cpu.getCurrentThreadCpuTime();
     }
     public static void endTick() {
         if(level==null)return;
         totalCpu+=cpu.getCurrentThreadCpuTime()-started;
         peak=Math.max(peak,writes-prev);prev=writes;
+        if(sprint!=null&&sprint.mode.equals("vectors"))sprint.record();
+    }
+    // Automatic trials can pull RUN low after endTick() while processing
+    // a falling root. Include that change without altering activity.csv.
+    public static void oscillatorSample() {
+        if(sprint!=null&&level!=null&&sprint.mode.equals("oscillator"))sprint.record();
     }
     public static void finish(int index) {
         if(level==null)return;
+        oscillatorSample();
         level=null;
         csv.println(index+","+last+","+writes+","+dust+","+repeaters+","+comparators+","+torches+","+rails+","+observers+","+bulbs+","+neighbors+","+wireNeighbors+","+peak+","+totalCpu);
     }
     public static void close(){
         level=null;monitor=null;listener=null;
+        if(sprint!=null){sprint.trace.close();sprint=null;}
         if(csv!=null)csv.close();
         if(events!=null)events.close();
     }
@@ -85,6 +133,7 @@ public final class Meter {
         }
         if(w!=level || level==null || !inside(p))return;
         writes++;last=tick-begin;
+        if(sprint!=null&&s.hasBlockEntity())++entityChanges;
         if(events!=null && p.getX()>=minX && p.getX()<=maxX && p.getZ()>=minZ && p.getZ()<=maxZ)
             events.println(tick+" "+last+" "+p.toShortString()+" "+s);
         if(s.is(Blocks.REDSTONE_WIRE))dust++;

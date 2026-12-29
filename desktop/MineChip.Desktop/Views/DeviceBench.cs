@@ -131,6 +131,7 @@ internal sealed class DeviceBench : Grid
         if(!name.Contains('.'))return PortPosition(name);
         var layout=JsonFiles.Read(_board.Project.Layout,64*1024*1024);
         var parts=name.Split('.',2);
+        if(Analog&&parts[0]=="Q")return layout.Get("latches").Get(parts[1]).Coordinates("held");
         return parts[0]=="edge"?layout.Get("detectors").Coordinates(parts[1]):
                layout.Get("registers").Get(parts[1]).Coordinates(parts[0]);
     }
@@ -167,7 +168,9 @@ internal sealed class DeviceBench : Grid
         int end=checked((int)ticks.Int("until_gt"));
         int start=Math.Max(0,end-checked((int)data.Int("period_gt")*steps));
         start=Math.Max(start,end-16383);
-        var outputs=Analog?_outs:[.._clocks.Select(k=>"edge."+k),
+        var retained=samples[0].Get("signals").EnumerateObject().Select(p=>p.Name)
+            .Where(n=>n.StartsWith("__mc_stored_",StringComparison.Ordinal)).ToArray();
+        string[] outputs=Analog?[.._outs,..retained]:[.._clocks.Select(k=>"edge."+k),
             ..samples[0].Get("signals").EnumerateObject().Select(p=>p.Name).Where(n=>n.StartsWith("lock.")),.._outs];
         int cursor=0;
         var trace=new TraceData("本次操作 · GT 预检",[]);
@@ -188,7 +191,7 @@ internal sealed class DeviceBench : Grid
             }
             trace.Samples.Add(new TraceSample((t-start).ToString(),inputs,observed,"","GT"));
         }
-        TickOutputs=outputs;
+        TickOutputs=Analog?[.._outs,..retained.Select(n=>"Q."+n["__mc_stored_".Length..])]:outputs;
         TickTrace=trace;
         Warning=ticks.Get("warning_counts").Int("GLITCH")>0?"检测到输出在稳定之前多次改变，请核对采样时刻。":"";
     }
@@ -227,8 +230,12 @@ internal sealed class DeviceBench : Grid
             SessionTrace.Samples.Clear();SessionTrace.Samples.AddRange(captured);
             _summary.Text=$"已采样 {captured.Count} 次    ·    {data.Get("transient").Int("predicted_changes"):N0} 次器件变化";
             _last.Text=Analog?"输入和输出按十六进制显示，一位对应一个端口。":"每次操作读取实际接点。高电平保持期间不会重复采样。";
-            _state.Text=Analog?(_board.Report.Int("registers")>0?$"保持强度    {last.Int("stored")} / 15":""):
-                    "Q   "+string.Join("  ",Read(last,"state").Select(p=>$"{p.Key}={p.Value}"));
+            if(!Analog)
+                _state.Text="Q   "+string.Join("  ",Read(last,"state").Select(p=>$"{p.Key}={p.Value}"));
+            else if(_board.Report.Int("registers")==0)_state.Text="";
+            else _state.Text=last.Get("stored").ValueKind==JsonValueKind.Object
+                ?"保持强度    "+string.Join("    ",Read(last,"stored").Select(p=>$"{p.Key}={p.Value} / 15"))
+                :$"保持强度    {last.Int("stored")} / 15";
             _records.Children.Clear();
             string Format(string word)=>Analog?string.Join(" ",word.ToUpperInvariant().ToCharArray()):word;
             foreach(var s in captured.AsEnumerable().Reverse().Take(10))

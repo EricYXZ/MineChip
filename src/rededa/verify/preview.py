@@ -8,18 +8,14 @@ from .ticks import Device, Network
 
 
 def extract(layout, initial=None):
-    if (
-        layout.get("format") != "weave/2"
-        or layout.get("memories")
-        or layout.get("sram")
-        or layout.get("instances")
-        or layout.get("captures")
-    ):
-        raise ValueError(
-            "GT preview supports extracted Weave logic and registers, not memory macros"
-        )
+    if layout.get("format") != "weave/2":
+        raise ValueError("GT preview requires an extracted Weave layout")
     e = lvs.Extractor(layout)
     checked = e.extract()
+    if layout.get("sram") or layout.get("memories"):
+        from .memory_ticks import bind
+
+        bind(e, checked.stats)
     values = settled(e, {}, initial or layout.get("idle_state", {}))
     passive_levels(e, values)
     return devices_for(e, values), checked.stats
@@ -80,6 +76,7 @@ def preview(
     until=None,
     probes=(),
     trace_limit=4096,
+    watch_state=None,
 ):
     """Generate safe manual pulses or replay precisely timed explicit lever edges."""
     devices, stats = extract(layout, state)
@@ -98,6 +95,13 @@ def preview(
         if len(p) != 3 or p not in devices:
             raise ValueError(f"no active device at {point}")
         watch[",".join(map(str, p))] = p
+    monitor = None
+    if layout.get("sram") or layout.get("memories"):
+        from .memory_ticks import WordMonitor
+
+        monitor = WordMonitor(stats, devices, watch, trace_limit, watch_state)
+    elif watch_state:
+        raise ValueError("--watch-state needs a memory array or mixed memory project")
     if len(watch) * trace_limit > 4_000_000:
         raise ValueError("too many GT probes, reduce --trace-limit")
     drives = []
@@ -132,8 +136,10 @@ def preview(
             drive((2 * i + 1) * hold, {clock: 1})
             drive((2 * i + 2) * hold, {clock: 0})
         horizon = (2 * steps + 1) * hold
-    network = Network(devices, probes=watch, trace_limit=trace_limit)
+    network = Network(devices, probes=watch, trace_limit=trace_limit, monitor=monitor)
     result = network.run(drives, horizon if until is None else until)
+    if monitor is not None:
+        result.update(monitor.report(network))
     result.update(
         inputs=list(pins),
         outputs=list(outputs),

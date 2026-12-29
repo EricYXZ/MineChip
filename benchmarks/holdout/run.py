@@ -17,7 +17,8 @@ import z3
 
 from benchmarks.mapping import adapter
 from benchmarks.mapping import run as m
-from rededa import fabric, formal, gold, lvs, padcheck
+from rededa import formal, gold, lvs, padcheck
+from benchmarks.holdout.frozen_v2 import fabric
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -40,12 +41,14 @@ def _sha(data):
 # The holdout manifest belongs to the original experiment. Only resource path
 # expressions in its runner moved. Keep both exact pins and the archived plan.
 RUNNER = "benchmarks/mapping/run.py"
-RELOCATED_RUNNER = "a7ddfc6eeb4c55a531e7f38e3bf2f52bc41c393fd065bdb7f567f05d62ad7c2b"
+RELOCATED_RUNNER = "45b8c40dc0940bdb4a992943329e096caaa46bd80f130057938777a397a96a3d"
 
 
 def _source(name):
-    if name in {"rededa/selection.py", "rededa/frontend.py", "rededa/rtl.py"}:
+    if name in {"rededa/selection.py", "rededa/frontend.py", "rededa/rtl.py", "rededa/fabric.py"}:
         return HERE / "frozen_v2" / Path(name).name
+    if name == "rededa/logic.py":
+        return m.ROOT / "src/rededa/frontend/logic.py"
     if name == "rededa/synth.py":
         return m.ROOT / "src/rededa/synth/__init__.py"
     if name == "rededa/weave26.json":

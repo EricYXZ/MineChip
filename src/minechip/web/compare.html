@@ -1,0 +1,157 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:; img-src data:; script-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+<title>构建对比 · MineChip</title>
+<link rel="icon" href="__MC_ICON__">
+<!-- __LICENSE__ -->
+<style>
+__DEVICE_THEME__
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.55 var(--pixel);background-color:#222326;background-image:var(--slatePattern)}
+header,.actions,.side,.run,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;padding:12px clamp(14px,4vw,68px)}
+h1,h2,p,small{margin:0}
+small,p{font-size:14px;color:#d5d5d5}
+button{padding:6px 14px;cursor:pointer}
+main{max-width:1120px;margin:auto;padding:23px 20px 42px}
+.run{display:grid;grid-template-columns:1fr auto 1fr;gap:12px}
+.side{min-width:0;background:#37383c var(--facePattern);box-shadow:var(--raised);border:2px solid #101112;padding:15px}
+.side>div{min-width:0;flex:1}
+.side h2{overflow-wrap:anywhere}
+.marker{display:grid;place-items:center;width:39px;height:39px;color:#121313;font-size:21px;background:var(--fill);box-shadow:var(--raised);border:2px solid #0a0b0c}
+.before{--fill:#88d4ec}.after{--fill:#a5e76d}
+#match{font-size:14px;color:#e0e0db;margin:11px 0 17px;overflow-wrap:anywhere}
+#match.warn,.warm{color:#ffcb74}
+nav{justify-content:space-between;padding:0 0 14px;gap:7px}
+section{margin-bottom:17px;border:3px solid #0d0e10;background:var(--stone) var(--facePattern);color:#222327;box-shadow:var(--face);padding:14px}
+section h2{font-size:18px;margin:0 0 9px 2px}
+section p{color:#35363c;margin:10px 2px 0}
+.sheet{background:#25262a;color:#f5f6f1;box-shadow:var(--well-edge);padding:4px 5px;overflow:auto}
+table{border-collapse:collapse;width:100%;min-width:545px;table-layout:fixed;font-variant-numeric:tabular-nums}
+td,th{padding:9px 11px;text-align:right;overflow-wrap:anywhere;vertical-align:middle}
+th{color:#cfcfca;font-weight:400;font-size:13px;background:#34353a}
+th:first-child,td:first-child{width:35%;text-align:left}
+tr+tr{border-top:1px solid #414347}
+tbody tr:hover{background:#33363b}
+td:last-child,th:last-child{width:17%}
+.meter{height:6px;margin:6px 0 0 10%;background:#17181b;display:flex;justify-content:right}
+.meter b{display:block;height:100%;background:var(--fill);box-shadow:inset 0 1px #ffffff5a,inset 0 -2px #00000044}
+.good{color:#aff179}.bad{color:#ffb594}
+.hint{display:block;color:#c4c6ce;font-size:12px}
+[hidden]{display:none!important}
+#empty{padding:30px}
+@media(max-width:660px){header{padding:10px 12px}main{padding:13px 9px}.side{padding:10px}.run{grid-template-columns:1fr;gap:6px}.marker{width:32px;height:32px}#swap{justify-self:start}section{padding:10px}td,th{padding:8px}button{padding:5px 11px}h1{font-size:18px}}
+@media(max-width:600px){
+ .sheet{overflow:visible}table,tbody,thead{display:block;min-width:0}
+ tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));align-items:end}
+ th,td{font-size:14px;padding:6px 7px}
+ th:first-child{display:none}th:last-child,td:last-child{width:auto}
+ td:first-child{grid-column:1/-1;width:auto;color:#d6d6d2;padding-bottom:0}
+ .meter{margin:4px 0 2px}
+}
+@media print{body,header,section,.side,.sheet,th{color:#101010;background:white;box-shadow:none}button,nav,.meter{display:none}section{break-inside:avoid}small,p,.hint,#match,.good,.bad{color:#222}.sheet{overflow:visible}main{padding:0}}
+</style>
+</head>
+<body>
+<header>__MC_BRAND__<h1>构建对比</h1><button id="print">打印报告</button></header>
+<main>
+<div class="run">
+ <div class="side before"><span class="marker">A</span><div><h2 id="nameA"></h2><small id="infoA"></small></div></div>
+ <button id="swap" title="交换基准和对照构建">交换顺序</button>
+ <div class="side after"><span class="marker">B</span><div><h2 id="nameB"></h2><small id="infoB"></small></div></div>
+</div>
+<p id="match"></p>
+<nav aria-label="指标筛选"><div class="actions">
+ <button data-filter="all" aria-pressed="true">全部指标</button>
+ <button data-filter="changed" aria-pressed="false">仅看变化</button>
+ <button data-filter="wall" aria-pressed="false">墙钟与负载</button>
+</div><small>变化量 = B − A</small></nav>
+<div id="output"></div>
+<p id="empty" hidden>两次构建的可比指标相同。</p>
+<p>同一行的色条按较大的数值缩放。绿色变化表示改善，橙色表示开销增加或频率下降。缺少证据的项目显示为 —。</p>
+</main>
+<script type="application/json" id="comparison">__COMPARISON__</script>
+<script>
+'use strict';
+const result=JSON.parse(document.getElementById('comparison').textContent);
+const get=id=>document.getElementById(id), number=v=>Number.isFinite(v)?v.toLocaleString('zh-CN',{maximumSignificantDigits:7}):'—';
+let a=result.before,b=result.after,sign=1,filter='all';
+const el=(tag,text,cls)=>{const part=document.createElement(tag);if(text!==undefined)part.textContent=text;if(cls)part.className=cls;return part};
+const origin=s=>s==='java_activity'?'Java 活动计数':s==='gt_preview'?'离线 GT 预检':'—';
+const kind=s=>s==='static'?'基础负载':s==='dynamic'?'电路更新':'—';
+const format=v=>typeof v==='string'?v:number(v);
+function cell(v,max,cls){
+ const td=el('td',format(v),cls);
+ if(max>0&&Number.isFinite(v)&&v>=0){
+  const rail=el('div',undefined,'meter'),fill=el('b');fill.style.width=(100*v/max)+'%';rail.append(fill);td.append(rail);
+ }
+ return td;
+}
+function showGroup(title,rows,note,wall=false){
+ if(filter==='wall'&&!wall)return;
+ const body=el('tbody');
+ for(const [label,key,direction=-1,field='metrics'] of rows){
+  const left=a[field]?.[key],right=b[field]?.[key];
+  const required=wall&&['measured_hz','estimated_hz','relative_cost'].includes(key);
+  if(!required&&left==null&&right==null||filter==='changed'&&left===right)continue;
+  const d=field==='metrics'?result.delta[key]:field==='materials'?result.material_delta[key]:null;
+  const delta=Number.isFinite(d)?d*sign:null,max=Math.max(left??0,right??0);
+  const row=el('tr'),effect=direction*delta;
+  row.append(el('td',label),cell(left,max,'before'),cell(right,max,'after'),
+    el('td',(delta>0?'+':'')+number(delta===0?0:delta),effect>0?'good':effect<0?'bad':''));
+  body.append(row);
+ }
+ if(!body.children.length)return;
+ const section=el('section'),box=el('div',undefined,'sheet'),table=el('table'),head=el('thead'),line=el('tr');
+ for(const text of ['指标','A · 基准','B · 对照','变化量'])line.append(el('th',text));
+ head.append(line);table.append(head,body);box.append(table);section.append(el('h2',title),box);
+ if(note)section.append(el('p',note));get('output').append(section);
+}
+function draw(){
+ get('output').replaceChildren();
+ for(const [id,row] of [['A',a],['B',b]]){
+  get('name'+id).textContent=row.top;
+  get('info'+id).textContent=[row.mapper,row.size.join(' × '),row.status,row.proof].filter(Boolean).join('  ·  ');
+ }
+ const differences=result.different_inputs;
+ get('match').className=differences.length?'warn':'';
+ get('match').textContent=differences.length?'输入或设置存在差异  ·  '+differences.join(' / '):'两份构建的已记录输入和搜索预算一致。';
+ for(const row of [a,b]){
+   const w=row.wallclock||{};
+   row.context={basis:w.period_basis==='board_clock'?'板钟周期':w.period_basis==='test_interval'?'测试采样':'—',source:origin(w.source),limit:kind(w.bottleneck),model:w.model??'—'};
+ }
+ const hasClock=!!(a.wallclock||b.wallclock);
+ if(hasClock){
+   showGroup('墙钟频率',[
+    ['计量窗口','basis',0,'context'],['计量周期 · GT','profile_period_gt'],['标称频率 · Hz','nominal_hz',1],['参考估算 · Hz','estimated_hz',1],
+    ['本机实测 · Hz','measured_hz',1],['参考估算 · GT/s','estimated_tps',1],['本机实测 · GT/s','measured_tps',1]
+   ],'标称值按每秒 20 GT 换算。测试采样只表示样本吞吐量。参考估算使用模型参数。本机实测来自满载测试，只能比较同一设备和负载条件下的结果。',true);
+   showGroup('每拍更新与负载',[
+    ['计数来源','source',0,'context'],['主要开销','limit',0,'context'],['参考模型','model',0,'context'],
+    ['每拍更新','updates_per_cycle'],['相对代价','relative_cost'],['单刻峰值','peak_per_gt'],
+    ['基础耗时 · ms/GT','baseline_mspt'],['每拍额外耗时 · ms','work_ms'],['每拍总耗时 · ms','cycle_ms']
+   ],'相对代价按加权更新计数，1 次邻居调用为 1 单位。模型不同的耗时和代价不计算差值。',true);
+ }else if(filter!=='changed')get('output').append(el('p','该对照没有可用的板钟模型。手动采样等待不参与频率计算。','warm'));
+ showGroup('物理开销',[
+  ['方块数','blocks'],['占地 · 格²','area'],['体积 · 格³','volume'],['占用区块','chunks'],['活跃器件','active_devices'],
+  ['延迟 · RT','delay_rt'],['手动采样等待 · GT','manual_wait_gt'],['板钟周期 · GT','board_period_gt']
+ ]);
+ showGroup('Java 实机活动',[
+  ['样本数','measured_tests',0],['方块变化','measured_changes'],['邻居调用','measured_neighbor_calls'],['单刻峰值','measured_peak']
+ ],'实机计数来自已验收工程。比较前请核对输入轨迹和样本数。',true);
+ const materials=Object.keys(result.material_delta).sort((x,y)=>Math.abs(result.material_delta[y])-Math.abs(result.material_delta[x]));
+ showGroup('材料变化',materials.map(key=>[key,key,-1,'materials']));
+ get('empty').hidden=!!get('output').children.length;
+}
+for(const key in result.material_delta){a.materials[key]??=0;b.materials[key]??=0}
+get('swap').onclick=()=>{[a,b]=[b,a];sign=-sign;draw()};
+get('print').onclick=()=>window.print();
+const buttons=document.querySelectorAll('[data-filter]');
+buttons.forEach(btn=>btn.onclick=()=>{filter=btn.dataset.filter;buttons.forEach(item=>item.setAttribute('aria-pressed',String(item===btn)));draw()});
+draw();
+</script>
+</body>
+</html>

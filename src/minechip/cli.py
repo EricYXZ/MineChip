@@ -39,10 +39,16 @@ def main(argv=None):
             from .eventboard import main as events
 
             return events(args[1:] if mode == "events" else [a for a in args if a != "--clock-domains"])
-        if mode == "hex":
+        mapper_hex = next(
+            (i for i, arg in enumerate(args) if arg == "--mapper=hex" or args[i:i+2] == ["--mapper", "hex"]),
+            None,
+        )
+        if mode == "hex" or mapper_hex is not None:
             from .hexboard import main as hexboard
 
-            return hexboard(args[1:])
+            if mapper_hex is not None:
+                del args[mapper_hex:mapper_hex + (2 if args[mapper_hex] == "--mapper" else 1)]
+            return hexboard(args[1:] if mode == "hex" else args)
         if mode == "export":
             from rededa.delivery import main as export
 

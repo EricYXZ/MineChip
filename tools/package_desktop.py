@@ -203,7 +203,8 @@ def _sources():
         "rededa/native/compact.cpp",
     ):
         for file in source.glob(pattern):
-            yield file.relative_to(ROOT).as_posix()
+            if file.name not in {"studio.py", "catalog.py"}:
+                yield file.relative_to(ROOT).as_posix()
     examples = ROOT / "examples"
     for name in EXAMPLE_CODE:
         yield "examples/" + name
@@ -230,6 +231,7 @@ def _sources():
                 or part.parts[0]
                 in {
                     "clocked",
+                    "hex",
                     "peripherals",
                     "links",
                     "macros",

@@ -299,11 +299,26 @@ def candidate(graph, process, options, rows):
             raise ValueError("compound cells need auto topology, pads and default routing settings")
         return None
     match = recognize(graph)
+    matches = None
     if not match:
-        if requested:
-            raise ValueError("no matching compound cell for this combinational function")
-        return None
-    name, _, _ = match
+        from ..synth.compound import cover
+
+        if (
+            (len(graph.inputs) > 3 or len(graph.outputs) > 1)
+            and not graph.clock
+            and not getattr(options, "submitted_cell", None)
+            and len(graph.nodes) <= 50000
+            and (requested or (len(graph.inputs) <= 256 and len(graph.outputs) <= 128))
+        ):
+            try:
+                matches = cover(graph)
+            except (ValueError, RecursionError):
+                matches = None
+        if not matches or len(matches) < 2 or len(matches) > 1024:
+            if requested:
+                raise ValueError("no matching compound cell for this combinational function")
+            return None
+    name = "network" if matches else match[0]
     row = dict(
         mapper="compound",
         topology="fixed",
@@ -318,7 +333,14 @@ def candidate(graph, process, options, rows):
         submitted = getattr(options, "submitted_cell", None)
         if submitted is not None:
             row["cell_sha256"] = constraints._digest(submitted)
-        chip = Cell(graph, match, process, options.base, submitted)
+        if matches:
+            from .compound_network import Network
+            from collections import Counter
+
+            row.update(gates=len(matches), cell_counts=dict(Counter(m.kind for m in matches)))
+            chip = Network(graph, matches, process, options.base)
+        else:
+            chip = Cell(graph, match, process, options.base, submitted)
         physical = lvs.extract(vars(chip), chip.blocks)
         chip.pad_result = padcheck.verify(vars(chip), physical)
         stats = physical.stats
@@ -332,6 +354,9 @@ def candidate(graph, process, options, rows):
             delay_rt=stats["delay_rt"],
             vias=len(chip.vias),
         )
+        from ..synth import wallclock
+
+        wallclock.candidate(row, chip, physical, options, process)
         constraints.check_candidate(row, options)
         row["score"] = score(row, options.objective)
         return row, chip, physical

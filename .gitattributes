@@ -6,7 +6,8 @@ examples/serv/** -whitespace
 examples/macros/rtl/pixel_count.sv -whitespace
 examples/macros/rtl/sweep.sv -whitespace
 benchmarks/reference/measurements.json -whitespace
-src/rededa/fabric.py -whitespace
+src/rededa/synth/fabric.py -whitespace
+benchmarks/holdout/frozen_v2/fabric.py -whitespace
 src/minechip/web/*-LICENSE.txt -whitespace
 *.md text eol=lf
 *.toml text eol=lf

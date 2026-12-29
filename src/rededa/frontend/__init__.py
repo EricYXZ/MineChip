@@ -6,7 +6,7 @@ frontend.Design symbols still refer to Slang, as they did before packaging.
 
 from importlib import import_module
 
-from ..rtl import trim as trim
+from .rtl import trim as trim
 
 __all__ = ["Design", "Frame", "elaborate", "trim"]
 

@@ -7,8 +7,8 @@ MineChip 提供两条自主实现的 RTL 降级路径。综合器读取源程序
 | 选项 | 源程序的解释方式 | 证明与复核 |
 | --- | --- | --- |
 | `--frontend native` | 自研预处理器、语法树与[原生综合器](../src/rededa/frontend/native.py) | 默认使用 `redproof-native` |
-| `--proof-engine redproof-native` | 自研解析器与[原生参考解释器](../src/rededa/reference_rtl_native.py) | MineChip RedProof，支持重放 |
-| `--proof-engine redproof` | 独立的 Slang 编译会话与[第二套参考解释器](../src/rededa/reference_rtl.py) | MineChip RedProof，支持重放 |
+| `--proof-engine redproof-native` | 自研解析器与[原生参考解释器](../src/rededa/frontend/reference_rtl_native.py) | MineChip RedProof，支持重放 |
+| `--proof-engine redproof` | 独立的 Slang 编译会话与[第二套参考解释器](../src/rededa/frontend/reference_rtl.py) | MineChip RedProof，支持重放 |
 | `--proof-engine yosys-z3` | Yosys 参考网表 | Z3，保留旧工程复核能力 |
 
 命令行编译默认使用 `native` 和 `redproof-native`。综合前端和证明引擎也可以分别选择。新建输出目录后可运行下列示例。
@@ -24,17 +24,17 @@ uv run minechip signoff build/native_sram
 
 ## 两套语义如何分开
 
-1. [词法与语法分析](../src/rededa/reference_rtl_syntax.py)处理有序编译单元、相对包含文件、单行对象宏和条件编译。输出[不可变语法树](../src/rededa/reference_rtl_parse.py)，保留表达式、声明、行列和符号化的模块连接。
-2. 综合器按自己的表达式位宽、选择器、赋值和排程规则生成逻辑图。参考端独立建立参数、端口、实例、generate 作用域和过程写入帧。[字级求值器](../src/rededa/reference_rtl_values.py)先求自然宽度，再按运算上下文传播符号和位宽。阻塞赋值读取当前帧，正沿非阻塞写入读取旧 Q，同一位的最后一次有效写生效。
-3. [位方程表](../src/rededa/reference_rtl_bits.py)使用与、或、异或、反相和多路选择表达运算。连接全部实例后再解析别名，从可见输出沿 Q 到 D 遍历可观察状态。时钟必须能追溯到唯一的顶层标量输入。悬空驱动、重复驱动、锁存器和组合环路会报错。
-4. [参考网表接口](../src/rededa/gold.py)仅在上述过程完成后检查双方状态名称能否一一对应。物理签核中的另一端由[方块提取器](../src/rededa/lvs.py)恢复。RedProof 检验是否存在任意输入、当前状态使输出或下一状态不一致，失败时保留可核对的反例，超时或语义未覆盖不能获得证明通过。
+1. [词法与语法分析](../src/rededa/frontend/reference_rtl_syntax.py)处理有序编译单元、相对包含文件、单行对象宏和条件编译。输出[不可变语法树](../src/rededa/frontend/reference_rtl_parse.py)，保留表达式、声明、行列和符号化的模块连接。
+2. 综合器按自己的表达式位宽、选择器、赋值和排程规则生成逻辑图。参考端独立建立参数、端口、实例、generate 作用域和过程写入帧。[字级求值器](../src/rededa/frontend/reference_rtl_values.py)先求自然宽度，再按运算上下文传播符号和位宽。阻塞赋值读取当前帧，正沿非阻塞写入读取旧 Q，同一位的最后一次有效写生效。
+3. [位方程表](../src/rededa/frontend/reference_rtl_bits.py)使用与、或、异或、反相和多路选择表达运算。连接全部实例后再解析别名，从可见输出沿 Q 到 D 遍历可观察状态。时钟必须能追溯到唯一的顶层标量输入。悬空驱动、重复驱动、锁存器和组合环路会报错。
+4. [参考网表接口](../src/rededa/verify/gold.py)仅在上述过程完成后检查双方状态名称能否一一对应。物理签核中的另一端由[方块提取器](../src/rededa/verify/lvs.py)恢复。RedProof 检验是否存在任意输入、当前状态使输出或下一状态不一致，失败时保留可核对的反例，超时或语义未覆盖不能获得证明通过。
 
 原生综合与原生参考共享词法及语法树定义，共同的解析错误仍可能影响两条路径。回归另外包含手工真值、Slang 交叉对照、端口次序、符号混用、故意接错的反馈和外部工具隔离测试。运行独立解析器的对照实验时，可保留 Slang 综合并指定 `--proof-engine redproof-native`。
 
 ## 红石与存储结构
 
 - 专用 ROM 在展开为位逻辑之前，先限制地址宽度、总输出宽度、声明的存储容量和时序结构。随后遍历全部地址并编码为物理掩模。支持完整、范围有界的 `$readmemh` 或 `$readmemb` 只读镜像，也支持 [display64](../examples/memory/rom/display64.sv) 的常量除法与字形函数。原生 ROM 的推断和参考复核共享 RTL 解释器，应用独立字表交叉验证。例如测试直接对比 [display64.hex](../examples/memory/rom/display64.hex)。
-- [原生 1RW SRAM 识别器](../src/rededa/sram_bind.py)根据声明、共享读写地址和正沿使能写入提取接口，独立使用综合器的常量求值来确定尺寸。支持端口更名、顺序变化、标准单写异步读和有防越界逻辑的生成阵列。识别仅给出候选，最终证明比较物理写窗提取的全部存储位和输出。非二次幂阵列的无效读必须有确定行为。
+- [原生 1RW SRAM 识别器](../src/rededa/pnr/sram_bind.py)根据声明、共享读写地址和正沿使能写入提取接口，独立使用综合器的常量求值来确定尺寸。支持端口更名、顺序变化、标准单写异步读和有防越界逻辑的生成阵列。识别仅给出候选，最终证明比较物理写窗提取的全部存储位和输出。非二次幂阵列的无效读必须有确定行为。
 - 动态片选使用地址译码和多路选择。无法覆盖的索引保留未定义位，求解器需验证它们不能影响比较结果。SERV 的四位数据通路包含这样的可变片选。原生程序中的显式活动 X/Z 常量、三态网、多时钟、异步复位、活动初始化和任意仿真系统任务超出支持范围。
 
 此处仅覆盖有界的可综合 SystemVerilog 子集。固定参数、ANSI 端口、单上升沿、组合过程、普通 case、静态 for、单维存储数组和简单纯函数各有约束。完整语法支持程度需分别查看所选综合器和参考解释器。原生逻辑路径无法消费任意行为级存储控制器时，可选择已支持的专用宏，或保留 Slang 对照路径。
@@ -67,11 +67,11 @@ uv run minechip examples/macros/rtl/digit_history.sv --frontend native --library
 uv run minechip examples/processor/behavioral_cpu.sv --frontend native --mapper factor --effort fast --cycles 188 --auto-edges 186 --offline --out build/native_behavioral_cpu
 ```
 
-[显式宏绑定](../src/rededa/native_macro.py)支持固定母版以及 `minechip_*` 和 `rededa_*` 参数化实例。每个实例的地址、写使能和写入数据成为外围逻辑的输出，异步读数成为输入。地址依赖决定宏之间的读取顺序。生成块中的静态线网数组可直接接线，例如 [bank_array](../examples/macros/rtl/bank_array.sv) 的逐层读总线。它不占用存储位。多个时钟域、时钟用作数据、未连接的输入、重复驱动和读地址组合环路会被拒绝。
+[显式宏绑定](../src/rededa/frontend/native_macro.py)支持固定母版以及 `minechip_*` 和 `rededa_*` 参数化实例。每个实例的地址、写使能和写入数据成为外围逻辑的输出，异步读数成为输入。地址依赖决定宏之间的读取顺序。生成块中的静态线网数组可直接接线，例如 [bank_array](../examples/macros/rtl/bank_array.sv) 的逐层读总线。它不占用存储位。多个时钟域、时钟用作数据、未连接的输入、重复驱动和读地址组合环路会被拒绝。
 
 Python 接口 `macro_rtl.split(...)` 和 `arrayinfer.split(...)` 同样默认选用原生前端。历史对照流程需要安装可选的 `comparison` 依赖并显式指定 `frontend="slang"`。命名或位置连接均可使用，同一组参数或端口不能混用两种写法。线网数组只支持静态下标。单块存储上限为 4,096 行、512 位字宽及 65,536 个总位，参考解释器还将展开的全部存储数组限制在合计 65,536 位以内。
 
-[行为数组推断](../src/rededa/native_macro_infer.py)按以下规则选择红石硬件。
+[行为数组推断](../src/rededa/frontend/native_macro_infer.py)按以下规则选择红石硬件。
 
 1. 根据过程条件和源码顺序收集访问，保留同拍写入优先级。非二次幂行数需要证明读地址有效。超宽写地址的高位会参与写使能判断，避免越界写回绕到低地址。
 2. 先尝试共享读写地址的 1RW。只有确实存在同时请求不同地址的输入或状态时，才增加到 1R1W 或 2R1W。两个读口共用一份物理存储。相同总线复用已有端口，完整的逐行比较可折叠成一个有效地址判断，同时保留 HDL 中的默认值。RedProof 对端口冲突或越界给出未知结果时，推断失败。

@@ -7,6 +7,7 @@ from graphlib import TopologicalSorter, CycleError
 from .. import anvil, lvs
 from ..frontend.events import STEP, require
 from .preview import devices_for
+from . import event_links
 from .ticks import Network
 
 
@@ -31,20 +32,39 @@ def _diodes(e, p, stop):
 
 
 class Extracted:
-    def __init__(self, layout, blocks=None):
+    def __init__(self, layout, blocks=None, *, sizing=False):
         self.layout = layout
         self.inputs = {k: tuple(p) for k, p in layout["inputs"].items()}
         self.states = {k: tuple(r["q"]) for k, r in layout["registers"].items()}
         self.idle = {k: layout["idle_state"].get(k, 0) for k in self.states}
         self.clocks = {k: tuple(p) for k, p in layout["detectors"].items()}
-        self.e = e = lvs.Extractor(layout, blocks)
+        extra = {"RUN." + k: tuple(r["run"]) for k, r in layout.get("rings", {}).items()}
+        self.e = e = lvs.Extractor({**layout, "inputs": {**layout["inputs"], **extra}}, blocks)
+        self.bulbs = {
+            k: tuple(r["store"])
+            for k, r in layout["registers"].items()
+            if r.get("storage") == "copper_bulb"
+        }
+        # Read the primary state bulb and its remote feedback copy as
+        # one state variable. Derive both physical contacts independently.
+        for name, point in self.bulbs.items():
+            e.require(point, lvs.BULB)
+            require(point not in e.qpins, "overlapping copper storage")
+            e.qpins[point] = name
         e.trace_devices()
+        for name, point in self.bulbs.items():
+            del e.qpins[point]
+            e.inputs_by_device[point] = (self.states[name],)
         self.outputs = e.outputs
         self.deps = e.inputs_by_device
+        self.links = {}
         self.pulses = {}
         self.returns = {}
         self.routes = {}
         self.resets = {}
+        from . import event_clock
+
+        self.feeds = event_clock.bind(self)
         self._control()
         self._storage()
         try:
@@ -53,6 +73,10 @@ class Extracted:
             raise ValueError("events: combinational cycle outside storage") from exc
         require(set(self.order) == set(self.deps), "missing driver")
         self._timing()
+        event_links.bind(self)
+        self.rail_watches = event_links.watches(self)
+        if not sizing:
+            event_clock.qualify(self)
         self.graph = self._binary()
         self.levels = self.steady({}, self.idle)
         self.devices = devices_for(e, self.levels)
@@ -60,13 +84,15 @@ class Extracted:
     def _control(self):
         e = self.e
         require(
-            set(e.subtract) == set(self.clocks.values())
+            set(e.subtract)
+            == set(self.clocks.values())
+            | {tuple(self.layout["registers"][k]["gate"]) for k in self.bulbs}
             and list(self.clocks) == self.layout["clocks"]
-            and len(e.subtract) == len(self.clocks),
+            and len(e.subtract) == len(self.clocks) + len(self.bulbs),
             "unplanned or missing edge detector",
         )
         for name, cmp in self.clocks.items():
-            source = self.inputs[name]
+            source = self.feeds.get(name, {}).get("feed", self.inputs[name])
             rear, side = self.deps[cmp]
             a, fast = _diodes(e, rear, source)
             b, slow = _diodes(e, side, source)
@@ -80,13 +106,17 @@ class Extracted:
                     p in path or p == cmp or not path.intersection(parents),
                     f"{name}: raw clock enters data fabric at {p}",
                 )
+            extra = self.feeds.get(name, {}).get("manual_rt", 0)
+            a, b = a + extra, b + extra
             self.pulses[name] = dict(
                 source=source, detector=cmp, fast_rt=a, slow_rt=b, width_gt=2 * (b - a)
             )
         for name, pair in self.layout["reset_pairs"].items():
             front, back = map(tuple, pair)
-            a, first = _diodes(e, front, self.inputs[name])
-            b, second = _diodes(e, back, self.inputs[name])
+            pin, offset = event_links.reset(self, name, front)
+            a, first = _diodes(e, front, pin)
+            b, second = _diodes(e, back, pin)
+            a, b = a + offset, b + offset
             require(not first.intersection(second) and b > a, f"{name}: reset delay loss")
             self.resets[name] = dict(front=front, back=back, fast_rt=a, slow_rt=b)
 
@@ -107,8 +137,35 @@ class Extracted:
             e.require(tap, lvs.TRAP)
             taps.add(tap)
             iso = _one(e.power(tap), tap)
+            iso, extra = event_links.isolation(self, name, iso)
             store = _one(self.deps[iso], iso)
             r = self.layout["registers"][name]
+            if name in self.bulbs:
+                gate = _one(e.power(store), store)
+                require(
+                    e.kind(iso) == "comparator"
+                    and e.bulb_reads.get(iso) == self.bulbs[name]
+                    and store == self.bulbs[name]
+                    and gate in e.subtract
+                    and gate == tuple(r["gate"])
+                    and e.subtract[gate] == tuple(r["lock"])
+                    and e.prop(store, "powered", "false") == "false",
+                    f"{name}: wrong copper receiver, readout or pulse mask",
+                )
+                d, lock = self.deps[gate]
+                self.returns[name] = dict(
+                    q=q,
+                    store=store,
+                    tap=tap,
+                    isolation=iso,
+                    d=d,
+                    lock=lock,
+                    observers=height,
+                    return_rt=height + e.delay[iso] + extra,
+                    gate=gate,
+                    storage="copper_bulb",
+                )
+                continue
             require(
                 e.kind(iso) == "repeater"
                 and iso not in e.locks
@@ -132,22 +189,28 @@ class Extracted:
                 d=d,
                 lock=lock,
                 observers=height,
-                return_rt=height + e.delay[iso],
+                return_rt=height + e.delay[iso] + extra,
             )
         for kind, expected in (
-            ("observer", seen),
+            ("observer", seen | e.observers),
             (lvs.TRAP, taps),
-            (lvs.BULB, set(self.states.values())),
+            (
+                lvs.BULB,
+                set(self.states.values())
+                | set(self.bulbs.values())
+                | {pair[0] for pair in e.rec.values()},
+            ),
             (lvs.WALL, set()),
-            (lvs.RAIL, set()),
+            (lvs.RAIL, e.rails),
         ):
             require(
                 {p for p, b in e.kinds.items() if b == kind} == expected,
                 f"unexpected {kind} population",
             )
         require(
-            set(e.locks) == {r["store"] for r in self.returns.values()}
-            and len(e.bulb_reads) == len(self.states) == len(e.locks),
+            set(e.locks) == {r["store"] for r in self.returns.values() if "gate" not in r}
+            and len(e.bulb_reads) == len(self.states) + len(self.bulbs)
+            and len(self.states) == len(e.locks) + len(self.bulbs),
             "storage sites not one-to-one",
         )
 
@@ -248,6 +311,8 @@ class Extracted:
                 node = alloc(p, "STATE")
             elif e.kind(p) == lvs.TIE:
                 node = alloc(p, "FALSE")
+            elif p in e.subtract and p not in self.clocks.values():
+                node = alloc(p, "AND", parents[0], -parents[1])
             elif p in e.subtract:
                 # The two branches have just been proved to be a rising-only
                 # pulse. The formal input denotes an edge, never CLK level.
@@ -260,11 +325,23 @@ class Extracted:
         next_bits = {}
         for name, r in self.returns.items():
             store = r["store"]
+            if name in self.bulbs:
+                power, q = ids[r["gate"]], ids[r["q"]]
+                change = alloc(store, "AND", -q, power)
+                keep = alloc(store, "AND", q, -power)
+                next_bits[name] = alloc(store, "OR", change, keep)
+                continue
             hold = ids[r["lock"]]
             old = alloc(store, "AND", hold, ids[r["q"]])
             new = alloc(store, "AND", -hold, ids[r["d"]])
             next_bits[name] = alloc(store, "OR", old, new)
         return dict(
+            **({"sources": self.feeds} if self.feeds else {}),
+            **(
+                {"registered_links": self.links, "rail_guard": self.rail_check}
+                if self.links
+                else {}
+            ),
             nodes=nodes,
             positions=positions,
             clock=STEP,
@@ -282,7 +359,7 @@ class Extracted:
 
     def steady(self, inputs, state, *, edge=False):
         e = self.e
-        v = {p: inputs.get(k, 0) for p, k in e.inputs.items()}
+        v = {**e.idle_ring, **{p: inputs.get(k, 0) for p, k in e.inputs.items()}}
         v.update({p: state[k] for k, p in self.states.items()})
         for k, r in self.returns.items():
             v[r["store"]] = state[k]
@@ -291,10 +368,16 @@ class Extracted:
             if p in v:
                 continue
             pins = self.deps[p]
-            if p in e.subtract:
+            if p in e.subtract and p not in self.clocks.values():
+                v[p] = int(v[pins[0]] and not v[pins[1]])
+            elif p in e.subtract:
                 v[p] = int(edge and v[pins[0]])
             else:
                 v[p] = int(any(v[t] for t in pins)) ^ int(e.kind(p) in lvs.TORCH)
+        if self.links:
+            from .levels import passive_levels
+
+            passive_levels(e, v)
         return v
 
     def parked(self):
@@ -307,7 +390,7 @@ class Extracted:
             props = attrs.copy()
             if kind in lvs.TORCH or kind in (lvs.LAMP, lvs.BULB):
                 props["lit"] = flag(v[p])
-            if kind in lvs.DIODES or kind in ("lever", lvs.TRAP):
+            if kind in lvs.DIODES or kind in ("lever", lvs.TRAP, lvs.RAIL):
                 props["powered"] = flag(v[p])
             if kind == lvs.TRAP:
                 props["open"] = flag(v[p])
@@ -325,12 +408,15 @@ class Extracted:
         for i, row in enumerate(rows):
             for k, p in self.inputs.items():
                 changes.append((i * self.period + 1, p, 15 * row[k]))
-        probes = {**self.inputs, **self.outputs}
+        probes = {**self.inputs, **self.outputs, **self.rail_watches}
+        probes.update({"root." + k: r["root"] for k, r in self.feeds.items()})
         for tag, points in (
             ("edge", self.clocks),
             ("q", self.states),
             ("lock", {k: r["lock"] for k, r in self.returns.items()}),
         ):
             probes.update({tag + "." + k: p for k, p in points.items()})
+        probes.update({"bulb." + k: q for k, q in self.bulbs.items()})
+        probes.update({"toggle." + k: self.returns[k]["gate"] for k in self.bulbs})
         network = Network(self.devices, probes=probes, trace_limit=100000, event_limit=10000000)
         return network.run(changes, len(rows) * self.period)

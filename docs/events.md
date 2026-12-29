@@ -1,6 +1,6 @@
 # 独立时钟、写入门控与锁存器
 
-适用于带外部拉杆的电路。各时钟可分别触发，也可以同时上升。每次操作之间必须等电路稳定。要让单一时钟持续运行，见[板载时钟主干](input-lines.md)。单比特还有更小的[直接铜灯触发器](copper-storage.md)。
+普通 RTL 入口能识别多时钟、异步复位与透明锁存器。不同域可用手动拉杆分别触发，也可以各接一组独立板载环振。板钟运行期间保持输入与授权稳定。单比特外部时钟还有更小的[直接铜灯触发器](copper-storage.md)。
 
 ## 先试双时钟
 
@@ -20,11 +20,47 @@ minechip verify build/domains --rtl --reprove
 
 ## 支持的电路
 
-- 顶层为单个 ANSI 端口模块，有 1 到 64 个可观察状态位，最多 128 个外部输入位。各组可用 `always` 或 `always_ff`，使用非阻塞赋值和独立标量上升沿输入。可包含常量上电初值和组合输出。每个寄存器由唯一过程写入。
+- [分层展开器](../src/rededa/frontend/event_soc.py)支持多个 ANSI 模块、多源文件、命名与位置实例连接、顶层参数、宏和头文件。已移除 64 个状态位和 128 个外部输入位的独立限制，实际容量仍受世界高度、原生前端与 GT 仿真资源上限约束。各组可用 `always` 或 `always_ff`，使用非阻塞赋值和独立标量上升沿输入。可包含常量上电初值和组合输出。每个寄存器由唯一过程写入。
 - 直接的 `if (en)` 或 `if (!en)` 条件可以在写入窗口门控整组寄存器。默认开启。使用 `--no-clock-gating` 保留 D 端回送，便于同激励对照。其他组合条件保留在数据通路中。
 - [异步复位计数器](../examples/clocked/event_counter.sv)使用高有效复位，[初值示例](../examples/clocked/event_preset.sv)使用低有效复位。首个条件必须匹配敏感列表中的复位极性，覆盖该组所有位并写入固定值。若上电时复位已有效，初值须与复位值相容。
 - [透明锁存器](../examples/clocked/event_latch.sv)使用 `always_latch if (gate) q <= d;`。高电平时跟踪前馈数据，落下后保持。启闭时不能同时改数据，组合数据有竞争风险时请逐个改变输入。禁止透明反馈、锁存器与触发器间的直接交叉、把时钟当数据或用组合逻辑产生时钟。
-- 同一次操作允许多个时钟改变。数据与使能需在另一步设置，异步复位和锁存开关单独操作。相邻两步至少间隔 `report.json` 的 `period_gt` 游戏刻。所有涉及区块都要保持加载。自由运行且频率无关的振荡器和任意异步跨域不在这种外部控制协议内。
+- 同一次操作允许多个时钟改变。数据与使能需在另一步设置，异步复位和锁存开关单独操作。相邻两步至少间隔 `report.json` 的 `period_gt` 游戏刻。所有涉及区块都要保持加载。手动模式只允许稳定操作。自由运行适用下列单独协议。
+
+## 分层寄存器与独立环振
+
+在「编辑 RTL → 约束」选择「多时钟域与锁存器」，时钟源设为「板载红石环振」。在「综合」选择铜灯触发器并填写顶层参数。将 [soc_banks.sv](../examples/clocked/soc_banks.sv) 和 [soc_lane.sv](../examples/clocked/soc_lane.sv) 同时放入源码清单。
+
+```powershell
+minechip examples/clocked/soc_banks.sv examples/clocked/soc_lane.sv -P WIDTH=2 --clock-source ring --mapper bulb --out build/soc-ring
+minechip examples/clocked/soc_mailbox.sv --clock-source ring --mapper bulb --out build/mail
+minechip release build/mail --no-install --runs 2
+minechip verify build/mail --rtl --reprove
+minechip examples/clocked/soc_banks.sv examples/clocked/soc_lane.sv -P WIDTH=33 --mapper bulb --out build/soc66
+```
+
+单个时钟可另行指定 `--clock-period left_clk=320 --clock-period right_clk=336`。周期为 96 至 65,536 GT 之间的 4 的倍数，须覆盖实际提取的稳定时间。留空时先布置停钟原型，再为每个域分别定长。`layout.json` 的 `rings` 保存每路 STEP、RUN、根部和反馈坐标。`physical.json` 的 `sources` 由[时钟提取器](../src/rededa/verify/event_clock.py)从实物回溯得到。每路板钟共用本域的手动触发入口，禁止同时操作 RUN 和 STEP。
+
+- 手动使用时，全体 RUN 关闭。每步至少等待 `predicted.oscillator.manual_wait_gt`。自动运行前保持每个 STEP 关闭，先设置数据和使能，等待稳定后再拉高需要的 RUN。所有板钟停下且等待恢复后才可变更输入。没有板钟的工程继续使用 `period_gt`。
+- 互相独立的域允许不同频率、不同相位、任意先后启停。跨域数据必须有硬件互斥授权。例如[邮箱](../examples/clocked/soc_mailbox.sv)的 `load=1` 只允许发送端写，`load=0` 只允许接收端写。切换授权前必须全部停钟。提取器对实际写锁做三值传播，在所有其他信号及其分支都不确定的条件下，证明每种授权至少锁住一端。`crossings[].interlock` 记录物理证明条件。没有该保护的自由运行跨域会被拒绝，不能把普通两级寄存器直接当作任意异步采样保证。
+- 独立运行的 Java 验收只操作原有拉杆。每个环振先连续运行 3 拍，停止并排空，再反序启动 2 拍。`loadN_events.csv` 分别记录拉杆动作、实际根沿、8 GT 写窗、铜灯通断与 Q 变化。`report.json` 顶层 `period_gt` 为完整试验行预留的等待上限。每个环振的真实周期见 `clock_sources.<时钟名>.period_gt`。
+
+两块双时钟电路在 Java 26.4 各重载两轮并通过独立复证，状态均为 `CLOSED`。下表的活动记录取第二轮，预测列只包括离线器件变化。
+
+| 设计 | 方块 | 体积 | 延迟 RT | 板钟 GT | 每轮样本 | 预测变化 / 峰值 | 实测变化 / 峰值 | 邻居调用 |
+| --- | ---: | ---: | ---: | --- | ---: | ---: | ---: | ---: |
+| 双模块 4 位 | 652 | 13,050 | 84 | 232 / 244 | 45 | 4,877 / 12 | 5,030 / 13 | 65,676 |
+| 互斥授权邮箱 | 655 | 17,550 | 124 | 312 / 324 | 46 | 4,037 / 6 | 4,116 / 6 | 56,184 |
+
+最后一条命令生成 66 个状态位、35,742 方块、143 × 14 × 525 格的分层双时钟电路，41 组操作已通过 LVS、GT 与 RedProof，状态为 `LAYOUT_PROVED`。
+
+## 按实际更新量选取存储单元
+
+```powershell
+minechip examples/clocked/bulb_bank.sv --clock-gating --clock-source ring --objective wallclock --out build/bank-cost
+minechip events examples/clocked/event_gated.sv --objective wallclock --max-peak-per-gt 11 --out build/bank-limit
+```
+
+自动映射的单时钟组会分别完成侧锁和铜灯两版的放置、布线、提取与逐刻检查，再用[实测标定模型](../benchmarks/wallclock/README.md)选择预计每拍耗时最小且满足预算的版图。固定 `--mapper factor` 或 `--mapper bulb` 时仅评估该实现。每个候选的几何、峰值、时钟和被拒原因保存在 `wallclock_search`。手动时钟的一拍包含准备、高相和低相各一个稳定窗口。多时钟按域单独驱动 8 拍，其余时钟停下，结果在 `wallclock_domains` 逐路给出。相互独立的异步周期没有单一总频率。
 
 ## 从物理接点到证明
 

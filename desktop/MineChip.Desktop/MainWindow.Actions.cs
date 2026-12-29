@@ -263,7 +263,7 @@ public partial class MainWindow
                     ShowLog(false);path=dest;break;
                 case ".json":
                     var spec=JsonFiles.Read(path,1024*1024);
-                    if(spec.Text("format")=="minechip/hex-1" && !(
+                    if((spec.Text("format") is "minechip/hex-1" or "minechip/hex-2") && !(
                        Path.GetFileName(path)=="design.json"&&File.Exists(Path.Combine(Path.GetDirectoryName(path)!,"closure.json"))))
                     {
                         await CompileHex(path);return;

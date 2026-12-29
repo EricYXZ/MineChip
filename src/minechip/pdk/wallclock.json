@@ -1,0 +1,14 @@
+{
+  "base_ns_per_gt": 80311.561973,
+  "block_entity_change_ns": 8876.953341,
+  "block_entity_ns_per_gt": 0.0,
+  "change_ns": 3709.741003,
+  "chunk_ns_per_gt": 1476.860824,
+  "dust_neighbor_ns": 157.795087,
+  "dust_ns": 1471.129383,
+  "model": "java26.4-lab-v1",
+  "neighbor_ns": 47.419487,
+  "rail_ns": 10912.641746,
+  "samples_sha256": "5ceaa1a639aadfae9c9e4b4949682978c385db06f31e22238d6e422eaf3e6370",
+  "version": 1
+}

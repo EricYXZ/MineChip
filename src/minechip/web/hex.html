@@ -42,7 +42,7 @@ button.link{background:transparent;justify-content:start;min-height:30px;padding
 button.link:hover{border-bottom-color:var(--hi)}
 #controls{max-height:47vh;overflow:auto;scrollbar-width:thin}#controls .row{justify-content:space-between;gap:6px}
 .hint{margin:13px 0;font-size:13px;color:var(--muted);line-height:1.8}
-#stored{border-bottom:1px solid var(--line);margin-top:16px;padding:10px 0}#stored output{font-size:18px}
+#stored{border-bottom:1px solid var(--line);margin-top:16px;padding:10px 0}#stored output{font-size:18px;overflow-wrap:anywhere}#stored .readout{width:100%;text-align:start}#stored button span,#out button span{overflow-wrap:anywhere;min-width:0}
 #out{display:grid;gap:0 6px;margin:10px 0 17px;max-height:43vh;overflow:auto;scrollbar-width:thin}
 #out.multiple{grid-template-columns:repeat(2,minmax(0,1fr))}
 .readout{font:14px var(--mono);justify-content:space-between;padding:6px 4px 6px 0;border:0;border-bottom:1px solid var(--line);background:transparent}
@@ -66,6 +66,11 @@ dd{text-align:right;font-size:14px}dt{font-size:13px}dd.pass{color:var(--hi)}
 @media(max-width:1060px){header,aside,#tools,#pick,#samplebar>div{padding-inline:17px}dt,dd,small,#controls small,#capture,#scope{font-size:13px}}
 @media(max-width:440px){aside{padding-inline:16px}#out{max-height:314px}#out.multiple{gap:0 9px}.readout b{font-size:15px}#zero{padding-inline:7px}}
 __DEVICE_THEME__
+#latches{margin-top:8px;background:#303235;padding:5px 8px;border:2px solid #89898b;border-right-color:white;border-bottom-color:white;box-shadow:inset 2px 2px #0e0f10;max-height:29vh;overflow:auto}
+#latches .readout.on{color:#ffe397;border-color:#eca452}
+#latches .readout b{font-size:16px;white-space:nowrap}
+#latches .readout{padding-left:3px;gap:6px}
+#channel{max-width:100%}
 </style>
 </head>
 <body>
@@ -75,9 +80,9 @@ __DEVICE_THEME__
 <aside>
  <div class="row"><h2>强度输入</h2><span class="grow"></span><button id="zero">清零</button></div>
  <div id="controls"></div>
- <div id="stored" hidden><div class="row"><h2>锁存值</h2><span class="grow"></span><output id="q"></output></div><p class="hint" id="writeHelp"></p></div>
+ <div id="stored" hidden><div class="row"><h2>锁存值</h2><span class="grow"></span><output id="q"></output></div><div id="latches"></div><p class="hint" id="writeHelp"></p></div>
  <p class="hint">数值范围为 0–15。木桶内放置可堆叠至 64 个的同种物品。点击端口名定位输入。</p>
- <a href="design.json">查看电路定义</a>
+ <a href="design.json">查看电路定义</a> <a id="rtl" href="source/original.sv" hidden>源文件</a>
 </aside>
 <section id="bench">
  <div class="tools" id="tools"><h2>稳态电平</h2><span class="grow"></span><select id="layer" aria-label="选择高度"></select><button id="minus" aria-label="缩小">−</button><button id="plus" aria-label="放大">＋</button><button id="fit">全图</button><button id="follow" aria-pressed="false" hidden>定位输出</button></div>
@@ -101,11 +106,12 @@ __DEVICE_THEME__
 "use strict";
 const data=__MODEL__, $=id=>document.getElementById(id), text=(id,v)=>{$(id).textContent=v};
 window.addEventListener('error',e=>{$('failure').hidden=false;text('failure','报告载入失败 · '+e.message)});
-const {layout:L,metrics:R,rows,ops,levels}=data, inputs=Object.keys(L.inputs), outputs=Object.keys(L.outputs),heldAt=L.latch?.held?.join(),names=new Map();
+const {layout:L,metrics:R,rows,ops,levels}=data, inputs=Object.keys(L.inputs), outputs=Object.keys(L.outputs),latches=L.latches||(L.latch?{stored:L.latch}:{}),names=new Map();
+const heldAt=new Map(Object.entries(latches).map(([name,l])=>[l.held.join(),name])),stored=Object.create(null);
 let follow=false;
 const readouts=Object.create(null),controls=Object.create(null),pin=new Map(),grid=new Map(), byPos=new Map(ops.map(r=>[r.pos.join(),r]));
 const fmt=n=>n==null?'—':n.toLocaleString('zh-CN'), hex=n=>n.toString(16).toUpperCase();
-let values=new Map(), held=0, sample=0, selected=L.outputs[outputs[0]], zoom=1,pan=[0,0],view,drag=null;
+let values=new Map(), held={}, sample=0, selected=L.outputs[outputs[0]], zoom=1,pan=[0,0],view,drag=null;
 function make(tag,parent,str,cls){const el=document.createElement(tag);if(str!=null)el.textContent=str;if(cls)el.className=cls;parent.append(el);return el}
 function statistic(title,value,cls){make('dt',$('proof'),title);make('dd',$('proof'),value,cls)}
 function update() {
@@ -117,7 +123,7 @@ function update() {
  }
  for(const row of ops){
   if(row.op==='barrel'||row.op==='lever')continue;
-  const args=row.drivers.map(q=>q.join()===heldAt ? held : v.get(q.join())), a=args[0], b=Math.max(0,...args.slice(1));
+  const args=row.drivers.map(q=>heldAt.has(q.join()) ? held[heldAt.get(q.join())] : v.get(q.join())), a=args[0], b=Math.max(0,...args.slice(1));
   let x;
   switch(row.op){
    case 'constant':x=row.arg;break;
@@ -131,7 +137,17 @@ function update() {
   if(!Number.isInteger(x)||x<0||x>15)throw new Error(row.pos.join());
   v.set(row.pos.join(),x)
  }
- if(heldAt){held=v.get(heldAt);text('q',held+' · '+hex(held));text('writeHelp',controls[L.latch.enable].checked?'写入已打开，锁存值跟随数据。关掉写入后再改变输入。':'写入已关闭，锁存值保持不变。')}
+ if(heldAt.size){
+  const open=[];
+  for(const [pos,name] of heldAt){
+   const value=held[name]=v.get(pos), enable=latches[name].enable;
+   if(controls[enable].checked)open.push(enable);
+   stored[name].querySelector('b').textContent=value+' · '+hex(value);
+   stored[name].classList.toggle('on',!!value)
+  }
+  text('q',L.latch?held.stored+' · '+hex(held.stored):'');
+  text('writeHelp',open.length?open.join(' / ')+' 写入已打开，锁存值跟随数据。关掉写入后再改变输入。':'写入已关闭，锁存值保持不变。')
+ }
  values=v;
  for(const name of outputs){
   const level=v.get(L.outputs[name].join()),el=readouts[name];
@@ -207,7 +223,7 @@ function draw(){
 function chart(){
  const {c,w,h}=ctx($('trace')),channel=$('channel').value;
  const a=inputs.indexOf(channel), b=outputs.indexOf(channel);
- const span=w-30,at=i=>21+i*span/(rows.length-1),value=r=>parseInt(a>=0?r[0][a]:r[1][b],16),py=v=>h-10-(h-22)*v/15;
+ const span=w-30,at=i=>21+i*span/(rows.length-1),value=r=>channel.startsWith('Q.')?r[3][channel.slice(2)]:parseInt(a>=0?r[0][a]:r[1][b],16),py=v=>h-10-(h-22)*v/15;
  c.font='11px Consolas,monospace';
  for(const t of [0,5,10,15]){
   c.fillStyle='#b1b4b5';c.fillText(t,8,py(t));c.strokeStyle='#38383b';c.beginPath();c.moveTo(21,py(t));c.lineTo(w-6,py(t));c.stroke()
@@ -219,7 +235,7 @@ function chart(){
  $('seek').value=sample;$('prev').disabled=sample===0;$('next').disabled=sample===rows.length-1
 }
 function applySample(i){
- sample=Math.max(0,Math.min(rows.length-1,i));const [drive,,q]=rows[sample];held=q;
+ sample=Math.max(0,Math.min(rows.length-1,i));const [drive,,q]=rows[sample];held={...q};
  inputs.forEach((name,index)=>{const ctrl=controls[name],v=parseInt(drive[index],16);if(ctrl.type==='checkbox')ctrl.checked=!!v;else ctrl.value=v});
  update();chart()
 }
@@ -253,14 +269,20 @@ for(const name of inputs){
  if(!binary){el.min=0;el.max=15;el.value=0;make('small',row).id='count-'+name}
  el.oninput=update;controls[name]=el
 }
-$('stored').hidden=!heldAt;
+$('stored').hidden=!heldAt.size;$('latches').hidden=!!L.latch;
+$('rtl').hidden=!R.rtl;$('rtl').style.display=R.rtl?'inline-flex':'none';
+for(const [name,latch] of Object.entries(latches)){
+ const el=make('button',$('latches'),null,'readout');make('span',el,name);make('b',el);
+ el.onclick=()=>focusPin(latch.held);stored[name]=el;names.set(latch.held.join(),name);
+ if(L.latch)el.style.display='none'
+}
 if(outputs.length>1)$('out').classList.add('multiple');
 for(const name of outputs){
  const el=make('button',$('out'),null,'readout');make('span',el,name);
  if(outputs.length===1){const m=make('span',el,null,'meter');for(let i=0;i<15;i++)make('i',m)}
  make('b',el);el.onclick=()=>focusPin(L.outputs[name]);readouts[name]=el;names.set(L.outputs[name].join(),name)
 }
-for(const name of [...outputs,...inputs])$('channel').add(new Option(name,name));
+for(const name of [...outputs,...inputs,...Object.keys(latches).map(k=>'Q.'+k)])$('channel').add(new Option(name,name));
 statistic('RedProof','PROVED','pass');statistic('结构延迟',R.delay+' RT');statistic('稳态等待',R.period+' GT');
 statistic('每轮样本',fmt(rows.length));statistic('Java 回读',R.closed?R.runs+' 轮':'未运行');
 if(R.closed){

@@ -1,10 +1,10 @@
 # 红石存储宏的五种交换视图
 
-[导出器](../src/rededa/macro_export.py) 读取单个硬宏的 abstract.json，生成 LEF、Liberty、Verilog 黑盒、SVG 尺寸图和物料表。它只读几何与时序描述，无需启动游戏。多个宏组成的整片布局应由装配器处理。这里的长度、层和事件时延都表示 Minecraft 方块，不能当作 CMOS 工艺、电阻电容或电压特性。
+[导出器](../src/rededa/export/macro_export.py) 读取单个硬宏的 abstract.json，生成 LEF、Liberty、Verilog 黑盒、SVG 尺寸图和物料表。它只读几何与时序描述，无需启动游戏。多个宏组成的整片布局应由装配器处理。这里的长度、层和事件时延都表示 Minecraft 方块，不能当作 CMOS 工艺、电阻电容或电压特性。
 
 ## 生成
 
-当 [macrogen.generate](../src/rededa/macrogen.py) 开启默认的 exports 时，生成宏库会一并创建这些文件。也可在 MineChip 目录对已有宏的工作副本单独导出。
+当 [macrogen.generate](../src/rededa/pnr/macrogen.py) 开启默认的 exports 时，生成宏库会一并创建这些文件。也可在 MineChip 目录对已有宏的工作副本单独导出。
 
 ```powershell
 python -m rededa.macro_export path/to/sram_13x7

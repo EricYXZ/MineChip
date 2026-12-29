@@ -81,12 +81,12 @@ def sources():
 def versions():
     versions = baseline._versions()
     files = [
-        "selection.py",
-        "abcmap.py",
-        "refine.py",
-        "sat_route.py",
-        "weave.py",
-        "checkpoint.py",
+        "synth/selection.py",
+        "synth/abcmap.py",
+        "synth/refine.py",
+        "pnr/sat_route.py",
+        "synth/weave.py",
+        "pnr/checkpoint.py",
     ]
     for f in [Path(__file__), *(ROOT / "src/rededa" / name for name in files)]:
         versions["code_sha256"][f.resolve().relative_to(ROOT).as_posix()] = digest(

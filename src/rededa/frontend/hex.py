@@ -1,4 +1,4 @@
-"""A straight-line, four-bit signal-strength language and independent reference RTL."""
+"""A four-bit signal-strength language and independent reference RTL."""
 
 from __future__ import annotations
 
@@ -18,6 +18,10 @@ def require(ok, reason):
 
 
 def ports(spec):
+    from . import hexflow
+
+    if hexflow.is_flow(spec):
+        return hexflow.ports(spec)
     require(
         isinstance(spec, dict)
         and set(spec) == {"format", "top", "input", "stages"}
@@ -74,11 +78,19 @@ def ports(spec):
 
 
 def outputs(spec):
+    from . import hexflow
+
+    if hexflow.is_flow(spec):
+        return list(spec["outputs"])
     return [f"y{i}" for i in range(16)] if spec["stages"][-1]["op"] == "decode" else ["y"]
 
 
 def reference(spec):
     """Generate the independent RTL contract. The latch is cut at the retained value."""
+    from . import hexflow
+
+    if hexflow.is_flow(spec):
+        return hexflow.reference(spec)
     pins = ports(spec)
     stateful = 1 in pins.values()
     names = [("input " if bits == 1 else "input [3:0] ") + name for name, bits in pins.items()]
@@ -126,6 +138,10 @@ def reference(spec):
 
 def evaluate(spec, inputs, held):
     """Numerical oracle, independent of both RedProof and the comparator models."""
+    from . import hexflow
+
+    if hexflow.is_flow(spec):
+        return hexflow.evaluate(spec, inputs, held)
     value = inputs[spec["input"]]
     for stage in spec["stages"]:
         op = stage["op"]
@@ -157,6 +173,11 @@ def evaluate(spec, inputs, held):
 
 def vectors(spec):
     """Change data only with the latch settled. Then close, disturb D and read back."""
+    from . import hexflow
+
+    if hexflow.is_flow(spec):
+        yield from hexflow.vectors(spec)
+        return
     widths = ports(spec)
     analog = [name for name, w in widths.items() if w == 4]
     enable = next((k for k, w in widths.items() if w == 1), None)

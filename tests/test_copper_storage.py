@@ -95,7 +95,7 @@ def test_one_capture_for_all_setup_high_hold_and_release_patterns(
             lvs.extract(layout, damaged)
 
 
-def test_preset_bulb_and_unsupported_banks_fail_closed(tmp_path):
+def test_preset_bulb_survives_external_and_ring_clocks(tmp_path):
     source = tmp_path / "top.sv"
     source.write_text(
         "module top(input clk, output reg q = 1'b1); always @(posedge clk) q<=~q; endmodule"
@@ -108,12 +108,15 @@ def test_preset_bulb_and_unsupported_banks_fail_closed(tmp_path):
     assert closure.preflight(out)["timing"]["clock_sinks"] == 1
     with pytest.raises(ValueError, match="active-high"):
         weave.build(source, out=tmp_path / "missing", physical={"clock_gating": True})
-    with pytest.raises(ValueError, match="external"):
-        weave.build(
-            source, out=tmp_path / "ring", physical={"mapper": "bulb", "clock_source": "ring"}
-        )
+    ring = weave.build(
+        source, out=tmp_path / "ring", physical={"mapper": "bulb", "clock_source": "ring"}
+    )["report"]
+    assert ring["formal"]["initial_state"] == {"q": 1}
+    assert ring["predicted"]["oscillator"]["recovery"] == "PASS"
+    assert ring["core"]["copper_bits"] == ["q"]
     source.write_text(
         "module top(input clk,d,output reg [1:0] q);always @(posedge clk) q<={q[0],d}; endmodule"
     )
-    with pytest.raises(ValueError, match="one direct"):
-        weave.build(source, out=tmp_path / "multiple", physical={"mapper": "bulb"})
+    row = weave.build(source, out=tmp_path / "multiple", physical={"mapper": "bulb"})["report"]
+    assert len(row["core"]["copper_bits"]) == row["registers"] == 2
+    assert row["formal"]["status"] == "PROVED"

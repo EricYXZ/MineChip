@@ -206,7 +206,7 @@ def run(out):
     (out / "points").mkdir()
     cpu = single_core()
     tools = versions()
-    tools["code_sha256"]["src/rededa/native_refine.py"] = digest(
+    tools["code_sha256"]["src/rededa/pnr/native_refine.py"] = digest(
         Path(native_refine.__file__).read_bytes()
     )
     for top, source in audit.sources().items():

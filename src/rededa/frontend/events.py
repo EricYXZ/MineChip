@@ -52,7 +52,7 @@ class Parser(syntax._Parser):
     def __init__(self, source):
         lex = syntax._Sources((), ())
         clean = syntax._COMMENTS.sub(syntax._strip, source)
-        require(len(clean) <= 1024 * 1024, "use a single RTL module up to 1 MiB")
+        require(len(clean) <= 8 * 1024 * 1024, "expanded event RTL exceeds 8 MiB")
         for n, line in enumerate(clean.splitlines(), 1):
             lex.tokenize(line, f"source.sv:{n}")
         super().__init__(lex.tokens)
@@ -218,6 +218,14 @@ class Design:
     resets: dict
     initial: dict
     gated: bool
+    copper: bool = False
+    rings: dict | None = None
+    internal_span: int | None = None
+    reset_span: int | None = None
+
+    def bulb(self, name):
+        bank = self.banks[name]
+        return self.copper and bank["clock"] is not None and not bank["reset"]
 
     def fabric(self):
         from copy import deepcopy
@@ -247,6 +255,10 @@ class Design:
                 conditions[pin] = 1 - high
             data = specialize(g, bit, conditions)
             refs = cone(g, data)
+            require(
+                not refs.intersection(g.inputs[pin] for pin in self.clocks),
+                f"{name}: clock used as data",
+            )
             if not clock:
                 require(
                     not refs.intersection(g.state_bits.values()),
@@ -275,6 +287,17 @@ class Design:
                         f"{name}: initial value conflicts with asserted active-low reset",
                     )
                     self.initial[name] = int(value > 0)
+            # A positive pulse toggles a bulb, rather than writing a level.
+            # DFFs use the difference from Q. TFFs reduce to just the request.
+            if self.bulb(name):
+                q = g.state_bits[name]
+                op, args = g.nodes[abs(data)]
+                if op == "XOR" and any(abs(x) == q for x in args):
+                    left, right = args
+                    other = right if abs(left) == q else left
+                    data = -other if (data < 0) ^ (-q in args) else other
+                else:
+                    data = g.make("XOR", q, data)
             pins[name + ".D"] = data
             pins[name + ".W"] = write
         direct = {v: k for k, v in g.state_bits.items()}
@@ -285,17 +308,14 @@ class Design:
         return g
 
 
-def parse(source, gated=True):
+def parse(source, gated=True, *, copper=False):
     parser = Parser(source)
     top, norm = parser.normalize()
     with tempfile.TemporaryDirectory(prefix="mc-events-") as folder:
         path = Path(folder) / "input.sv"
         path.write_bytes(norm.encode("utf8"))
         g = rtl.read_design(path, top)
-    require(
-        1 <= len(g.state_bits) <= 64 and len(g.inputs) <= 128,
-        "use 1..64 state bits and at most 128 input bits",
-    )
+    require(g.state_bits, "no observable state")
     banks = {}
     for bit in g.state_bits:
         key = bit.partition("[")[0]
@@ -305,6 +325,20 @@ def parse(source, gated=True):
         not g.dead_state and len({v for v in g.outputs.values()}) == len(g.outputs),
         "expose each output once and remove unused event storage",
     )
-    return Design(
-        top, norm, source, g, banks, parser.clocks, parser.resets, dict(g.initial_state), gated
+    result = Design(
+        top,
+        norm,
+        source,
+        g,
+        banks,
+        parser.clocks,
+        parser.resets,
+        dict(g.initial_state),
+        gated,
+        copper,
     )
+    require(
+        not copper or any(map(result.bulb, banks)),
+        "bulb mapping needs an edge bank without asynchronous reset",
+    )
+    return result

@@ -6,6 +6,7 @@ from .. import fabric, packing, voxel
 from ..clocktree import EAST, NORTH, SOUTH
 from ..frontend.events import LATE, STEP
 from ..layout import TORCH, LAMP
+from . import fastline
 
 WEST = (-1, 0)
 
@@ -14,6 +15,7 @@ class Bank(voxel.Chip):
     def __init__(self, placement, pdk, design):
         self.design = design
         self.detectors = {}
+        self.rings = {}
         self.reset_pairs = {}
         super().__init__(placement, pdk, base=72)
         physical = design.graph
@@ -62,7 +64,19 @@ class Bank(voxel.Chip):
         # A 2 RT path and a 6 RT path from the *same* source. Subtraction
         # emits 4 RT only on a rise. The falling edge can never go positive.
         self.role = "clock"
-        self.lever(name, (-6, y, z))
+        if self.design.rings:
+            from ..clocktree import ring
+
+            self.clock = name
+            ring(self, -7, y - 4, z, -14, self.design.rings[name] // 4)
+            self.rings[name] = self.oscillator
+            self.oscillator = self.clock = None
+            for h in (y - 3, y - 1):
+                self.put((-7, h, z), TORCH)
+                self.solid((-7, h + 1, z), "clock")
+            self.diode((-6, y, z), EAST, "support_clock")
+        else:
+            self.lever(name, (-6, y, z))
         for dz in (0, 2):
             self.solid((-5, y, z + dz), "clock")
             self.diode((-4, y, z + dz), EAST, "support_clock")
@@ -82,7 +96,10 @@ class Bank(voxel.Chip):
         # opens the lock and later allows the data path to change again.
         n = 5 + len(self.plan.c.state) + self.depth
         lever = (-2 * n - 1, y, z)
-        self.lever(name, lever)
+        if self.design.reset_span:
+            lever = fastline.broadcast(self, name, (-2 * n, y, z), self.design.reset_span)
+        else:
+            self.lever(name, lever)
         self.inputs[LATE + name] = lever
         self.diode((-2 * n, y, z + 1), SOUTH, "support_clock")
         for dz, delay in ((0, 1), (2, 4)):
@@ -107,28 +124,55 @@ class Bank(voxel.Chip):
         self.diode((-5, h, z + 2), NORTH, "support_clock")
         lock = (-5, h, z + 1)
         self.diode(lock, NORTH, "support_clock")
-        store = (-5, h, z)
-        self.diode(store, WEST, "support_register")
-        self.diode((-6, h, z), WEST, "support_register")
-        tap = (-7, h, z)
+        gate = (-5, h, z)
+        copper = self.design.bulb(name)
+        if copper:
+            self.solid((-5, h - 1, z), "support_register")
+            self.put(gate, "comparator[facing=east,mode=subtract]")
+            store = (-6, h, z)
+            self.put(store, "waxed_copper_bulb")
+            self.diode((-7, h, z), WEST, "support_register", comparator=True)
+        else:
+            store = gate
+            self.diode(store, WEST, "support_register")
+            self.diode((-6, h, z), WEST, "support_register")
+        x = -8 if copper else -7
+        tap = (x, h, z)
+        span = self.design.internal_span if self.design.banks[name]["clock"] else None
+        if span:
+            self.diode(tap, WEST, "support_register")
+            tap = fastline.registered(self, tap, name, span, reverse=True)
+            x = tap[0]
         self.put(tap, "iron_trapdoor[half=bottom,facing=east]")
         self.role = "return"
         for b in range(y + 1, h):
-            self.put((-7, b, z), "observer[facing=up]")
-        q = (-7, y, z)
+            self.put((x, b, z), "observer[facing=up]")
+        q = (x, y, z)
         self.put(q, "waxed_copper_bulb")
-        self.diode((-6, y, z), EAST, "support_register", comparator=True)
-        pickup = (-5, y, z)
+        self.diode((x + 1, y, z), EAST, "support_register", comparator=True)
+        pickup = (x + 2, y, z)
         if out:
             self.outputs[out] = pickup
             self.put(pickup, LAMP)
         else:
             self.solid(pickup, "register")
-        self.diode((-4, y, z), EAST, "support_register")
-        self.solid((-3, y, z), "register")
-        for x in (-2, -1):
-            self.diode((x, y, z), EAST, "support_register")
+        self.diode((x + 3, y, z), EAST, "support_register")
+        if span:
+            root = fastline.registered(self, (x + 3, y, z), name, span)
+            self.solid(root, "register")
+            if copper:
+                self.diode((-4, y, z), EAST, "support_register")
+        else:
+            self.solid((x + 4, y, z), "register")
+        if copper or span:
+            self.diode((-3, y, z), EAST, "support_register")
+            self.solid((-2, y, z), "register")
+        else:
+            self.diode((-2, y, z), EAST, "support_register")
+        self.diode((-1, y, z), EAST, "support_register")
         self.registers[name] = dict(q=q, store=store, lock=lock)
+        if copper:
+            self.registers[name].update(storage="copper_bulb", gate=gate)
 
 
 def build(design, process):
@@ -147,6 +191,8 @@ def build(design, process):
         fix(bit, i * 4)
     z = 0
     for name in [*design.clocks, *design.resets]:
+        if design.rings and name in design.clocks:
+            z = 2 + 8 * design.clocks.index(name)
         while z in used or z + 1 in used:
             z += 1
         fix(graph.inputs[name], z)
@@ -180,6 +226,7 @@ def build(design, process):
         clock=None,
         clocks=design.clocks,
         detectors=chip.detectors,
+        **({"rings": chip.rings} if chip.rings else {}),
         reset_pairs=chip.reset_pairs,
         step=STEP,
         initial_state=design.graph.initial_state,
@@ -192,6 +239,11 @@ def build(design, process):
         stages=chip.stages,
         cells=chip.cells,
         vias=chip.vias,
-        events=[],
+        **(
+            {"event_links": dict(internal_span=design.internal_span, reset_span=design.reset_span)}
+            if design.internal_span or design.reset_span
+            else {}
+        ),
+        events=chip.events,
         blocks=[[*p, b, chip.tags[p], chip.classes[p]] for p, b in chip.blocks.items()],
     )

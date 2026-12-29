@@ -52,11 +52,14 @@ def _gt(value):
 class Network:
     """One independent run. Equal-priority updates follow deterministic insertion order."""
 
-    def __init__(self, devices, *, probes=None, event_limit=2_000_000, trace_limit=4096):
+    def __init__(
+        self, devices, *, probes=None, event_limit=2_000_000, trace_limit=4096, monitor=None
+    ):
         if not devices or len(devices) > 500_000:
             raise ValueError("tick model requires 1..500000 devices")
         if not 1 <= event_limit <= 10_000_000 or not 2 <= trace_limit <= 100_000:
             raise ValueError("invalid update or trace limit")
+        self.monitor = monitor
         self.devices = dict(devices)
         self.probes = dict(probes or {})
         self.watched = defaultdict(list)
@@ -141,6 +144,8 @@ class Network:
             if old == v:
                 continue
             self.values[q] = v
+            if self.monitor is not None:
+                self.monitor.changed_at(self, q, v)
             kind = self.devices[q].kind
             if kind != "source":
                 self.changes += 1
@@ -156,6 +161,7 @@ class Network:
                         last is not None
                         and last >= self._last_drive
                         and kind not in ("observer", "bulb")
+                        and (self.monitor is None or q not in self.monitor.pulse_nodes)
                     ):
                         self._alert("GLITCH", q, width_gt=self.now - last)
                     self._last_change[q] = self.now
@@ -167,9 +173,12 @@ class Network:
                 if k == "observer":
                     if dest in self.pending or current:
                         # The trailing edge of a previous observer pulse is expected.
-                        restored = (kind == "rail" and not v
-                                    and len(self.devices[q].rear) == 1
-                                    and self.devices[self.devices[q].rear[0]].kind == "observer")
+                        restored = (
+                            kind == "rail"
+                            and not v
+                            and len(self.devices[q].rear) == 1
+                            and self.devices[self.devices[q].rear[0]].kind == "observer"
+                        )
                         if kind != "observer" and not restored:
                             self._alert("OBSERVER_BUSY", dest)
                     else:

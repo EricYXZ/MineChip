@@ -170,14 +170,19 @@ public partial class MainWindow
             gating.ToolTip="寄存器默认按使能门控。锁存器使用独立的电平使能。";
             entries.Children.Add(Horizontal(BlockArt.Icon("clock",25).Gap(right:7),
                 StoneLabel("多时钟域与锁存器")).Gap(14,4));
-            entries.Children.Add(Text("时钟和异步复位由独立拉杆控制。",13,"Carved").Gap(2,6));
+            entries.Children.Add(Text(_rtl.GetOption("--clock-source")=="ring"
+                ?"板钟独立运行。切换输入前请先停钟。":"可独立触发时钟和异步复位。",13,"Carved").Gap(2,6));
             entries.Children.Add(Even(Column(StoneLabel("导出版本").Gap(10,6),version).Gap(right:5),
                 Column(StoneLabel("寄存器写入").Gap(10,6),gating).Gap(left:5)));
-            entries.Children.Add(Text("可在「编辑 RTL → 约束」切回普通综合。",12,"Carved").Gap(12,2));
+            entries.Children.Add(Even(Column(StoneLabel("时钟源").Gap(6,4),Option("--clock-source",
+                [("auto","自动"),("external","外部时钟"),("ring","板载环振")])).Gap(right:5),
+                Column(StoneLabel("存储映射").Gap(6,4),Option("--mapper",
+                [("auto","自动"),("bulb","铜灯触发器"),("factor","因式分解")])).Gap(left:5)));
+            entries.Children.Add(Text("在「编辑 RTL → 约束」设置周期、铁轨或切回普通综合。",12,"Carved").Gap(8,2));
         }
         else
         {
-            var objective=Option("--objective",[("balanced","均衡"),("compact","少占方块"),("quiet","减少方块更新"),("speed","缩短延迟"),("throughput","提高吞吐率")]);
+            var objective=Option("--objective",[("balanced","均衡"),("compact","少占方块"),("quiet","减少方块更新"),("speed","缩短延迟"),("throughput","提高吞吐率"),("wallclock","墙钟频率")]);
             var timing=Option("--clock-source",[("auto","自动识别"),("ring","板载红石环振"),("external","外部时钟")]);
             var effort=Option("--effort",[("fast","快速"),("normal","标准"),("high","精细")]);
             entries.Children.Add(StoneLabel("优化目标").Gap(13,6));entries.Children.Add(objective);

@@ -1,6 +1,6 @@
 # 从 SystemVerilog 顶层切出存储宏
 
-[macro_rtl.py](../src/rededa/macro_rtl.py) 使用 Slang 展开层次、参数、生成块和端口连接，保留存储宏实例边界。外围逻辑沿用自研前端，输出普通 `rededa.rtl.Graph`。同一份设计可作为整体组合图交给物理装配器，也可按异步读地址的依赖关系逐层执行。
+[macro_rtl.py](../src/rededa/frontend/macro_rtl.py) 使用 Slang 展开层次、参数、生成块和端口连接，保留存储宏实例边界。外围逻辑沿用自研前端，输出普通 `rededa.rtl.Graph`。同一份设计可作为整体组合图交给物理装配器，也可按异步读地址的依赖关系逐层执行。
 
 ## 最小用法
 

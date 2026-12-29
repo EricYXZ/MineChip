@@ -207,22 +207,44 @@ public partial class MainWindow
             gate.Children.Add(Text(d.IsHex
                 ?"每个强度端口用 4 位表示 0–15。模拟锁存器另检查写入、关闭与保持。"
                 :d.IsEvents?"将独立时钟的上升沿表示成事件输入，分别核对每个状态位的下一值。调整数据与推钟之间须等待稳定。"
-                :"重放两个主单元的证明，并用原始子模块重建顶层等价检查。",12,"Sub").Gap(7));
+                :"重放各硬宏的证明，并用原始子模块重建顶层等价检查。",12,"Sub").Gap(7));
             if(d.IsLink)
             {
                 var reuse=d.Report.Get("incremental");
                 var boundary=reuse.Get("boundary");
                 var endpoints=Section("跨宏连线","rail");
                 endpoints.Children.Add(Pair("复用方块",Value(reuse,"reused_blocks","个")));
-                endpoints.Children.Add(Pair("连线",boundary.Text("send")+" → "+boundary.Text("receive")));
-                endpoints.Children.Add(Pair(boundary.Text("io")=="rail"?"动力铁轨链":"中继器链",Value(boundary,"span","格")));
-                endpoints.Children.Add(Pair("传输延迟",Value(forecast,"link_delay_rt","RT")));
-                endpoints.Children.Add(Pair("单拉杆定向转换",Value(forecast,"directed_transitions","次")));
-                endpoints.Children.Add(Pair("连线翻转",Value(forecast,"link_edges","次")));
+                var linkPaths=forecast.List("links").ToArray();
+                var selectedLink=Column();
+                void ShowLink(JsonElement edge)
+                {
+                    selectedLink.Children.Clear();
+                    if(edge.Get("delay_rt").ValueKind==JsonValueKind.Number)
+                        selectedLink.Children.Add(Pair("所选线路延迟",Value(edge,"delay_rt","RT")));
+                    foreach(var (key,title) in new[]{("driver","定位发送端"),("reader","定位接收端")})
+                        if(edge.Coordinates(key) is {Length:>0} point)
+                            selectedLink.Children.Add(AsyncButton(title,()=>Locate(point),"FlatButton").Gap(4));
+                }
+                if(linkPaths.Length>0)
+                {
+                    endpoints.Children.Add(Pair("复用硬宏",Value(reuse,"reused_masters","个")));
+                    endpoints.Children.Add(Pair("模块间距",Value(boundary,"span","格")));
+                    endpoints.Children.Add(Pair("最长传输延迟",Value(forecast,"link_delay_rt","RT")));
+                    var selector=Pick(linkPaths.Select(edge=>edge.Coordinates("source",".")+" → "+edge.Coordinates("target",".")).ToArray());
+                    selector.SelectionChanged+=(_,_)=>{if(selector.SelectedIndex>=0)ShowLink(linkPaths[selector.SelectedIndex]);};
+                    endpoints.Children.Add(selector.Gap(7,5));ShowLink(linkPaths[0]);
+                }
+                else
+                {
+                    endpoints.Children.Add(Pair("连线",boundary.Text("send")+" → "+boundary.Text("receive")));
+                    endpoints.Children.Add(Pair(boundary.Text("io")=="rail"?"动力铁轨链":"中继器链",Value(boundary,"span","格")));
+                    endpoints.Children.Add(Pair("传输延迟",Value(forecast,"link_delay_rt","RT")));
+                    endpoints.Children.Add(Pair("单拉杆定向转换",Value(forecast,"directed_transitions","次")));
+                    endpoints.Children.Add(Pair("连线翻转",Value(forecast,"link_edges","次")));
+                    ShowLink(boundary);
+                }
+                endpoints.Children.Add(selectedLink);
                 endpoints.Children.Add(Text("每次只切换一个拉杆。信号稳定后再操作下一个。",12,"Warm").Gap(7));
-                foreach(var (key,title) in new[]{("driver","定位发送端"),("reader","定位接收端")})
-                    if(boundary.Coordinates(key) is {Length:>0} point)
-                        endpoints.Children.Add(AsyncButton(title,()=>Locate(point),"FlatButton").Gap(4));
             }
             if(d.IsEvents)
             {
@@ -324,6 +346,15 @@ public partial class MainWindow
             var time=Section("红石时序","clock",true);
             time.Children.Add(Pair("最坏传播延时",ClockUnits(2*d.Report.Int("delay_rt")),"Main",false));
             time.Children.Add(Pair("板钟周期",ClockUnits(d.Period),"Main",false));
+            if(ClockMetric(d,"nominal_hz") is double nominal)
+            {
+                time.Children.Add(Pair(ClockBasis(d)+" · 标称",$"{nominal:0.######} Hz"));
+                if(ClockMetric(d,"relative_cost") is double relative)
+                    time.Children.Add(Pair("每拍相对更新代价",relative.ToString("N2")));
+                if(ClockMetric(d,"estimated_hz") is double estimate)
+                    time.Children.Add(Pair("参考模型估算",$"{estimate:0.######} Hz"));
+                time.Children.Add(Pair("本机满载实测",ClockMetric(d,"measured_hz") is double hz?$"{hz:0.######} Hz":"—"));
+            }
             time.Children.Add(Pair("采样等待",ClockUnits(d.Timing.Int("sample_gt")),"Main",false));
             time.Children.Add(Pair("反馈建立余量",Value(d.Timing,"feedback_setup_slack_rt","RT")));
             time.Children.Add(Pair("最小保持",Value(d.Timing,"min_feedback_hold_rt","RT")));

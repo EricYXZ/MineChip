@@ -10,7 +10,8 @@ from tempfile import TemporaryDirectory
 
 from .. import gold, redproof, rtl
 from ..export import dump
-from ..verify import latency
+from ..verify import latency, retiming as state_proof
+from . import memory_pipeline, retiming
 
 
 def _require(condition, reason):
@@ -235,7 +236,9 @@ def _experiments(graph):
 
 
 def _metrics(row):
-    return {k: row[k] for k in ("blocks", "volume", "delay_rt", "period_gt") if k in row}
+    return {
+        k: row[k] for k in ("blocks", "volume", "delay_rt", "period_gt", "wallclock") if k in row
+    }
 
 
 def _winner(trials):
@@ -246,6 +249,9 @@ def _winner(trials):
 
     def rank(row):
         return (
+            row.get("wallclock", {}).get("cycle_ms", 0)
+            if row.get("objective") == "wallclock"
+            else 0,
             row.get("period_gt", 2 * row["delay_rt"] + 4),
             row["blocks"],
             row["volume"],
@@ -255,7 +261,21 @@ def _winner(trials):
     return min(valid, key=rank)
 
 
-def _automatic(graph, top, options, kwargs):
+def _stateful(graph, request):
+    if not graph.state_bits:
+        return False
+    if isinstance(request, str) and re.fullmatch(r"retime\+\d+", request):
+        return True
+    if request not in ("auto", "retime"):
+        return False
+    try:
+        _flatten(graph)
+    except ValueError:
+        return True
+    return False
+
+
+def _automatic(graph, top, options, kwargs, *, recurrent=False):
     from .. import optimize, weave
 
     _require(
@@ -265,12 +285,18 @@ def _automatic(graph, top, options, kwargs):
     process = weave.load_process(Path(kwargs.get("process", weave.PDK)))
     trials = []
     with TemporaryDirectory(prefix="minechip-stage-search-") as scratch:
-        for count in _experiments(graph):
-            row = dict(stages=count)
+        for count in retiming.candidates(graph) if recurrent else _experiments(graph):
+            row = dict(stages=1, schedule=count) if recurrent else dict(stages=count)
+            if options.objective == "wallclock":
+                row["objective"] = "wallclock"
             trials.append(row)
             try:
                 path = Path(scratch) / f"trial_{count}.sv"
-                path.write_bytes(emit(graph, top, count)[0])
+                path.write_bytes(
+                    retiming.emit(graph, top, count, "auto")[0]
+                    if recurrent
+                    else emit(graph, top, count)[0]
+                )
                 staged = rtl.read_design(
                     path,
                     top,
@@ -292,7 +318,11 @@ def _automatic(graph, top, options, kwargs):
             except (ValueError, TimeoutError) as exc:
                 row["rejected"] = str(exc)
     chosen = _winner(trials)
-    generated, plan = emit(graph, top, chosen["stages"])
+    generated, plan = (
+        retiming.emit(graph, top, chosen["schedule"], "auto")
+        if recurrent
+        else emit(graph, top, chosen["stages"])
+    )
     plan.update(request="auto", trials=trials)
     return generated, plan
 
@@ -304,9 +334,8 @@ def prepare(files, top, out, request, kwargs, options):
         "native HDL and RedProof are required",
     )
     _require(
-        kwargs.get("macro", "auto") in ("auto", "logic")
-        and not any(kwargs.get(k) for k in ("cell", "libraries", "reuse_macros")),
-        "only ordinary logic can be pipelined",
+        not kwargs.get("cell") and not kwargs.get("reuse_macros"),
+        "submitted cells and frozen placements cannot be repipelined",
     )
     _require(
         options.mapper not in ("bulb", "compound") and not options.clock_gating,
@@ -322,11 +351,19 @@ def prepare(files, top, out, request, kwargs, options):
     lowering = dict(
         adder=kwargs.get("adder", "auto"), case_style=kwargs.get("case_style", "priority")
     )
-    graph = rtl.read_design(files, top, frontend="native", **lowering, **config)
-    if request == "auto":
-        generated, plan = _automatic(graph, top, options, kwargs)
+    memory = memory_pipeline.detect(files, top, kwargs, config, folder)
+    if memory is not None:
+        graph, files, memory_info = memory
+        generated, plan = memory_pipeline.emit(graph, top, request)
     else:
-        generated, plan = emit(graph, top, request)
+        graph = rtl.read_design(files, top, frontend="native", **lowering, **config)
+        recurrent = _stateful(graph, request)
+        if request == "auto":
+            generated, plan = _automatic(graph, top, options, kwargs, recurrent=recurrent)
+        elif recurrent:
+            generated, plan = retiming.emit(graph, top, "backward", request)
+        else:
+            generated, plan = emit(graph, top, request)
     ref = gold.elaborate(
         files, top, graph.state_bits, folder / "formal", proof_engine="redproof-native", **config
     )
@@ -341,11 +378,20 @@ def prepare(files, top, out, request, kwargs, options):
         rtl_sha256=ref.source_digest,
         source_manifest_sha256=sha256(manifest.read_bytes()).hexdigest(),
     )
+    if memory is not None:
+        source["memory"] = memory_info
     dump(folder / "source.json", source)
     (folder / "input.sv").write_bytes(b"\n".join(p.read_bytes() for p in files))
     path = folder / "generated.sv"
     path.write_bytes(generated)
-    options = {**kwargs, "parameters": {}, "include_dirs": (), "defines": (), "macro": "logic"}
+    options = {
+        **kwargs,
+        "parameters": {},
+        "include_dirs": (),
+        "defines": (),
+        "macro": "chip" if memory is not None else "logic",
+        "libraries": (),
+    }
     print(
         f"Pipeline | {plan['source_cycles']} -> {plan['physical_cycles']} cycles | {sum(plan['registers'])} bits",
         flush=True,
@@ -353,15 +399,22 @@ def prepare(files, top, out, request, kwargs, options):
     return [path], options, (ref, plan)
 
 
+def _check(ref, physical, plan, folder, **options):
+    if "correspondence" in plan:
+        return state_proof.check(ref, physical, plan, folder / "latency", **options)
+    return latency.check(
+        ref, physical, plan["source_cycles"], plan["physical_cycles"], folder / "latency", **options
+    )
+
+
 def finish(out, report, design, timeout_ms):
     ref, plan = design
     folder = out / "pipeline"
-    proof = latency.check(
+    proof = _check(
         ref,
         redproof._read(out / "physical.json"),
-        plan["source_cycles"],
-        plan["physical_cycles"],
-        folder / "latency",
+        plan,
+        folder,
         top=report["top"],
         timeout_ms=timeout_ms,
     )
@@ -398,9 +451,11 @@ def audit(out, report, recipe, physical):
         "proof_engine": "redproof-native",
         "reference_engine": gold.SELF_ENGINE,
     }
+    packed = (folder / "generated.sv").read_bytes()
+    if "memory" in source:
+        packed += b"\n" + (out / "memory-models.v").read_bytes()
     _require(
-        source["top"] == top
-        and (out / "input.sv").read_bytes() == (folder / "generated.sv").read_bytes(),
+        source["top"] == top and (out / "input.sv").read_bytes() == packed,
         "generated circuit differs from the archived pipeline",
     )
     with TemporaryDirectory(prefix="minechip-latency-") as scratch:
@@ -415,43 +470,60 @@ def audit(out, report, recipe, physical):
         ref = gold.decode(
             payload["modules"][top], source["state"], source["rtl_sha256"], payload["creator"]
         )
-        graph = rtl.read_design(
-            staged,
-            top,
-            frontend="native",
-            parameters=source["parameters"],
-            defines=source["defines"],
-            adder=source.get("adder", "ripple"),
-            case_style=source.get("case_style", "priority"),
-        )
-        if recipe["pipeline"] == "auto":
+        opts = dict(parameters=source["parameters"], defines=source["defines"])
+        if "memory" in source:
+            graph = memory_pipeline.recover(staged, top, source["memory"], opts)
+            regenerated, plan = memory_pipeline.emit(graph, top, recipe["pipeline"])
+        else:
+            graph = rtl.read_design(
+                staged,
+                top,
+                frontend="native",
+                **opts,
+                adder=source.get("adder", "ripple"),
+                case_style=source.get("case_style", "priority"),
+            )
+            recurrent = _stateful(graph, recipe["pipeline"])
+        if "memory" in source:
+            _require(recipe["physical"]["macro"] == "chip", "missing physical memory instances")
+        elif recipe["pipeline"] == "auto":
             _require("trials" in report["pipeline"], "missing automatic stage trials")
             trials = report["pipeline"]["trials"]
             _require(
-                [item["stages"] for item in trials] == _experiments(graph),
+                (
+                    [item.get("schedule") for item in trials] == retiming.candidates(graph)
+                    and all(item["stages"] == 1 for item in trials)
+                )
+                if recurrent
+                else [item["stages"] for item in trials] == _experiments(graph),
                 "unexpected pipeline candidates",
             )
             winner = _winner(trials)
-            regenerated, plan = emit(graph, top, winner["stages"])
+            regenerated, plan = (
+                retiming.emit(graph, top, winner["schedule"], "auto")
+                if recurrent
+                else emit(graph, top, winner["stages"])
+            )
             plan.update(request="auto", trials=trials)
             _require(
                 _metrics(winner) == _metrics(report["core"]),
                 "physical search differs from selected stage budget",
             )
+        elif recurrent:
+            regenerated, plan = retiming.emit(graph, top, "backward", recipe["pipeline"])
         else:
             regenerated, plan = emit(graph, top, recipe["pipeline"])
         _require(
-            regenerated == (out / "input.sv").read_bytes()
+            regenerated == (folder / "generated.sv").read_bytes()
             and list(graph.state_bits) == source["state"]
             and redproof._bytes(plan) == redproof._bytes(report["pipeline"]),
             "retiming schedule differs",
         )
-    result = latency.check(
+    result = _check(
         ref,
         physical,
-        plan["source_cycles"],
-        plan["physical_cycles"],
-        folder / "latency",
+        plan,
+        folder,
         top=top,
         replay=True,
         timeout_ms=report["formal"]["timeout_ms"],

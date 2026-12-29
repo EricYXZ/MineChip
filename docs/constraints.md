@@ -26,4 +26,4 @@ uv run minechip signoff build/bcd_limited
 
 使用 `--lamp-panel 4x6` 或 `--lamp-panel 8x16` 时编译器走普通逻辑路径。签核在引脚电气检查之后核对 24 或 128 盏输出灯的方位与端口顺序。正对朝北的面板，从左上角开始，每列沿 X 负方向移动两格，每行沿 Y 负方向移动两格，Z 保持不变。面板整体可以平移，操作开关也应朝北。通过后的 `closure.json` 在 `lamp_panel.rows` 中按尺寸列出六行或十六行输出名。
 
-实现见[预算判定](../src/rededa/constraints.py)、[物理签核](../src/rededa/closure.py)和[回归测试](../tests/test_constraints.py)。
+实现见[预算判定](../src/rededa/synth/constraints.py)、[物理签核](../src/rededa/verify/closure.py)和[回归测试](../tests/test_constraints.py)。

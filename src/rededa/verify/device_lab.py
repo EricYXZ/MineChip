@@ -467,6 +467,9 @@ class Board:
                 shutil.copyfile(
                     result / f, out / (name + ".csv" if f == "samples.csv" else name + "_" + f)
                 )
+            if not cold:
+                from ..synth.wallclock import preserve
+                preserve(result, out / (name + "_wallclock.csv"))
             self._check_status(out, name, cold=cold)
             print(f"{name} | PASS | {1 if cold else len(self.cases)} settled samples", flush=True)
             return result / "saves/chip"

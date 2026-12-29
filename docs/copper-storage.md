@@ -1,6 +1,6 @@
-# 铜灯触发器与单比特写入门控
+# 铜灯触发器与寄存器组写入门控
 
-在「RTL → 综合 → 红石映射」选择「铜灯触发器」。带高有效使能的单比特也能直接勾选「单比特写入门控」。时钟源设为外部，布局拓扑用自动，引脚用周边模式。命令行可直接运行两个例子。
+在「RTL → 综合 → 红石映射」选择「铜灯触发器」。带高有效使能的单比特也能直接勾选「局部写入门控」。紧凑单元的时钟源设为外部，布局拓扑用自动，引脚用周边模式。命令行可直接运行两个例子。
 
 ```powershell
 minechip examples/clocked/bulb_toggle.sv --mapper bulb --out build/toggle
@@ -43,4 +43,24 @@ minechip pdk --cell TFF_BULB --cell TFFE_BULB --cell DFF_BULB --cell DFFE_BULB -
 - [布局生成器](../src/rededa/pnr/bulb.py)按完整真值识别输入角色。直接翻转用中继器驱动铜灯。带条件的写入由侧锁中继器保存禁止信号。当需要保存数据时，两个减法比较器分别算出 D 和 Q 的差，只有目标值不同且允许写入时才送电。
 - [物理提取](../src/rededa/verify/bulb.py)以实际铜灯为状态切点，读取比较器、使能、侧锁和时钟路径。检查时钟后端经过 3 RT，锁定经过 4 RT，下降沿撤去写入电平后才允许掩码改变。通过 RedProof 检查实际提取的下一状态与 RTL 一致。
 - `closure.json` 的 `timing.gate_check` 在离线签核时穷举 Q、建立阶段输入和高相输入。高相锁定后与下降沿前各改变一次数据，检查门控输出的边沿时刻、翻转次数、读出和撤销。Java 验收再独立检查每次铜灯通电、熄电、存储值与重载。
-- 支持[静态上电初值](rtl.md)。目前只接收单个状态位直接输出、单一外部上升沿的完整模块。`--clock-gating` 要求高有效使能。多位寄存器门控、独立时钟和异步复位可使用[独立时钟模式](events.md)。直接铜灯单元不接入生成时钟和环振。目标版本缺少铜灯时明确拒绝导出。
+- 支持[静态上电初值](rtl.md)。单比特直接输出、单一外部上升沿的完整模块优先保留上述小单元。其他寄存器组和板钟使用下面的门控写窗。目标版本缺少铜灯时明确拒绝导出。
+
+## 多位寄存器和板载时钟
+
+```powershell
+minechip events examples/clocked/bulb_bank.sv --mapper factor --out build/register-reference
+minechip examples/clocked/bulb_bank.sv --mapper bulb --out build/register-bulbs
+minechip compare build/register-reference build/register-bulbs --matched
+minechip examples/clocked/event_gated.sv --mapper bulb --clock-source ring --out build/gated-ring
+```
+
+每个同步位将目标 D 与当前 Q 的异或作为翻转请求，门控后的 8 GT 写窗只在值变化时驱动存储铜灯。对于 `q <= q ^ mask`，两次相同的 Q 可以直接抵消。比较器读出原生状态，活板门与侦测器列把改变送到反馈铜灯。两个接点都从实际方块提取，GT 同时检查主铜灯的翻转与断电、反馈副本每次只变一次、写窗关闭后的保持裕量。组合输出可继续使用这些寄存器。异步复位和透明锁存组保留侧锁；整片都没有可用的同步位时，显式铜灯映射会说明原因。
+
+[四位掩码翻转组](../examples/clocked/bulb_bank.sv)使用同样的 RTL 和 35 个向量，两个版本均在 Java 26.4 完成两轮重载和独立复证，状态为 `CLOSED`。实测取第二轮。
+
+| 存储方式 | 方块 | 体积 | 延迟 RT | 等待 GT | 预测变化 / 峰值 | 实测变化 / 峰值 | 邻居调用 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 侧锁 | 967 | 20,416 | 112 | 256 | 4,272 / 10 | 4,407 / 11 | 77,878 |
+| 原生铜灯 | 423 | 6,902 | 82 | 196 | 1,913 / 10 | 2,009 / 11 | 30,780 |
+
+一般数据寄存器额外需要 D 与 Q 的差分逻辑。例如 4 位 `event_gated` 的铜灯版离线为 975 方块，普通侧锁版为 415 方块。可用 `--objective wallclock` 按实际布局对照选择，详见[独立时钟与门控](events.md)。

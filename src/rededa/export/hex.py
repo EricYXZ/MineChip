@@ -20,13 +20,15 @@ def render(out):
     samples = rows(out / (game["runs"][-1] + ".csv")) if closed else read(out, "vectors.json")
     held = graph.get("held_at")
     readers = sorted(r["pos"] for r in graph["strength"] if r["op"] in ("compare", "subtract"))
-    index = readers.index(held) if held else None
+    cuts = held if isinstance(held, dict) else ({"stored": held} if held else {})
+    indices = {k: readers.index(v) for k, v in cuts.items()}
     trace = []
-    previous = 0
+    previous = dict.fromkeys(cuts, 0)
     for rec in samples:
-        trace.append([rec["inputs" if closed else "drive"], rec["observed"], previous])
-        if index is not None:
-            previous = int(rec["cell_power_hex" if closed else "probes"][index], 16)
+        levels = rec["cell_power_hex" if closed else "probes"]
+        current = {k: int(levels[index], 16) for k, index in indices.items()}
+        trace.append([rec["inputs" if closed else "drive"], rec["observed"], previous, current])
+        previous = current
     data = dict(
         layout=layout,
         ops=graph["strength"],
@@ -34,6 +36,7 @@ def render(out):
         levels=[stones(i) for i in range(16)],
         metrics=dict(
             widths=report["inputs"],
+            rtl=(out / "source/original.sv").is_file(),
             closed=closed,
             runs=len(game.get("runs", [])),
             blocks=report["blocks"],

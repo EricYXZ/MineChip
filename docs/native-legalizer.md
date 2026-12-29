@@ -1,6 +1,6 @@
 # 红石轨道的原生区间修复
 
-折叠网格先由[协商路由器](../src/rededa/negotiated.py)选择轨道。少量残余重叠交给[区间修复器](../src/rededa/sat_route.py)和[整数求解器](../src/rededa/track_constraints.py)。运行时无需 PySAT、MiniSat 或其他第三方求解器。命令行沿用 `--repair sat`，历史 Python 调用中的 `solver="minisat22"` 和 `solver="glucose42"` 也使用同一套原生实现。候选报告的 `sat.solver` 写为 `native-interval`。
+折叠网格先由[协商路由器](../src/rededa/pnr/negotiated.py)选择轨道。少量残余重叠交给[区间修复器](../src/rededa/pnr/sat_route.py)和[整数求解器](../src/rededa/pnr/track_constraints.py)。运行时无需 PySAT、MiniSat 或其他第三方求解器。命令行沿用 `--repair sat`，历史 Python 调用中的 `solver="minisat22"` 和 `solver="glucose42"` 也使用同一套原生实现。候选报告的 `sat.solver` 写为 `native-interval`。
 
 ## 方块几何如何变成约束
 

@@ -25,23 +25,29 @@ internal static class RtlSources
     // processes sharing a clock, or clocks local to different modules.
     internal static bool SuggestEvents(IReadOnlyList<Unit> files)
     {
-        if(files.Count!=1||files[0].Content.Length>1_048_576)return false;
-        var unit=files[0];
-        var code=CommentsAndStrings.Replace(unit.Content,m=>new string(' ',m.Length));
-        var modules=Declaration.Matches(code);
-        if(modules.Count!=1)return false;
-        var name=modules[0].Groups["name"].Value;
-        bool sample=(name is "event_bank" or "event_counter" or "event_latch" or "event_gated")
-            &&unit.Name.Equals(name+".sv",StringComparison.OrdinalIgnoreCase);
-        string? first=null;
+        if(files.Sum(f=>(long)f.Content.Length)>8*1024*1024)return false;
         try
         {
-            foreach(Match result in EventProcess.Matches(code))
+            foreach(var unit in files)
             {
-                if(sample||result.Groups["latch"].Success||result.Groups["rst"].Success)return true;
-                string clock=result.Groups["clk"].Value;
-                first??=clock;
-                if(clock!=first)return true;
+                var code=CommentsAndStrings.Replace(unit.Content,m=>new string(' ',m.Length));
+                var modules=Declaration.Matches(code);
+                for(int i=0;i<modules.Count;i++)
+                {
+                    var name=modules[i].Groups["name"].Value;
+                    if((name is "event_bank" or "event_counter" or "event_latch" or "event_gated"
+                        or "event_preset" or "soc_banks" or "soc_mailbox" or "bulb_bank")
+                        &&unit.Name.Equals(name+".sv",StringComparison.OrdinalIgnoreCase))return true;
+                    int end=i+1<modules.Count?modules[i+1].Index:code.Length;
+                    string? first=null;
+                    foreach(Match result in EventProcess.Matches(code[modules[i].Index..end]))
+                    {
+                        if(result.Groups["latch"].Success||result.Groups["rst"].Success)return true;
+                        string clock=result.Groups["clk"].Value;
+                        first??=clock;
+                        if(clock!=first)return true;
+                    }
+                }
             }
         }
         catch(RegexMatchTimeoutException){ /* Leave manual selection available. */ }

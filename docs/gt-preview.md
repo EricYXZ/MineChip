@@ -30,7 +30,54 @@ uv run minechip simulate build/bcd --gt --stimulus examples/clocked/board-run.js
 | 红石灯、活板门、墙柱和铁轨 | 灯点亮即时，熄灭延迟 4 GT。对已通过提取的墙柱和短直轨道，机械状态在同一 GT 更新 |
 | 告警 | `GLITCH` 提示一次输入保持期间探针多次变化，`OBSERVER_BUSY` 提示脉冲内又收到事件，`PENDING` 表示截止时还有更新。缩短激励或增大 `--trace-limit` 可处理 `TRACE_TRUNCATED` |
 
-直接按 GT 指定拉杆时刻适用于可提取的 Weave 逻辑与寄存器。[独立时钟](events.md)和 [Hex 强度模式](hex.md)使用 `minechip simulate 工程 --inputs '[…]' --gt`，每次操作自动留出稳定时间。RAM 写窗、混合存储宏和其他未知结构会拒绝预检。相同优先级按确定的入队顺序执行。区块调度、世界重载、随机刻和所有可能的邻居更新次序仍需[实机验收](verification-lab.md)。
+直接按 GT 指定拉杆时刻适用于可提取的 Weave 逻辑与寄存器。[独立时钟](events.md)和 [Hex 强度模式](hex.md)使用 `minechip simulate 工程 --inputs '[…]' --gt`，每次操作自动留出稳定时间。原生 SRAM、独立读写端口、双读端口、ROM 与混合宏可在同一物理时间线上预演。相同优先级按确定的入队顺序执行。区块调度、世界重载、随机刻和所有可能的邻居更新次序仍需[实机验收](verification-lab.md)。
+
+## 存储写窗和多端口读回
+
+~~~powershell
+uv run minechip examples/memory/sram/sram_4x4.sv --macro sram --effort fast --out build/store
+uv run minechip simulate build/store --gt --steps 1 --inputs '{"we":1,"din[0]":1}' --watch-state "mem[0][0]"
+uv run minechip examples/macros/rtl/sweep.sv --macro inferred --return-path wall --effort fast --out build/histogram
+uv run minechip simulate build/histogram --gt --steps 6 --out build/histogram-gt.json
+~~~
+
+每个存储位的真实侧锁、D 端和 Q 端从方块重新提取。侧锁为零期间，后端数据可以改变 Q。采样寄存器、返回墙柱或侦测器列、铜灯、比较器、阵列译码器和外围逻辑都按实际延迟传播。不同读口可独立选址。写使能关闭时，源脉冲仍然存在，锁不会打开。
+
+- `channels` 给出波形页额外显示的内部信号。默认展示每个物理脉冲源和代表性的存储位。可重复传入 `--watch-state`，名字按 `layout.json` 的 `registers`、`captures` 选取。点击工作台波形的「定位器件」查看该通道在版图中的位置。
+- `memory.windows` 按物理开窗时刻列出每一位的 `open_gt`、`close_gt`、`first_write_gt`、初始值、开窗时的 D 值和闭合后的 Q 值。相同值重写也会保留写窗，`writes` 记录 Q 实际改变次数。截断时未关闭的窗保留空的闭合时刻。
+- `state` 是功能状态的位串，完整稳定后可传给下一条 `--state`。临时采样器读数单列在 `capture_state`，下一拍先覆盖采样器。需要连续观察在途事件时，请使用同一个 `--stimulus`，不要从中间一帧重启。
+- `RAM_SETUP` 与 `RAM_DATA_HOLD` 提示建立或保持风险，`RAM_WRITE` 表示关窗时的值偏离开窗值或 Q 多次变化。`RAM_WINDOW_WIDTH` 及 `RAM_PULSE_WIDTH` 对比实际宽度与 LVS 写窗，`RAM_TRACE_TRUNCATED` 标记写窗记录达到上限。
+
+## 与 Java 26.4 波形核对
+
+准备已通过游戏验收的工程，再分别检查首次运行和重载。工具只把 Java 记录的拉杆变化时刻、输入值和结束时刻送入离线模型。预测完成后，逐条核对真实中继器坐标、GT、侧锁和 Q 电平，再比较每个样本的灯和寄存器。临时采样器只有离线窗统计，表中实测事件仅统计持久 Q 的侧锁与电平变化。
+
+~~~powershell
+uv run python -m tools.check_memory_gt build/store build/histogram --run placed
+uv run python -m tools.check_memory_gt build/store build/histogram --run reloaded
+~~~
+
+以下四份工程两轮均通过，表中列出单轮结果。每轮合计 712 组采样、1,098 个提交写窗和 2,693 条 Q 事件。每轮含输入保持期间的瞬态变化，灯以最终采样时刻为准。
+
+| 顶层 | 采样 | 提交窗 | 临时采样窗 | 逐刻匹配的 Q 事件 | 结束 GT |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `sram_4x4` | 120 | 96 | 0 | 263 | 6,979 |
+| `dual_port_ram` | 199 | 153 | 0 | 401 | 35,266 |
+| `three_port_ram` | 199 | 153 | 0 | 401 | 25,408 |
+| `sweep` | 194 | 696 | 256 | 1,628 | 88,814 |
+
+## 周期活动与墙钟预估
+
+[周期计数器](../src/rededa/verify/cycle_activity.py)直接接收布局搜索中的方块和提取结果。组合电路使用八组固定输入。手动时钟每轮分别等待数据设置、STEP 上升和 STEP 下降。自由运行环振先保持输入，启动后跳过两个预热周期，测量八个完整周期。除单刻峰值外，活动数按完整周期取平均。
+
+与普通逐刻波形的器件输出变化口径不同，周期活动按 Java 方块状态写入计数，包括拉杆、侧锁开闭及铜灯的供电脱离。比较器同时计入方块实体变化。火把、动力铁轨、拉杆和比较器的邻居回调按 Java 26.4 上的实测行为计算。当前 Weave 提取不接受红石粉，粉线两项为零。运行中的环振会保留预定的下一次更新。
+
+```powershell
+uv run python -m tools.check_cycle_activity build/store build/histogram --run placed
+uv run python -m tools.check_cycle_activity build/store build/histogram --run reloaded
+```
+
+上述工具单独重放真实输入时间，再打开游戏的活动记录，按向量比较 11 项统计。铜灯、寄存器、预置环振、长铁轨、复合单元与四类存储等 16 份 Java 26.4 工程，两轮共 2,922 组向量均一致，包含 719,140 次方块变化、10,443,768 次邻居调用。该对照针对相同的输入时间线。布局搜索所用的八周期负载与完整游戏测试序列各自独立。
 
 ## 在工作台里定位
 

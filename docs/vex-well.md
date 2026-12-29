@@ -47,7 +47,7 @@ uv run minechip flash build/ember/flash8 --out build/ember/my-pair --check 98
 uv run minechip flash build/ember/flash8 --out build/ember/my-pair --install
 ~~~
 
-[两遍汇编器](../src/rededa/rv32_assembler.py)生成 64×32 位机器字。首条 `addi x1,x0,0xF3` 对应 `0x0F300093`。六根地址线来自 `cpu.iBus_cmd_rData_pc[7:2]`。第 `i` 字的第 `b` 位在出厂世界坐标 `(204−2i,60,58+2b)`，其中 `i=0..63`、`b=0..31`。对应位置有火把编码 1，空气编码 0。读取时看火把的输出，存储时看火把是否存在。32 根数据线回到指令口，所有机器字由存档中的实体方块决定。
+[两遍汇编器](../src/rededa/synth/rv32_assembler.py)生成 64×32 位机器字。首条 `addi x1,x0,0xF3` 对应 `0x0F300093`。六根地址线来自 `cpu.iBus_cmd_rData_pc[7:2]`。第 `i` 字的第 `b` 位在出厂世界坐标 `(204−2i,60,58+2b)`，其中 `i=0..63`、`b=0..31`。对应位置有火把编码 1，空气编码 0。读取时看火把的输出，存储时看火把是否存在。32 根数据线回到指令口，所有机器字由存档中的实体方块决定。
 
 [烧录器](../src/minechip/flash.py)先检验固定硬件和所有字的合法性。第二份程序改变 50 个机器字、229 个存储位置，新增 59 只、移除 170 只火把。世界副本只需为已选中的第 0 行登记两个原版更新刻，重新读回全部 2,048 位后才发布。CPU、译码、布线和灯屏保持原样。输出投影按新内容计算停钟状态，相关线网的供电属性可随首字一起改变。
 
@@ -76,11 +76,11 @@ uv run minechip flash build/ember/flash8 --out build/ember/my-pair --install
 | 邻居更新调用 | 73,786,138 | 57,759,634 | −21.72% |
 | 单个 GT 的最高变化数 | 1,841 | 1,947 | +5.76% |
 
-[交替轴时钟树](../src/rededa/htree.py)让寄存器共用时钟干线，[活动驱动回送](../src/rededa/activity_route.py)选择 25 条墙柱回送，保留其余 413 条原结构。实测锁定时钟偏差为 0 GT，建立余量为 12 RT。外接尺寸从 210×141×255 变为 211×142×255。更新次数反映这段游戏工作负载，不能当作瓦数。和旧版固定程序 `vex_well8` 的 3,640,578 次状态变化相比，可换程序仍有额外代价。
+[交替轴时钟树](../src/rededa/pnr/htree.py)让寄存器共用时钟干线，[活动驱动回送](../src/rededa/pnr/activity_route.py)选择 25 条墙柱回送，保留其余 413 条原结构。实测锁定时钟偏差为 0 GT，建立余量为 12 RT。外接尺寸从 210×141×255 变为 211×142×255。更新次数反映这段游戏工作负载，不能当作瓦数。和旧版固定程序 `vex_well8` 的 3,640,578 次状态变化相比，可换程序仍有额外代价。
 
 ## 堆肥桶是否更紧凑
 
-[堆肥桶阵列](../src/rededa/composter_rom.py)用 0 到 6 和 8 八个稳定等级存三位，避开会熟化的 7。每个字用 11 个桶，最高填充位为零。共 704 个存储桶，另用 66 个参考桶。共享比较器链选择行，[转换电路](../src/rededa/composter_adc.py)再把 11 路模拟信号恢复成 CPU 使用的 32 根二值线。
+[堆肥桶阵列](../src/rededa/pnr/composter_rom.py)用 0 到 6 和 8 八个稳定等级存三位，避开会熟化的 7。每个字用 11 个桶，最高填充位为零。共 704 个存储桶，另用 66 个参考桶。共享比较器链选择行，[转换电路](../src/rededa/pnr/composter_adc.py)再把 11 路模拟信号恢复成 CPU 使用的 32 根二值线。
 
 | 实测指标 | 火把 ROM | 堆肥桶 ROM |
 | --- | ---: | ---: |
@@ -99,6 +99,6 @@ uv run minechip flash build/ember/flash8 --out build/ember/my-pair --install
 
 原始 [VexRiscv](https://github.com/SpinalHDL/VexRiscv) 取自 [LiteX 固定版本](https://github.com/litex-hub/pythondata-cpu-vexriscv/blob/642ecfed1c84460555d6d803d660cc60cfc1ecb6/pythondata_cpu_vexriscv/verilog/VexRiscv_Min.v)。[派生脚本](../examples/vexrom/socket.py)保留流水线、冒险处理、算术、移位、跳转与 Wishbone 写总线，寄存器编号限 x0 至 x3，指令限 ADDI、SLLI、指定地址的 SW 与页内 JAL x0。装载、CSR 和异常等路径未部署。五个总线地址的功能见[编程表](../examples/vexrom/README.md)。
 
-[开放指令口证明](../src/rededa/socket_proof.py)将 32 位数据独立设为自由输入，另有 8 个面板输入。全零启动下，先证 467 位下一状态和 128 个输出，再证明保留的 438 位下一状态与 128 个输出。时序检查覆盖全部 2,048 个潜在存储位。形式结论适用于这一派生核的二值模型。与未裁剪上游的对照为三组共 290 拍的行为测试。
+[开放指令口证明](../src/rededa/verify/socket_proof.py)将 32 位数据独立设为自由输入，另有 8 个面板输入。全零启动下，先证 467 位下一状态和 128 个输出，再证明保留的 438 位下一状态与 128 个输出。时序检查覆盖全部 2,048 个潜在存储位。形式结论适用于这一派生核的二值模型。与未裁剪上游的对照为三组共 290 拍的行为测试。
 
 [独立环境重建](../tools/audit_native.py)重放了相位和物理证明，汇编另一程序，并逐字节匹配 18 份文件，包含投影、整片 NBT 和分片包。[早期固定固件板](../examples/vexriscv/README.md)和 [SERV 板](ember-well.md)保留作对照。

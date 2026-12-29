@@ -244,7 +244,11 @@ internal sealed class RtlWorkbench : Grid
             var desktop=sourceProject==null?default:JsonFiles.Read(Path.Combine(sourceProject,"desktop-project.json"));
             _settings.Restore(recipe,desktop,sourceProject);
             if(sourceProject==null&&!snake&&RtlSources.SuggestEvents(staged))
+            {
                 _settings.Set("--clock-domains","true");
+                if(name is "bulb_bank" or "soc_banks" or "soc_mailbox")_settings.Set("--mapper","bulb");
+                if(name is "soc_banks" or "soc_mailbox")_settings.Set("--clock-source","ring");
+            }
             if(!HasFiles)Code.Source="";
         }
         finally{_programmatic=false;}
@@ -348,11 +352,36 @@ internal sealed class RtlWorkbench : Grid
         {
             // input.sv is a normalized symbolic step for the miter. Editing
             // it would silently replace the user's real clocks and reset.
-            var unit=FromFile(Path.Combine(home,"source","design.sv"),false);
-            string name=sources.List("files").FirstOrDefault() is {ValueKind:JsonValueKind.String} original
-                ? original.GetString()??"" : "";
-            unit.Name=RtlProjectFile.IsUnitName(name)?name:data.Project.Top+".sv";
-            Reset(data.Project.Top,[unit],home,data.Recipe);
+            var originals=sources.List("files").Select(i=>i.ValueKind==JsonValueKind.String?i.GetString()??"":"").ToArray();
+            Unit[] sourceUnits;
+            if(originals.Length>0&&originals.All(n=>RtlProjectFile.IsUnitName(n)&&File.Exists(Path.Combine(home,"sources",n))))
+                sourceUnits=originals.Select(n=>FromFile(Path.Combine(home,"sources",n),false)).ToArray();
+            else
+            {
+                var unit=FromFile(Path.Combine(home,"source","design.sv"),false);
+                unit.Name=data.Project.Top+".sv";
+                sourceUnits=[unit];
+            }
+            Reset(data.Project.Top,sourceUnits,home,data.Recipe);
+            var spec=JsonFiles.Read(Path.Combine(home,"design.json"));
+            if(spec.Get("optimization").Text("mapper") is "auto" or "factor" or "bulb")
+                _settings.Set("--mapper",spec.Get("optimization").Text("mapper"));
+            else if(spec.Get("copper").ValueKind==JsonValueKind.True)_settings.Set("--mapper","bulb");
+            if(spec.Get("rings") is {ValueKind:JsonValueKind.Object} periods)
+            {
+                _settings.Set("--clock-source","ring");
+                if(sources.Get("options").Get("--clock-period").ValueKind==JsonValueKind.Undefined)
+                    _settings.Set("--clock-period",string.Join(" ",periods.EnumerateObject().Select(p=>p.Name+"="+p.Value)));
+            }
+            if(spec.Get("parameters") is {ValueKind:JsonValueKind.Object} parameters)
+                _settings.Set("-P",string.Join(" ",parameters.EnumerateObject().Select(p=>p.Name+"="+p.Value)));
+            foreach(var key in new[]{"internal_span","reset_span"})
+                if(spec.Get(key) is {ValueKind:JsonValueKind.Number} span)
+                    _settings.Set("--"+key.Replace('_','-'),span.ToString());
+            if(spec.Get("limits") is {ValueKind:JsonValueKind.Object} limits)
+                foreach(var limit in limits.EnumerateObject())
+                    if(limit.Name is "max_blocks" or "max_volume" or "max_area" or "max_delay" or "max_period_gt")
+                        _settings.Set("--"+limit.Name.Replace('_','-'),limit.Value.ToString());
             _settings.Set("--clock-domains","true");
             if(data.Manifest.Get("target").Text("java") is "26.4" or "1.21.4" or "1.21.1")
                 _settings.Set("--target-version",data.Manifest.Get("target").Text("java"));
@@ -442,13 +471,8 @@ internal sealed class RtlWorkbench : Grid
         if(_files.FirstOrDefault(f=>string.IsNullOrWhiteSpace(f.Content)) is Unit empty)
             throw new ArgumentException($"{empty.Name} 没有 RTL 内容。");
         ValidateNames(_files);
-        if(EventMode)
-        {
-            if(_files.Count!=1||RtlSources.Discover(_files).Count!=1)
-                throw new ArgumentException("多时钟域与锁存器模式只支持单个文件中的一个 RTL 模块。请只保留顶层文件，或在约束页关闭该模式。");
-            if(Encoding.UTF8.GetByteCount(_files[0].Content)>1_048_576)
-                throw new ArgumentException("多时钟域与锁存器的 RTL 文件不能超过 1 MiB。");
-        }
+        if(EventMode&&_files.Sum(f=>(long)Encoding.UTF8.GetByteCount(f.Content))>8*1024*1024)
+            throw new ArgumentException("多时钟域工程的 RTL 源码合计不能超过 8 MiB。");
         var output=SnakeProject?env.NewDirectory(Top):RunHistory.Allocate(env,ProjectKey);
         var args=new List<string>();
         if(SnakeProject)
@@ -476,13 +500,12 @@ internal sealed class RtlWorkbench : Grid
         if(!EventMode)args.AddRange(["--offline","--frontend","native","--proof-engine","redproof-native"]);
         _settings.AppendArguments(args);
         foreach(var file in _files)JsonFiles.AtomicWrite(Path.Combine(sources,file.Name),file.Content);
-        if(!EventMode)
         {
             var includes=_settings.IncludeDirs().Concat(_files.Select(f=>Path.GetDirectoryName(f.SourcePath)).OfType<string>())
                 .Where(Directory.Exists).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
             foreach(string dir in includes)args.AddRange(["-I",dir]);
             RtlBundle.Stage(sources,RtlSources.Dependencies(_files,includes,_bundle!=null,_bundle?.Files));
-            _settings.WriteTrace(args,output);
+            if(!EventMode)_settings.WriteTrace(args,output);
         }
         JsonFiles.AtomicWrite(Path.Combine(output,"desktop-project.json"),JsonSerializer.Serialize(new {
             format="minechip/desktop-1",projectKey=ProjectKey,top=Top,files=SourceNames,options=_settings.Snapshot()

@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+from collections import Counter
+
 from ..frontend.hex import ports, outputs, require
+from ..frontend import hexflow
 
 E, S, W, N = (1, 0), (0, 1), (-1, 0), (0, -1)
 REAR = {E: "west", W: "east", S: "north", N: "south"}
@@ -199,19 +202,272 @@ class Track:
             self.decoded = result
 
 
-def build(spec):
-    pins = ports(spec)
-    t = Track()
+_BRANCH = object()
+
+
+class Fork(Track):
+    """A planar subtree. Compare-mode buffers isolate each outgoing arm."""
+
+    def __init__(self):
+        super().__init__()
+        self.ends = {}
+        self.latches = {}
+        self.block(0, 0)
+
+    def step(self, stage):
+        op = stage["op"]
+        if op not in hexflow.MODULAR:
+            return super().step(stage)
+        # ~(~a - b mod 16) is a+b mod 16. Keep carry truncation
+        # physically distinct from the much smaller saturating adder.
+        if op == "wrap_add":
+            super().step({"op": "invert"})
+        self.difference(stage["arg"])
+        if op == "wrap_add":
+            super().step({"op": "invert"})
+
+    def difference(self, operand):
+        """Compute unsigned (a-b) mod 16 from two directional differences."""
+        self.kind = "wrap_sub"
+        self.pad(6)
+        x, z = self.x, self.z
+        self.operand(x + 9, z, W, operand)
+        self.block(x + 8, z)
+        # A and B drive opposite corners of a planar diamond. North carries
+        # P=max(a-b,0), south N=max(b-a,0). They cannot both be positive.
+        for side, d, across in ((x, N, E), (x + 8, S, W)):
+            v = d[1]
+            self.connect(side, z, d, 3)
+            self.block(side, z + 3 * v)
+            self.connect(side, z + 3 * v, across, 4)
+            self.block(x + 4, z + 3 * v)
+            other = side + 8 * across[0]
+            self.connect(other, z, d, 4)
+            self.block(other, z + 4 * v)
+            self.connect(other, z + 4 * v, (-across[0], 0), 4)
+            self.cmp(x + 4, z + 4 * v, d, subtract=True)
+            self.block(x + 4, z + 5 * v)
+
+        self.connect(x + 4, z - 5, N, 8)
+        self.block(x + 4, z - 13)
+        self.connect(x + 4, z + 5, E, 8)
+        self.x, self.z = x + 12, z + 5
+        self.block(self.x, self.z)
+        # A zero maps to zero. Nonzero N maps to 15 - (N - 1).
+        left, right = Fork(), Fork()
+        left.step({"op": "ge", "arg": 1})
+        right.step({"op": "sub", "arg": 1})
+        self.join(left, right, {"op": "sub"})
+        self.step({"op": "max", "arg": _BRANCH})
+        tx, tz = self.inlet
+        self.connect(x + 4, z - 13, E, tx - (x + 4))
+        self.block(tx, z - 13)
+        self.connect(tx, z - 13, S, tz - (z - 13))
+
+    def operand(self, x, z, d, arg):
+        if arg is not _BRANCH:
+            return super().operand(x, z, d, arg)
+        self.cmp(x, z, d)
+        self.inlet = (x - d[0], z - d[1])
+        self.block(*self.inlet)
+
+    def append(self, child):
+        self.merge(child, 0)
+        self.x += child.x
+        self.z += child.z
+
+    def join(self, left, right, stage):
+        # Both arms see the same strongly powered junction. The secondary
+        # arm passes above the main one in plan view, then turns south into
+        # the operand diode. No two conducting spans share a block.
+        self.kind = "split"
+        self.pad(6)
+        distance = max(
+            8,
+            max(p[2] for p in right.cells) - min(p[2] for p in left.cells) + 7,
+        )
+        self.connect(self.x, self.z, N, distance)
+        self.merge(right, distance)
+        sx, sz = self.x + right.x, self.z + right.z - distance
+        self.append(left)
+        if sx > self.x:
+            self.pad(max(2, sx - self.x))
+        self.step({**stage, "arg": _BRANCH})
+        tx, tz = self.inlet
+        self.kind = "join"
+        self.connect(sx, sz, E, tx - sx)
+        self.block(tx, sz)
+        self.connect(tx, sz, S, tz - sz)
+
+    def merge(self, child, distance):
+        dx, dz = self.x, self.z - distance
+
+        def point(p):
+            return (dx + p[0], p[1], dz + p[2])
+
+        for pos, cell in child.cells.items():
+            if not distance and pos == (0, 72, 0):
+                continue
+            target = point(pos)
+            require(target not in self.cells, f"branch overlap at {target}")
+            self.cells[target] = cell
+        self.taps.extend(point(p) for p in child.taps)
+        require(not self.inputs.keys() & child.inputs.keys(), "cannot cross a shared operand rail")
+        self.inputs.update({name: point(p) for name, p in child.inputs.items()})
+        self.ends.update({name: point(p) for name, p in child.ends.items()})
+        for name, latch in child.latches.items():
+            self.latches[name] = {k: p if k == "enable" else point(p) for k, p in latch.items()}
+
+    def parallel(self, children, shared):
+        """Drive several parallel operators with two shared operands.
+
+        The main input turns south onto one rail. A single barrel on the north
+        rail feeds each side input. Results and any subsequent stages fit into
+        disjoint rectangles between the two rails.
+        """
+        self.kind = "split"
+        north = self.z + min(p[2] for arm in children for p in arm.cells) - 6
+        south = self.z + max(p[2] for arm in children for p in arm.cells) + 6
+        self.pad(6)
+        self.connect(self.x, self.z, S, south - self.z)
+        self.block(self.x, south)
+        self.barrel(self.x - 2, north, shared)
+        self.cmp(self.x - 1, north)
+        self.block(self.x, north)
+        top = bottom = self.x
+        offset = self.x + 6
+        for arm in children:
+            # Replace the side barrel with a driver fed from the common rail.
+            side = arm.inputs.pop(shared, None)
+            if side is not None:
+                u, y, v = side
+                require(y == 72, "a strength rail cannot replace a latch enable")
+                arm.cells[side] = ("cyan_concrete", "split")
+                self.connect(top, north, E, offset + u - top)
+                top = offset + u
+                self.block(top, north)
+                self.connect(top, north, S, self.z + v - north)
+            self.connect(bottom, south, E, offset - bottom)
+            bottom = offset
+            self.block(bottom, south)
+            self.connect(bottom, south, N, south - self.z)
+            self.x = offset
+            self.block(self.x, self.z)
+            self.merge(arm, 0)
+            offset += max(p[0] for p in arm.cells) + 6
+
+    def fork(self, children):
+        used = Counter(k for child in children for k in child.inputs)
+        common = [k for k, n in used.items() if n > 1]
+        if common:
+            require(len(common) == 1, "parallel operators may share one side rail")
+            self.parallel(children, common[0])
+            return
+        # A northbound branch must clear all more easterly siblings.
+        # Place the final arm in line and pack the others in reverse order.
+        ceiling = 0
+        spans = []
+        for child in reversed(children):
+            low = min(p[2] for p in child.cells)
+            high = max(p[2] for p in child.cells)
+            distance = max(8, high - ceiling + 5) if spans else 0
+            spans.append(distance)
+            ceiling = low - distance
+        self.kind = "split"
+        for child, distance in zip(children, reversed(spans), strict=True):
+            if len(children) > 1:
+                self.pad(6)
+            if distance:
+                self.connect(self.x, self.z, N, distance)
+            self.merge(child, distance)
+
+
+def _paths(spec):
+    """Reduce nested series/parallel regions before routing outward fan-out."""
+    shapes = {}
+    outputs = spec["outputs"].copy()
+    nodes = {spec["input"]} | {s["id"] for s in spec["stages"]}
+
+    def ancestors(node):
+        path = [node]
+        while path[-1] != spec["input"]:
+            require(path[-1] in shapes, f"cannot route crossing branches at {path[-1]}")
+            path.append(shapes[path[-1]][0])
+        return path
+
+    def chain(nodes):
+        path = Fork()
+        for name in reversed(nodes):
+            _, part = shapes.pop(name)
+            path.append(part)
+            for key in [k for k, v in outputs.items() if v == name]:
+                # A strength probe may tap an arm without consuming the arm.
+                path.kind = "output"
+                path.pad(4)
+                path.ends[key] = path.cmp(path.x, path.z + 1, S)
+                del outputs[key]
+        return path
+
+    for stage in spec["stages"]:
+        arm = Fork()
+        parent, other = stage["from"], stage.get("arg")
+        if other in nodes:
+            first = ancestors(parent)
+            second = ancestors(other)
+            right = set(second)
+            parent = next(k for k in first if k in right)
+            left = chain(first[: first.index(parent)])
+            right = chain(second[: second.index(parent)])
+            arm.join(left, right, stage)
+        else:
+            arm.step(stage)
+            if arm.latch:
+                arm.latches[stage["id"]] = arm.latch
+        shapes[stage["id"]] = (parent, arm)
+    return shapes, outputs
+
+
+def _flow(spec):
+    shapes, outputs = _paths(spec)
+    branches = {node: [] for node in (spec["input"], *shapes)}
+    for name, node in outputs.items():
+        tip = Fork()
+        tip.kind = "output"
+        tip.ends[name] = tip.cmp(1, 0)
+        branches[node].append(tip)
+    for name, (parent, arm) in reversed(shapes.items()):
+        require(parent in branches, f"cannot route crossing branches at {parent}")
+        arm.fork(branches.pop(name))
+        branches[parent].append(arm)
+    t = Fork()
     t.barrel(-2, 0, spec["input"])
     t.cmp(-1, 0)
-    t.block(0, 0)
-    for stage in spec["stages"]:
-        t.step(stage)
-    if hasattr(t, "decoded"):
-        ends = t.decoded
+    t.fork(branches[spec["input"]])
+    return t
+
+
+def build(spec):
+    pins = ports(spec)
+    extra = {}
+    if hexflow.is_flow(spec):
+        t = _flow(spec)
+        t.inputs = {k: t.inputs[k] for k in pins}
+        ends = [t.ends[k] for k in outputs(spec)]
+        extra["latches"] = {k: t.latches[k] for k in hexflow.state(spec)}
+        if spec.get("binary_outputs"):
+            extra["binary_outputs"] = spec["binary_outputs"]
     else:
-        t.kind = "output"
-        ends = [t.cmp(t.x + 1, t.z)]
+        t = Track()
+        t.barrel(-2, 0, spec["input"])
+        t.cmp(-1, 0)
+        t.block(0, 0)
+        for stage in spec["stages"]:
+            t.step(stage)
+        if hasattr(t, "decoded"):
+            ends = t.decoded
+        else:
+            t.kind = "output"
+            ends = [t.cmp(t.x + 1, t.z)]
     require(list(pins) == list(t.inputs), "external input order differs")
     low = tuple(map(min, zip(*t.cells)))
     high = tuple(map(max, zip(*t.cells)))
@@ -229,5 +485,6 @@ def build(spec):
         outputs=dict(zip(outputs(spec), ends, strict=True)),
         latch=t.latch,
         taps=t.taps,
+        **extra,
         blocks=[[*p, raw, tag, "hex"] for p, (raw, tag) in t.cells.items()],
     )

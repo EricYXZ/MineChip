@@ -39,7 +39,7 @@ python -m pytest -q tests/test_cellbook.py
 
 ## 表征流程
 
-1. [cellbook.py](../src/rededa/cellbook.py) 为每项功能生成独立的可综合 Verilog 模块，调用现有 `weave.compile_chip`。原生复合单元使用 compound 映射，可选铜灯夹具使用 bulb，其余使用 factor。统一采用 compact 目标、fast 搜索和种子 17。普通夹具使用实际的 pads，铁轨夹具使用 rail 接口。编译关闭展台，不计入装饰和告示牌。
+1. [cellbook.py](../src/rededa/export/cellbook.py) 为每项功能生成独立的可综合 Verilog 模块，调用现有 `weave.compile_chip`。原生复合单元使用 compound 映射，可选铜灯夹具使用 bulb，其余使用 factor。统一采用 compact 目标、fast 搜索和种子 17。普通夹具使用实际的 pads，铁轨夹具使用 rail 接口。编译关闭展台，不计入装饰和告示牌。
 2. 从 layout.json 的方块和端点重新建立物理图。检查引脚可用性、全部输入连通性、合法器件、单元映射、引脚数量、几何包围盒与材料明细。用检查器生成的同一份物理布局绘制轴测投影，简化方块形状以便辨认。每个方块在 SVG 中保留独立的位置与类型。
 3. 用 ReferenceRTL Native 从源 RTL 建立独立参考，用 RedProof 比较全部输出和所有下一状态位。组合逻辑覆盖全部输入，时序逻辑在任意匹配当前状态下检查单个有效上升沿。另以独立 Python 功能定义、参考网表和新提取的方块图逐行交叉核对所有真值。只有三者一致才导出。
 4. 在真实器件依赖图上按源端点分别传播，记录到各输出、D 端、主锁与从锁的最长结构路径。寄存器的 Q 是状态切点，时钟到 Q 的路径包含锁定和对应的返回延迟。逐条时序路径保存方块坐标、器件名称和该步延迟。

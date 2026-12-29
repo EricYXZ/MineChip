@@ -8,12 +8,13 @@ import json
 from math import prod
 from pathlib import Path
 
-from rededa import delivery, emission, lvs, redproof, weave
+from rededa import constraints, delivery, emission, lvs, redproof, weave
 from rededa.export import dump, xyz
 from rededa.export.profiles import add_target_option, target
+from rededa.frontend import event_soc
 from rededa.frontend.events import parse, require
 from rededa.pnr.events import build
-from rededa.verify import device_lab as lab, event_program
+from rededa.verify import device_lab as lab, event_clock, event_links, event_program
 from rededa.verify.events import Extracted
 
 FORMAT = "minechip/event-board-1"
@@ -31,10 +32,20 @@ def render(out):
 def model(design, pdk):
     layout = build(design, pdk)
     net = Extracted(layout)
-    cases, forecast, _, probes = event_program.run(design, net, event_program.program(design))
+    plan = event_program.program(design)
+    if net.feeds:
+        event_clock.prepare(design, net, plan)
+    cases, forecast, _, probes = event_program.run(design, net, plan)
+    event_links.glitches(net, cases, forecast)
+    inputs, wait = net.inputs, net.period
+    if net.feeds:
+        inputs, wait = event_clock.exercise(design, net, cases, forecast, probes)
     blocks, signals = net.parked()
     layout["idle_outputs"] = {k: net.levels[p] for k, p in net.outputs.items()}
     stores = {r["store"] for r in net.returns.values()}
+    # Installing an observer next to a newly shaped rail can emit a pulse.
+    # Leave every level-restoring receiver absent until the entire train is quiet.
+    stores.update(link["bulb"] for link in net.links.values())
     bulbs = set(net.states.values())
 
     def order(p):
@@ -54,14 +65,20 @@ def model(design, pdk):
             commands.append(f"setblock {xyz(q)} minecraft:{raw}")
     board = event_program.Board(
         design.top,
-        net.inputs,
+        inputs,
         net.outputs,
         blocks,
         cases,
-        net.period,
+        wait,
         commands,
         probes=probes,
-        watches=[*net.clocks.values(), *(r["lock"] for r in net.returns.values())],
+        watches=[
+            *net.clocks.values(),
+            *(r["lock"] for r in net.returns.values()),
+            *net.bulbs.values(),
+            *(r["root"] for r in net.feeds.values()),
+            *net.rail_watches.values(),
+        ],
         states=list(net.states.values()),
         initial="".join(str(v) for v in net.idle.values()),
     )
@@ -85,18 +102,63 @@ def _contract(out, r):
     )
 
 
-def _assemble(out, spec, replay):
+def _design(source, spec):
+    common = dict(gated=spec["gated"], copper=spec.get("copper", False))
+    if "parameters" in spec:
+        design = event_soc.parse(source, spec.get("top"), spec["parameters"], **common)
+    else:
+        design = parse(source, **common)
+    for key in ("internal_span", "reset_span"):
+        value = spec.get(key)
+        if key in spec:
+            require(type(value) is int and 7 <= value <= 256, f"{key}: use 7..256 blocks")
+            setattr(design, key, value)
+    require(not design.reset_span or design.resets, "reset broadcast requires asynchronous reset")
     require(
-        set(spec) == {"format", "gated", "top"}
+        not design.internal_span or any(b["clock"] for b in design.banks.values()),
+        "internal rail requires a clocked launch register",
+    )
+    if "rings" in spec:
+        rings = spec["rings"]
+        require(
+            isinstance(rings, dict)
+            and rings
+            and set(rings) == set(design.clocks)
+            and all(type(v) is int and 96 <= v <= 65536 and not v % 4 for v in rings.values()),
+            "invalid clock periods",
+        )
+        design.rings = rings
+    return design
+
+
+def _assemble(out, spec, replay, prepared=None):
+    require(
+        set(spec)
+        - {"copper", "parameters", "rings", "limits", "internal_span", "reset_span", "optimization"}
+        == {"format", "gated", "top"}
+        and isinstance(spec.get("parameters", {}), dict)
+        and type(spec.get("copper", False)) is bool
         and spec["format"] == FORMAT
         and type(spec["gated"]) is bool,
         "invalid event recipe",
     )
     original = lab.local(out, "source/design.sv").read_text(encoding="utf8")
-    design = parse(original, gated=spec["gated"])
+    design = _design(original, spec)
     require(spec["top"] == design.top, "top mismatch")
     pdk = weave.load_process(weave.PDK)
-    layout, net, board, signals, forecast = model(design, pdk)
+    evidence = {}
+    if "optimization" in spec:
+        from rededa.verify.event_cost import select
+
+        winner, components, evidence = prepared or select(design, pdk, spec, model)
+        require(
+            winner.copper == design.copper and winner.rings == design.rings,
+            "selected storage or periods differ from trial routing",
+        )
+        design = winner
+    else:
+        components = model(design, pdk)
+    layout, net, board, signals, forecast = components
     for filename, value in (
         ("process.json", pdk),
         ("layout.json", layout),
@@ -108,7 +170,17 @@ def _assemble(out, spec, replay):
                 banks=design.banks,
                 clocks=design.clocks,
                 resets=design.resets,
-                physical=dict(mapper="events", clock_gating=design.gated),
+                physical=dict(
+                    mapper="events",
+                    clock_gating=design.gated,
+                    **(
+                        {k: spec["optimization"][k] for k in ("objective", "max_peak_per_gt")}
+                        if evidence
+                        else {}
+                    ),
+                    **({"clock_source": "ring", "periods": design.rings} if design.rings else {}),
+                    **({"storage": "bulb"} if design.copper and design.rings else {}),
+                ),
                 gated=design.gated,
                 oracle="input.sv",
                 source_sha256=lab.digest(out / "source/design.sv"),
@@ -156,13 +228,100 @@ def _assemble(out, spec, replay):
         game=dict(status="NOT_RUN"),
         activity={},
     )
+    if evidence:
+        report.update(evidence)
+    if "parameters" in spec:
+        report["core"].update(instances=design.graph.instances, parameters=spec["parameters"])
+    if net.links:
+        report["rail_guard"] = net.rail_check
+    if net.feeds:
+        report.update(
+            clock_sources=net.feeds,
+            timing_scope="stopped manual steps or independent RUN with stable controls and data",
+        )
+    if design.copper:
+        report["core"]["copper_bits"] = list(net.bulbs)
+    if "limits" in spec:
+        from types import SimpleNamespace
+
+        row = {**report, "period_gt": max(design.rings.values()) if design.rings else None}
+        constraints.check_candidate(row, SimpleNamespace(**spec["limits"]))
+        report["constraints"] = dict(status="PASS", limits=spec["limits"])
     return board, signals, report
 
 
-def compile_board(path, out, *, version="26.4", world=False, runs=2, gated=True, top=None):
-    source = Path(path).read_text(encoding="utf-8-sig")
-    design = parse(source, gated=gated)
+def compile_board(
+    path,
+    out,
+    *,
+    version="26.4",
+    world=False,
+    runs=2,
+    gated=True,
+    top=None,
+    copper=False,
+    parameters=None,
+    include_dirs=(),
+    defines=(),
+    hierarchical=False,
+    clock_source="external",
+    periods=None,
+    limits=None,
+    internal_span=None,
+    reset_span=None,
+    mapper=None,
+    objective="balanced",
+    max_peak_per_gt=None,
+):
+    import re
+
+    files = [Path(path)] if isinstance(path, (str, Path)) else list(map(Path, path))
+    require(files, "supply SystemVerilog files")
+    source = files[0].read_text(encoding="utf-8-sig")
+    spec = dict(format=FORMAT, top=top, gated=gated)
+    if copper:
+        spec["copper"] = True
+    if limits:
+        spec["limits"] = limits
+    if internal_span is not None:
+        spec["internal_span"] = internal_span
+    if reset_span is not None:
+        spec["reset_span"] = reset_span
+    if len(files) > 1 or include_dirs or defines or "`" in source:
+        source = event_soc.sources(files, include_dirs, defines)
+        hierarchical = True
+    if (
+        hierarchical
+        or parameters
+        or len(re.findall(r"\bmodule\b", source)) > 1
+        or re.search(r"\bgenerate\b", source)
+    ):
+        spec["parameters"] = dict(parameters or {})
+    design = _design(source, spec)
     require(top is None or design.top == top, "top must match the source module")
+    require(clock_source in ("auto", "external", "ring"), "unknown event source")
+    require(not periods or clock_source == "ring", "--clock-period requires --clock-source ring")
+    prepared = None
+    if objective == "wallclock" or max_peak_per_gt is not None:
+        from rededa.synth import wallclock
+        from rededa.verify.event_cost import select
+
+        spec["optimization"] = dict(
+            calibration=wallclock.load(),
+            objective=objective,
+            max_peak_per_gt=max_peak_per_gt,
+            mapper=mapper or ("bulb" if copper else "auto"),
+            clock_source=clock_source,
+            periods=periods or {},
+        )
+        prepared = select(design, weave.load_process(weave.PDK), spec, model)
+        design = prepared[0]
+        if design.copper:
+            spec["copper"] = True
+        if design.rings:
+            spec["rings"] = design.rings
+    elif clock_source == "ring":
+        spec["rings"] = event_clock.choose(design, weave.load_process(weave.PDK), periods or {})
     version = target(version).java
     require(not world or version == "26.4", "Java lab requires 26.4")
     require(
@@ -173,7 +332,7 @@ def compile_board(path, out, *, version="26.4", world=False, runs=2, gated=True,
         from .paths import desktop_mode
 
         entries = {p.name for p in out.iterdir()}
-        staged = Path(path).resolve()
+        staged = files[0].resolve()
         require(
             desktop_mode()
             and entries == {"desktop-run.json", "desktop-project.json", "sources"}
@@ -187,9 +346,9 @@ def compile_board(path, out, *, version="26.4", world=False, runs=2, gated=True,
         lab.fresh(out)
     (out / "source").mkdir()
     (out / "source/design.sv").write_bytes(source.encode("utf8"))
-    spec = dict(format=FORMAT, top=design.top, gated=gated)
+    spec["top"] = design.top
     dump(out / "design.json", spec)
-    board, _, report = _assemble(out, spec, False)
+    board, _, report = _assemble(out, spec, False, prepared)
     dump(out / "report.json", report)
     delivery.export(out, target_version=version)
     dump(out / "closure.json", _contract(out, report))
@@ -226,7 +385,7 @@ def release(out, *, runs=2, install=False):
 def simulate(out, inputs, *, gt=False, levels=False):
     out = Path(out).resolve()
     spec = lab.read(out, "design.json")
-    d = parse(lab.local(out, "source/design.sv").read_text(encoding="utf8"), gated=spec["gated"])
+    d = _design(lab.local(out, "source/design.sv").read_text(encoding="utf8"), spec)
     layout = build(d, weave.load_process(weave.PDK))
     net = Extracted(layout)
     layout["idle_outputs"] = {k: net.levels[p] for k, p in net.outputs.items()}
@@ -288,7 +447,10 @@ def main(argv):
                 print(json.dumps(result, indent=2))
         return 0
     p = argparse.ArgumentParser(prog="minechip events", description=__doc__)
-    p.add_argument("source", type=Path)
+    p.add_argument("source", type=Path, nargs="+")
+    p.add_argument("-P", "--parameter", type=weave._parameter, action="append", default=[])
+    p.add_argument("-I", "--include", type=Path, action="append", default=[])
+    p.add_argument("-D", "--define", action="append", default=[])
     p.add_argument("--out", type=Path, required=True)
     p.add_argument("--top")
     mode_group = p.add_mutually_exclusive_group()
@@ -298,10 +460,21 @@ def main(argv):
         action="store_true",
         help="generate files without running the Java lab (default)",
     )
-    p.add_argument("--clock-source", choices=("auto", "external"), default="external")
+    p.add_argument("--clock-source", choices=("auto", "external", "ring"), default="external")
+    p.add_argument(
+        "--clock-period", type=weave._parameter, action="append", default=[], metavar="CLOCK=GT"
+    )
+    p.add_argument("--internal-span", type=int)
+    p.add_argument("--reset-span", type=int)
+    budgets = ("max-blocks", "max-area", "max-delay", "max-volume", "max-period-gt")
+    for name in budgets:
+        p.add_argument("--" + name, type=int)
     p.add_argument("--no-install", action="store_true", help="keep the ZIP only (default)")
     p.add_argument("--runs", type=int, choices=range(1, 21), default=2)
     p.add_argument("--clock-gating", action=argparse.BooleanOptionalAction, default=True)
+    p.add_argument("--mapper", choices=("auto", "factor", "bulb"), default="auto")
+    p.add_argument("--objective", choices=("balanced", "wallclock"), default="balanced")
+    p.add_argument("--max-peak-per-gt", type=int)
     add_target_option(p)
     opt = p.parse_args(argv)
     compile_board(
@@ -312,5 +485,21 @@ def main(argv):
         world=opt.world,
         runs=opt.runs,
         gated=opt.clock_gating,
+        copper=opt.mapper == "bulb",
+        mapper=opt.mapper,
+        objective=opt.objective,
+        max_peak_per_gt=opt.max_peak_per_gt,
+        parameters=dict(opt.parameter),
+        include_dirs=opt.include,
+        defines=opt.define,
+        clock_source=opt.clock_source,
+        periods=dict(opt.clock_period),
+        internal_span=opt.internal_span,
+        reset_span=opt.reset_span,
+        limits={
+            key: vars(opt)[key]
+            for name in budgets
+            if vars(opt)[key := name.replace("-", "_")] is not None
+        },
     )
     return 0

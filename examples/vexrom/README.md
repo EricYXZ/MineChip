@@ -1,6 +1,6 @@
 # VexRiscv 双井板 · 64 × 32 位可更换程序 ROM
 
-从 [well.S](well.S) 或 [paired.S](paired.S) 开始。自研[两遍汇编器](../../src/rededa/rv32_assembler.py)先确定标签的字节地址，再编码每条 RV32I 指令。每个字包含完整的 32 位机器码。没有帧表，显示器只接受 VexRiscv 提交的 Wishbone 字写。
+从 [well.S](well.S) 或 [paired.S](paired.S) 开始。自研[两遍汇编器](../../src/rededa/synth/rv32_assembler.py)先确定标签的字节地址，再编码每条 RV32I 指令。每个字包含完整的 32 位机器码。没有帧表，显示器只接受 VexRiscv 提交的 Wishbone 字写。
 
 ## 用同一块板运行另一份程序
 
@@ -33,7 +33,7 @@ uv run minechip flash build/ember/flash8 --out build/vexrom/paired --check 98
 
 ### 怎样编写合法程序
 
-[指令检查器](../../src/rededa/rv32_profile.py)与[硬件取指保护](flash_open.sv)分别核对机器码。烧录前拒绝不支持的指令，包括填充区。若有人直接改动世界，硬件将取到的非法字替换为 `0x00000013`，即空操作。板上只有四个架构寄存器编号，`x0` 读出零，`x1` 到 `x3` 可写。顺序执行经过第 63 字后回到第 0 字。
+[指令检查器](../../src/rededa/synth/rv32_profile.py)与[硬件取指保护](flash_open.sv)分别核对机器码。烧录前拒绝不支持的指令，包括填充区。若有人直接改动世界，硬件将取到的非法字替换为 `0x00000013`，即空操作。板上只有四个架构寄存器编号，`x0` 读出零，`x1` 到 `x3` 可写。顺序执行经过第 63 字后回到第 0 字。
 
 | 支持的操作 | 操作数约束 |
 | --- | --- |

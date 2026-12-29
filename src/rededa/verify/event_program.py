@@ -5,7 +5,7 @@ from __future__ import annotations
 from collections import defaultdict
 import re
 
-from . import device_lab
+from . import device_lab, event_links
 from .. import lvs
 from ..frontend.events import require
 
@@ -146,6 +146,9 @@ def run(design, net, updates):
     cases = []
     probes = [r[key] for r in net.returns.values() for key in ("d", "lock", "store")]
     monitors = ["edge." + k for k in net.clocks] + ["lock." + k for k in net.states]
+    monitors.extend("toggle." + k for k in net.bulbs)
+    monitors.extend("root." + k for k in net.feeds)
+    monitors.extend(net.rail_watches)
     evidence = net.waveform(rows)
     require(
         not (set(evidence["warning_counts"]) - {"GLITCH"}),
@@ -155,7 +158,7 @@ def run(design, net, updates):
     cursor = suppressed = writes = pulses = transitions = 0
     for i, row in enumerate(rows):
         flags = {k: int(row[k] and not prev[k]) for k in net.clocks}
-        prev = row
+        old, prev = prev, row
         inputs = {**row, **flags}
         next_q, _ = _eval(design.graph, inputs, state)
         _, output = _eval(design.graph, row, next_q)
@@ -169,6 +172,7 @@ def run(design, net, updates):
                 if v != a["signals"][k]:
                     changes[k].append([b["gt"] - start, int(bool(v))])
             cursor += 1
+        event_links.check(net, changes)
         levels = samples[cursor]["signals"]
         for k, p in net.outputs.items():
             require(
@@ -176,14 +180,32 @@ def run(design, net, updates):
                 f"output {k} incorrect at step {i}",
             )
         for k, rise in flags.items():
-            expected = [[6, 1], [14, 0]] if rise else []
+            if k in net.feeds:
+                manual = 2 * (net.feeds[k]["manual_rt"] - 3)
+                require(
+                    changes["root." + k] == ([[manual, row[k]]] if row[k] != old[k] else []),
+                    f"{k}: missed manual edge",
+                )
+            t = 2 * (net.pulses[k]["fast_rt"] + 1)
+            expected = [[t, 1], [t + 8, 0]] if rise else []
             require(changes["edge." + k] == expected, f"detector {k} failed at step {i}")
             pulses += rise
         for k, r in net.returns.items():
             timing = net.routes[k]
             lock = r["lock"]
             active = not opened[lock]
-            after = int(opened[r["d"]] if active else state[k])
+            if k in net.bulbs:
+                after = state[k] ^ opened[r["gate"]]
+                t = 2 * (timing["open_rt"] + 1)
+                toggle = after != state[k]
+                require(
+                    changes["toggle." + k] == ([[t, 1], [t + 8, 0]] if toggle else [])
+                    and changes["bulb." + k] == ([[t, after]] if toggle else [])
+                    and levels["bulb." + k] == 15 * after,
+                    f"wrong copper pulse or retained state at {k}, step {i}",
+                )
+            else:
+                after = int(opened[r["d"]] if active else state[k])
             require(after == next_q[k], f"extracted write mismatch for {k} at step {i}")
             q = changes["q." + k]
             require(
@@ -229,8 +251,38 @@ def run(design, net, updates):
 
 
 class Board(device_lab.Board):
+    def tests(self, cases):
+        raw = super().tests(cases)
+        if not any("pulses" in c for c in cases):
+            return raw
+        out = []
+        vectors = iter(cases)
+        for line in raw.decode().splitlines():
+            out.append(line)
+            if line.startswith("test "):
+                for pin, start, stop in next(vectors).get("pulses", ()):
+                    out.append(f"pulse {pin} {start} {stop}")
+        return ("\n".join(out) + "\n").encode()
+
     def _check_events(self, events, lines, timing, name):
         super()._check_events(events, lines, timing, name)
+        pulses = sorted(
+            (
+                int(r["vector"]),
+                int(r["tick"]) - int(timing[int(r["vector"])]["start_tick"]),
+                r["detail"],
+            )
+            for r in events
+            if r["kind"] == "PULSE"
+        )
+        expected = sorted(
+            (i, t, f"{pin} {level}")
+            for i, line in enumerate(lines)
+            for pin, start, stop in line.get("pulses", ())
+            for v in (int(line["drive"][pin]),)
+            for t, level in ((start, 1 - v), (stop, v))
+        )
+        require(pulses == expected, "missing, extra or mistimed lever pulse")
         actual = defaultdict(list)
         for row in events:
             m = re.fullmatch(r"([QW])([0-9]+)", row["kind"])

@@ -1288,7 +1288,7 @@ function initStats(){
  $html('metrics',kv('尺寸 X·Y·Z',L.size.join('×'))+kv('水平投影',num(x*z)+' 格²')+kv('包围体积',num(x*y*z)+' 格³')+kv('红石粉',num(L.materials.redstone_wire||0)+' 格')+
   (twoPhase?kv('RTL / 临时位',num(recips.length)+' / '+num(captureNames.length)+' 位'):kv('逻辑层 / 寄存位',num(Math.max(0,stageDefs.length-1))+' / '+num(recips.length))));
  $html('mix',L.roles.map((r,j)=>'<span style="flex:'+stats[j]+';background:'+roleKey(r)[1]+'" title="'+esc(roleKey(r)[0])+' · '+num(stats[j])+' 块"></span>').join(''));
- $txt('logicMeta',L.logic_link?macros.length+' 个逻辑宏 · '+L.logic_link.span+' 格连线':String(C.length)+' 单元 · '+String(L.vias.length)+' 跨层');
+ $txt('logicMeta',L.chip_network?macros.length+' 个硬宏 · '+L.chip_network.length+' 条连线':L.logic_link?macros.length+' 个逻辑宏 · '+L.logic_link.span+' 格连线':String(C.length)+' 单元 · '+String(L.vias.length)+' 跨层');
  $txt('sideNote',R.delay_rt!=null?'静态延迟 '+num(R.delay_rt)+' RT':num(nin)+' 入 · '+num(nout)+' 出');
  $('source').disabled=!S.rtl;
  $('clockTab').hidden=!(hasClock||hasOsc);
@@ -1298,7 +1298,7 @@ function initStats(){
  if(regions.length){
   $('outlineQuick').hidden=$('treeLayers').hidden=false;
   $html('regionFilter',opt(-1,'整片')+(macros.length?opt(-2,'外围与布线'):'')+macros.map((r,j)=>opt(j,r.name)).join(''));
-  const flags=[['die','芯片外框'],['core','核心边界'],['macro',L.logic_link?'逻辑宏':'存储宏'],['pads','端子标记']];
+  const flags=[['die','芯片外框'],['core','核心边界'],['macro',L.logic_link||L.chip_network?'逻辑宏':'存储宏'],['pads','端子标记']];
   $html('outlineFlags',flags.filter(([k])=>k==='pads'?hasPads:regions.some(r=>r.type===k)).map(([k,title])=>'<label><input type="checkbox" data-frame="'+k+'" checked>'+title+'</label>').join(''));
  }
  for(const [k,b] of Object.entries({clock:hasClock,oscillator:hasOsc,pads:hasPads})){
@@ -2271,6 +2271,41 @@ function help(){
  ].join(''));
 }
 $('help').onclick=help;
+function frequencyView(report){
+ const w=report?.wallclock||{},board=report?.cts?.source?.period_gt??report?.autonomous?.period_gt,period=w.period_gt??board;
+ if(!Number.isFinite(period)||period<=0)return null;
+ const view={period_gt:period,nominal_hz:20/period,basis:board?'板钟周期':'测试采样'};
+ for(const key of ['updates_per_cycle','relative_cost','peak_per_gt','baseline_mspt','work_ms','estimated_hz','estimated_tps','measured_hz','measured_tps']){
+  if(Number.isFinite(w[key])&&w[key]>=0&&(!key.startsWith('measured_')||report?.game?.status==='PASS'))view[key]=w[key];
+ }
+ view.model=typeof w.model==='string'?w.model:'';
+ view.source=w.source==='java_activity'?'Java 活动计数':w.source==='gt_preview'?'离线 GT 预检':missing;
+ view.limit=w.bottleneck==='static'?'基础负载':w.bottleneck==='dynamic'?'电路更新':missing;
+ return view;
+}
+function frequencyReport(){
+ const current=frequencyView(R),baseline=frequencyView(gui.compare);
+ if(!current&&!baseline)return '';
+ const same=!!current?.model&&current.model===baseline?.model;
+ const rows=[];
+ for(const [label,key,digits,benefit=0] of [
+  ['计量周期 · GT','period_gt',0,-1],['标称频率 · Hz','nominal_hz',6,1],['每拍更新','updates_per_cycle',2,-1],
+  ['每拍相对代价','relative_cost',2,-1],['单刻峰值','peak_per_gt',0,-1],
+  ['基础耗时 · ms/GT','baseline_mspt',4],['每拍额外耗时 · ms','work_ms',4,-1],
+  ['参考估算 · Hz','estimated_hz',5,1],['参考估算 · GT/s','estimated_tps',2,1],
+  ['本机实测 · Hz','measured_hz',5,1],['本机实测 · GT/s','measured_tps',2,1]
+ ]){
+  const x=current?.[key],y=baseline?.[key];
+  const ok=current?.basis===baseline?.basis&&(same||!['work_ms','relative_cost','estimated_hz','estimated_tps'].includes(key))&&x!=null&&y!=null;
+  const cls=ok&&x!==y&&benefit?((x-y)*benefit>0?'positive':'negative'):'';
+  rows.push([esc(label),num(x,digits),num(y,digits),ok?'<span class="'+cls+'">'+(x>y?'+':'')+num(x-y,digits)+'</span>':missing]);
+ }
+ for(const [label,key] of [['计量窗口','basis'],['计数来源','source'],['主要开销','limit'],['参考模型','model']]){
+  rows.push([label,esc(current?.[key]||missing),esc(baseline?.[key]||missing),missing]);
+ }
+ return '<section><h3>墙钟频率与负载</h3>'+table(['指标','当前','基线','变化量'],rows)+
+  '<p>标称频率按每秒 20 GT 换算。相对代价按每拍加权更新计数，1 次邻居调用为 1 单位。参考估算取自模型，实测频率仅来自本机满载测试。手动采样窗口只表示测试吞吐量。</p></section>';
+}
 function compareTable(){
  const b=gui.compare,[x,y,z]=L.size;
  const rows=[['水平面积 · 格²',x*z,b?.area],['包围体积 · 格³',x*y*z,b?.volume],['方块总数',L.n,b?.blocks],['红石粉',L.materials.redstone_wire||0,b?.dust],['逻辑层',stageDefs.length-1,b?.stages]];
@@ -2319,12 +2354,14 @@ function report(){
  const bars=S.activityRows?'<div class="activity"><div class="between"><select id="actChoice" aria-label="更新计数类型"><option value="0">方块状态变化</option><option value="1">邻居更新</option><option value="2">红石粉变化</option><option value="3">单刻峰值</option></select><button id="actPeak">定位峰值</button></div><canvas id="actPlot" aria-label="按向量排序的更新计数"></canvas><small id="actSummary"></small></div>':'';
  const activity='<section><h3>实机活动</h3>'+(a.changes!=null?
   '<div class="modalGrid"><div>'+kv('方块状态变化',num(a.changes))+kv('红石粉变化',num(a.dust_changes))+'</div><div>'+kv('邻居更新调用',num(a.neighbor_calls))+kv('单刻峰值',num(a.peak))+'</div></div><p>共 '+num(a.tests)+' 组实测。只有核对输入轨迹一致时才比较更新次数。</p>':'<p>本次构建没有提供实机活动计数。</p>')+bars+'</section>';
- const linkReport=L.logic_link?'<section><h3>跨宏连线</h3>'+kv('物理边界',L.masters.src.module+'.'+L.logic_link.send+' → '+L.masters.dst.module+'.'+L.logic_link.receive)+
+ const linkReport=L.chip_network?'<section><h3>硬宏互联</h3>'+kv('复用硬宏',num(Object.keys(L.masters).length))+kv('跨宏连线',num(L.chip_network.length))+
+   table(['发送端','接收端','延迟 · RT'],(R.predicted?.links||[]).map(item=>[esc(item.source.join('.')),esc(item.target.join('.')),num(item.delay_rt)]))+
+   '<p>点击图层中的模块名称可检查固定边界。引脚和传输延迟来自实际布线。</p></section>':L.logic_link?'<section><h3>跨宏连线</h3>'+kv('物理边界',L.masters.src.module+'.'+L.logic_link.send+' → '+L.masters.dst.module+'.'+L.logic_link.receive)+
   kv(L.logic_link.io==='rail'?'动力铁轨链':'中继器链',num(L.logic_link.span)+' 格')+kv('传输延迟',timing(R.predicted?.link_delay_rt,'RT'))+
   kv('单拉杆定向转换',num(R.predicted?.directed_transitions))+'<p>每次切换一个拉杆，至少等待 '+num(R.period_gt)+' GT 后再操作。点击图层中的宏名称可检查固定边界。</p></section>':'';
  const clockSection=hasClock||hasOsc?'<section>'+clockSummary()+'<div class="flex"><button id="clockReport">查看时钟分析</button>'+(pads.length?'<button id="padReport">外部接线表</button>':'')+'</div></section>':
   pads.length?'<section><button id="padReport">外部接线表</button></section>':'';
- showModal('对比报告 · '+S.top,'<section>'+summary+evidence+formalNote+proofDetail+'</section>'+counter+linkReport+clockSection+baseline+activity+
+ showModal('对比报告 · '+S.top,'<section>'+summary+evidence+formalNote+proofDetail+'</section>'+counter+linkReport+clockSection+baseline+frequencyReport()+activity+
  '<section class="flex"><button id="detailMat">材料清单</button><button id="detailSrc" '+(!S.rtl?'disabled':'')+'>RTL</button><button id="detailHelp">查看说明</button></section>');
  $('pickReport').onclick=()=>$('baselineFile').click();
  if($('clockReport'))$('clockReport').onclick=clockModal;
@@ -2341,7 +2378,8 @@ function report(){
    if(!Array.isArray(size)||size.length!==3||size.some(v=>!Number.isSafeInteger(v)||v<1)||!Number.isSafeInteger(json.blocks)||json.blocks<1)throw Error('请选择包含 size 与 blocks 的 report.json');
    const [x,y,z]=size;
    gui.compare={label:String(json.top||file.name),area:x*z,volume:x*y*z,blocks:json.blocks,dust:json.materials?json.materials.redstone_wire??0:null,
-    panel:!!json.panel,stages:json.stages,delay_rt:json.delay_rt,timing_scope:json.timing_scope};
+    panel:!!json.panel,stages:json.stages,delay_rt:json.delay_rt,timing_scope:json.timing_scope,
+    wallclock:json.wallclock,cts:json.cts,autonomous:json.autonomous,game:json.game};
    report();
   }catch(err){$('fileError').hidden=false;$txt('fileError','导入失败 · '+err.message)}
  };

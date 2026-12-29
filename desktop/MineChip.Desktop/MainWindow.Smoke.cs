@@ -259,6 +259,30 @@ public partial class MainWindow
                 Check(RunHistory.Retirable(_env,group,[design.Project.Folder,Selected!.Folder]).All(r=>
                       r.Folder!=design.Project.Folder&&r.Folder!=Selected.Folder),"cleanup includes a protected run");
                 await TestPortableDraft(reportDir);
+                var eventOptions=new RtlOptions();
+                eventOptions.Set("--clock-domains","true");
+                eventOptions.Set("--clock-source","ring");
+                eventOptions.Set("--mapper","bulb");
+                eventOptions.Set("-P","WIDTH=4");
+                eventOptions.Set("--internal-span","69");
+                eventOptions.Set("--reset-span","23");
+                eventOptions.Set("--clock-period","send_clk=312 receive_clk=324");
+                var eventArgs=new List<string>();
+                eventOptions.AppendArguments(eventArgs);
+                Check(eventArgs.Count(x=>x=="--clock-period")==2&&eventArgs.Contains("WIDTH=4")
+                      &&eventArgs.Contains("bulb")&&eventArgs.Contains("--internal-span")&&eventArgs.Contains("--reset-span")
+                      &&!eventArgs.Contains("--cts")&&!eventArgs.Contains("--objective"),"lost multi-clock options");
+                var clockSnapshot=JsonSerializer.SerializeToElement(new{options=eventOptions.Snapshot()});
+                var restored=new RtlOptions();
+                restored.Restore(default,clockSnapshot,null);
+                var restoredArgs=new List<string>();
+                restored.AppendArguments(restoredArgs);
+                Check(restoredArgs.SequenceEqual(eventArgs),"multi-clock options changed on reopen");
+                restored.Set("--clock-period","send_clk=311");
+                bool invalid=false;
+                try{restored.AppendArguments([]);}
+                catch(ArgumentException e) when(e.Message.Contains("倍数")){invalid=true;}
+                Check(invalid,"non-integral oscillator period accepted");
             }
             await OpenPathAsync(design.Files[0].FilePath);
             Check(Selected?.State=="IMPORTED"&&_data!.Count==design.Count,"import did not restore the physical layout");

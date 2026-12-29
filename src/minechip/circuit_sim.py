@@ -184,6 +184,7 @@ class Circuit:
         until=None,
         probes=(),
         trace_limit=4096,
+        watch_state=None,
     ):
         from rededa.verify.preview import preview
 
@@ -199,7 +200,10 @@ class Circuit:
             until=until,
             probes=probes,
             trace_limit=trace_limit,
+            watch_state=watch_state,
         )
+        if "final_state" in result:
+            result["state"] = "".join(str(result["final_state"][key]) for key in self.graph.state)
         result.update(design=self.design, bound=self.bound)
         return result
 
@@ -214,6 +218,7 @@ def _device(args, receipt):
         or args.state is not None
         or args.until is not None
         or args.probe
+        or args.watch_state
         or args.trace_limit != 4096
     ):
         raise ValueError("请用 --inputs 指定按顺序操作的拉杆或信号强度，每步自动等待稳定。")
@@ -261,6 +266,12 @@ def main(argv=None) -> int:
         metavar=("X", "Y", "Z"),
         help="增加物理器件探针",
     )
+    parser.add_argument(
+        "--watch-state",
+        action="append",
+        metavar="NAME",
+        help="同时显示指定存储位的 D、侧锁与 Q，可重复指定",
+    )
     parser.add_argument("--trace-limit", type=int, default=4096, help="逐刻预览的最大采样记录数")
     parser.add_argument("--out", type=Path, help="将 JSON 写到新文件，默认输出至终端")
     args = parser.parse_args(argv)
@@ -299,9 +310,16 @@ def main(argv=None) -> int:
                 until=args.until,
                 probes=args.probe or (),
                 trace_limit=args.trace_limit,
+                watch_state=args.watch_state,
             )
         else:
-            if args.stimulus or args.until is not None or args.probe or args.trace_limit != 4096:
+            if (
+                args.stimulus
+                or args.until is not None
+                or args.probe
+                or args.watch_state
+                or args.trace_limit != 4096
+            ):
                 raise ValueError("逐刻激励、时长和探针需要 --gt。")
             result = circuit.evaluate(
                 inputs,

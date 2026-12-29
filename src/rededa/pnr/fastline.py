@@ -14,7 +14,7 @@ def tracks(span):
     return [width + (i < extra) for i in range(count)]
 
 
-def _chain(chip, root, name, span, *, step=False, board=False):
+def _chain(chip, root, name, span, *, step=False, board=False, internal=False, reverse=False):
     """Restore the level *before* any logic or clock fanout.
 
     All intermediate receivers carry edge pulses only. The last bulb stores
@@ -22,16 +22,20 @@ def _chain(chip, root, name, span, *, step=False, board=False):
     """
     x, y, z = root
     dx, dz = NORTH if board else SOUTH if step else EAST
+    if reverse:
+        dx, dz = -dx, -dz
     role = "clock" if step else "input"
     support = "support_clock" if step else "support_io"
     face = "south" if board else "north" if step else "west"
+    if reverse:
+        face = "east"
     shape = "north_south" if step else "east_west"
 
     def point(i, h=0):
         return x + (i - span) * dx, y + h, z + (i - span) * dz
 
     source = point(0)
-    if not board:
+    if not board and not internal:
         chip.put(source, f"lever[face=wall,facing={face}]")
         if not step:
             pad(chip, name, "input", source, point(1))
@@ -53,6 +57,34 @@ def _chain(chip, root, name, span, *, step=False, board=False):
     chip.put(bulb, "waxed_copper_bulb")
     chip.diode(point(span - 1), (dx, dz), support, comparator=True)
     chip.events.append(dict(kind="rail", source=source, destination=root, receiver=bulb))
+
+
+def registered(chip, driver, name, span, *, reverse=False):
+    """Connect a qualified monotone launch to its own isolated receiving contact."""
+    x, y, z = driver
+    socket = (x - span if reverse else x + span, y, z)
+    _chain(chip, socket, name, span, internal=True, reverse=reverse)
+    return socket
+
+
+def broadcast(chip, name, root, span):
+    """Two opposite-polarity repeaters reject short glitches before a reset fanout."""
+    from ..layout import TORCH
+
+    x, y, z = root
+    x -= span
+    lever = x - 6, y - 4, z
+    chip.lever(name, lever)
+    chip.solid((x - 5, y - 4, z), "input")
+    chip.diode((x - 4, y - 4, z), EAST, "support_clock", delay=2)
+    for a, b in ((x - 3, y - 4), (x - 1, y - 2)):
+        chip.solid((a, b, z), "clock")
+        chip.put((a, b + 1, z), TORCH)
+        chip.solid((a, b + 2, z), "clock")
+    chip.diode((x - 2, y - 2, z), EAST, "support_clock", delay=4)
+    chip.diode((x, y, z), EAST, "support_clock")
+    registered(chip, (x, y, z), name, span)
+    return lever
 
 
 def data_offset(clock, span):

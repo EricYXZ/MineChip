@@ -50,7 +50,7 @@ internal sealed class RtlOptions : Grid
         Children.Add(Rows(_scroll,tabs.Gap(1,7,1,5)));
 
         Choice(0,"--objective","优化目标","根据实测占地、体积、方块数、活动器件和红石延迟给候选版图排序。",
-            ("balanced","均衡"),("compact","紧凑"),("quiet","低更新量"),("speed","短延迟"),("throughput","高吞吐率"));
+            ("balanced","均衡"),("compact","紧凑"),("quiet","低更新量"),("speed","短延迟"),("throughput","高吞吐率"),("wallclock","墙钟频率"));
         Choice(0,"--effort","搜索力度","提高搜索力度会尝试更多映射和放置方案。",
             ("normal","标准"),("fast","快速"),("high","精细"));
         Choice(0,"--target-version","导出版本","仅影响投影和 NBT。1.20.4 不支持铜灯，实机验收使用 26.4。",
@@ -82,7 +82,7 @@ internal sealed class RtlOptions : Grid
         TextField(1,"--cell","固定单元","接入经过校验的物理单元 JSON。仅适用于匹配的独立组合模块。",browse:()=>ChooseJson("--cell","选择物理单元"));
         TextField(1,"--library","存储宏库","选择存储器规格清单、library.json 或单个主单元的 manifest.json。",browse:()=>ChooseJson("--library","选择存储宏清单"));
         TextField(1,"--reuse-macros","复用存储宏","选择已签核的工程目录，保留相同存储宏的引脚、坐标和证明。留空重新布局。",browse:ChooseParent);
-        Check(1,"--clock-gating","单比特写入门控","用于单比特 DFFE 或 TFFE。每次只在写入有效时给铜灯送一个脉冲，使用外部时钟。");
+        Check(1,"--clock-gating","局部写入门控","提取稳定的写使能，控制一个或多个寄存器。单比特外部时钟仍可使用紧凑铜灯单元。");
         Choice(1,"--topology","布局拓扑","矩阵或折叠网格。指定网格尺寸时将采用网格布局。",
             ("auto","自动"),("matrix","矩阵"),("grid","折叠网格"));
         Choice(1,"--router","布线器","在红石网格上搜索无碰撞连线，可继续压缩已有合法网格。",
@@ -101,15 +101,19 @@ internal sealed class RtlOptions : Grid
         Check(1,"--bare","省略展示台","导出电路本体，省略附加展示结构。");
         Hint(1,"网格格式  X × Z × 寄存器列数");
 
-        Check(2,"--clock-domains","多时钟域与锁存器","使用独立外部时钟，支持异步复位、带使能的寄存器组及 always_latch。仅接收一个独立 RTL 模块。");
+        Check(2,"--clock-domains","多时钟域与锁存器","支持分层 RTL、多文件、独立时钟、异步复位、门控寄存器组及 always_latch。");
         Check(2,"--no-clock-gating","关闭寄存器写入门控","将使能保留在数据路径上，让每次上升沿都触发写入。锁存器仍由高电平使能控制。");
-        var eventNote=Column(Rule(9),Text("外部控制",15,strong:true),
-            Text("每个时钟、复位和使能都有独立拉杆。先设置数据，等待电路稳定，再触发时钟。",12,"Sub").Gap(6,4),
-            Text("只编译一个源文件中的单个模块。普通布线选项和 CSV 激励在此模式下停用。",12,"Sub").Gap(4,6));
+        var eventNote=Column(Rule(9),Text("时钟与寄存器",15,strong:true),
+            Text("可在「综合」选择铜灯、设置参数和头文件。切换数据、复位或跨域授权前，先停止全部板钟并等待稳定。",12,"Sub").Gap(6,4));
         _pages[2].Children.Add(eventNote);
-        int eventRows=_pages[2].Children.Count;
         Choice(2,"--clock-source","时钟源","时序电路可接入板载红石环振或外部时钟。纯组合电路无需时钟。",
             ("auto","自动"),("ring","板载红石环振"),("external","外部时钟"));
+        int firstEventOnly=_pages[2].Children.Count;
+        TextField(2,"--clock-period","板钟周期","单位为游戏刻。按时钟名指定，例如 left_clk=320 right_clk=336。留空按实际电路自动确定。");
+        TextField(2,"--internal-span","内部铁轨","寄存器与反馈接点间的双向铁轨距离。留空使用本地回送。",min:7,max:256);
+        TextField(2,"--reset-span","复位铁轨","带双极性毛刺过滤的异步复位广播距离。留空使用本地复位。",min:7,max:256);
+        Hint(2,"周期示例  clk_a=320 clk_b=336。铁轨距离为 7 至 256 格。");
+        int eventRows=_pages[2].Children.Count;
         TextField(2,"--clock-span","时钟距离","从外部拉杆或板载环振根部到时钟分配入口的距离，7 至 256 格。留空保留默认走线。",min:7,max:256);
         Choice(2,"--clock-line","时钟主干","中继器直接传递电平。动力铁轨逐段传递边沿，在分配前用铜灯和比较器恢复时钟电平。",
             ("","跟随输入输出"),("pads","中继器"),("rail","动力铁轨"));
@@ -127,6 +131,7 @@ internal sealed class RtlOptions : Grid
             ("auto","自动"),("htree","H 树"),("buried","埋入式"),("tree","平衡树"),("trunk","主干"));
         Choice(2,"--cycle","周期依据","默认等全片电平稳定。按下一拍捕获适用于控制输入保持不变的自运行网格。",
             ("settled","全片稳定"),("capture","下一拍捕获"));
+        int firstLimit=_pages[2].Children.Count;
         _pages[2].Children.Add(Rule(9));
         _pages[2].Children.Add(Text("物理上限",14,strong:true).Gap(0,3));
         TextField(2,"--max-blocks","方块数","包含引脚和灯阵的非空气方块数，排除展示台。",min:0);
@@ -157,13 +162,29 @@ internal sealed class RtlOptions : Grid
         var mode=(CheckBox)_fields["--clock-domains"].Editor;
         var version=(UIElement)_fields["--target-version"].Editor.Parent;
         int versionIndex=_pages[0].Children.IndexOf(version);
-        var ordinary=_pages[2].Children.Cast<UIElement>().Skip(eventRows).ToArray();
+        var eventOnly=_pages[2].Children.Cast<UIElement>().Take(eventRows).Skip(firstEventOnly).ToArray();
+        var ordinary=_pages[2].Children.Cast<UIElement>().Take(firstLimit).Skip(eventRows).ToArray();
+        var commonKeys=new[]{"--objective","--mapper","-P","-D","-I"};
+        FrameworkElement OptionRow(string key)
+        {
+            FrameworkElement row=_fields[key].Editor;
+            while(row.Parent is FrameworkElement parent&&parent!=_pages[0])row=parent;
+            return row;
+        }
+        var common=commonKeys.Select(OptionRow).ToHashSet();
+        var ordinarySynthesis=_pages[0].Children.OfType<FrameworkElement>()
+            .Where(row=>row!=version&&!common.Contains(row)).ToArray();
+        var domainsHint=Text("多文件编译按源码清单顺序展开。可选自动、铜灯触发器或因式分解。",12,"Sub").Gap(8,2);
+        _pages[0].Children.Add(domainsHint);
         void UpdateMode()
         {
             bool active=EventMode;
             _fields["--no-clock-gating"].Editor.Visibility=eventNote.Visibility=Visible(active);
+            foreach(var row in eventOnly)row.Visibility=Visible(active);
             foreach(var row in ordinary)row.Visibility=Visible(!active);
-            for(int i=0;i<_tabs.Count;i++)_tabs[i].IsEnabled=!active||i==2;
+            foreach(var row in ordinarySynthesis)row.Visibility=Visible(!active);
+            domainsHint.Visibility=Visible(active);
+            for(int i=0;i<_tabs.Count;i++)_tabs[i].IsEnabled=!active||i is 0 or 2;
             if(active)
             {
                 _pages[0].Children.Remove(version);
@@ -340,7 +361,7 @@ internal sealed class RtlOptions : Grid
     {
         if(_fields.TryGetValue(key,out var field))
         {
-            ShowPage(EventMode?2:field.Page);
+            ShowPage(EventMode&&key=="--target-version"?2:field.Page);
             field.Editor.BringIntoView();
             field.Editor.Focus();
             if(field.Editor is TextBox input)input.SelectAll();
@@ -364,7 +385,7 @@ internal sealed class RtlOptions : Grid
             throw Error("--target-version","寄存器回送需要铜灯，请选择 1.21.1 或更新的导出版本。");
         if(Get("--macro") is not ("auto" or "logic")||Get("--mapper") is "bulb" or "compound"||
             Get("--clock-gating")=="true"||Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!="")
-            throw Error("--clock-span","长距离时钟用于普通寄存器。请选择自动或红石逻辑，清空存储宏和固定单元，并关闭单比特门控与铜灯映射。");
+            throw Error("--clock-span","长距离时钟用于普通寄存器。请选择自动或红石逻辑，清空存储宏和固定单元，并关闭局部门控与铜灯映射。");
         if(Get("--io")=="local")
             throw Error("--io","长距离时钟需要外部引脚。请将输入输出改为周边引脚。");
         if(ring)
@@ -399,14 +420,24 @@ internal sealed class RtlOptions : Grid
         {
             if(Get("--target-version")=="1.20.4")
                 throw Error("--target-version","寄存器回送需要铜灯，请选择 1.21.1 或更新的导出版本。");
-            args.AddRange(["--clock-domains","--target-version",Get("--target-version")]);
+            if(Get("--objective") is not ("balanced" or "wallclock"))
+                throw Error("--objective","多时钟域目前支持均衡或墙钟频率。独立时钟按域分别评估。");
+            if(Get("--mapper") is not ("auto" or "factor" or "bulb"))
+                throw Error("--mapper","多时钟域支持自动、铜灯触发器和因式分解。");
+            if(Get("--clock-source")!="ring"&&(Get("--clock-period")!=""||Get("--max-period-gt")!=""))
+                throw Error("--clock-source","指定板钟周期前，请选择板载红石环振。");
+            args.Add("--clock-domains");
             if(Get("--no-clock-gating")=="true")args.Add("--no-clock-gating");
-            return;
         }
         var invariant=CultureInfo.InvariantCulture;
         foreach(var (key,field) in _fields)
         {
             if(key is "--clock-domains" or "--no-clock-gating")continue;
+            if(EventMode&&key is not ("--mapper" or "--objective" or "--target-version" or "-P" or "-D" or "-I"
+                or "--clock-source" or "--clock-period" or "--internal-span" or "--reset-span")
+                &&!key.StartsWith("--max-",StringComparison.Ordinal))continue;
+            if(!EventMode&&key is ("--clock-period" or "--internal-span" or "--reset-span"))continue;
+            if(EventMode&&key=="--objective"&&Get(key)=="balanced")continue;
             string value=Get(key);
             if(value==""||key=="-I")continue;
             if(field.Editor is CheckBox){if(value=="true")args.Add(key);continue;}
@@ -416,11 +447,14 @@ internal sealed class RtlOptions : Grid
                     throw Error(key,$"{field.Label}需要填入 {min} 至 {field.Max} 的整数。");
                 value=number.ToString(invariant);
             }
-            if(key is "-P" or "-D")
+            if(key is "-P" or "-D" or "--clock-period")
             {
                 var names=new HashSet<string>(StringComparer.Ordinal);
                 foreach(string spec in value.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries))
                 {
+                    if(key=="--clock-period"&&(!Regex.IsMatch(spec,@"^[A-Za-z_][A-Za-z0-9_]*=[1-9][0-9]*$")||
+                        !int.TryParse(spec.Split('=')[1],NumberStyles.None,invariant,out int period)||period<96||period>65536||period%4!=0))
+                        throw Error(key,"按 clk_a=320 clk_b=336 填写板钟周期，数值应为 96 至 65536 之间的 4 的倍数。");
                     if(key=="-P"&&!Regex.IsMatch(spec,@"^[A-Za-z_][A-Za-z0-9_]*=[+-]?(?:0+|[1-9][0-9]*|0[xX][0-9A-Fa-f]+|0[bB][01]+|0[oO][0-7]+)$"))
                         throw Error(key,"顶层参数需写成 WIDTH=4 或 MASK=0xFF，多个参数用空格分隔。");
                     if(key=="-D"&&!Regex.IsMatch(spec,@"^[A-Za-z_][A-Za-z0-9_]*(?:=[A-Za-z0-9_'.+-]+)?$"))
@@ -444,6 +478,7 @@ internal sealed class RtlOptions : Grid
         foreach(var dir in IncludeDirs())
             if(!Path.IsPathFullyQualified(dir)||!Directory.Exists(dir))
                 throw Error("-I","头文件目录需要使用存在的完整路径。");
+        if(EventMode)return;
         foreach(var key in new[]{"--pdk","--cell","--library"})
         {
             string path=Get(key);
@@ -453,9 +488,9 @@ internal sealed class RtlOptions : Grid
         ValidateClockLine();
         if(Get("--mapper")=="bulb"||Get("--clock-gating")=="true")
         {
-            if(Get("--mapper") is not ("auto" or "bulb")||Get("--clock-source")=="ring"||Get("--topology")!="auto"||
+            if(Get("--mapper") is not ("auto" or "bulb")||Get("--topology") is not ("auto" or "matrix")||
                 Get("--io")!="pads"||Get("--grid")!=""||Get("--pipeline-stages")!="")
-                throw Error("--clock-gating","单比特铜灯使用自动拓扑、周边引脚和外部时钟。请关闭流水线。");
+                throw Error("--clock-gating","铜灯与局部门控使用自动或矩阵拓扑和周边引脚。请关闭流水线。");
         }
         if(Get("--pipeline-stages")!=""&&(Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!=""||
             Get("--macro") is not ("auto" or "logic")||Get("--mapper")=="compound"))

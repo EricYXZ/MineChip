@@ -109,6 +109,28 @@ public partial class MainWindow
         await SelectGroup();
     }
 
+    private static double? ClockMetric(DesignData? design,string key)
+    {
+        if(design==null)return null;
+        var wall=design.Report.Get("wallclock");
+        if(key.StartsWith("measured_")&&(design.Project.State!="CLOSED"||
+           design.Report.Get("game").Text("status")!="PASS"||
+           wall.Get("measurement").Text("sha256").Length!=64))return null;
+        double value=wall.Number(key,-1);
+        if(value>=0)return value;
+        long period=design.Report.Get("cts").Get("source").Int("period_gt",
+                    design.Report.Get("autonomous").Int("period_gt",design.Period));
+        if(period<=0)return null;
+        return key switch {"nominal_hz"=>20d/period,"period_gt"=>period,_=>null};
+    }
+
+    private static string ClockBasis(DesignData? design)
+    {
+        if(design==null||ClockMetric(design,"period_gt")==null)return "—";
+        return design.Report.Get("cts").Get("source").Int("period_gt")>0||
+               design.Report.Get("autonomous").Int("period_gt")>0||design.Period>0?"板钟周期":"测试采样";
+    }
+
     private static FrameworkElement CompareRuns(RunSummary a,RunSummary b)
     {
         var table=new StackPanel();
@@ -156,6 +178,37 @@ public partial class MainWindow
         Number("占用区块",a.Inventory?.Chunks,b.Inventory?.Chunks);
         Number("最长延迟 RT",Metric(a,"delay_rt"),Metric(b,"delay_rt"));
         Number("板钟周期 GT",a.Design?.Period>0?a.Design.Period:null,b.Design?.Period>0?b.Design.Period:null);
+        if(ClockMetric(a.Design,"nominal_hz")!=null||ClockMetric(b.Design,"nominal_hz")!=null)
+        {
+            table.Children.Add(Rule(8));
+            table.Children.Add(Text("墙钟频率与负载",14,strong:true).Gap(3,7,7,7));
+            static string Attribute(RunSummary run,string key)=>run.Design?.Report.Get("wallclock").Text(key,"—")??"—";
+            static string Source(RunSummary run)=>Attribute(run,"source") switch
+            {
+                "gt_preview"=>"离线 GT 预检","java_activity"=>"Java 活动计数",_=>"—"
+            };
+            bool sameModel=Attribute(a,"model")==Attribute(b,"model");
+            bool sameBasis=ClockBasis(a.Design)==ClockBasis(b.Design);
+            void Rate(string title,string key,int direction=1,bool calibrated=false)
+            {
+                double? x=ClockMetric(a.Design,key),y=ClockMetric(b.Design,key);
+                double? delta=sameBasis&&(!calibrated||sameModel)?y-x:null;
+                Row(title,x?.ToString("0.######")??"—",y?.ToString("0.######")??"—",
+                    delta?.ToString("+0.######;-0.######;0")??"—",
+                    delta*direction>0?"Accent":delta*direction<0?"Warm":"Sub");
+            }
+            Row("计量窗口",ClockBasis(a.Design),ClockBasis(b.Design));
+            Row("计数来源",Source(a),Source(b));
+            Row("参考模型",Attribute(a,"model"),Attribute(b,"model"));
+            Rate("计量周期 GT","period_gt",-1);
+            Rate("标称频率 Hz","nominal_hz");
+            Rate("每拍相对代价","relative_cost",-1,true);
+            Rate("单刻峰值","peak_per_gt",-1);
+            Rate("参考估算 Hz","estimated_hz",1,true);
+            Rate("本机实测 Hz","measured_hz");
+            Rate("本机实测 GT/s","measured_tps");
+            table.Children.Add(Text("标称值按每秒 20 GT 换算。相对代价按每拍加权更新计算。测试采样只表示样本吞吐量。本机实测需有满载记录。",12,"Sub").Gap(7,6,7,7));
+        }
         if(a.Inventory==null||b.Inventory==null)return table;
         var l=a.Inventory.Items.ToDictionary(x=>x.Id,x=>x.Count);
         var r=b.Inventory.Items.ToDictionary(x=>x.Id,x=>x.Count);

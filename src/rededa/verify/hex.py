@@ -6,6 +6,7 @@ from graphlib import CycleError, TopologicalSorter
 
 from .. import anvil, logic, rtl, signal_strength
 from ..frontend.hex import evaluate, ports, require, vectors
+from ..frontend import hexflow
 from .ticks import Device, Network
 
 
@@ -55,11 +56,17 @@ class Extracted:
     def __init__(self, layout, blocks=None):
         self.inputs = {k: tuple(v) for k, v in layout["inputs"].items()}
         self.outputs = {k: tuple(v) for k, v in layout["outputs"].items()}
+        self.binary_outputs = layout.get("binary_outputs", [])
         rows = layout["blocks"] if blocks is None else [(*p, raw) for p, raw in blocks.items()]
         model = signal_strength._Layout(rows, barrels=self.inputs.values())
         self.model = model
         self.source = {p: k for k, p in self.inputs.items()}
         self.cut = tuple(layout["latch"]["held"]) if layout.get("latch") else None
+        self.flow = "latches" in layout
+        latches = layout["latches"] if self.flow else ({"": layout["latch"]} if self.cut else {})
+        self.cuts = {name: tuple(details["held"]) for name, details in latches.items()}
+        cuts = set(self.cuts.values())
+        require(len(cuts) == len(latches), "two latches share a return")
         self.widths = {k: 1 if model.at(p)[0] == "lever" else 4 for k, p in self.inputs.items()}
         self.compare = sorted(p for p in model.cells if model.at(p)[0] in ("compare", "subtract"))
         require(
@@ -71,16 +78,15 @@ class Extracted:
         require(
             set(self.outputs.values()) <= set(self.compare), "output must be a physical comparator"
         )
-        if self.cut:
-            require(self.cut in self.compare, "missing latch return")
+        for name, latch in latches.items():
+            require(self.cuts[name] in self.compare, "missing latch return")
+            require(self.widths.get(latch["enable"]) == 1, "missing latch control")
             for key in ("write", "feedback"):
                 require(
-                    model.at(tuple(layout["latch"][key]))[0] == "subtract",
+                    model.at(tuple(latch[key]))[0] == "subtract",
                     "latch requires two subtractor gates",
                 )
-        pending = list(self.outputs.values())
-        if self.cut:
-            pending.append(self.cut)
+        pending = list(self.outputs.values()) + list(self.cuts.values())
         equations = {}
         while pending:
             p = pending.pop()
@@ -99,7 +105,7 @@ class Extracted:
                     model.at((x, y + 1, z))[0] in ("repeater", "compare", "subtract"),
                     f"unused support or junction at {p}",
                 )
-        depend = {p: tuple(s for s in eq[1] if s != self.cut) for p, eq in equations.items()}
+        depend = {p: tuple(s for s in eq[1] if s not in cuts) for p, eq in equations.items()}
         try:
             self.order = list(TopologicalSorter(depend).static_order())
         except CycleError as exc:
@@ -126,7 +132,7 @@ class Extracted:
             )
             for p in self.order
         ]
-        self.graph["held_at"] = self.cut
+        self.graph["held_at"] = self.cuts if self.flow else self.cut
 
     def binary(self):
         g = rtl.Graph()
@@ -145,19 +151,23 @@ class Extracted:
             return tuple(bits) if width > 1 else (bits[0],) * 4
 
         values = {p: word(name, self.widths[name], p) for name, p in self.inputs.items()}
-        held = word("held", 4, self.cut) if self.cut else None
+        held = {p: word(hexflow.cut("held", k), 4, p) for k, p in self.cuts.items()}
         for p in self.order:
             if p in values:
                 continue
             op, src, arg, _ = self.eq[p]
             start = len(g.nodes) + 1
-            pins = [held if q == self.cut else values[q] for q in src]
+            pins = [held[q] if q in held else values[q] for q in src]
             values[p] = _logic(op, pins, arg, gates)
             positions.update(dict.fromkeys(range(start, len(g.nodes) + 1), p))
         ends = dict(self.outputs)
-        if self.cut:
-            ends["stored"] = self.cut
-        results = {f"{key}[{i}]": v for key, p in ends.items() for i, v in enumerate(values[p])}
+        ends.update({hexflow.cut("stored", k): p for k, p in self.cuts.items()})
+        results = {}
+        for key, p in ends.items():
+            if key in self.binary_outputs:
+                results[key] = values[p][0]
+                key = hexflow.cut("logic", key)
+            results.update({f"{key}[{i}]": v for i, v in enumerate(values[p])})
         return dict(
             inputs=g.inputs,
             outputs=results,
@@ -169,9 +179,15 @@ class Extracted:
         )
 
     def settle(self, inputs, held=0):
-        require(
-            type(held) is int and 0 <= held < 16 and (self.cut or held == 0), "invalid stored level"
-        )
+        if self.flow:
+            state = hexflow.retained(self.cuts, held)
+            old = {p: state[k] for k, p in self.cuts.items()}
+        else:
+            require(
+                type(held) is int and 0 <= held < 16 and (self.cut or held == 0),
+                "invalid stored level",
+            )
+            old = {self.cut: held} if self.cut else {}
         require(
             inputs.keys() == self.widths.keys()
             and all(type(v) is int and 0 <= v < (1 << self.widths[k]) for k, v in inputs.items()),
@@ -181,8 +197,11 @@ class Extracted:
         for p in self.order:
             if p not in values:
                 op, src, arg, _ = self.eq[p]
-                values[p] = _number(op, [held if q == self.cut else values[q] for q in src], arg)
-        return {n: values[q] for n, q in self.outputs.items()}, values.get(self.cut, 0), values
+                values[p] = _number(op, [old[q] if q in old else values[q] for q in src], arg)
+        q_next = (
+            {k: values[p] for k, p in self.cuts.items()} if self.flow else values.get(self.cut, 0)
+        )
+        return {n: values[q] for n, q in self.outputs.items()}, q_next, values
 
     def parked(self):
         _, _, values = self.settle(dict.fromkeys(self.inputs, 0))
@@ -217,8 +236,7 @@ class Extracted:
                     (i * self.period + 1, p, row[k] * (15 if self.widths[k] == 1 else 1))
                 )
         probes = {**self.outputs, **(watch or {})}
-        if self.cut:
-            probes["stored"] = self.cut
+        probes.update({hexflow.cut("stored", k): p for k, p in self.cuts.items()})
         network = Network(
             devices,
             probes=probes,
@@ -246,8 +264,13 @@ class Extracted:
             while index + 1 < len(frames) and frames[index + 1]["gt"] <= (i + 1) * self.period:
                 index += 1
             sample = frames[index]["signals"]
+            stored = (
+                {k: sample[hexflow.cut("stored", k)] for k in self.cuts}
+                if self.flow
+                else sample.get("stored", 0)
+            )
             require(
-                all(sample[k] == v for k, v in expected.items()) and sample.get("stored", 0) == q,
+                all(sample[k] == v for k, v in expected.items()) and stored == q,
                 f"latch or transient mismatch in vector {i}",
             )
             held = q

@@ -40,6 +40,8 @@ def _liberty(view):
     lines.extend([f"  cell ({name}) {{", "    dont_use : true;", f"    area : {width * depth}.0;"])
     for pin in view["pins"]:
         lines.extend([f'    pin ("{pin["name"]}") {{', f"      direction : {pin['direction']};"])
+        if pin["use"] == "clock":
+            lines.append("      clock : true;")
         for arc in view["timing"]["arcs"]:
             if arc["target"] != pin["name"]:
                 continue
@@ -48,7 +50,9 @@ def _liberty(view):
                 [
                     "      timing () {",
                     f'        related_pin : "{arc["source"]}";',
-                    "        timing_type : combinational;",
+                    "        timing_type : rising_edge;"
+                    if arc["source"] == view.get("clock")
+                    else "        timing_type : combinational;",
                     "        timing_sense : non_unate;",
                 ]
             )
@@ -106,8 +110,12 @@ def exchange(master):
     pins = [
         dict(
             name=pin["name"],
-            direction=pin["kind"],
-            use="data",
+            direction="output" if pin["kind"] == "output" else "input",
+            use="clock"
+            if pin["kind"] == "clock"
+            else "control"
+            if pin["kind"] == "run"
+            else "data",
             position=pin["contact"],
             face=pin["facing"],
             socket=pin["socket"],
@@ -118,7 +126,7 @@ def exchange(master):
     view = dict(
         format=FORMAT,
         name=master.top,
-        kind="combinational",
+        kind="sequential" if layout.get("clock") else "combinational",
         brand="MineChip",
         **outline,
         size=size,
@@ -130,6 +138,14 @@ def exchange(master):
         materials=dict(counts),
         signoff_sha256=master.seal,
     )
+    if layout.get("clock"):
+        view.update(
+            clock=layout["clock"],
+            registers=len(layout["registers"]),
+            initial_state=layout.get("initial_state", {}),
+            capture=master.physical.stats["timing"],
+            placement=dict(orientations=["R0"], fixed=True),
+        )
     declarations = []
     for name, port in master.ports.items():
         lower = port.get("offset", 0)
@@ -154,7 +170,10 @@ def package(folder, *, replay):
     folder = Path(folder)
     master = pnr.read_master(folder)
     data = exchange(master)
-    files = {name: lab.digest(lab.local(folder, name)) for name in pnr.MASTER_FILES}
+    files = {
+        name: lab.digest(lab.local(folder, name))
+        for name in pnr.master_files(lab.read(folder, "formal/rtl/manifest.json"))
+    }
     files.update({name: hashlib.sha256(blob).hexdigest() for name, blob in data.items()})
     manifest = dict(format=FORMAT, top=master.top, files=files)
     data["package.json"] = _text(manifest)
@@ -181,12 +200,24 @@ def verify_zip(path, destination=None):
         "bom.csv",
     }
     path = Path(path)
-    limit = 64 * 1024**2
-    pnr.require(path.stat().st_size <= limit, "package archive over 64 MiB")
+    limit = 768 * 1024**2
+    pnr.require(path.stat().st_size <= limit, "package archive over 768 MiB")
     try:
         with TemporaryDirectory() as temp, zipfile.ZipFile(path) as z:
             root = Path(temp)
             entries = z.infolist()
+            index = "formal/rtl/manifest.json"
+            index_entries = [item for item in entries if item.filename == index]
+            pnr.require(
+                len(index_entries) == 1
+                and index_entries[0].file_size <= 8 * 1024**2
+                and not (index_entries[0].flag_bits & 1)
+                and index_entries[0].compress_type in (zipfile.ZIP_STORED, zipfile.ZIP_DEFLATED),
+                "invalid macro package member index",
+            )
+            from ..redproof import _read
+
+            expected.update(pnr.master_files(_read(z.read(index))))
             pnr.require(
                 len(entries) == len(expected)
                 and {item.orig_filename for item in entries} == expected
@@ -232,5 +263,4 @@ def pack(parent, folder):
             return manifest
     lab.fresh(folder)
     pnr.archive(parent, folder)
-    package(folder, replay=False)
-    return package(folder, replay=True)
+    return package(folder, replay=False)

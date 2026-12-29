@@ -26,6 +26,19 @@ def test_runner_relocation_changed_only_resource_paths():
     original = run._inputs()["mapper_source_sha256"][run.RUNNER]
     data = run._source(run.RUNNER).read_bytes()
     for new, old in [
+        (b'"frontend/rtl.py"', b'"rtl.py"'),
+        (b'"frontend/logic.py"', b'"logic.py"'),
+        (b'"synth/fabric.py"', b'"fabric.py"'),
+        (b'"synth/packing.py"', b'"packing.py"'),
+        (b'"pnr/negotiated.py"', b'"negotiated.py"'),
+        (b'"pnr/legalize.py"', b'"legalize.py"'),
+        (b'"pnr/voxel.py"', b'"voxel.py"'),
+        (b'"pnr/breakout.py"', b'"breakout.py"'),
+        (b'"synth/optimize.py"', b'"optimize.py"'),
+        (b'"verify/lvs.py"', b'"lvs.py"'),
+        (b'"verify/padcheck.py"', b'"padcheck.py"'),
+        (b'"verify/gold.py"', b'"gold.py"'),
+        (b'"verify/formal.py"', b'"formal.py"'),
         (b'"frontend/slang.py"', b'"frontend.py"'),
         (b'"synth/__init__.py"', b'"synth.py"'),
         (b'ROOT / "src/minechip/pdk/weave26.json"', b'ROOT / "rededa/weave26.json"'),

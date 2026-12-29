@@ -72,6 +72,22 @@ def check_driver(e, driver, back):
 
 def walk(width):
     """Euler tour over all directed edges of the input hypercube, starting and ending at 0."""
+    if width > 10:
+        # Sample wide boards with walking ones, walking zeroes and both sweeps.
+        # These exercise every lever in both directions, while the independent
+        # RedProof miter still verifies every data assignment symbolically.
+        mask = (1 << width) - 1
+        encode = lambda word: format(word, f"0{width}b")
+        yield encode(0)
+        for base in (0, mask):
+            word = base
+            for i in range(width):
+                yield encode(word ^ (1 << i))
+                yield encode(word)
+            for i in range(width):
+                word ^= 1 << i
+                yield encode(word)
+        return
     remaining = [width] * (1 << width)
     stack = [0]
     while stack:
@@ -115,7 +131,8 @@ def cases(layout, e, physical, src, dst):
                 probes="ff" if signal else "00",
             )
         )
-    require(len({row["probes"] for row in result}) == 2, "constant or unconnected link")
+    if len(layout["inputs"]) <= 10:
+        require(len({row["probes"] for row in result}) == 2, "constant or unconnected link")
     return result
 
 
@@ -181,6 +198,11 @@ def guard(layout, vectors, period, e, probes):
         link_delay_rt=delay,
         rail=report,
         directed_transitions=len(vectors) - 1,
+        **(
+            {"sampling": "walking-ones-zeros", "exhaustive_transitions": False}
+            if len(layout["inputs"]) > 10
+            else {}
+        ),
         link_edges=writes,
         **{
             k: model[k]

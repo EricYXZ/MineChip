@@ -88,9 +88,9 @@ public partial class MainWindow
             input.ItemsSource=ins.Length>0?ins:Enumerable.Range(0,inBits).Select(i=>$"IN[{i}]").ToArray();
             input.SelectedIndex=0;
             hasInputs.Visibility=Visible(inBits>0);
-            var location=AsyncButton(hex?"定位比较器":deviceGt?"定位器件":"定位输出灯",()=>{
+            var location=AsyncButton(hex?"定位比较器":deviceGt||gt?"定位器件":"定位输出灯",()=>{
                 string name=first.SelectedItem?.ToString()??"";
-                return Locate(deviceGt?_bench!.Position(name):OutputPosition(data,name));
+                return Locate(deviceGt?_bench!.Position(name):gt?_sim!.TickPosition(name):OutputPosition(data,name));
             },"BaseButton");
             location.Visibility=Visible(outs.Length>0&&!snake);
             var probe=new LampProbe();
@@ -139,6 +139,8 @@ public partial class MainWindow
                 next.IsEnabled=i<=lastChange;
                 inputs.Text=hex?string.Join(" ",sample.Inputs.ToUpperInvariant().ToCharArray()):TraceData.Hex(sample.Inputs);
                 bus.Text=hex?$"{first.SelectedItem}  {char.ToUpperInvariant(sample.Outputs[bit])}  ·  强度 {Uri.FromHex(sample.Outputs[bit])} / 15":TraceData.Hex(sample.Outputs);
+                if(gt&&_sim!.TickLampCount<outBits)
+                    bus.Text=$"输出 {TraceData.Hex(sample.Outputs[.._sim.TickLampCount])}    ·    {first.SelectedItem}  {sample.Outputs[bit]}";
                 comparison.Text=sample.Expected==""?"":"期望  "+(hex?string.Join(" ",sample.Expected.ToUpperInvariant().ToCharArray()):TraceData.Hex(sample.Expected));
                 comparison.Visibility=Visible(sample.Expected!="");
                 state.Text=sample.Status switch{"模型"=>"离线参考值","仿真"=>"提取电路 · 稳定态","GT"=>"离线预测 · GT",_=>Pretty(sample.Status)};

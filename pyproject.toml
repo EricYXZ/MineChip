@@ -39,6 +39,8 @@ include = [
     "examples/long_input.csv",
     "examples/hex/*.json",
     "examples/links/*.sv",
+    "examples/links/*.svh",
+    "examples/hex/*.sv",
     "examples/clocked/board-run.json",
     "examples/clocked/*.sv",
     "examples/peripherals/*.sv",
@@ -75,4 +77,5 @@ select = ["F"]
 
 [tool.ruff.lint.per-file-ignores]
 # These imports are part of the original frozen mapper configuration.
-"src/rededa/fabric.py" = ["F401"]
+"src/rededa/synth/fabric.py" = ["F401"]
+"benchmarks/holdout/frozen_v2/fabric.py" = ["F401"]

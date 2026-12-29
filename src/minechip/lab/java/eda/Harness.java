@@ -227,13 +227,15 @@ final class Harness {
                 initial.println(t+","+a+","+clock()+","+o+","+q+","+(t-start)+","+quiet()+","+pending+","+(ok?"PASS":"FAIL"));
                 initial.flush();
                 if(!ok)throw new IllegalStateException("unexpected initial inputs="+a+" or registered state="+q);
+                Meter.profile(level,plan);
                 if(plan.buildOnly)finish();
                 else if(osc!=null){phase=Phase.AUTO;osc.prepare();}
                 else {phase=Phase.DRIVE;status("RUNNING","ready to drive");}
             }
-            case AUTO -> osc.tick();
+            case AUTO -> {osc.tick();Meter.oscillatorSample();}
             case DRIVE -> drive(server);
             case SAMPLE -> {
+                if(plan.bursts.containsKey(index))pulseInputs(server);
                 Meter.endTick();
                 if(!ready(plan.maxTicks,false))return;
                 Meter.finish(index);
@@ -328,6 +330,23 @@ final class Harness {
                 ", pending block ticks="+pending+", changes="+(Meter.epoch()-baseline));
         }
         return false;
+    }
+
+    // Operate only the same declared input levers as drive(). Neither the
+    // oscillator feedback nor the receiver state may be written by a trial.
+    private void pulseInputs(MinecraftServer server) {
+        int elapsed=t-start;
+        for(var burst:plan.bursts.get(index)) {
+            if(elapsed!=burst.begin()&&elapsed!=burst.end())continue;
+            boolean parked=plan.cases.get(index).drive().charAt(burst.pin())=='1';
+            boolean high=parked^(elapsed==burst.begin());
+            var p=plan.inputs.get(burst.pin());
+            var state=level.getBlockState(p);
+            if(!state.is(Blocks.LEVER)||state.getValue(BlockStateProperties.POWERED)==high)
+                throw new IllegalStateException("input lever missing or out of phase at "+p);
+            ((LeverBlock)state.getBlock()).pull(state,level,p,server.getPlayerList().getPlayers().getFirst());
+            event(t,"PULSE",burst.pin()+" "+(high?"1":"0"));
+        }
     }
 
     private void drive(MinecraftServer server) throws IOException {

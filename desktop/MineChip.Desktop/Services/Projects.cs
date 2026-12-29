@@ -50,7 +50,7 @@ internal sealed record ProjectItem(string Folder, string Top, string Title, stri
     public string TargetJava {get;init;}="";
     public bool IsDevice => BoardFormat is HexFormat or EventFormat or LinkFormat;
     public string DeviceLabel => BoardFormat switch {
-        HexFormat=>"Hex 信号强度", EventFormat=>"时钟域与锁存器", LinkFormat=>"组合逻辑硬宏", _=>""
+        HexFormat=>"Hex 信号强度", EventFormat=>"时钟域与锁存器", LinkFormat=>"硬宏互联", _=>""
     };
     public string GroupHint => State switch {
         "CLOSED" => "实机通过", "VERIFIED" => "烧录验证", "BURNED" => "已烧录",

@@ -11,6 +11,22 @@ from pathlib import Path
 from rededa import redproof
 
 
+WALLCLOCK_METRICS = (
+    "profile_period_gt",
+    "nominal_hz",
+    "updates_per_cycle",
+    "relative_cost",
+    "peak_per_gt",
+    "baseline_mspt",
+    "work_ms",
+    "cycle_ms",
+    "estimated_hz",
+    "estimated_tps",
+    "measured_hz",
+    "measured_tps",
+)
+
+
 def _read(folder):
     def read(name):
         return redproof._read(folder / name)
@@ -19,11 +35,13 @@ def _read(folder):
         with (folder / name).open("rb") as stream:
             return hashlib.file_digest(stream, "sha256").hexdigest()
 
+    from rededa.synth import wallclock
+
     report = read("report.json")
     layout = read("layout.json")
     recipe = (
         dict(top=report["top"], physical={})
-        if report.get("format") == "minechip/hex-board-1"
+        if report.get("format") in {"minechip/hex-board-1", "minechip/link-overlay-1"}
         else read("recipe.json")
     )
     physical = recipe["physical"]
@@ -36,7 +54,7 @@ def _read(folder):
     size = [max(b[i] for b in blocks) - min(b[i] for b in blocks) + 1 for i in range(3)]
     if size != report["size"] or len(blocks) != report["blocks"]:
         raise ValueError(f"reported dimensions or block count disagree with {folder}")
-    clock = report.get("cts", {}).get("source") or {}
+    clock = report.get("cts", {}).get("source") or report.get("autonomous") or {}
     game = report.get("game", {})
     published = closure.get("status") == "CLOSED" and game.get("status") == "PASS"
     metrics = dict(
@@ -49,6 +67,17 @@ def _read(folder):
         board_period_gt=clock.get("period_gt"),
         active_devices=report.get("core", {}).get("active"),
     )
+    del blocks, layout
+    frequency = wallclock.summary(folder, report)
+    period = clock.get("period_gt")
+    if frequency is None and period:
+        frequency = dict(period_gt=period, nominal_hz=20 / period)
+    if frequency:
+        frequency = dict(frequency, period_basis="board_clock" if period else "test_interval")
+        if not published or not frequency.get("measurement"):
+            frequency.update(measured_hz=None, measured_tps=None)
+    for key in WALLCLOCK_METRICS:
+        metrics[key] = (frequency or {}).get("period_gt" if key == "profile_period_gt" else key)
     activity = report.get("activity", {}) if published else {}
     for field in ("changes", "neighbor_calls", "peak", "tests"):
         metrics["measured_" + field] = activity.get(field)
@@ -79,17 +108,19 @@ def _read(folder):
             "max_blocks",
             "max_delay",
             "max_period_gt",
+            "max_peak_per_gt",
         )
     }
     return dict(
         top=report["top"],
         size=size,
         metrics=metrics,
+        wallclock=frequency,
         materials=dict(sorted(materials.items())),
         status=closure.get("status"),
         proof=report["formal"]["status"],
         constraints=report.get("constraints", {}).get("status"),
-        mapper=report["core"]["mapper"],
+        mapper=report.get("core", {}).get("mapper", report.get("format")),
         bindings=bindings,
     )
 
@@ -175,6 +206,15 @@ def compare(before, after, *, matched=False, matched_stream=False):
         k: right["metrics"][k] - v if v is not None and right["metrics"][k] is not None else None
         for k, v in left["metrics"].items()
     }
+    # Cost scales from different calibrations are not interchangeable.
+    if (left["wallclock"] or {}).get("model") != (right["wallclock"] or {}).get("model"):
+        for key in ("relative_cost", "work_ms", "cycle_ms", "estimated_hz", "estimated_tps"):
+            delta[key] = None
+    if (left["wallclock"] or {}).get("period_basis") != (right["wallclock"] or {}).get(
+        "period_basis"
+    ):
+        for key in WALLCLOCK_METRICS:
+            delta[key] = None
     changes = {
         key: right["materials"].get(key, 0) - left["materials"].get(key, 0)
         for key in sorted(left["materials"].keys() | right["materials"].keys())
@@ -190,6 +230,30 @@ def compare(before, after, *, matched=False, matched_stream=False):
     )
 
 
+def render_html(result, destination):
+    """Write a standalone, local comparison without embedding paths or source files."""
+    from minechip.paths import WEB
+    from rededa.export.skin import device
+
+    page = device((WEB / "compare.html").read_text(encoding="utf8"))
+    raw = json.dumps(result, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    raw = raw.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
+    path = Path(destination)
+    if path.suffix.lower() not in {".html", ".htm"}:
+        raise ValueError("choose an HTML file for the comparison")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(page.replace("__COMPARISON__", raw), encoding="utf8")
+    return path
+
+
+def _number(value, signed=False):
+    if value is None:
+        return "-"
+    if isinstance(value, int):
+        return f"{value:+d}" if signed else str(value)
+    return format(value, "+.6g" if signed else ".6g")
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(prog="minechip compare", description=__doc__)
     parser.add_argument("before", type=Path)
@@ -203,10 +267,15 @@ def main(argv=None):
         help="replay pipeline proofs and compare rising-edge samples aligned by capture latency",
     )
     parser.add_argument("--json", action="store_true")
+    parser.add_argument(
+        "--html", type=Path, metavar="FILE", help="write a standalone pixel-themed comparison"
+    )
     args = parser.parse_args(argv)
     result = compare(
         args.before, args.after, matched=args.matched, matched_stream=args.matched_stream
     )
+    if args.html:
+        render_html(result, args.html)
     if args.json:
         print(json.dumps(result, indent=2, ensure_ascii=False))
         return 0
@@ -221,7 +290,17 @@ def main(argv=None):
     for key in ("top", "mapper", "size", "status", "proof", "constraints"):
         row(key, a[key], b[key])
     for key, d in result["delta"].items():
-        row(key, a["metrics"][key], b["metrics"][key], f"{d:+d}" if d is not None else "-")
+        if key in WALLCLOCK_METRICS and not (a["wallclock"] or b["wallclock"]):
+            continue
+        row(key, _number(a["metrics"][key]), _number(b["metrics"][key]), _number(d, True))
+    if a["wallclock"] or b["wallclock"]:
+        for key in ("period_basis", "model", "source", "bottleneck"):
+            row(key, (a["wallclock"] or {}).get(key), (b["wallclock"] or {}).get(key))
+        print("Nominal uses 20 GT/s. A test interval measures sample throughput only.")
+        print("Relative cost counts weighted updates per cycle.")
+        print(
+            "Estimated Hz uses the reference model. Measured Hz requires a full-load run on the test machine."
+        )
     for key, d in result["material_delta"].items():
         row(key, a["materials"].get(key, 0), b["materials"].get(key, 0), f"{d:+d}")
     if result.get("stream"):

@@ -91,8 +91,8 @@ python -I -S examples/falling/replay8.py --out build/twin/preview.html
 
 [只读观察器](native8.py)在板级 RTL 的临时副本上并联一组探针。这样可以保留 PC 和写数据高位等会被综合优化掉的信号。每次运行都从同一批 SERV 和板级源文件开始，原始 RTL 与签核世界保持不变。
 
-1. [原生 RTL 参考解释器](../../src/rededa/reference_rtl_native.py)展开模块，得到独立的门级方程。观察器只接收开关序列，每拍在上升沿前采集取指、串行写回、MMIO 地址、字节使能与数据，再同时更新所有 Q 并读取 128 盏灯。若有效探针或下一状态含未知位，运行会失败。
-2. [自研综合前端](../../src/rededa/native_hdl.py)独立读取未加探针的原始 RTL，逐拍复算所有灯、Q 与 D。默认 W=4 时有 356 个状态位，按寄存器名对应。
+1. [原生 RTL 参考解释器](../../src/rededa/frontend/reference_rtl_native.py)展开模块，得到独立的门级方程。观察器只接收开关序列，每拍在上升沿前采集取指、串行写回、MMIO 地址、字节使能与数据，再同时更新所有 Q 并读取 128 盏灯。若有效探针或下一状态含未知位，运行会失败。
+2. [自研综合前端](../../src/rededa/frontend/native_hdl.py)独立读取未加探针的原始 RTL，逐拍复算所有灯、Q 与 D。默认 W=4 时有 356 个状态位，按寄存器名对应。
 3. [指令与双井模型](well8.py)提供外部激励和预期结果，用来检查指令、总线事务和屏幕行为。原始数值来自门级求值，汇编文本来自已核对的固件。
 
 输出目录的 `simulation.log` 按实际发生顺序记录 `FETCH`、`RF`、`STORE`、`EDGE`。在 `edges.csv` 可以逐拍检查输入、上升沿前后的 Q 和灯值。`summary.json` 记录求值来源、日志摘要、事件和核对结果。`program.S` 与 `program.hex` 展示本次运行对应的指令。

@@ -65,6 +65,20 @@ def decode(e, reader, sensor):
 
             check_driver(e, driver, back)
             break
+        if (
+            e.kind(driver) == "repeater"
+            and e.layout.get("event_links")
+            and e.layout.get("format") == "minechip/event-layout-1"
+        ):
+            # The event extractor subsequently walks this launch back to
+            # a side-locked state cell or the two-polarity reset filter.
+            check(
+                e.dirs[driver] == back and driver not in e.locks and e.delay[driver] == 1,
+                "RAIL.LAUNCH",
+                driver,
+                "isolated, aligned 1 RT launch required",
+            )
+            break
         if e.kind(driver) == "lever":
             check(
                 driver in e.inputs
@@ -94,6 +108,8 @@ def decode(e, reader, sensor):
     e.inputs_by_device[reader] = (driver,)
     e.delay[reader] = len(sections) + 1
     name = e.inputs.get(driver, "@link")
+    if e.layout.get("event_links") and e.layout.get("format") == "minechip/event-layout-1":
+        name = "@rail." + ",".join(map(str, driver))
     if e.oscillator and driver == tuple(e.oscillator["root"]):
         name = e.clock
     check(name not in e.rail_links, "RAIL.SHARE", driver, "source feeds multiple receiver chains")

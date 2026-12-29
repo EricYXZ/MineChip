@@ -34,12 +34,12 @@ uv run python -m examples.snake.firmware_study --check
 
 | 阶段 | 项目默认路径 | 显式对照、限制与验收 |
 | --- | --- | --- |
-| 预处理、解析与展开 | [语法](../src/rededa/reference_rtl_syntax.py)、[解析](../src/rededa/reference_rtl_parse.py)、[原生综合](../src/rededa/frontend/native.py) | `--frontend slang` 使用外部解析器。原生路径对不支持的语法、主动 X/Z、锁存器和多时钟停止签核。详见[语义边界](reference-rtl.md)。 |
-| 过程与存储 | [小型数组位级降级](../src/rededa/frontend/native.py)、[结构化端口识别](../src/rededa/sram_bind.py)、[显式与推断宏](../src/rededa/native_macro.py)、[ROM](../src/rededa/rom.py) | 检查同拍覆盖、读写同址、无效地址和多读口。[原位复用](macro-export.md)允许保留硬宏引脚和禁布区。外部工艺和单元通过[自定义库验收](community-pdk.md)核对。核对[物理预算](constraints.md)。 |
-| 布尔映射与重综合 | [原生结构选择](../src/rededa/selection.py)、[局部重综合](../src/rededa/native_refine.py)、[切割和工艺映射](../src/rededa/fabric.py) | 原生模式拒绝 ABC 候选、混合 portfolio 和 ABC 检查点。历史 ABC 实验保留原始输入及其论证范围。 |
-| 布线与时序 | [原生区间约束求解器](native-legalizer.md)、[双平面分轨](../src/rededa/track_split.py)、[活动驱动布线](../src/rededa/activity_route.py)、[时钟树](../src/rededa/forest.py)、[物理提取](../src/rededa/lvs.py) | 正式轨道修复已移除对 PySAT/MiniSat 的依赖。最终仍按方块重新判定连通、建立、保持和单刻更新峰值。 |
+| 预处理、解析与展开 | [语法](../src/rededa/frontend/reference_rtl_syntax.py)、[解析](../src/rededa/frontend/reference_rtl_parse.py)、[原生综合](../src/rededa/frontend/native.py) | `--frontend slang` 使用外部解析器。原生路径对不支持的语法、主动 X/Z、锁存器和多时钟停止签核。详见[语义边界](reference-rtl.md)。 |
+| 过程与存储 | [小型数组位级降级](../src/rededa/frontend/native.py)、[结构化端口识别](../src/rededa/pnr/sram_bind.py)、[显式与推断宏](../src/rededa/frontend/native_macro.py)、[ROM](../src/rededa/pnr/rom.py) | 检查同拍覆盖、读写同址、无效地址和多读口。[原位复用](macro-export.md)允许保留硬宏引脚和禁布区。外部工艺和单元通过[自定义库验收](community-pdk.md)核对。核对[物理预算](constraints.md)。 |
+| 布尔映射与重综合 | [原生结构选择](../src/rededa/synth/selection.py)、[局部重综合](../src/rededa/pnr/native_refine.py)、[切割和工艺映射](../src/rededa/synth/fabric.py) | 原生模式拒绝 ABC 候选、混合 portfolio 和 ABC 检查点。历史 ABC 实验保留原始输入及其论证范围。 |
+| 布线与时序 | [原生区间约束求解器](native-legalizer.md)、[双平面分轨](../src/rededa/pnr/track_split.py)、[活动驱动布线](../src/rededa/pnr/activity_route.py)、[时钟树](../src/rededa/pnr/forest.py)、[物理提取](../src/rededa/verify/lvs.py) | 正式轨道修复已移除对 PySAT/MiniSat 的依赖。最终仍按方块重新判定连通、建立、保持和单刻更新峰值。 |
 | 证明与复核 | [独立参考求值](reference-rtl.md)、[RedProof 与重放器](redproof.md)、[发布复核](../src/minechip/verify.py) | 默认 `redproof-native`。可对照 Slang 参考的 `redproof` 与旧版 `yosys-z3`。旧证据按其原引擎复核，拒绝混用。 |
-| 方屏译码与布线 | [选通共享、同层分支与寄存器交换](../src/rededa/panel_distribution.py)、[灯阵出线](../src/rededa/pixel_panel.py) | 同时检查屏幕位序、每条线负载、外部引脚、时钟树和真实占用区块。保留 [布局与逻辑回归](../tests/test_panel_distribution.py)。 |
+| 方屏译码与布线 | [选通共享、同层分支与寄存器交换](../src/rededa/pnr/panel_distribution.py)、[灯阵出线](../src/rededa/pnr/pixel_panel.py) | 同时检查屏幕位序、每条线负载、外部引脚、时钟树和真实占用区块。保留 [布局与逻辑回归](../tests/test_panel_distribution.py)。 |
 | 版图求值与系统示例 | [方块网表求值](../src/minechip/circuit_sim.py)、[独立队列参考](../tests/test_snake_board.py)、[验收回读](../src/minechip/snake_play.py) | 同一程序可分别检查 RTL、物理程序位、板钟、方向输入、复位与逐位灯状态。物理测试夹具只能拨公开拉杆。 |
 | 早期拍级仿真与实机 | [双井原生探针](../examples/falling/native8.py)、[独立 ISA 模型](../examples/falling/well8.py)、[Java 验收](verification-lab.md)、[时钟摄影](../src/minechip/lab/java/eda/BoardCamera.java) | 双井可用 `--engine both` 将原生 RTL 总线日志逐行对照 Icarus。外部模拟器继续用于历史例程和可选交叉验证。游戏内触发与存档恢复以实机记录为准。 |
 
@@ -53,7 +53,7 @@ uv run python -m examples.snake.firmware_study --check
 
 - **面向固定固件的流水线 CPU。** 增加了 [VexRiscv](../examples/vexriscv/README.md) 和[原生可达状态检查](phase-specialization.md)。在改写后的二值板级设计上，未经特化的 2,181 个端点与参考解释器逐位证明。全零启动条件下保留 383 位 Q 和 128 盏灯，另证 511 个端点。参考源码与物理设计的不同验收级别分开记录。
 
-- **可更换固件的流水线 CPU。** [VexRiscv 开放板](vex-well.md)先保留 32 位自由取指口，再单独放置 ROM 与回送网络。通过 [RedProof 物理端口验证](../src/rededa/socket_proof.py) 和 2,048 个可选触点的最坏延时检查。出厂程序、拨杆编程和交替固件共 290 拍与参考核对照。隔离构建的 [18 份结果](../examples/vexrom/evidence/native-audit.json)和验收版逐字节相同，涵盖 [投影和 NBT](implementation.md)。
+- **可更换固件的流水线 CPU。** [VexRiscv 开放板](vex-well.md)先保留 32 位自由取指口，再单独放置 ROM 与回送网络。通过 [RedProof 物理端口验证](../src/rededa/verify/socket_proof.py) 和 2,048 个可选触点的最坏延时检查。出厂程序、拨杆编程和交替固件共 290 拍与参考核对照。隔离构建的 [18 份结果](../examples/vexrom/evidence/native-audit.json)和验收版逐字节相同，涵盖 [投影和 NBT](implementation.md)。
 - **时钟树与模拟电平。** [同板基线对照](../examples/vexrom/evidence/clock-activity.json)中，交替轴时钟树与活动感知回送减少 18.07% 的方块变化，峰值增加 5.76%。[堆肥桶整机对照](../examples/vexrom/evidence/rom-activity.json)显示，三位存储节省的空间大多消耗在转换和适配中，整机变化增加 21.03%。当前以火把为默认存储体。
 - **发布交叉验证。** [三份投影](../examples/vexrom/evidence/litematica.json)由官方加载器反解机器字。三份完整 NBT 分别在独立空世界从 RUN 启动，校验 [94 拍出厂程序](../examples/vexrom/evidence/nbt-factory.json)、[98 拍交替程序](../examples/vexrom/evidence/nbt-paired.json)和 [94 拍多电平实验](../examples/vexrom/evidence/nbt-composter.json)。外部格式读取器只用于验证交付兼容性。
 

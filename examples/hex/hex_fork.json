@@ -1,0 +1,13 @@
+{
+  "format": "minechip/hex-2",
+  "top": "hex_fork",
+  "input": "a",
+  "stages": [
+    {"id": "limited", "from": "a", "op": "add", "arg": "b"},
+    {"id": "front", "from": "limited", "op": "latch", "enable": "load"},
+    {"id": "back", "from": "front", "op": "latch", "enable": "copy"},
+    {"id": "low", "from": "limited", "op": "sub", "arg": 7},
+    {"id": "alarm", "from": "limited", "op": "ge", "arg": 12}
+  ],
+  "outputs": {"recent": "front", "saved": "back", "residual": "low", "high": "alarm"}
+}

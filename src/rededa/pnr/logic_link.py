@@ -1,14 +1,18 @@
-"""Replay two signed combinational masters and route between their fixed terminals."""
+"""Read signed masters and route single wires between fixed combinational terminals."""
 
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 import hashlib
+import json
+import sys
+from tempfile import TemporaryDirectory
 from pathlib import Path
 import re
 from shutil import copyfile
 
-from .. import constraints, formal, gold, lvs, padcheck
+from .. import anvil, constraints, formal, gold, lvs, padcheck
 from ..export.transform import DIRECTIONS, rotate_state
 from ..verify import device_lab as lab
 from ..verify.community import _block
@@ -54,9 +58,24 @@ def archive(parent, dest):
     copy_master(root, dest)
 
 
+def master_files(manifest):
+    """Whitelist staged source/data identifiers, never paths taken from source text."""
+    names = set(MASTER_FILES)
+    for unit in manifest["units"]:
+        key = unit["id"]
+        require(re.fullmatch(r"(?:ref_)?gold(?:_[0-9]+)?\.svh?", key), "unsafe archived unit")
+        names.update(("formal/" + key, "formal/rtl/" + key))
+    for image in manifest["images"]:
+        key = image["file"]
+        require(re.fullmatch(r"gold_mem_[0-9a-f]{64}\.(hex|mem|memh|memb)", key), "unsafe image")
+        names.add("formal/" + key)
+    return (*MASTER_FILES, *sorted(names - set(MASTER_FILES)))
+
+
 def copy_master(root, dest):
-    files = [(lab.local(root, name), dest / name) for name in MASTER_FILES]
-    require(sum(src.stat().st_size for src, _ in files) <= 32 * 1024**2, "master over 32 MiB")
+    names = master_files(lab.read(root, "formal/rtl/manifest.json"))
+    files = [(lab.local(root, name), dest / name) for name in names]
+    require(sum(src.stat().st_size for src, _ in files) <= 512 * 1024**2, "master over 512 MiB")
     for src, dst in files:
         dst.parent.mkdir(parents=True, exist_ok=True)
         copyfile(src, dst)
@@ -82,6 +101,13 @@ class Master:
     seal: str
     arcs: list
     ports: dict
+    parameters: dict
+    units: dict
+
+    @property
+    def invocation(self):
+        overrides = ", ".join(f".{key}({value})" for key, value in self.parameters.items())
+        return self.top + (" #(" + overrides + ")" if overrides else "")
 
     def pad(self, kind, name):
         for pad in self.layout["pads"]:
@@ -90,14 +116,85 @@ class Master:
         raise ValueError(f"logic link: missing {kind} {self.top}.{name}")
 
 
-def read_master(folder):
+@lru_cache(maxsize=8192)
+def validate_voxel(raw):
+    """Only permit concrete vanilla states from the native Weave vocabulary."""
+    if raw == lvs.TIE:
+        return
+    name = raw.partition("[")[0]
+    allowed = (
+        lvs.DIODES
+        | lvs.TORCH
+        | {lvs.BULB, lvs.WALL, lvs.TRAP, lvs.RAIL, "observer", "lever", lvs.LAMP}
+    )
+    if name not in allowed:
+        _block(raw)
+        return
+    require(
+        re.fullmatch(r"[a-z_]+(?:\[[a-z_]+=[a-z1-4]+(?:,[a-z_]+=[a-z1-4]+)*\])?", raw),
+        "unexpected block payload",
+    )
+    kind, attrs = anvil._parse(raw)
+    require(attrs.keys() <= anvil._defaults(kind).keys(), "unsupported block state")
+
+
+def _signed_boundary(root, layout, sign):
+    """Replay a sealed core without creating another 3D routing or extraction index.
+
+    The signoff binds both the exact voxel stream and extracted DAG. Recheck
+    every perimeter socket from those voxels, then replay the bound RedProof.
+    """
+    for row in layout["blocks"]:
+        for k in (3, 4, 5):
+            row[k] = sys.intern(row[k])
+    surface = padcheck._Surface(layout)
+    for pad in layout["pads"]:
+        surface.inspect(pad)
+    for axis in range(3):
+        require(
+            min(p[axis] for p in surface.blocks) == layout["low"][axis]
+            and max(p[axis] for p in surface.blocks) == layout["high"][axis],
+            "changed core bounds",
+        )
+    del surface
+    saved = lab.read(root, "physical.json")
+    saved["nodes"] = {int(k): v for k, v in saved["nodes"].items()}
+    canonical = [saved[name] for name in ("inputs", "outputs", "state", "next", "clock", "nodes")]
+    digest = hashlib.sha256(
+        json.dumps(canonical, sort_keys=True, separators=(",", ":")).encode()
+    ).hexdigest()
+    require(digest == sign["physical_graph_sha256"], "core graph differs from signoff")
+    # Only terminal positions enter the parent interconnect. The original
+    # complete map remains in the archive for trace and proof replay.
+    coords = saved.pop("positions", {})
+    for side in ("inputs", "outputs"):
+        for name, node in saved[side].items():
+            require(
+                name in layout[side] and coords.get(str(abs(node))) == layout[side][name],
+                f"physical terminal mismatch on {name}",
+            )
+    del coords
+    wait = sign["timing"]["settle_gt"]
+    return lvs.Result(
+        saved,
+        dict(delay_rt=(wait - 4) // 2, settle_gt=wait, timing=sign["timing"], bound_core=True),
+        tuple(saved["nodes"]),
+        {},
+        {},
+    )
+
+
+def read_master(folder, *, boundary_only=False, previous_seal=None):
     """Check the voxels, their extracted graph, the original RTL and resolution trace."""
-    from ..reference_rtl_parse import parse_modules
+    from minechip.verify import _archived_sources
+    from ..reference_rtl_syntax import _Sources, _Parser
 
     root = Path(folder)
+    manifest = lab.read(root, "formal/rtl/manifest.json")
+    names = master_files(manifest)
     require(
-        sum(lab.local(root, name).stat().st_size for name in MASTER_FILES) <= 32 * 1024**2,
-        "master over 32 MiB",
+        sum(lab.local(root, name).stat().st_size for name in names) <= 512 * 1024**2,
+        "master over 512 MiB",
     )
     seal, sign = (lab.read(root, name) for name in MASTER_FILES[:2])
     require(
@@ -108,7 +205,7 @@ def read_master(folder):
         and sign["formal"]["status"] == "PROVED",
         "expected a proved standalone Weave master",
     )
-    for name in MASTER_FILES[2:]:
+    for name in names[2:]:
         require(
             sign["bindings"][name] == lab.digest(lab.local(root, name)),
             f"master signoff differs for {name}",
@@ -120,29 +217,35 @@ def read_master(folder):
         identifier(top)
         and seal["top"] == sign["top"] == top
         and layout["format"] == "weave/2"
-        and not any(
-            layout.get(k)
-            for k in ("clock", "registers", "events", "memories", "instances", "logic_link")
-        )
+        and not any(layout.get(k) for k in ("logic_link", "chip_network"))
         and layout.get("pads")
         and layout["inputs"]
         and layout["outputs"]
         and all(terminal(k) for k in (*layout["inputs"], *layout["outputs"])),
-        "expected ordinary named ports and perimeter pads on a combinational master",
+        "expected a Weave logic master with named perimeter pads",
     )
-    require(len(layout["blocks"]) == sign["blocks"] <= 65536, "invalid master size")
+    require(len(layout["blocks"]) == sign["blocks"] <= 2_000_000, "invalid master size")
     for row in layout["blocks"]:
         require(
             len(row) == 6 and all(type(v) is int and abs(v) <= 100000 for v in row[:3]),
             "invalid master coordinates",
         )
-        if row[3] != lvs.TIE:
-            _block(row[3])  # Only the audited, inert Weave block-state vocabulary.
-    e = lvs.Extractor(layout)
-    phy = e.extract()
-    padcheck.verify(layout, phy)
-    lab.same(lab.read(root, "physical.json"), phy.graph, "master extraction")
-    outline = box(e.b)
+        validate_voxel(row[3])  # Only the audited, inert Weave block-state vocabulary.
+    sealed = (
+        boundary_only
+        or len(layout["blocks"]) > 65536
+        or bool(layout.get("memories") or layout.get("instances"))
+    )
+    if sealed:
+        e = None
+        phy = _signed_boundary(root, layout, sign)
+        outline = {k: layout[k] for k in ("low", "high")}
+    else:
+        e = lvs.Extractor(layout)
+        phy = e.extract()
+        padcheck.verify(layout, phy)
+        lab.same(lab.read(root, "physical.json"), phy.graph, "master extraction")
+        outline = box(e.b)
     lab.same(sign["die"], outline, "master outline")
     lab.same(outline, {"low": layout["low"], "high": layout["high"]}, "master bounds")
     require(
@@ -150,24 +253,9 @@ def read_master(folder):
         "master violates process height",
     )
     require(sign["timing"]["settle_gt"] == phy.stats["settle_gt"], "incorrect master timing")
-    manifest = lab.read(root, "formal/rtl/manifest.json")
-    raw = lab.local(root, "formal/rtl/gold.sv").read_bytes()
-    source = raw.decode("utf-8-sig")
-    require(
-        manifest["roots"] == ["gold.sv"]
-        and len(manifest["units"]) == 1
-        and not manifest["images"]
-        and not manifest["units"][0]["includes"]
-        and manifest["units"][0]["sha256"] == hashlib.sha256(raw).hexdigest()
-        and manifest["rtl_sha256"] == hashlib.sha256(len(raw).to_bytes(8, "big") + raw).hexdigest()
-        and "`" not in source
-        and "$readmem" not in source
-        and lab.local(root, "input.sv").read_bytes().decode("utf-8-sig") == source
-        and lab.local(root, "formal/gold.sv").read_bytes().decode("utf8") == source,
-        "use one self-contained module per file without includes, macros or memory files",
-    )
-    roots = [root / "formal/gold.sv"]
-    require(set(parse_modules(roots)) == {top}, "one module per master is required")
+    config = lab.read(root, "formal/gold.recipe.json")
+    files = {row["id"]: row["name"] for row in manifest["units"]}
+    recipe = {"files": [files[k] for k in manifest["roots"]]}
     proof = lab.read(root, "formal/equivalence.json")
     require(
         proof["top"] == top
@@ -177,7 +265,50 @@ def read_master(folder):
         and proof["rtl_sha256"] == sign["formal"]["rtl_sha256"],
         "master must have replayable native RedProof evidence",
     )
-    formal.replay_redproof(root / "formal", phy.graph, proof, roots)
+    with TemporaryDirectory() as tmp:
+        roots = _archived_sources(
+            root / "formal",
+            recipe,
+            proof,
+            config["roots"],
+            (root / "input.sv").read_bytes(),
+            Path(tmp),
+        )
+        # Incremental assembly can reuse the already checked derivation if the
+        # prior board recorded exactly this signoff and every bound file still
+        # matches. Standalone verification always replays the entire archive.
+        if previous_seal is None:
+            formal.replay_redproof(
+                root / "formal",
+                phy.graph,
+                proof,
+                roots,
+                parameters=config["parameters"],
+                defines=config["defines"],
+                timeout_ms=360000,
+            )
+        else:
+            require(
+                boundary_only and previous_seal == seal["signoff_sha256"],
+                "previous proof does not belong to the fixed core",
+            )
+        # Expand each master's preprocessor state in isolation. The assembly
+        # therefore needs no include path and cannot leak source-level macros.
+        staged = _Sources((), config["defines"])
+        for path in roots:
+            staged.read(path)
+        tokens = staged.tokens
+        parser = _Parser(tokens)
+        units = {}
+        while parser.token:
+            start = parser.i
+            unit = parser.module()
+            units[unit.name] = " ".join(tok for tok, _ in tokens[start : parser.i])
+        require(top in units, "missing top-level master module")
+        raw = (root / "input.sv").read_bytes().decode("utf-8-sig")
+        source = (
+            raw if len(manifest["units"]) == 1 and "`" not in raw else "\n".join(units.values())
+        )
     ports = lab.read(root, "formal/gold.json")["modules"][top]["ports"]
     for direction in ("input", "output"):
         names = {
@@ -188,7 +319,17 @@ def read_master(folder):
         }
         require(names == layout[direction + "s"].keys(), "master port numbering mismatch")
     arcs = []
-    for p, pin in e.inputs.items():
+    if e is None:
+        # The verified global sign-off bound conservatively covers each
+        # unexpanded pin pair, including capture-to-output paths.
+        for pin in layout["inputs"]:
+            for out in layout["outputs"]:
+                arcs.append(
+                    dict(source=pin, target=out, delay_rt=phy.stats["delay_rt"], bound=True)
+                )
+    for p, pin in e.inputs.items() if e else ():
+        if pin == e.clock:
+            continue
         reached = {p: 0}
         for q in e.order:
             delay = max((reached[h] for h in phy.deps[q] if h in reached), default=None)
@@ -199,6 +340,10 @@ def read_master(folder):
             for name, q in e.outputs.items()
             if q in reached
         )
+    if e and e.clock:
+        phy.stats["timing"] = sign["timing"]
+        for name, q in e.outputs.items():
+            arcs.append(dict(source=e.clock, target=name, delay_rt=e.arr[q], bound=True))
     return Master(
         top,
         source,
@@ -208,6 +353,8 @@ def read_master(folder):
         seal["signoff_sha256"],
         arcs,
         ports,
+        config["parameters"],
+        units,
     )
 
 
@@ -244,7 +391,7 @@ def reference(spec, src, dst):
                         lhs, rhs = (internal, node) if kind == "input" else (node, internal)
                         adapters.append(f"    assign {lhs} = {rhs};")
                 bindings.append(f".{name}({wire})")
-        instances.append(f"    {master.top} u_{side} ({', '.join(bindings)});")
+        instances.append(f"    {master.invocation} u_{side} ({', '.join(bindings)});")
     return "\n".join(
         [
             src.source,
@@ -272,10 +419,6 @@ def build(spec, src, dst):
     )
     lab.same(src.pdk, dst.pdk, "macro process")
     palette = src.pdk["palette"]
-    require(
-        len(src.layout["inputs"]) + len(dst.layout["inputs"]) <= 11,
-        "use at most ten external inputs to exhaust every single-lever transition",
-    )
     output = src.pad("output", spec["send"])
     entry = dst.pad("input", spec["receive"])
     origin = tuple(output["contact"])
