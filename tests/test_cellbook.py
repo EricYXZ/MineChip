@@ -301,6 +301,18 @@ def test_incomplete_library_does_not_claim_signoff(tmp_path, monkeypatch):
     )
 
 
+def test_catalogue_accepts_neither_untrusted_embedded_fonts_nor_changed_pages():
+    from rededa.skin import matches_saved_view, resources
+
+    font = resources()["__FONT__"].encode()
+    page = b"data:font/woff2;base64," + font + b") format('woff2');"
+    assert matches_saved_view(page, page)
+    assert not matches_saved_view(page.replace(font, b"YQ=="), page)
+    assert not matches_saved_view(page.replace(font, b"bad!"), page)
+    assert not matches_saved_view(b"<script>" + page, page)
+    assert not matches_saved_view(page + b"<script>", page)
+
+
 def test_optional_complete_reference_library():
     folder = ROOT / "build/pdk/cells"
     if not (folder / "manifest.json").is_file():

@@ -25,6 +25,40 @@ def resources():
     }
 
 
+def matches_saved_view(actual: bytes, expected: bytes) -> bool:
+    """Accept a frozen pixel catalogue generated with an earlier bundled typeface.
+
+    No page markup, code, data or arbitrary substitute font may differ. Legacy
+    libraries keep both their original manifest and the original signed page.
+    """
+    if actual == expected:
+        return True
+    import hashlib
+
+    prefix = b"data:font/woff2;base64,"
+    current = resources()["__FONT__"].encode("ascii")
+    start = expected.find(prefix + current)
+    if start < 0 or actual[: start + len(prefix)] != expected[: start + len(prefix)]:
+        return False
+    start += len(prefix)
+    end = actual.find(b")", start)
+    if end < start or end - start > 128 * 1024:
+        return False
+    try:
+        saved = base64.b64decode(actual[start:end], validate=True)
+    except ValueError:
+        return False
+    if (
+        hashlib.sha256(saved).hexdigest()
+        != "6104910619226b25089e79ae5ce719cae1dd71443554a6b6c4edd9b3e7edde6f"
+    ):
+        return False
+    return (
+        base64.b64encode(saved) == actual[start:end]
+        and actual[end:] == expected[start + len(current) :]
+    )
+
+
 def inline(template):
     """Expand trusted local templates before inserting any design-derived text."""
     for label, text in resources().items():

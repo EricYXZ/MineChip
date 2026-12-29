@@ -1229,9 +1229,12 @@ def verify(out=DEFAULT, *, proof_engine=None):
         )
         records.append(cell)
     book = _book(tech, records)
+    from .skin import matches_saved_view
     for name, content in _catalog_files(book, projections).items():
+        archived = (out / name).read_bytes()
         _check(
-            (out / name).read_bytes() == content.encode(),
+            matches_saved_view(archived, content.encode()) if name == "index.html"
+            else archived == content.encode(),
             f"incorrect generated view {name}",
         )
     return book

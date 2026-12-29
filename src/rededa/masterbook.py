@@ -424,7 +424,10 @@ def render(folder=DEFAULT, *, check=False, reprove=False, proof_engine=None):
         target = folder / path
         require(target.resolve() == target, "redirected catalogue output")
         if check:
-            require(local(target) == text.encode(), "out-of-date memory view " + path)
+            from .skin import matches_saved_view
+            archived = local(target)
+            require(matches_saved_view(archived, text.encode()) if path == "index.html"
+                    else archived == text.encode(), "out-of-date memory view " + path)
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(text.encode())
