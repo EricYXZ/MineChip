@@ -30,7 +30,7 @@ uv run minechip simulate build/bcd --gt --stimulus examples/clocked/board-run.js
 | 红石灯、活板门、墙柱和铁轨 | 灯点亮即时，熄灭延迟 4 GT。对已通过提取的墙柱和短直轨道，机械状态在同一 GT 更新 |
 | 告警 | `GLITCH` 提示一次输入保持期间探针多次变化，`OBSERVER_BUSY` 提示脉冲内又收到事件，`PENDING` 表示截止时还有更新。缩短激励或增大 `--trace-limit` 可处理 `TRACE_TRUNCATED` |
 
-仅支持可提取的 Weave 逻辑与寄存器。RAM 写窗、混合存储宏和其他未知结构会拒绝预检。相同优先级按确定的入队顺序执行。区块调度、世界重载、随机刻和所有可能的邻居更新次序仍需[实机验收](verification-lab.md)。
+直接按 GT 指定拉杆时刻适用于可提取的 Weave 逻辑与寄存器。[独立时钟](events.md)和 [Hex 强度模式](hex.md)使用 `minechip simulate 工程 --inputs '[…]' --gt`，每次操作自动留出稳定时间。RAM 写窗、混合存储宏和其他未知结构会拒绝预检。相同优先级按确定的入队顺序执行。区块调度、世界重载、随机刻和所有可能的邻居更新次序仍需[实机验收](verification-lab.md)。
 
 ## 在工作台里定位
 

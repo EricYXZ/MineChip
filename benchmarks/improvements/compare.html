@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; font-src data:; img-src data:">
+<link rel="icon" href="__MC_ICON__">
+<title>工程验收与对比 · MineChip</title>
+<!-- __LICENSE__ -->
+<style>
+__DEVICE_THEME__
+*{box-sizing:border-box}
+body{margin:0;background:#1f2023 var(--slatePattern);font:14px/1.6 'Microsoft YaHei UI','PingFang SC',system-ui,sans-serif}
+header,.row,nav,.actions,footer{display:flex;align-items:center}
+header{padding:10px max(18px,calc((100vw - 1180px)/2));gap:22px;flex-wrap:wrap}
+h1,h2,p{margin:0}h1{padding-left:19px;border-left:2px solid #57585b}
+#scope{margin-left:auto;font-family:var(--pixel)}
+main{margin:30px auto 36px;width:min(1180px,calc(100% - 36px))}
+section{margin:0 0 25px}
+aside{display:grid;grid-template-columns:minmax(240px,26%) minmax(0,1fr);padding:14px;gap:16px}
+.heading{font:22px var(--pixel);text-shadow:2px 2px #101012}
+.row{justify-content:space-between;gap:9px;margin:0 0 14px;flex-wrap:wrap}
+.summary{color:#dcdcdc}
+nav{flex-direction:column;align-items:stretch;gap:7px}
+button,a{cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:7px 12px}
+nav button{min-height:58px!important;justify-content:flex-start;text-align:left;flex:1;padding:10px 16px!important}
+nav span{margin-right:6px;color:#fff9cd;font:18px var(--pixel)}
+nav em{display:block;font-style:normal;font-size:13px;color:#ddd;margin-top:6px}
+#metrics{box-shadow:var(--well-edge);padding:16px 24px 18px;background:#27282b var(--facePattern);min-width:0;color:white}
+#metrics .row{padding-bottom:10px;border-bottom:2px solid #515254}
+#metrics .row a{min-width:116px}
+.rail{display:grid;grid-template-columns:124px 1fr 90px;align-items:center;gap:12px;margin-top:9px}
+.value{display:grid;grid-template-columns:minmax(0,1fr) 90px;align-items:center;gap:8px}
+.track{display:flex;flex-direction:column;gap:3px}
+.fill{background:#141517;box-shadow:inset 0 1px 2px black;height:9px}
+.fill b{display:block;height:100%;background-image:repeating-linear-gradient(to right,transparent 0 11px,#141518 11px 13px);box-shadow:inset 0 2px #ffffff42}
+.primary{background-color:#9bbae0}.second{background-color:#95d75f}
+code,strong{font:15px/1.2 Consolas,monospace;font-variant-numeric:tabular-nums;text-align:right}
+.good{color:#ace870}.bad{color:#ffbd76}.same{color:#c9c9ca}
+.caption{font-size:13px;color:#bebfc3;line-height:1.7;margin-top:15px}
+#leftName:before,#rightName:before{content:"";width:11px;height:11px;border:2px solid #151618;box-shadow:inset 0 2px #ffffff50;background-color:#9bbae0}
+#rightName:before{background-color:#95d75f}
+.actions{gap:4px;flex-wrap:wrap}
+.actions button{font-size:14px;padding:5px 10px}
+.sheet{background:#232427 var(--facePattern);border:3px solid #0f0f10;box-shadow:inset 0 2px #535458}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+td,th{text-align:right;padding:10px 14px;border-bottom:1px solid #515255}
+th{background:#37383c;color:#dcdad5;font-size:13px;font-weight:400}
+td:first-child,th:first-child{text-align:left}
+td:not(:first-child,:last-child){font-family:Consolas,monospace}
+td:last-child{width:205px}
+tr:last-child td{border:0}
+tbody tr:hover{background:#4a5240}
+tbody a{padding:4px 9px;font-size:14px;min-height:32px}
+.name{font:16px/1.4 var(--pixel);color:#f6f5ef}
+.unit{font:12px/1.2 Consolas,monospace;color:#b7b7b7}
+td .unit{display:block;margin-top:3px}
+footer{justify-content:space-between;gap:12px;padding:13px 18px;flex-wrap:wrap}
+:focus-visible{outline:3px solid #ffcd67;outline-offset:2px}
+@media(max-width:940px){
+  aside{grid-template-columns:minmax(0,1fr);gap:12px}nav{display:grid;grid-template-columns:repeat(2,1fr)}
+  nav button{min-height:52px!important}td,th{padding:8px}td:last-child{width:172px}
+  .area{display:none}main{margin-top:19px}
+}
+@media(max-width:730px){
+  header{gap:8px;padding:10px 13px}.mc-logo svg.wordmark{width:90px}header h1{font-size:16px;border:0;padding:0}
+  #scope{font-size:13px}main{width:calc(100% - 20px)}
+  aside{padding:8px}nav em{font-size:12px}nav button{font-size:14px;padding:6px 8px!important;gap:3px}nav span{margin-right:2px}
+  #metrics{padding:14px 12px}.rail{grid-template-columns:92px 1fr 60px;gap:6px;font-size:12px}.value{grid-template-columns:minmax(0,1fr) 65px}
+  strong,code{font-size:13px}.caption{font-size:12px}
+  .sheet{border:0;box-shadow:none;background:none}thead{display:none}tbody{display:grid;gap:10px}
+  tr{background:#28292d var(--facePattern);border:2px solid #101113;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));box-shadow:inset 0 2px #535458;padding:12px}
+  td{display:block;padding:4px;border:0!important;text-align:left;font-size:14px}
+  td:before{display:block;content:attr(data-title);font:12px/1.45 system-ui,sans-serif;color:#c9c9cc}td:first-child{grid-column:1/-1}td:last-child{grid-column:1/-1;width:auto;display:flex;gap:6px;padding-top:8px}
+  td a{flex:1}.actions button{font-size:13px;padding:5px 8px}.row{margin-bottom:10px}.heading{font-size:20px}
+}
+</style>
+</head>
+<body>
+<header>__MC_BRAND__<h1>工程验收</h1><div id="scope"></div></header>
+<main>
+<section>
+ <div class="row"><h2 class="heading">同一电路，两种方案</h2><div class="summary" id="summary"></div></div>
+ <aside>
+ <nav aria-label="对照组"></nav>
+ <div id="metrics" aria-live="polite">
+  <div class="row"><a id="leftName"></a><a id="rightName"></a></div>
+  <div id="bars"></div><p class="caption" id="note"></p>
+ </div>
+ </aside>
+</section>
+<section>
+ <div class="row"><h2 class="heading" id="count">工程列表</h2><div class="actions" id="filters" aria-label="电路类型"></div></div>
+ <div class="sheet"><table>
+ <thead><tr><th>工程</th><th class="area">尺寸 XYZ</th><th>方块</th><th>延迟 RT</th><th>等待 GT</th><th>板钟 GT</th><th class="area">每轮样本</th><th>工程文件</th></tr></thead>
+ <tbody></tbody>
+ </table></div>
+</section>
+</main>
+<footer><span>1 RT = 2 GT　·　等待时间用于手动操作，板钟周期仅用于环振。</span><span>MineChip　/　RedProof</span></footer>
+<script type="application/json" id="data">__COMPARISON__</script>
+<script>
+'use strict';
+const {rows,pairs}=JSON.parse(document.getElementById('data').textContent);
+const $=id=>document.getElementById(id);
+const number=value=>value==null?'—':value.toLocaleString('en-US');
+const closed=rows.every(r=>r.status==='CLOSED');
+const names=['外部时钟','板载时钟','跨宏连线','四位寄存器'];
+const details=['69 格  /  STEP','69 格  /  RUN','69 格  /  req','写入使能  /  en'];
+const filters={all:'全部',clock:'时钟',link:'硬宏',event:'寄存器',hex:'强度'};
+const labels={'event-bank':'双时钟传输','event-preset':'非零上电','event-counter':'异步复位','event-latch':'透明锁存器','hex-add':'饱和加法','hex-sub':'减法','hex-compare':'比较器','hex-ge':'阈值判断','hex-hold':'模拟锁存','hex-display':'运算与显示','hex-decode':'独热译码','hex-mux':'十六选一'};
+const add=(p,tag,text,cls)=>{const el=document.createElement(tag);p.append(el);el.textContent=text??'';if(cls)el.className=cls;return el};
+const get=id=>rows.find(r=>r.case===id);
+const methods=i=>i===3?['数据回送','使能门控']:['中继器','动力铁轨'];
+$('scope').textContent=closed?'Java 26.4 · 实机通过':'离线证明通过';
+$('summary').textContent=rows.length+' 个工程　·　'+pairs.length+' 组对照'+(closed?'　·　'+number(rows.reduce((v,r)=>v+r.sample_count*r.reloads,0))+' 次实机采样':'');
+function choose(i){
+ const [x,y]=pairs[i].map(get);
+ const [a,b]=methods(i);
+ for (const [id,row,title] of [['leftName',x,a],['rightName',y,b]]){
+   $(id).textContent=title+'  ↗';$(id).href=row.case+'/index.html';
+ }
+ document.querySelectorAll('nav button').forEach((button,k)=>button.setAttribute('aria-pressed',String(k===i)));
+ const axis=[['blocks','方块数'],['volume','体积'],['delay_rt','延迟 RT'],['manual_wait_gt','等待 GT'],['board_period_gt','板钟 GT'],['java_changes','累计变化'],['peak_per_gt','单刻峰值'],['neighbor_calls','邻居调用']];
+ const bars=$('bars');bars.replaceChildren();
+ for(const [key,label] of axis){
+   const left=x[key],right=y[key];if(left==null||right==null)continue;
+   const group=add(bars,'div','','rail');add(group,'span',label);
+   const track=add(group,'div','','track');
+   for(const [v,style] of [[left,'primary'],[right,'second']]){
+     const item=add(track,'div','','value');
+     const bar=add(add(item,'div','','fill'),'b','',style);bar.style.width=(100*v/Math.max(1,left,right))+'%';
+     add(item,'code',number(v));
+   }
+   const delta=right-left;
+   add(group,'strong',delta===0?'相同':left===0?'+'+number(delta):(delta<0?'−':'+')+Math.abs(100*delta/left).toFixed(1)+'%',delta<0?'good':delta?'bad':'same');
+ }
+ $('note').textContent='蓝色为基准，绿色为对照。每组使用相同的源码、激励与预算。'+(closed?'更新量取第二轮实测。':'实机数据留空。');
+}
+names.forEach((n,i)=>{
+ const button=add(document.querySelector('nav'),'button');add(button,'span','0'+(i+1));
+ const body=add(button,'div',n);add(body,'em',details[i]);
+ button.onclick=()=>choose(i);
+ const opts=methods(i);pairs[i].forEach((id,k)=>{labels[id]=n+' · '+opts[k]});
+});
+function show(type){
+ const dest=document.querySelector('tbody');dest.replaceChildren();
+ for(const r of rows){
+  if(type!=='all'&&!r.case.startsWith(type+'-'))continue;
+  const tr=add(dest,'tr');const name=add(tr,'td');
+  add(name,'div',labels[r.case],'name');add(name,'span',r.top,'unit');
+  add(tr,'td',[r.width,r.height,r.depth].join(' × '),'area');
+  for(const [key,title] of [['blocks','方块'],['delay_rt','延迟 RT'],['manual_wait_gt','等待 GT'],['board_period_gt','板钟 GT']]){
+    add(tr,'td',number(r[key])).dataset.title=title;
+  }
+  add(tr,'td',number(r.sample_count),'area');
+  const actions=add(tr,'td');
+  for(const [text,part] of [['版图','index.html'],['施工图','exports/layers.html'],['证明','formal/equivalence.json']]){
+    const link=add(actions,'a',text);link.href=r.case+'/'+part;
+  }
+ }
+ $('count').textContent='工程列表　'+dest.children.length;
+ for(const button of $('filters').children)button.setAttribute('aria-pressed',String(button.dataset.id===type));
+}
+for(const [id,title] of Object.entries(filters)){
+ const button=add($('filters'),'button',title);button.dataset.id=id;button.onclick=()=>show(id);
+}
+choose(1);show('all');
+</script>
+</body>
+</html>

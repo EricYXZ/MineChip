@@ -16,6 +16,8 @@ minechip verify build/domains --rtl --reprove
 
 也可用 `minechip examples/clocked/event_bank.sv --clock-domains --out build/other`。输入数组的每项为一次操作，未列出的拉杆保持原值。向量可以写作 `"d":2`，或分别给出 `"d[0]":0` 与 `"d[1]":1`。稳定值由 `samples` 给出，`transient.samples` 只记录变化时刻与首末时刻。工作台「GT 波形」会将本次操作展开到逐刻视图，可点选边沿、侧锁或输出定位到三维版图。
 
+![两个同时上升的时钟在独立写入窗口中采样](images/eda-domains-gt.png)
+
 ## 支持的电路
 
 - 顶层为单个 ANSI 端口模块，有 1 到 64 个可观察状态位，最多 128 个外部输入位。各组可用 `always` 或 `always_ff`，使用非阻塞赋值和独立标量上升沿输入。可包含常量上电初值和组合输出。每个寄存器由唯一过程写入。

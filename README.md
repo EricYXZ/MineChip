@@ -2,7 +2,7 @@
 
 **面向 Minecraft Java 26.4 的红石 EDA。用 SystemVerilog 或 Verilog 描述电路，生成能在原版世界中搭建的方块版图。**
 
-[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [Hex 信号强度](docs/hex.md) · [本轮优化与验证](docs/optimization-results.md) · [时序优化实测](docs/feedback-optimization.md) · [投影与 NBT](docs/implementation.md)
+[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [Hex 信号强度](docs/hex.md) · [独立时钟](docs/events.md) · [组合硬宏](docs/logic-links.md) · [本轮优化与验证](docs/optimization-results.md) · [时序优化实测](docs/feedback-optimization.md) · [投影与 NBT](docs/implementation.md)
 
 ![MineChip 空工程工作台，左侧添加 RTL 源文件，右侧选择顶层、优化目标和时钟源](docs/images/eda-workbench.png)
 
@@ -51,6 +51,19 @@ uv run minechip signoff build/bcd
 
 从[五个常用外设模板](docs/peripherals.md)开始搭建。可在[标准单元图鉴](docs/cells.md)查看原生全加器与选择器，也可以[导入自定义物理单元](docs/community-pdk.md)或[复用上一次构建的存储宏](docs/macro-export.md)。
 
+### 独立时钟、信号强度与硬宏
+
+工作台的「模板库」可直接试用多时钟和模拟电路。打开 `event_bank` 编译后，在「仿真」中分别触发两路时钟，或同时推钟。在「模拟锁存器」写入 12 后关闭使能，再改变输入，比较器会保持读数。「GT 波形」显示最近一次操作中边沿、侧锁和输出的变化时刻。
+
+```powershell
+uv run minechip events examples/clocked/event_bank.sv --out build/domains
+uv run minechip simulate build/domains --inputs '[{"rst_n":1},{"d":3,"en":1},{"clk_a":1},{"clk_b":1}]' --gt
+uv run minechip hex examples/hex/hex_display.json --out build/levels
+uv run minechip signoff build/levels --reprove
+```
+
+[组合硬宏](docs/logic-links.md)可以打包为 ZIP 并连接其他外设。普通单时钟设计可用[时钟主干](docs/input-lines.md)在 7 到 256 格距离内选择中继器或动力铁轨。速度和活动量都可用 `minechip compare` 对照。
+
 ### 生成独立世界
 
 先准备本机 Java Edition 26.4、Fabric Loader 0.20.1、对应的 Fabric API、JDK 25 和 PowerShell 7。游戏目录与实例分开时，请按[环境配置](docs/runtime.md)指定路径。仅编译可信的本地 RTL。
@@ -71,7 +84,7 @@ uv run minechip verify build/bcd --rtl
 | `LAYOUT_PROVED` | 从方块提取的物理连接、引脚及受支持逻辑模型的等价性。尚未在游戏中实测 |
 | `CLOSED` | 通过要求的实机测试、磁盘回读与证据检查。具体向量、时钟边沿和存储覆盖以报告为准 |
 
-形式验证使用受支持的二值 RTL 语义。单时钟时序证明比较输出与下一状态。红石更新顺序、暂态与实际存盘行为另由游戏测试覆盖。完整边界见 [RTL 支持范围](docs/rtl.md)、[形式证明](docs/equivalence.md)和[实机验证](docs/verification-lab.md)。
+形式验证使用受支持的二值 RTL 语义。单时钟时序证明比较输出与下一状态，独立时钟证明检查各域的单步事件，Hex 按四位强度证明。红石更新顺序、暂态与实际存盘行为另由游戏测试覆盖。完整边界见 [RTL 支持范围](docs/rtl.md)、[形式证明](docs/equivalence.md)和[实机验证](docs/verification-lab.md)。
 
 ## 从哪个设计开始
 
