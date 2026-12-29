@@ -198,6 +198,9 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if getattr(g,'initial_state',None) and row['mapper']!='bulb':
         from .pnr.presets import apply
         physical=apply(chip,g.initial_state)
+    if chip.clock and not chip.packed and row['topology']=='matrix':
+        from .pnr.presets import prime_inputs
+        physical=prime_inputs(chip)
     c=chip.plan.c
     stats=physical.stats
     dump(out/'netlist.json',c.as_dict())
