@@ -125,6 +125,81 @@ def _read(folder):
     )
 
 
+def _edge_samples(vectors):
+    """Use the last settled low sample, never a neighbouring high-phase update."""
+    previous = None
+    samples = []
+    for drive, output in vectors:
+        if not drive or drive[-1] not in "01":
+            raise ValueError("invalid clock sample")
+        if drive[-1] == "1" and (previous is None or previous[0][-1] == "0"):
+            if previous is None or previous[0][:-1] != drive[:-1]:
+                raise ValueError("rising edge needs a stable setup sample")
+            samples.append((drive[:-1], previous[1], output))
+        previous = drive, output
+    return samples
+
+
+def _align_streams(captures, delays):
+    offsets = {v["source_cycles"] for v in delays if v}
+    if len(offsets) != 1 or [v[0] for v in captures[0]] != [v[0] for v in captures[1]]:
+        raise ValueError("stream comparison needs a latency proof and identical captures")
+    source = next(iter(offsets))
+    first, second = [v["physical_cycles"] if v else source for v in delays]
+    inductive = [v for v in delays if v and v.get("scope") == "inductive_register_correspondence"]
+    for v in inductive:
+        n = v["extra_cycles"]
+        phase = "before_rising_edge" if n else "same_cycle"
+        if (
+            type(n) is not int
+            or not 0 <= n <= 16
+            or v.get("sample_phase", phase) != phase
+            or v.get("first_valid_edge", n) != n
+        ):
+            raise ValueError("inconsistent retiming sample phase or first valid edge")
+    detail = {}
+    if any(v["extra_cycles"] for v in inductive):
+        # Inductive retiming stores the value observable just BEFORE edge i.
+        # A depth-N response exposes that value just AFTER edge i + N - 1.
+        # An unmodified or zero-delay side supplies the pre-edge reference.
+        for v in delays:
+            if v and v.get("scope") != "inductive_register_correspondence":
+                raise ValueError("cannot mix pre-edge and post-edge latency contracts")
+        depths = [v["extra_cycles"] if v else 0 for v in delays]
+        positions = [(max(0, n - 1), 2 if n else 1) for n in depths]
+        detail = dict(
+            sample_phase="before_rising_edge",
+            before_first_valid_edge=depths[0],
+            after_first_valid_edge=depths[1],
+        )
+    else:
+        if min(first, second) < 1:
+            raise ValueError("too few complete words for pipeline comparison")
+        positions = [(first - 1, 2), (second - 1, 2)]
+        if inductive and len(inductive) == sum(bool(v) for v in delays):
+            detail = dict(
+                sample_phase="same_cycle", before_first_valid_edge=0, after_first_valid_edge=0
+            )
+    count = len(captures[0]) - max(index for index, _ in positions)
+    if count < 1:
+        raise ValueError("too few complete words for pipeline comparison")
+    for i in range(count):
+        left, right = (
+            rows[i + index][column]
+            for rows, (index, column) in zip(captures, positions, strict=True)
+        )
+        if left != right:
+            raise ValueError(f"stream differs after fill for input {i}")
+    return dict(
+        source_cycles=source,
+        before_cycles=first,
+        after_cycles=second,
+        input_words=len(captures[0]),
+        compared_outputs=count,
+        **detail,
+    )
+
+
 def _compare_streams(paths, data):
     """Match the original source and the same sampled words across a register move."""
     from rededa import closure
@@ -151,6 +226,7 @@ def _compare_streams(paths, data):
             row["bindings"]["budget"],
             recipe["parameters"],
             recipe["defines"],
+            layout.get("clock"),
             list(layout["inputs"]),
             list(layout["outputs"]),
         )
@@ -159,31 +235,9 @@ def _compare_streams(paths, data):
                 "stream comparison needs identical original RTL, clocks, interfaces and budgets"
             )
         original = signature
-        delays.append((latency["source_cycles"], latency["physical_cycles"]) if latency else None)
-        words = []
-        high = False
-        for drive, output in load("vectors.json"):
-            if not high and drive[-1] == "1":
-                words.append((drive[:-1], output))
-            high = drive[-1] == "1"
-        captures.append(words)
-    offsets = {v[0] for v in delays if v}
-    if len(offsets) != 1 or [d for d, _ in captures[0]] != [d for d, _ in captures[1]]:
-        raise ValueError("stream comparison needs a latency proof and identical captures")
-    first, second = [v[1] if v else next(iter(offsets)) for v in delays]
-    count = len(captures[0]) - max(first, second) + 1
-    if count < 1 or min(first, second) < 1:
-        raise ValueError("too few complete words for pipeline comparison")
-    for i in range(count):
-        if captures[0][first - 1 + i][1] != captures[1][second - 1 + i][1]:
-            raise ValueError(f"stream differs after fill for input {i}")
-    return dict(
-        source_cycles=next(iter(offsets)),
-        before_cycles=first,
-        after_cycles=second,
-        input_words=len(captures[0]),
-        compared_outputs=count,
-    )
+        delays.append(latency)
+        captures.append(_edge_samples(load("vectors.json")))
+    return _align_streams(captures, delays)
 
 
 def compare(before, after, *, matched=False, matched_stream=False):
@@ -309,6 +363,13 @@ def main(argv=None):
             f"Matched stream | {s['input_words']} captures | {s['compared_outputs']} aligned words | "
             f"{s['before_cycles']} -> {s['after_cycles']} cycles"
         )
+        if s.get("sample_phase") == "before_rising_edge":
+            print(
+                "Sample before the rising edge. First valid edge (0 = unchanged) | "
+                f"{s['before_first_valid_edge']} -> {s['after_first_valid_edge']}"
+            )
+        elif s.get("sample_phase") == "same_cycle":
+            print("No added captures. Original output timing is preserved.")
     if result["different_inputs"]:
         label = "Different implementation files" if result.get("stream") else "Different inputs"
         print(label + ": " + ", ".join(result["different_inputs"]))

@@ -320,10 +320,26 @@ public partial class MainWindow
             if(latency.Text("status")=="PROVED")
             {
                 var pipeline=Section("流水线与拍数证明","clock");
-                pipeline.Children.Add(Pair("原设计 / 新版图",$"{latency.Int("source_cycles")} 拍 / {latency.Int("physical_cycles")} 拍"));
-                pipeline.Children.Add(Pair("首个有效输出",$"第 {latency.Int("physical_cycles")} 个上升沿"));
-                pipeline.Children.Add(Pair("对齐输出",Fmt(latency.Int("checked_bits")," 位")));
-                pipeline.Children.Add(Text("已独立检查每拍输入可变时的固定延迟等价性。启动后请忽略未填满时的输出。",12,"Sub").Gap(8));
+                if(latency.Text("scope")=="inductive_register_correspondence")
+                {
+                    long extra=latency.Int("extra_cycles");
+                    pipeline.Children.Add(Pair("新增输出延迟",extra+" 拍"));
+                    if(extra>0)
+                    {
+                        pipeline.Children.Add(Pair("采样时刻","上升沿前的稳定值","Main",false));
+                        pipeline.Children.Add(Pair("首个有效输出",$"第 {latency.Int("first_valid_edge",extra)} 个上升沿后"));
+                        pipeline.Children.Add(Text("每拍先读取沿前输出，再更新状态。若读写同一地址，采样值来自写入前。",12,"Sub").Gap(8));
+                    }
+                    else pipeline.Children.Add(Pair("输出时序","保持原有拍数","Accent",false));
+                    pipeline.Children.Add(Pair("输出与下一状态",Fmt(latency.Int("checked_bits")," 位")));
+                }
+                else
+                {
+                    pipeline.Children.Add(Pair("原设计 / 新版图",$"{latency.Int("source_cycles")} 拍 / {latency.Int("physical_cycles")} 拍"));
+                    pipeline.Children.Add(Pair("首个有效输出",$"第 {latency.Int("physical_cycles")} 个上升沿后"));
+                    pipeline.Children.Add(Pair("对齐输出",Fmt(latency.Int("checked_bits")," 位")));
+                    pipeline.Children.Add(Text("已独立检查每拍输入可变时的固定延迟等价性。启动后请忽略未填满时的输出。",12,"Sub").Gap(8));
+                }
             }
             var reuse=d.Summary.Get("incremental");
             if(reuse.Int("reused_instances")>0)

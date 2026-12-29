@@ -35,11 +35,11 @@ def test_checked_capture_replays_every_timestamp_and_counter():
 def test_calibration_rejects_trace_discontinuity_and_inconsistent_counters(tmp_path):
     first = json.loads((SAMPLES / "samples.json").read_bytes())["runs"][0]
     folder = tmp_path / first["take"]
-    calibration.fixture(folder,first["chunks"])
-    (folder/"place.mcfunction").rename(folder/"inspect.mcfunction")
+    calibration.fixture(folder, first["chunks"])
+    (folder / "place.mcfunction").rename(folder / "inspect.mcfunction")
     with zipfile.ZipFile(SAMPLES / "evidence.zip") as z:
-        assert all(Path(name).suffix in {".json",".csv"} for name in z.namelist())
-        for key in first["sha256"].keys()-{"test.txt","inspect.mcfunction"}:
+        assert all(Path(name).suffix in {".json", ".csv"} for name in z.namelist())
+        for key in first["sha256"].keys() - {"test.txt", "inspect.mcfunction"}:
             assert Path(key).name == key
             (folder / key).write_bytes(z.read(first["take"] + "/" + key))
     path = folder / "wallclock.csv"

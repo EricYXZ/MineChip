@@ -62,7 +62,15 @@ def devices_for(e, values):
             rear = rail_sources(e, p)
         else:
             continue
-        devices[p] = Device(op, rear, side, delay, 15 * int(values.get(p, 0)))
+        prioritize = False
+        if kind in lvs.DIODES:
+            # Java raises tick priority when a diode points straight into
+            # another diode, except for mutually facing outputs.
+            front = lvs.shift(p, e.dirs[p], -1)
+            prioritize = e.kind(front) in lvs.DIODES and lvs.shift(front, e.dirs[front], -1) != p
+        devices[p] = Device(
+            op, rear, side, delay, 15 * int(values.get(p, 0)), prioritize=prioritize
+        )
     return devices
 
 

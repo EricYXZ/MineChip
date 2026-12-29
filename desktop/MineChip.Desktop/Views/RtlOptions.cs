@@ -58,8 +58,8 @@ internal sealed class RtlOptions : Grid
         Choice(0,"--macro","电路类型","自动识别组合逻辑、寄存器、ROM、SRAM 和存储阵列。",
             ("auto","自动推断"),("logic","红石逻辑"),("rom","只读 ROM"),("sram","SRAM"),
             ("chip","混合存储宏"),("inferred","推断阵列"));
-        Choice(0,"--pipeline-stages","流水线","仅适用于各路径拍数相同的前馈电路。重定时保持原拍数，自动模式比较实际布线，指定级数会改变输出拍数。",
-            new (string Key,string Caption)[]{("","关闭"),("retime","等拍重定时"),("auto","按布线自动选择")}
+        Choice(0,"--pipeline-stages","流水线","前馈逻辑可指定总级数。反馈与保持使能支持等拍重定时或增加输出拍数。存储宏可分级读取，写入时刻保持不变。",
+            new (string Key,string Caption)[]{("","关闭"),("retime","等拍重定时"),("auto","自动选择"),("retime+1","重定时 + 1 拍"),("retime+2","重定时 + 2 拍")}
                 .Concat(Enumerable.Range(1,16).Select(n=>(n.ToString(CultureInfo.InvariantCulture),$"{n} 级"))).ToArray());
         Choice(0,"--mapper","红石映射","选择 MineChip 原生逻辑分解算法。后端会将网表映射为可放置的红石单元。",
             ("auto","自动"),("compound","原生复合单元"),("bulb","铜灯触发器"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
@@ -139,6 +139,7 @@ internal sealed class RtlOptions : Grid
         TextField(2,"--max-volume","体积 · 格³","电路包围盒体积 X × Y × Z。",min:0);
         TextField(2,"--max-delay","延迟 · RT","全片静态传播延迟上限，单位为红石刻。",min:0);
         TextField(2,"--max-period-gt","周期 · GT","实际板载红石环振周期上限，单位为游戏刻。需要板载环振。",min:0);
+        TextField(2,"--max-peak-per-gt","单刻峰值","每个游戏刻允许的最大预测方块状态变化次数。留空表示不限制。",min:0);
         Hint(2,"留空表示不限。1 红石刻 (RT) = 2 游戏刻 (GT)。");
 
         _pages[3].Children.Add(Text("测试向量",14,strong:true).Gap(5,4));
@@ -492,9 +493,8 @@ internal sealed class RtlOptions : Grid
                 Get("--io")!="pads"||Get("--grid")!=""||Get("--pipeline-stages")!="")
                 throw Error("--clock-gating","铜灯与局部门控使用自动或矩阵拓扑和周边引脚。请关闭流水线。");
         }
-        if(Get("--pipeline-stages")!=""&&(Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!=""||
-            Get("--macro") is not ("auto" or "logic")||Get("--mapper")=="compound"))
-            throw Error("--pipeline-stages","流水线选项适用于前馈逻辑。请清空固定单元和存储宏，并选择自动或逻辑模式。");
+        if(Get("--pipeline-stages")!=""&&(Get("--cell")!=""||Get("--reuse-macros")!=""||Get("--mapper")=="compound"))
+            throw Error("--pipeline-stages","流水线会改变寄存器布局。请关闭固定单元与原位复用。");
         if(Get("--cell")!=""&&(Get("--mapper") is not ("auto" or "compound")||Get("--macro") is not ("auto" or "logic")||
             Get("--library")!=""||Get("--reuse-macros")!=""))
             throw Error("--cell","固定单元需要独立组合逻辑和自动或复合单元映射，请清空存储宏选项。");

@@ -102,6 +102,8 @@ def _subgraph(d, chosen, *, state=False):
         graph.ports["clk"] = ("In", ["clk"])
         for k, (_, data) in d.registers.items():
             graph.next_bits[states[k]] = pin(d.graph.outputs[data])
+            if k in getattr(d.graph, "initial_state", {}):
+                graph.initial_state[states[k]] = d.graph.initial_state[k]
     for idx, name in enumerate(chosen):
         local = f"o{idx}"
         outs[local] = name
@@ -155,9 +157,11 @@ def emit(d, top, request):
             reg = f"{prefix}q{i}"
             signal = reg + "_d"
             declarations += [f"    reg {reg};", f"    wire {signal};"]
-            lines.append(f"    always @(posedge {clock}) {reg} <= {signal};")
-            bindings[q], bindings[data] = reg, signal
-            correspondence[k] = dict(op="BUF", pins=[reg], invert=False)
+            flipped = bool(getattr(d.graph, "initial_state", {}).get(k))
+            phase = "~" if flipped else ""
+            lines.append(f"    always @(posedge {clock}) {reg} <= {phase}{signal};")
+            bindings[q], bindings[data] = phase + reg, signal
+            correspondence[k] = dict(op="BUF", pins=[reg], invert=flipped)
             controls.append(data)
 
     def attach(mod, instance, ins, outs, use_clock):
@@ -169,7 +173,7 @@ def emit(d, top, request):
     graph, ins, outs, states = _subgraph(d, controls, state=same)
     mod = top + "_mc_access"
     if same:
-        body, plan = retiming.emit(graph, mod, "backward", "retime")
+        body, plan = retiming.emit(graph, mod, "backward", "retime", zero_parked=True)
         modules.append(body.decode())
         for source, local in states.items():
             rule = plan["correspondence"][local]

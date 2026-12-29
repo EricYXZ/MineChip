@@ -49,6 +49,7 @@ def matches_saved_view(actual: bytes, expected: bytes) -> bool:
     except ValueError:
         return False
     if hashlib.sha256(saved).hexdigest() not in {
+        "88251074e40166e7a97d479035e2ff4e5d8ed15facbb6cc6add0155bc0020cef",
         "df85241b06f09a54c95ec41564bdc6077fa104d79f5e941e002f1d3a7e4d2da0",
         "6104910619226b25089e79ae5ce719cae1dd71443554a6b6c4edd9b3e7edde6f",
         "ae942c3c8e8d32bd9c0c7a413d3418a1389aa389fa23d1158a1852d5b9455406",

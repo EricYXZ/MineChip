@@ -88,3 +88,31 @@ def test_memory_writes_remain_on_same_edge_as_source(tmp_path, name, stages, mem
     assert proof["checked_bits"] == proof["state_bits"] + len(Circuit.load(out).graph.outputs)
     assert board["report"]["macro_instances"] == len(memories)
     assert closure.preflight(out)["pipeline"] == proof
+
+
+@pytest.mark.parametrize("request_mode", ["retime", 1, "retime+2"])
+def test_parked_ram_with_nonzero_control_register(tmp_path, request_mode):
+    src = tmp_path / "read_early.sv"
+    src.write_text("""module read_early(input clk,we,data,addr,output reg y);
+    reg storage [0:1];
+    initial y=1;
+    always @(posedge clk) begin
+        if (we) storage[addr] <= data;
+        y <= storage[addr];
+    end
+    endmodule""")
+    out = tmp_path / "out"
+    board = weave.build(
+        src,
+        out=out,
+        display=False,
+        pipeline_stages=request_mode,
+        physical={"effort": "fast", "clock_source": "external"},
+    )
+    contract = board["closure"]["pipeline"]
+    delay = {"retime": 0, 1: 1, "retime+2": 2}[request_mode]
+    assert contract["sample_phase"] == ("before_rising_edge" if delay else "same_cycle")
+    assert contract["first_valid_edge"] == delay
+    assert closure.preflight(out)["pipeline"] == contract
+    circuit = Circuit.load(out)
+    assert circuit.evaluate({"we": 1, "data": 1, "addr": 0}, steps=delay)["outputs"]["y"] == 1

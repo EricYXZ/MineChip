@@ -35,6 +35,22 @@ def test_elaboration_has_no_64_state_ceiling_and_preserves_local_clocks():
         event_soc.parse("module top(input c,output reg q);always @(posedge c) q<=c; endmodule")
 
 
+def test_generate_clocks_and_child_alias_rejection():
+    src = """module leaf(input c,e,d, output reg q);
+    always @(posedge c) if(e) q<=d;
+    endmodule
+    module top(input clk, en, input [3:0] data, output [3:0] out);
+    genvar i;
+    generate for(i=0;i<4;i=i+1) begin : lane
+    leaf ff(.c(clk),.e(en),.d(data[i]),.q(out[i]));
+    end endgenerate
+    endmodule"""
+    d = event_soc.parse(src, "top", copper=True)
+    assert len(d.banks) == 4 and all(b["clock"] == "clk" for b in d.banks.values())
+    with pytest.raises(ValueError, match="clock used as process data"):
+        event_soc.parse(src.replace(".d(data[i])", ".d(clk)"), "top")
+
+
 def test_native_build_hierarchical_banks_and_signed_replay(tmp_path):
     out = tmp_path / "events"
     r = weave.build(SOC, out=out, parameters={"WIDTH": 2})["report"]

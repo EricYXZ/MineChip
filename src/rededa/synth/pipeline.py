@@ -1,4 +1,4 @@
-"""Register-balanced synthesis for feed-forward circuits with uniform sample age."""
+"""Schedule feed-forward streams, feedback cuts and memory read responses."""
 
 from __future__ import annotations
 
@@ -380,6 +380,9 @@ def prepare(files, top, out, request, kwargs, options):
     )
     if memory is not None:
         source["memory"] = memory_info
+    if "correspondence" in plan:
+        source["sampling_version"] = 1
+        _sampling(plan)
     dump(folder / "source.json", source)
     (folder / "input.sv").write_bytes(b"\n".join(p.read_bytes() for p in files))
     path = folder / "generated.sv"
@@ -397,6 +400,15 @@ def prepare(files, top, out, request, kwargs, options):
         flush=True,
     )
     return [path], options, (ref, plan)
+
+
+def _sampling(plan):
+    """A response FF sees the address and state stable *before* its edge."""
+    added = plan["extra_cycles"]
+    plan.update(
+        sample_phase="before_rising_edge" if added else "same_cycle",
+        first_valid_edge=added,
+    )
 
 
 def _check(ref, physical, plan, folder, **options):
@@ -513,6 +525,12 @@ def audit(out, report, recipe, physical):
             regenerated, plan = retiming.emit(graph, top, "backward", recipe["pipeline"])
         else:
             regenerated, plan = emit(graph, top, recipe["pipeline"])
+        if "sampling_version" in source:
+            _require(
+                source["sampling_version"] == 1 and "correspondence" in plan,
+                "unsupported sampling convention",
+            )
+            _sampling(plan)
         _require(
             regenerated == (folder / "generated.sv").read_bytes()
             and list(graph.state_bits) == source["state"]

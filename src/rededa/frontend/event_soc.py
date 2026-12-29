@@ -48,9 +48,11 @@ class Hierarchy(Parser):
         self.banks, self.resets = {}, {}
         process = super().procedure()
         if self.banks:
-            self.process_lines[start] = bank = next(iter(self.banks.values()))
+            bank = next(iter(self.banks.values()))
+            reads = {t for t, _ in self.tokens[self.edits[start][0] : self.i] if t.isidentifier()}
+            self.process_lines[start] = dict(bank, reads=reads)
             require(
-                bank["clock"] not in {t for t, _ in self.tokens[self.edits[start][0] : self.i]},
+                bank["clock"] not in reads,
                 "clock used as process data",
             )
         return process
@@ -121,21 +123,28 @@ def parse(source, top=None, parameters=None, *, gated=True, copper=False):
     require(g.state_bits and g.clock == STEP, "no observable event registers")
     externals = {v: k for k, v in g.inputs.items() if k in g.ports and len(g.ports[k][1]) == 1}
     banks, resets, clocks = {}, {}, []
+    data_nodes = set()
     for bit in g.state_bits:
         line = int(g.source_sites[bit].rsplit(":", 2)[-2])
         require(line in lines, f"{bit}: no unique process")
         bank = lines[line]
 
-        def resolve(name):
+        def lookup(name):
             prefix = bit.rpartition(".")[0]
             while True:
                 key = prefix + "." + name if prefix else name
                 if key in g.net_names:
-                    return externals.get(g.net_names[key])
+                    return g.net_names[key]
                 if not prefix:
                     return None
                 prefix = prefix.rpartition(".")[0]
 
+        def resolve(name):
+            return externals.get(lookup(name))
+
+        # A child data alias can be wired to its own clock at the parent,
+        # where symbolic edge substitution would otherwise hide this misuse.
+        data_nodes.update(node for name in bank["reads"] if (node := lookup(name)) is not None)
         clk = bank["clock"]
         if clk:
             clk = resolve(clk)
@@ -154,6 +163,9 @@ def parse(source, top=None, parameters=None, *, gated=True, copper=False):
             reset = (pin, reset[1])
         banks[bit] = dict(clock=clk, enable=enable, reset=reset, latch=bank["latch"])
     clock_nodes = {g.inputs[k] for k in clocks}
+    require(
+        not any(cone(g, node) & clock_nodes for node in data_nodes), "clock used as process data"
+    )
     require(
         not any(cone(g, v) & clock_nodes for v in g.outputs.values()), "clock used as data output"
     )

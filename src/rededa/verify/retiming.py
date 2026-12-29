@@ -134,6 +134,11 @@ def check(source, physical, plan, folder, *, top, replay=False, timeout_ms=60000
     return dict(
         status="PROVED",
         scope="inductive_register_correspondence",
+        **(
+            {k: plan[k] for k in ("sample_phase", "first_valid_edge")}
+            if "sample_phase" in plan
+            else {}
+        ),
         source_cycles=plan["source_cycles"],
         physical_cycles=plan["physical_cycles"],
         extra_cycles=plan["extra_cycles"],

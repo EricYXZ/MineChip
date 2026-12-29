@@ -36,7 +36,7 @@ def _enabled(graph, d, q):
     return None, d
 
 
-def emit(original, top, mode, request):
+def emit(original, top, mode, request, *, zero_parked=False):
     from .pipeline import _port, _require
 
     graph = deepcopy(original)
@@ -94,11 +94,21 @@ def emit(original, top, mode, request):
             pins = [-data if inverse else data]
         # A single high child is a valid preimage of 1 for either OR or XOR.
         seed = graph.initial_state.get(name, 0) ^ int(inverse)
+        if zero_parked and seed:
+            # An array's parked Qs must be zero. Select the complementary
+            # representation instead of introducing an unbuildable preset.
+            inverse = not inverse
+            if op in ("OR", "AND"):
+                op = "OR" if op == "AND" else "AND"
+                pins = [-p for p in pins]
+            else:
+                pins = [-pins[0], *pins[1:]]
+            seed = 0
         children = [
             register(
                 net(pin),
                 int((i == 0 or op == "AND") and seed)
-                if seed or name in graph.initial_state
+                if not zero_parked and (seed or name in graph.initial_state)
                 else None,
                 control,
             )

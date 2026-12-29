@@ -55,3 +55,28 @@ def test_fanout_is_shared_and_an_expensive_network_loses_to_routed_logic(tmp_pat
             "parity": picked ^ k,
             "reject": picked & (1 - k),
         }
+
+
+def test_signed_carry_modular_sum_and_shared_selector(tmp_path):
+    for name, expr, width, expected in (
+        ("low_sum", "a+b", 4, {"HA": 1, "FA": 2, "SUM3": 1}),
+        ("wide_sum", "a+b", 5, {"HA": 1, "FA": 3}),
+        ("vector_mux", "s ? a : b", 4, {"MUX2": 4}),
+    ):
+        file = tmp_path / f"{name}.sv"
+        control = "input s," if name == "vector_mux" else ""
+        file.write_text(
+            f"module {name}(input [3:0] a,b,{control} output [{width - 1}:0] y);assign y={expr};endmodule"
+        )
+        result = weave.build(
+            file,
+            out=tmp_path / name,
+            display=False,
+            physical={"effort": "fast", "mapper": "compound"},
+        )
+        assert result["report"]["core"]["cell_counts"] == expected
+        assert result["report"]["formal"]["status"] == "PROVED"
+        if control:
+            assert result["report"]["blocks"] < 150
+            layout = json.loads((tmp_path / name / "layout.json").read_bytes())
+            assert sum(1 for p in layout["pads"] if p["name"] == "s") == 1

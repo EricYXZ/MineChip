@@ -91,6 +91,69 @@ def _table(graph, pin, cut):
     return bit(pin)
 
 
+def _carry_chain(shared, primary, roots):
+    """Follow majority and parity cuts, including an active-low carry wire.
+
+    The HDL front end uses a negative edge for the first half-adder's AND.
+    Treat that edge as a physical positive carry rather than adding an inverter.
+    """
+    starts = []
+    followers = defaultdict(list)
+    for cut, truth in shared.items():
+        external = set(cut) & primary
+        if len(external) == len(cut):
+            for (total, carry), (kind, order) in _library(len(cut))[1].items():
+                if truth.get(total) in roots and carry in truth:
+                    starts.append(
+                        Match(kind, tuple(cut[j] for j in order), (truth[total], truth[carry]))
+                    )
+        elif len(cut) == 3 and len(external) == 2:
+            (c,) = set(cut) - external
+            a, b = sorted(external)
+            masks = dict(zip(cut, (0xAA, 0xCC, 0xF0), strict=True))
+            for signed in (c, -c):
+                ci = masks[c] if signed > 0 else 255 ^ masks[c]
+                p = masks[a] ^ masks[b]
+                s = truth.get(p ^ ci)
+                if s not in roots:
+                    continue
+                co = truth.get((masks[a] & masks[b]) | (ci & p))
+                if co is not None:
+                    followers[signed].append(Match("FA", (a, signed, b), (s, co)))
+                followers[signed].append(Match("SUM3", (a, signed, b), (s,)))
+    for first in starts:
+        chain = [first]
+        seen = set(first.pins)
+        observed = {first.outputs[0]}
+        while len(chain) < len(roots):
+            carry = chain[-1].outputs[-1]
+            if carry in roots:
+                observed.add(carry)
+                break
+            choices = [
+                m
+                for m in followers[carry]
+                if not seen.intersection(m.pins) and m.outputs[0] not in observed
+            ]
+            if not choices:
+                break
+            # Truncating arithmetic does not expose a final carry bit.
+            nxt = min(
+                choices,
+                key=lambda m: (
+                    len(m.outputs) if len(observed) + 1 == len(roots) else -len(m.outputs)
+                ),
+            )
+            chain.append(nxt)
+            seen.update(set(nxt.pins) & primary)
+            observed.add(nxt.outputs[0])
+            if nxt.kind == "SUM3":
+                break
+        if seen == primary and observed == roots and len(chain) > 1:
+            return chain
+    return []
+
+
 def cover(graph):
     """Find native implementations, including joint sum/carry outputs."""
     if graph.clock or graph.state_bits or not graph.outputs:
@@ -117,6 +180,9 @@ def cover(graph):
                 if hit:
                     kind, order = hit
                     direct[key].append(Match(kind, tuple(cut[i] for i in order), (key,)))
+    chain = _carry_chain(shared, primary, roots)
+    if chain:
+        return chain
     paired = defaultdict(list)
     for cut, functions in shared.items():
         for (s, c), (kind, order) in _library(len(cut))[1].items():

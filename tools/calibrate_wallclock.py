@@ -361,7 +361,8 @@ def raw_capture(path, runs, folders=None):
     }
     for record in runs:
         require(
-            re.fullmatch(r"[a-zA-Z0-9_-]+", record["take"]) and set(record["sha256"]) == allowed|{"inspect.mcfunction","test.txt"},
+            re.fullmatch(r"[a-zA-Z0-9_-]+", record["take"])
+            and set(record["sha256"]) == allowed | {"inspect.mcfunction", "test.txt"},
             "invalid archive member",
         )
     if folders is not None:
@@ -388,8 +389,8 @@ def raw_capture(path, runs, folders=None):
         )
         for r in runs:
             folder = Path(temp) / r["take"]
-            fixture(folder,r["chunks"])
-            (folder/"place.mcfunction").rename(folder/"inspect.mcfunction")
+            fixture(folder, r["chunks"])
+            (folder / "place.mcfunction").rename(folder / "inspect.mcfunction")
             for name in allowed:
                 data = z.read(r["take"] + "/" + name)
                 require(
@@ -467,7 +468,9 @@ def main(argv=None):
     p.add_argument("--verify", type=Path)
     p.add_argument("--evidence", type=Path)
     p.add_argument(
-        "--archive", type=Path, help="write or verify portable CSV/JSON measurements for the reproducible fixtures"
+        "--archive",
+        type=Path,
+        help="write or verify portable CSV/JSON measurements for the reproducible fixtures",
     )
     p.add_argument("--lab", type=Path, help="also verify raw lab directories during replay")
     options = p.parse_args(argv)

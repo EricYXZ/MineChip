@@ -487,11 +487,11 @@ def native_payload(paths, recipe):
         recipe["format"] == "minechip/reference-rtl-native-1"
         and recipe.get("reference_engine") == SELF_ENGINE
     ):
-        from ..frontend.reference_rtl_native import compile_module
+        from ..reference_rtl_native import compile_module
 
         creator = SELF_REFERENCE
     elif recipe["format"] == "minechip/reference-rtl-1" and "reference_engine" not in recipe:
-        from ..frontend.reference_rtl import compile_module
+        from ..reference_rtl import compile_module
 
         creator = NATIVE_REFERENCE
     else:

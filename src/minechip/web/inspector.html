@@ -2339,7 +2339,13 @@ function report(){
  const evidence=(S.trace.issues||[]).map(v=>'<p class="negative">'+esc(v)+'</p>').join('');
  const formalNote=f.reason?'<p>'+esc(f.reason)+'</p>':'';
  const scope=eventBank?'按输入事件展开每个独立时钟和锁存器，证明输出与下一状态。时序检查另见写入窗口与保持余量。':f.scope==='single_clock_induction'?'单时钟归纳。假设起始状态一致，每步发生一个同步上升沿。':f.scope==='combinational'?'组合逻辑。覆盖全部二值输入。':'';
- const aligned=f.latency&&f.latency.status==='PROVED'?'流水线固定延迟已证明。原设计 '+num(f.latency.source_cycles)+' 拍，新版图 '+num(f.latency.physical_cycles)+' 拍。首个有效输出在第 '+num(f.latency.physical_cycles)+' 个上升沿。':'';
+ const delay=f.latency;
+ let aligned='';
+ if(delay?.status==='PROVED'){
+  if(delay.scope==='inductive_register_correspondence'){
+   aligned=delay.extra_cycles>0?'状态对应已证明。采样上升沿前的稳定输出，新增 '+num(delay.extra_cycles)+' 拍延迟。首个有效输出在第 '+num(delay.first_valid_edge??delay.extra_cycles)+' 个上升沿后。若读写同一地址，采样值来自写入前。':'状态对应已证明。新增延迟为 0 拍，保持原有输出时序。';
+  }else aligned='流水线固定延迟已证明。原设计 '+num(delay.source_cycles)+' 拍，新版图 '+num(delay.physical_cycles)+' 拍。首个有效输出在第 '+num(delay.physical_cycles)+' 个上升沿后。';
+ }
  const power=f.initial_state?'已核对 '+num(Object.keys(f.initial_state).length)+' 位显式上电初值。':'';
  const proofDetail=f.status==='PROVED'&&scope?'<p>'+esc(scope+aligned+power)+'在工艺提取有效且电平稳定的条件下，比对 '+num(f.checked_bits??f.output_bits)+' 位，'+num(f.symbolic_variables)+' 个符号变量。'+esc(f.solver||'')+'</p>':'';
  const bad=f.counterexample?.mismatches||[];

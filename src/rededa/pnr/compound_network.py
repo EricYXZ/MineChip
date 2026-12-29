@@ -122,7 +122,8 @@ class Network(Cell):
     def ripple(self):
         """Share the carry conductor between physically adjacent arithmetic slices."""
         if self.matches[0].kind not in ("HA", "FA") or any(
-            m.kind != "FA" for m in self.matches[1:]
+            m.kind != "FA" and not (m is self.matches[-1] and m.kind == "SUM3")
+            for m in self.matches[1:]
         ):
             return False
         inputs = {v: k for k, v in self.graph.inputs.items()}
@@ -142,8 +143,9 @@ class Network(Cell):
             if carry is not None:
                 external.insert(1, carry)
             order.append(external)
-            carry = m.outputs[1]
-        observed.append(carry)
+            carry = m.outputs[1] if len(m.outputs) > 1 else None
+        if carry is not None:
+            observed.append(carry)
         if Counter(taken) != Counter(inputs.keys()) or Counter(observed) != Counter(outputs.keys()):
             return False
         base = self.base
@@ -152,8 +154,18 @@ class Network(Cell):
             self.name = m.kind
             self.tag, self.role = self.name, "gate"
             self.arguments = tuple(inputs.get(pin, f"carry_{i}") for pin in pins)
-            self.results = (outputs[m.outputs[0]], outputs.get(m.outputs[1]))
-            self.adder()
+            self.results = tuple(outputs.get(v) for v in m.outputs)
+            if m.kind == "SUM3":
+                y = self.base
+                self.switch(0, (0, y, 0), "north")
+                self.switch(1, (2, y, 2), "south")
+                first, _ = self.half(0, y, False)
+                self.up(first, 4)
+                self.switch(2, (1, y + 8, 2), "south")
+                total, _ = self.half(-1, y + 8, False)
+                self.lamp(0, total, "west")
+            else:
+                self.adder()
             self.depth = i + 1
             self.stages.append(dict(stage=self.depth, y=self.base, axis="X", nets=list(m.outputs)))
             if self.carry is not None:
@@ -185,7 +197,7 @@ class Network(Cell):
             self.carry = source
 
     def stack(self):
-        """Pack disjoint vector slices at the same X/Z footprint."""
+        """Pack vector slices and restore a shared selector vertically."""
         first = self.matches[0]
         inputs = {v: k for k, v in self.graph.inputs.items()}
         outputs = {v: k for k, v in self.graph.outputs.items()}
@@ -193,16 +205,37 @@ class Network(Cell):
             first.kind
             not in {"XOR2", "XNOR2", "HA", "FA", "GT1", "OR2", "NOR2", "MUX2", "AOI21", "OAI21"}
             or any(m.kind != first.kind for m in self.matches)
-            or Counter(v for m in self.matches for v in m.pins) != Counter(inputs.keys())
+            or {v for m in self.matches for v in m.pins} != inputs.keys()
             or Counter(v for m in self.matches for v in m.outputs) != Counter(outputs.keys())
         ):
             return False
+        shared = {k for k, n in Counter(v for m in self.matches for v in m.pins).items() if n > 1}
+        if shared and (
+            first.kind not in ("MUX2", "XOR2", "XNOR2", "OR2", "NOR2", "GT1")
+            or any(
+                any(m.pins[first.pins.index(k)] != k for m in self.matches)
+                for k in shared
+                if k in first.pins
+            )
+            or not shared.issubset(first.pins)
+        ):
+            return False
+        columns = {}
         y = self.base
         for i, m in enumerate(self.matches):
             arguments = tuple(inputs[k] for k in m.pins)
             results = tuple(outputs[k] for k in m.outputs)
             sub = SimpleNamespace(inputs=arguments, outputs=results)
             tile = Cell(sub, (m.kind, arguments, results), self.pdk, y)
+            for pin in list(tile.pads):
+                name = pin["name"]
+                if pin["kind"] != "input" or self.graph.inputs[name] not in shared:
+                    continue
+                if name in columns:
+                    tile.pads.remove(pin)
+                    tile.blocks.pop(tile.inputs.pop(name))
+                    self.lift(columns[name], pin["socket"])
+                columns[name] = pin["socket"]
             self.copy(tile, 0, f"C{i}")
             self.pads.extend(tile.pads)
             self.inputs.update(tile.inputs)
@@ -210,6 +243,8 @@ class Network(Cell):
             for row in tile.cells:
                 self.cells.append({**row, "id": len(self.cells) + 1})
             y = tile.high[1] + 4
+            if shared:
+                y += (self.base - y) % 4
         self.depth = 1
         self.stages.append(dict(stage=1, y=y - 4, axis="X", nets=list(self.graph.outputs)))
         return True

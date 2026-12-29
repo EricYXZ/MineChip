@@ -201,12 +201,13 @@ def _sprint(path):
                     gt > prev[0] and t > prev[1] and row["mode"] == mode,
                     "unordered sprint timestamps",
                 )
-                if part == segment:
+                _require(part in (segment, segment + 1), "missing sprint segment")
+                # Adjacent test vectors are consecutive server ticks. Only
+                # the two RUN segments deliberately pause the oscillator.
+                if part == segment or mode == "vectors":
                     _require(gt == prev[0] + 1, "discontinuous sprint")
                     elapsed += t - prev[1]
                     ticks += 1
-                else:
-                    _require(part == segment + 1, "missing sprint segment")
             prev = (gt, t)
             segment = part
     _require(
@@ -246,7 +247,7 @@ def measured(out, report):
     lab = report.get("autonomous") or {}
     if lab.get("status") == "PASS":
         name = "osc-wallclock.csv"
-    elif isinstance(game.get("runs"), list) and game["runs"]:
+    elif isinstance(game.get("runs"), list) and game["runs"][:1] == ["load0"]:
         name = f"load{len(game['runs']) - 1}_wallclock.csv"
     else:
         name = "reloaded_wallclock.csv"
@@ -307,7 +308,11 @@ def summary(out, report):
             for _, _, _, b, *_ in blocks
         )
         events = _counts(activity, cycles, chunks, entities)
-        info = estimate(events, window, load(), source="java_activity")
+        cycle_gt = window * (
+            3 if report.get("clock") and not running and report.get("format") == "weave/2" else 1
+        )
+        info = estimate(events, cycle_gt, load(), source="java_activity")
+        info["window_gt"] = window
         info["sample_count"] = cycles
     return observe(out, report, info)
 

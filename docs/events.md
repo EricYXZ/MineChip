@@ -60,7 +60,7 @@ minechip examples/clocked/bulb_bank.sv --clock-gating --clock-source ring --obje
 minechip events examples/clocked/event_gated.sv --objective wallclock --max-peak-per-gt 11 --out build/bank-limit
 ```
 
-自动映射的单时钟组会分别完成侧锁和铜灯两版的放置、布线、提取与逐刻检查，再用[实测标定模型](../benchmarks/wallclock/README.md)选择预计每拍耗时最小且满足预算的版图。固定 `--mapper factor` 或 `--mapper bulb` 时仅评估该实现。每个候选的几何、峰值、时钟和被拒原因保存在 `wallclock_search`。手动时钟的一拍包含准备、高相和低相各一个稳定窗口。多时钟按域单独驱动 8 拍，其余时钟停下，结果在 `wallclock_domains` 逐路给出。相互独立的异步周期没有单一总频率。
+自动映射的单时钟组会分别完成侧锁和铜灯两版的放置、布线、提取与逐刻检查，再用[实测标定模型](../benchmarks/wallclock/README.md)选择预计每拍耗时最小且满足预算的版图。固定 `--mapper factor` 或 `--mapper bulb` 时仅评估该实现。每个候选的几何、峰值、时钟和被拒原因保存在 `wallclock_search`。手动时钟的一拍包含准备、高相和低相各一个稳定窗口。多时钟按域单独驱动 8 拍，其余时钟停下，结果在 `wallclock_domains` 逐路给出。相互独立的异步周期没有单一总频率。峰值预算按各域预测峰值之和与实际联合激励的预测峰值两者中较大的一项判断。
 
 ## 从物理接点到证明
 

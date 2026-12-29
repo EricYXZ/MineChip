@@ -266,12 +266,13 @@ public partial class MainWindow
                 eventOptions.Set("-P","WIDTH=4");
                 eventOptions.Set("--internal-span","69");
                 eventOptions.Set("--reset-span","23");
+                eventOptions.Set("--max-peak-per-gt","64");
                 eventOptions.Set("--clock-period","send_clk=312 receive_clk=324");
                 var eventArgs=new List<string>();
                 eventOptions.AppendArguments(eventArgs);
                 Check(eventArgs.Count(x=>x=="--clock-period")==2&&eventArgs.Contains("WIDTH=4")
                       &&eventArgs.Contains("bulb")&&eventArgs.Contains("--internal-span")&&eventArgs.Contains("--reset-span")
-                      &&!eventArgs.Contains("--cts")&&!eventArgs.Contains("--objective"),"lost multi-clock options");
+                      &&eventArgs.Contains("--max-peak-per-gt")&&!eventArgs.Contains("--cts")&&!eventArgs.Contains("--objective"),"lost multi-clock options");
                 var clockSnapshot=JsonSerializer.SerializeToElement(new{options=eventOptions.Snapshot()});
                 var restored=new RtlOptions();
                 restored.Restore(default,clockSnapshot,null);

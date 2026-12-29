@@ -2,7 +2,7 @@
 
 **面向 Minecraft Java 26.4 的红石 EDA。用 SystemVerilog 或 Verilog 描述电路，生成能在原版世界中搭建的方块版图。**
 
-[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [Hex 信号强度](docs/hex.md) · [独立时钟](docs/events.md) · [组合硬宏](docs/logic-links.md) · [本轮优化与验证](docs/optimization-results.md) · [时序优化实测](docs/feedback-optimization.md) · [投影与 NBT](docs/implementation.md)
+[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [墙钟优化](docs/wallclock.md) · [流水线](docs/pipeline.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [Hex 信号强度](docs/hex.md) · [独立时钟](docs/events.md) · [硬宏互联](docs/logic-links.md) · [本轮优化与验证](docs/optimization-results.md) · [时序优化实测](docs/feedback-optimization.md) · [投影与 NBT](docs/implementation.md)
 
 ![MineChip 空工程工作台，左侧添加 RTL 源文件，右侧选择顶层、优化目标和时钟源](docs/images/eda-workbench.png)
 
@@ -62,7 +62,17 @@ uv run minechip hex examples/hex/hex_display.json --out build/levels
 uv run minechip signoff build/levels --reprove
 ```
 
-[组合硬宏](docs/logic-links.md)可以打包为 ZIP 并连接其他外设。普通单时钟设计可用[时钟主干](docs/input-lines.md)在 7 到 256 格距离内选择中继器或动力铁轨。速度和活动量都可用 `minechip compare` 对照。
+[硬宏互联](docs/logic-links.md)可以打包为 ZIP 并连接其他外设。普通单时钟设计可用[时钟主干](docs/input-lines.md)在 7 到 256 格距离内选择中继器或动力铁轨。速度和活动量都可用 `minechip compare` 对照。
+
+### 按墙钟吞吐选择布线
+
+```powershell
+uv run minechip examples/clocked/bcd_counter.sv --clock-source ring --cycle capture --clock-span 69 --return-path wall --effort fast --objective wallclock --out build/clock-plan
+uv run minechip examples/macros/rtl/dual_port_ram.sv --pipeline-stages 2 --out build/ram-read
+uv run minechip hex examples/hex/hex_wrap.sv --out build/strength
+```
+
+[墙钟目标](docs/wallclock.md)在真实候选上预测每拍工作量和常加载区块代价，未指定时钟主干材料时比较中继器与铁轨。可用 `--max-peak-per-gt` 限制一次游戏刻内的方块变化。报告分别列出标称速度、离线估算和本机冲刺实测。桌面工作台和离线对比页保留像素风格。
 
 ### 生成独立世界
 

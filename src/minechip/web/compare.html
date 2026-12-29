@@ -25,6 +25,7 @@ main{max-width:1120px;margin:auto;padding:23px 20px 42px}
 .before{--fill:#88d4ec}.after{--fill:#a5e76d}
 #match{font-size:14px;color:#e0e0db;margin:11px 0 17px;overflow-wrap:anywhere}
 #match.warn,.warm{color:#ffcb74}
+#alignment{margin:-6px 0 14px;color:#bde696}
 nav{justify-content:space-between;padding:0 0 14px;gap:7px}
 section{margin-bottom:17px;border:3px solid #0d0e10;background:var(--stone) var(--facePattern);color:#222327;box-shadow:var(--face);padding:14px}
 section h2{font-size:18px;margin:0 0 9px 2px}
@@ -64,6 +65,7 @@ td:last-child,th:last-child{width:17%}
  <div class="side after"><span class="marker">B</span><div><h2 id="nameB"></h2><small id="infoB"></small></div></div>
 </div>
 <p id="match"></p>
+<p id="alignment" hidden></p>
 <nav aria-label="指标筛选"><div class="actions">
  <button data-filter="all" aria-pressed="true">全部指标</button>
  <button data-filter="changed" aria-pressed="false">仅看变化</button>
@@ -122,6 +124,14 @@ function draw(){
  for(const row of [a,b]){
    const w=row.wallclock||{};
    row.context={basis:w.period_basis==='board_clock'?'板钟周期':w.period_basis==='test_interval'?'测试采样':'—',source:origin(w.source),limit:kind(w.bottleneck),model:w.model??'—'};
+ }
+ if(result.stream){
+  const info=result.stream,pre=info.sample_phase==='before_rising_edge';
+  const values=info.sample_phase?[info.before_first_valid_edge,info.after_first_valid_edge]:[info.before_cycles,info.after_cycles];
+  if(sign<0)values.reverse();
+  const edges=values.map(n=>n===0?'保持原有拍数':'第 '+number(n)+' 个上升沿后');
+  get('alignment').hidden=false;
+  get('alignment').textContent=(pre?'采样上升沿前的稳定输出':'按捕获拍数对齐')+'。首个有效输出  A · '+edges[0]+'   B · '+edges[1]+'。共核对 '+number(info.compared_outputs)+' 个输出字。';
  }
  const hasClock=!!(a.wallclock||b.wallclock);
  if(hasClock){

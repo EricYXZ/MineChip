@@ -20,6 +20,27 @@ def compile_layout(tmp_path, src, **options):
     return layout, lvs.extract(layout), report["period_gt"]
 
 
+def test_adjacent_diode_reassertion_precedes_downstream_falling_edge():
+    from rededa.verify.ticks import Device, Network
+
+    def samples(priority):
+        devices = {
+            "a": Device("source", initial=15),
+            "b": Device("source", initial=15),
+            "delayed": Device("torch", ("b",)),
+            "first": Device("repeater", ("a", "delayed"), initial=15, prioritize=priority),
+            "last": Device("repeater", ("first",), initial=15),
+        }
+        trial = Network(devices, probes={"out": "last"})
+        result = trial.run([(0, "a", 0), (0, "b", 0)], 8)
+        return [row["signals"]["out"] for row in result["samples"]]
+
+    # At GT 4, first is scheduled to reassert while last is due to fall.
+    # The adjacent upstream diode wins. A normal-priority path glitches.
+    assert samples(True) == [15, 15]
+    assert samples(False) == [15, 0, 15, 15]
+
+
 def test_actual_rail_contacts_and_source_edges_match_meter(tmp_path):
     layout, physical, gt = compile_layout(tmp_path, "long_input.sv", io="rail", input_span=69)
     initial = json.dumps(layout)

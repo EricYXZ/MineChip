@@ -111,7 +111,7 @@ def select(design, process, spec, assemble):
                 name: _profile(trial, net, name, request["calibration"]) for name in trial.clocks
             }
             high = max(
-                forecast["peak_changes_per_gt"], *(d["peak_per_gt"] for d in domains.values())
+                forecast["peak_changes_per_gt"], sum(d["peak_per_gt"] for d in domains.values())
             )
             row.update(domains=domains, peak_per_gt=high)
             require(peak is None or high <= peak, f"peak_per_gt budget exceeded: {high} > {peak}")

@@ -35,6 +35,7 @@ class Device:
     delay_rt: int = 1
     initial: int = 0
     powered: bool = False
+    prioritize: bool = False
 
 
 def _strength(value):
@@ -193,13 +194,15 @@ class Network:
                         self.powered.discard(dest)
                 elif k == "repeater":
                     if not self._locked(d) and target != current:
-                        self._schedule(dest, 2 * d.delay_rt, -2 if current else -1)
+                        self._schedule(
+                            dest, 2 * d.delay_rt, -3 if d.prioritize else (-2 if current else -1)
+                        )
                 elif k == "torch":
                     if target != current and dest not in self.cooldown:
                         self._schedule(dest, 2)
                 elif k in ("compare", "subtract"):
                     if target != current:
-                        self._schedule(dest, 2)
+                        self._schedule(dest, 2, -1 if d.prioritize else 0)
                 elif k == "lamp" and not target:
                     if current:
                         self._schedule(dest, 4)
@@ -267,7 +270,7 @@ class Network:
             ):
                 raise ValueError(f"invalid, duplicate or excessive drive at {gt} GT for {p}")
             used.add((gt, p))
-            heappush(self.queue, (gt, -3, next(self.order), p, _strength(value)))
+            heappush(self.queue, (gt, -4, next(self.order), p, _strength(value)))
         # Always record the GT 0 frame, even if the only drive repeats an idle level.
         self._dirty = True
         while self.queue and self.queue[0][0] <= until:
