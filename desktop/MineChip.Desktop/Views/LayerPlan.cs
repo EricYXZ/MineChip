@@ -130,6 +130,7 @@ internal sealed class LayerPlan : Grid
         private readonly ChipScene _scene;
         private readonly Action<ChipScene.Block> _inspect;
         private readonly Dictionary<ushort,SolidColorBrush> _inks=[];
+        private readonly Dictionary<ushort,System.Windows.Media.Imaging.BitmapSource> _faces=[];
         private readonly Typeface _face=new("Consolas, Microsoft YaHei UI");
         private List<int> _indices=[];
         private int _chosen=-1;
@@ -140,6 +141,7 @@ internal sealed class LayerPlan : Grid
         internal Floor(ChipScene scene,Action<ChipScene.Block> inspect)
         {
             _scene=scene;_inspect=inspect;ClipToBounds=true;Focusable=true;
+            RenderOptions.SetBitmapScalingMode(this,BitmapScalingMode.NearestNeighbor);
             MouseWheel+=(_,e)=>{
                 double old=_zoom;
                 _zoom=Math.Clamp(old*(e.Delta>0?1.4:1/1.4),1,96);
@@ -207,13 +209,25 @@ internal sealed class LayerPlan : Grid
                     brush=new SolidColorBrush(Color.FromArgb(m.Shape==ChipScene.Shape.Glass?(byte)125:(byte)255,
                         (byte)(c>>16),(byte)(c>>8),(byte)c));brush.Freeze();_inks[b.State]=brush;
                 }
-                dc.DrawRectangle(brush,null,new Rect(x+1,z+1,Math.Max(1,_unit-2),Math.Max(1,_unit-2)));
+                var tile=new Rect(x+1,z+1,Math.Max(1,_unit-2),Math.Max(1,_unit-2));
+                if(_unit<12||m.Shape==ChipScene.Shape.Glass)dc.DrawRectangle(brush,null,tile);
+                else
+                {
+                    if(!_faces.TryGetValue(b.State,out var icon))
+                        _faces[b.State]=icon=BlockArt.TopFace(m);
+                    dc.DrawImage(icon,tile);
+                }
                 if(_unit<13)continue;
                 bool diode=m.Shape is ChipScene.Shape.Repeater or ChipScene.Shape.Comparator;
                 string label=m.State.Contains("facing=")||diode?"↑→↓←⊙⊗"[diode?(m.Facing+2)%4:m.Facing].ToString():
                     m.Shape switch{ChipScene.Shape.Lamp=>"L",ChipScene.Shape.Torch=>"T",ChipScene.Shape.Bulb=>"B",_=>""};
-                if(m.Shape==ChipScene.Shape.Repeater&&_unit>21)label+=m.Variant;
-                if(label.Length>0)Label(label,x+_unit/2,z+_unit/2,diode?Brushes.Black:Brushes.White,Math.Clamp(_unit*.42,11,26));
+                if(m.Shape==ChipScene.Shape.Repeater&&_unit>=18)label+=m.Variant;
+                if(label.Length>0)
+                {
+                    var size=Math.Clamp(_unit*.46,11,26);
+                    if(!diode)Label(label,x+_unit/2+1,z+_unit/2+1,Brushes.Black,size);
+                    Label(label,x+_unit/2,z+_unit/2,diode?Brushes.Black:Brushes.White,size);
+                }
             }
             if(_chosen>=0)
             {

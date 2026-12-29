@@ -25,14 +25,14 @@
       <Setter Property="Margin" Value="0,0,3,0"/>
     </Style>
   </Window.Resources>
-  <Grid Name="FrameGrid" Background="{StaticResource CanvasInk}">
+  <Grid Name="FrameGrid" Background="{x:Static v:PixelSurfaces.Rock}" RenderOptions.BitmapScalingMode="NearestNeighbor">
     <Grid.RowDefinitions>
       <RowDefinition Height="53"/><RowDefinition Height="59"/><RowDefinition Height="*"/><RowDefinition Height="33"/>
     </Grid.RowDefinitions>
     <Grid.ColumnDefinitions>
       <ColumnDefinition x:Name="SidebarWidth" Width="0"/><ColumnDefinition Width="*"/>
     </Grid.ColumnDefinitions>
-    <Border Grid.ColumnSpan="2" BorderBrush="#0C0C0C" BorderThickness="0,0,0,2" Background="#202022">
+    <Border Grid.ColumnSpan="2" BorderBrush="#0C0C0C" BorderThickness="0,0,0,2" Background="{x:Static v:PixelSurfaces.Header}">
       <Grid>
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
         <StackPanel Orientation="Horizontal" Margin="14,0,12,0">
@@ -66,7 +66,7 @@
         </StackPanel>
       </Grid>
     </Border>
-    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="#333335" BorderBrush="#101011" BorderThickness="0,0,0,2">
+    <Border Grid.Row="1" Grid.ColumnSpan="2" Background="{x:Static v:PixelSurfaces.Shelf}" BorderBrush="#101011" BorderThickness="0,0,0,2">
       <Grid Margin="12,0,13,0">
         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
         <StackPanel x:Name="Tabs" Orientation="Horizontal" VerticalAlignment="Center">
@@ -142,7 +142,7 @@
         </Button>
       </Grid>
     </Border>
-    <Grid Grid.Column="1" Grid.Row="2" x:Name="Body">
+    <Grid Grid.Column="1" Grid.Row="2" x:Name="Body" Background="{x:Static v:PixelSurfaces.Rock}">
       <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition x:Name="LogHeight" Height="0"/></Grid.RowDefinitions>
       <ContentControl x:Name="ContentPanel" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False"/>
       <Border x:Name="ConsoleArea" Grid.Row="1" Visibility="Collapsed" Background="#111112" BorderBrush="#6A6A6A" BorderThickness="0,2,0,0">

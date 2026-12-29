@@ -18,7 +18,7 @@ public sealed class BlockStamp : Image
     }
 }
 
-internal static class BlockArt
+internal static partial class BlockArt
 {
     private const uint K=0x141313, W=0xf9f6ec, G=0xb6b6b2, S=0x676668, D=0x332e31,
         R=0xc9251c, F=0xff5035, M=0x740e10, Y=0xffce68, A=0x68c341, T=0xa96b32, B=0x603516;

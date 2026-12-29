@@ -29,7 +29,7 @@ public partial class MainWindow : Window
     private string? _loadedLayout;
     private string? _sourceOwner;
     private bool _editingNew;
-    private static readonly SolidColorBrush SelectedStone=new(Color.FromRgb(72,103,54));
+    private static readonly Brush SelectedStone=PixelSurfaces.Active;
     private CancellationTokenSource? _active, _load;
     private bool _skipSelect, _compact, _hidden, _showLog, _disposed, _loaded;
     private string _view="Home";
@@ -157,7 +157,7 @@ public partial class MainWindow : Window
         {
             bool active=(btn.Tag as string)==_view;
             if(btn==EnvBtn){btn.Background=active?Brush("Lift"):Brushes.Transparent;continue;}
-            btn.Background=active?SelectedStone:Brush("Button");
+            btn.Background=active?SelectedStone:PixelSurfaces.Button;
             btn.Foreground=Brush(active?"Selected":"Main");
         }
         bool editing=_view=="Code", board=Selected!=null;

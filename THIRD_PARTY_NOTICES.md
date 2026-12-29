@@ -2,7 +2,7 @@
 
 ## 界面字体
 
-- [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) 的 12px 简体中文比例字体用于像素界面，独立版图查看器嵌入了子集。[版权与 SIL Open Font License 1.1](src/minechip/web/MineChip-LICENSE.txt)
+- [Fusion Pixel Font](https://github.com/TakWolf/fusion-pixel-font/releases/tag/2026.11.10) 的 12px 简体中文比例字体用于像素界面，独立版图查看器和工作台嵌入了子集。桌面字体使用 [MineChip Pixel UI](desktop/MineChip.Desktop/Fonts/MineChipPixel.ttf) 字体名。[生成脚本](tools/pixel_font.py)从仓库内原字库提取界面字形。[版权与 SIL Open Font License 1.1](src/minechip/web/MineChip-LICENSE.txt)
 - [Geist](https://github.com/vercel/geist-font) 由 The Geist Project Authors 提供。[版权与 SIL Open Font License 1.1](src/minechip/web/Geist-LICENSE.txt)
 
 再分发含嵌入字体的页面时，请保留对应的版权与许可声明。

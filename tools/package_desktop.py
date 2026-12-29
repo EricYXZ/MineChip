@@ -220,7 +220,7 @@ def _sources():
         part = file.relative_to(examples)
         if any(p.startswith((".", "__")) or p in ("evidence", "web", "traces") for p in part.parts):
             continue
-        if part.parent.as_posix() in ("snake", "pdk") and part.suffix == ".json":
+        if part.parent.as_posix() in ("snake", "pdk", "hex") and part.suffix == ".json":
             yield "examples/" + part.as_posix()
         elif part.name == "__init__.py" or (
             part.suffix in {".sv", ".svh", ".v", ".S", ".hex", ".mem", ".asm"}
@@ -436,6 +436,8 @@ def _assemble(stage, app, python, routers, board, nuget):
     stage.put(
         "licenses/MineChip-THIRD_PARTY_NOTICES.md", _file(ROOT, "THIRD_PARTY_NOTICES.md"), scan=True
     )
+    if (ROOT/"src/minechip/web/MineChip-LICENSE.txt").is_file():
+        stage.put("licenses/Fusion-Pixel-Font.txt",_file(ROOT,"src/minechip/web/MineChip-LICENSE.txt"))
     version = desktop_runtime.verify(python)
     for name, expected in {
         **version["files"],

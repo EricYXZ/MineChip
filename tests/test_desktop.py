@@ -18,6 +18,27 @@ def test_studio_opens_native_executable_only(monkeypatch, name, tmp_path):
     assert cli.main([name, p]) == 0 and calls == [[p]]
 
 
+def test_stale_portable_does_not_mask_a_new_desktop_build(tmp_path, monkeypatch):
+    import os
+
+    monkeypatch.setattr(desktop, "ROOT", tmp_path)
+    monkeypatch.setattr(desktop, "checkout", lambda: tmp_path)
+    monkeypatch.setattr(desktop.sys, "executable", str(tmp_path / "dev/python.exe"))
+    old = tmp_path / "dist/MineChip/MineChip.exe"
+    current = tmp_path / "desktop/MineChip.Desktop/bin/Release/net8.0-windows/MineChip.exe"
+    for i, file in enumerate((old, current)):
+        file.parent.mkdir(parents=True)
+        file.touch()
+        file.with_suffix(".dll").touch()
+        os.utime(file.with_suffix(".dll"), (100 + i, 100 + i))
+    assert desktop.locate() == current
+    old.with_name("MineChip.package.json").touch()
+    assert desktop.locate() == old
+    monkeypatch.setattr(desktop.sys, "executable", str(old.parent / "runtime/python/python.exe"))
+    current.with_suffix(".dll").touch()
+    assert desktop.locate() == old
+
+
 def test_assembly_defaults_to_physical_snake(monkeypatch, capsys):
     from examples.snake import cpu
 

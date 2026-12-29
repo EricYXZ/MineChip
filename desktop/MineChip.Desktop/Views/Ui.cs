@@ -21,6 +21,12 @@ internal static class Ui
             FontWeight=strong?FontWeights.SemiBold:FontWeights.Normal,
             FontFamily=Token<FontFamily>(mono?"MonoUI":"UI"),
             TextWrapping=wrap?TextWrapping.Wrap:TextWrapping.NoWrap,TextTrimming=wrap?TextTrimming.None:TextTrimming.CharacterEllipsis };
+        if(!mono&&strong&&size>=15)
+        {
+            block.FontFamily=Token<FontFamily>("PixelUI");
+            block.FontSize=size>=19?22:17;
+            block.FontWeight=FontWeights.Normal;
+        }
         return block;
     }
 
@@ -87,7 +93,7 @@ internal static class Ui
     }
     public static Border Box(UIElement content,double padding=15,bool outlined=true,string surface="Panel",double radius=8) =>
         new() {Child=content,Padding=new Thickness(padding),BorderThickness=new Thickness(outlined?2:0),
-            BorderBrush=Brush("Edge"),Background=Brush(surface),CornerRadius=new CornerRadius(0)};
+            BorderBrush=Brush("Edge"),Background=surface=="Panel"?PixelSurfaces.Slot:Brush(surface),CornerRadius=new CornerRadius(0)};
     public static Border Rule(double vspace=12) => new(){Height=1,Background=Brush("Rule"),Margin=new Thickness(0,vspace,0,vspace)};
     public static Border Badge(string label,string ink="Accent")
     {

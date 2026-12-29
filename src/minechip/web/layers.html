@@ -3,8 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; font-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
 <title>MineChip 分层施工图</title>
+<!-- __LICENSE__ -->
 <style>
 :root{color-scheme:dark;--ink:#f4f4f3;--sub:#bcbdb9;--line:#3a3a3e;--surface:#131315;--active:#a5e76d;--focus:#ffcf68;--ground:#1c1c1e;--mono:Consolas,"Cascadia Mono",monospace}
 *{box-sizing:border-box}
@@ -73,11 +74,12 @@ button.item:hover{color:white;border-color:var(--ink)}.item[aria-pressed=true]{b
  #selection .row{gap:0 10px}#point{font-size:14px}#raw{word-break:normal;overflow-wrap:anywhere}
 }
 @media print{body,main,#workspace{height:auto;background:white;color:black}aside,.tools,.controls,.done,.toolbar button,.brand{display:none}main{display:block}#canvasBox{height:75vh}canvas{position:relative}header,#selection,.toolbar{background:white;color:black}#point,#raw{color:black}}
+__DEVICE_THEME__
 </style>
 </head>
 <body>
 <header>
- <div class="brand">__MC_MARK__ MineChip</div>
+ <div class="brand">__MC_BRAND__</div>
  <h1 id="title">分层施工图</h1><span id="meta"></span><span class="grow"></span>
  <span id="stats" class="num"></span><label class="done"><input type="checkbox" id="complete">本层完工</label>
 </header>

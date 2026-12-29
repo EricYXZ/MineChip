@@ -3,6 +3,8 @@ MineChip 2.1 · Windows x64
 This package contains the MineChip desktop host, a local compiler and verification
 tools. The sample RTL and software are in runtime/Code/examples/. Third-party
 notices for the RISC-V cores and the project are included under licenses/.
+The UI includes a subset of Fusion Pixel Font under the SIL Open Font License 1.1.
+See licenses/Fusion-Pixel-Font.txt.
 Runtime license files accompany .NET, CPython, nbtlib, NumPy and the native
 routing helpers. Consult runtime/routers/NOTICE.txt for the MinGW runtime.
 

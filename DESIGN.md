@@ -146,7 +146,7 @@ components:
 
 ## Typography
 
-中文采用 Microsoft YaHei UI，依次回退到 Microsoft YaHei 和 Segoe UI。常规页面标题和面板标题用半粗体，正文与说明用常规字重。工作台标题单独放大到 23 DIP。标识由像素图绘制。
+工作台、页签、控件和短标题采用 Fusion Pixel 的 MineChip 子集，工作台标题为 24 DIP。中文长说明使用 Microsoft YaHei UI，依次回退到 Microsoft YaHei 和 Segoe UI。标识、器件、草地方块与远景由本地像素网格绘制。
 
 模块名、日志、坐标和位值采用 Consolas，依次回退到 Cascadia Mono 和 Microsoft YaHei UI。版图浮层的方块计数优先用 Cascadia Mono。长文件名单行省略，悬停显示全名。
 
@@ -158,7 +158,7 @@ components:
 
 ## Elevation & Depth
 
-工作台石板有黑色外框，左上亮、右下暗。文件槽反转这两条边。按键用两层内缘表现厚度，按下时明暗互换，内容下移 1 DIP。版图概览和仿真分区靠底色、边框及分隔线区分层级。
+桌面与离线报告共用方块轮廓、石砖纹理、凹陷物品槽和草绿色操作键。工作台石板有黑色外框，左上亮、右下暗。文件槽反转这两条边。按键用两层内缘表现厚度，按下时明暗互换，内容下移 1 DIP。版图概览和仿真分区靠底色、边框及分隔线区分层级。
 
 ## Shapes
 
@@ -180,5 +180,5 @@ components:
 
 ### Don't
 
-- **Don't** 用像素字替代中文正文、源码或工程数值。
+- **Don't** 用装饰性像素字替代长篇说明、源码或密集读数。
 - **Don't** 把离线证明显示为游戏实测通过，或用示例结果填充空工程。

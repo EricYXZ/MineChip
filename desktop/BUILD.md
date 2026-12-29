@@ -9,7 +9,9 @@ uv sync --locked
 $py = '.\.venv\Scripts\python.exe'
 ```
 
-以下命令沿用 `$py`。请为每次构建选择空闲的新输出路径，保留已有可用版本作为复核基准。只开发桌面窗口时可直接运行仓库根目录的 `MineChip.cmd`，它会优先打开现有便携版或 Release 构建。要指定本次构建，请直接运行对应输出目录中的 `MineChip.exe`。
+以下命令沿用 `$py`。请为每次构建选择空闲的新输出路径，保留已有可用版本作为复核基准。只开发桌面窗口时可直接运行仓库根目录的 `MineChip.cmd`，在 `uv sync` 后，它会比较桌面程序集与便携包清单的修改时间。`minechip desktop --print-path` 可检查程序路径。要指定本次构建，请直接运行对应输出目录中的 `MineChip.exe`。
+
+标题与按钮使用仓库内的 Fusion Pixel 字体子集。更改大量中文界面标签后，可用安装了 fontTools 与 Brotli 的 Python 执行 `python tools/pixel_font.py` 重新生成桌面字体。普通构建直接嵌入已有子集。许可随包存放在 `licenses/Fusion-Pixel-Font.txt`。
 
 ## 1. 构建两个原生布线器
 

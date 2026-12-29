@@ -21,6 +21,8 @@
   </PropertyGroup>
   <ItemGroup>
     <!-- The sample RTL and evidence are accessible from the library. No game runtime. -->
+    <Resource Include="Fonts/MineChipPixel.ttf" />
+    <EmbeddedResource Include="../../src/minechip/web/MineChip-LICENSE.txt" LogicalName="MineChip.Desktop.PixelFont.LICENSE.txt"/>
     <Page Remove="Views/SnakeWorkbench.xaml"/>
     <Compile Remove="Views/SnakeWorkbench.xaml.cs;Views/SnakeWorkbenchDisplays.cs;Views/ISnakeMachine.cs;Services/SnakeMachine.cs"/>
     <EmbeddedResource Include="../../examples/snake/snake.S" LogicalName="MineChip.Desktop.snake.S"/>

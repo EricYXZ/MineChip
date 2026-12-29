@@ -2,7 +2,7 @@
 
 [Windows x64 便携包](../desktop/README.md) · [从源码构建](../desktop/BUILD.md) · [RTL 支持范围](rtl.md) · [物理预算](constraints.md) · [导出格式](implementation.md)
 
-完整解压后运行 `MineChip.exe`。源码版可双击 [MineChip.cmd](../MineChip.cmd)。`minechip desktop` 和兼容命令 `minechip studio` 均打开本机 WPF 窗口，无需浏览器、WebView 或 HTTP 端口。
+完整解压后运行 `MineChip.exe`。源码版可双击 [MineChip.cmd](../MineChip.cmd)。`minechip desktop` 和兼容命令 `minechip studio` 均打开本机 WPF 窗口，无需浏览器、WebView 或 HTTP 端口。带本地 Python 环境的仓库会对比桌面 DLL 和便携包清单，优先使用最近构建。可用 `minechip desktop --print-path` 查看所选路径。
 
 普通启动进入**空工程**。灰石浮雕面板左侧是 RTL 清单，右侧选择顶层、优化目标、时钟源和搜索力度。底部的全加器、BCD 计数器、移位灯阵、字模 ROM 和 4×4 存储阵列都是可编辑的源码副本。已有工程保留在工程列表，按 `Ctrl+B` 展开。
 
@@ -100,7 +100,7 @@ endmodule
 
 「签核」列出工艺规则（DRC）、物理连接（LVS）、逻辑等价、硬约束和世界实测。根据工程记录查看最长路径及其坐标、板钟周期、反馈余量和采样等待。单时钟逻辑证明比较输出与下一状态。
 
-下图记录此前的双文件构建，`counter_panel` 占用 1,151 个方块、板钟周期为 248 GT。新版快速均衡映射的 BCD 计数器为 **928 个方块**、**19 × 38 × 15 格**、**236 GT**（每拍约 11.8 秒）。[同条件实测](feedback-optimization.md)另列出吞吐率优先设置的收益和单刻峰值。实际使用时请以本次构建的报告为准。
+下图为双文件工程 `counter_panel` 的实际构建记录，快速均衡映射的 BCD 计数器为 **928 个方块**、**19 × 38 × 15 格**、**236 GT**（每拍约 11.8 秒）。[同条件实测](feedback-optimization.md)另列出吞吐率优先设置的收益和单刻峰值。实际使用时请以本次构建的报告为准。
 
 ![计数器的红石规则、连通性、板钟周期和最长传播路径，世界实测单独标为未运行](images/eda-proof.png)
 

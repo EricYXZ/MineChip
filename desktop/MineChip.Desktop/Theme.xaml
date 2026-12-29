@@ -1,5 +1,6 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
-    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:v="clr-namespace:MineChip.Desktop.Views">
   <!-- All pixels are drawn in the desktop process. The four neutral depths match
        the menu background, a recessed item slot, a control face and its rim. -->
   <SolidColorBrush x:Key="ButtonInk" Color="#5C5C5E"/>
@@ -19,13 +20,15 @@
   <SolidColorBrush x:Key="CharcoalInk" Color="#292828"/>
   <SolidColorBrush x:Key="CarvedInk" Color="#464646"/>
   <SolidColorBrush x:Key="SignalInk" Color="#FC5C47"/>
+  <FontFamily x:Key="PixelUI">pack://application:,,,/MineChip;component/Fonts/#MineChip Pixel UI, Microsoft YaHei UI</FontFamily>
   <FontFamily x:Key="UI">Microsoft YaHei UI, Microsoft YaHei, Segoe UI</FontFamily>
   <FontFamily x:Key="MonoUI">Consolas, Cascadia Mono, Microsoft YaHei UI</FontFamily>
   <Style x:Key="BaseButton" TargetType="Button">
-    <Setter Property="Background" Value="#656568"/><Setter Property="Foreground" Value="#FFFFFF"/>
+    <Setter Property="Background" Value="{x:Static v:PixelSurfaces.Button}"/>
+    <Setter Property="FontFamily" Value="{StaticResource PixelUI}"/><Setter Property="Foreground" Value="#FFFFFF"/>
     <Setter Property="BorderBrush" Value="#0D0D0E"/><Setter Property="BorderThickness" Value="2"/>
     <Setter Property="Padding" Value="13,6"/><Setter Property="MinHeight" Value="36"/>
-    <Setter Property="FontSize" Value="13"/><Setter Property="FontWeight" Value="SemiBold"/>
+    <Setter Property="FontSize" Value="16"/><Setter Property="FontWeight" Value="Normal"/>
     <Setter Property="HorizontalContentAlignment" Value="Center"/><Setter Property="VerticalContentAlignment" Value="Center"/>
     <Setter Property="SnapsToDevicePixels" Value="True"/><Setter Property="Cursor" Value="Hand"/>
     <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -60,11 +63,12 @@
     </ControlTemplate></Setter.Value></Setter>
   </Style>
   <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
-    <Setter Property="Background" Value="#387D2C"/><Setter Property="Foreground" Value="White"/>
+    <Setter Property="Background" Value="{x:Static v:PixelSurfaces.Action}"/><Setter Property="Foreground" Value="White"/>
     <Setter Property="Padding" Value="16,6"/>
   </Style>
   <Style x:Key="FlatButton" TargetType="Button" BasedOn="{StaticResource BaseButton}">
     <Setter Property="Background" Value="Transparent"/><Setter Property="BorderBrush" Value="Transparent"/>
+    <Setter Property="FontFamily" Value="{StaticResource UI}"/><Setter Property="FontSize" Value="13"/>
     <Setter Property="Foreground" Value="{StaticResource MainInk}"/>
     <Setter Property="BorderThickness" Value="1"/><Setter Property="MinHeight" Value="30"/>
     <Setter Property="FontWeight" Value="Normal"/><Setter Property="Padding" Value="9,4"/>

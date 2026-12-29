@@ -23,7 +23,7 @@
 
 `--open` 接受 `.minechip`、工程目录、RTL 源文件、投影或结构 NBT 等本机路径。每次编译和烧录均在工作区 `build/desktop-projects` 下新建目录。按 `Ctrl+B` 查看工程列表，`Ctrl+K` 搜索工程，`Ctrl+N` 返回新的空工程。工作区、窗口大小和最近工程记录在当前账户的 `%LOCALAPPDATA%\MineChip\desktop.json`。
 
-在源码仓库双击 [MineChip.cmd](../MineChip.cmd) 会优先使用便携版，找不到时查找已有 Release 构建或调用 .NET 8 SDK。首次从源码编译请准备 `uv sync --locked` 和 C++17 编译器。
+在源码仓库双击 [MineChip.cmd](../MineChip.cmd) 和 `minechip desktop` 在同步依赖后使用相同的启动路径。启动器比较便携包与 Release 构建时间。桌面源码比所有构建都新且已安装 .NET SDK 时，会先重新构建。使用 `MineChip.cmd --print-path` 可检查路径。首次从源码编译请准备 `uv sync --locked` 和 C++17 编译器。
 
 - [桌面操作指南](../docs/studio.md)提供两份 RTL 的计数器实例、拉杆仿真和同步复位步骤。
 - [构建与复验](BUILD.md)说明如何打包原生窗口、编译后端和布线器。

@@ -64,9 +64,9 @@ def render(path, record, blocks, entities):
     payload = json.dumps(model, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
     payload = payload.replace("&", "\\u0026").replace("<", "\\u003c").replace(">", "\\u003e")
     html = (WEB / "layers.html").read_text(encoding="utf-8")
-    mark = (WEB / "minechip-mark.svg").read_text(encoding="utf-8")
+    from ..skin import device
     path.write_text(
-        html.replace("__MC_MARK__", mark).replace("__LAYERS__", payload),
+        device(html).replace("__LAYERS__", payload),
         encoding="utf-8",
         newline="\n",
     )

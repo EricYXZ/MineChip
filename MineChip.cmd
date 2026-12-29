@@ -8,6 +8,8 @@ set "PYTHONUTF8=1"
 if /i "%~1"=="flash" goto cli
 if /i "%~1"=="export" goto cli
 if /i "%~1"=="snake" goto cli
+if /i "%~1"=="hex" goto cli
+if exist ".venv\Scripts\python.exe" if exist "src\minechip\desktop.py" goto current
 set "APP=dist\MineChip\MineChip.exe"
 if exist "%APP%" goto launch
 set "APP=desktop\MineChip.Desktop\bin\Release\net8.0-windows\win-x64\MineChip.exe"
@@ -30,6 +32,10 @@ if errorlevel 1 goto failed
 :launch
 if not exist "%APP%" goto failed
 start "" "%APP%" %*
+exit /b 0
+:current
+".venv\Scripts\python.exe" -m minechip.desktop start %*
+if errorlevel 1 goto failed
 exit /b 0
 :cli
 if not exist ".venv\Scripts\python.exe" goto cli_system

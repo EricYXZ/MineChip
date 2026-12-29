@@ -18,8 +18,9 @@ public partial class MainWindow
     {
         var light=new SolidColorBrush(Color.FromRgb(246,246,246));
         var dark=new SolidColorBrush(Color.FromRgb(81,81,82));
-        var inner=new Border{Background=Brush(fill),Child=content};
-        var grid=new Grid{Background=Brush(fill)};
+        var material=fill=="Stone"?PixelSurfaces.Stone:fill=="Panel"?PixelSurfaces.Slot:Brush(fill);
+        var inner=new Border{Background=material,Child=content};
+        var grid=new Grid{Background=material};
         grid.Children.Add(inner);
         grid.Children.Add(new Border{IsHitTestVisible=false,BorderThickness=new Thickness(weight,weight,0,0),BorderBrush=inset?dark:light});
         grid.Children.Add(new Border{IsHitTestVisible=false,BorderThickness=new Thickness(0,0,weight,weight),BorderBrush=inset?light:dark});
@@ -45,8 +46,12 @@ public partial class MainWindow
         return button;
     }
 
-    private static TextBlock StoneLabel(string label,double size=14,bool strong=true)=>
-        Text(label,size,"Charcoal",false,strong,false);
+    private static TextBlock StoneLabel(string label,double size=14,bool strong=true)
+    {
+        var text=Text(label,size>=20?24:16,"Charcoal",false,false,false);
+        text.FontFamily=Token<FontFamily>("PixelUI");
+        return text;
+    }
     private async Task ChooseRtl()
     {
         var dlg=new OpenFileDialog{Multiselect=true,Filter="RTL 源码|*.sv;*.v|SystemVerilog|*.sv|Verilog|*.v",Title="添加 RTL 源文件"};
@@ -62,7 +67,8 @@ public partial class MainWindow
     {
         bool ready=_rtl.HasFiles;
         bool special=_rtl.SnakeProject;
-        var root=new Grid{Background=BlockArt.Rock(),Tag="empty-workbench"};
+        var root=new Grid{Background=PixelSurfaces.Rock,Tag="empty-workbench"};
+        root.Children.Add(new ValleyScene());
         var chassis=new Grid{MaxWidth=1124,MaxHeight=656,Margin=new Thickness(32,18,32,20)};
         chassis.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         chassis.RowDefinitions.Add(new RowDefinition());
@@ -88,9 +94,10 @@ public partial class MainWindow
         StackPanel? summary=null;
         if(!ready)
         {
-            var emblem=BlockArt.Icon("bench",348);
+            var emblem=BlockArt.Icon("bench-on",348);
             emblem.Width=348;emblem.Height=138;
-            var dropLabel=Text("将 RTL 源文件拖到这里",18,"Main",strong:true);
+            var dropLabel=Text("将 RTL 源文件拖到这里",21,"Main");
+            dropLabel.FontFamily=Token<FontFamily>("PixelUI");
             dropLabel.HorizontalAlignment=HorizontalAlignment.Center;
             var formats=Text("SystemVerilog  .sv     /     Verilog  .v",14,"Sub",mono:true);
             formats.HorizontalAlignment=HorizontalAlignment.Center;
@@ -190,7 +197,7 @@ public partial class MainWindow
                 if(DiscardRtl())await LoadRtl([path],false);
             },"BaseButton",28);
             choice.HorizontalContentAlignment=HorizontalAlignment.Center;
-            choice.FontSize=13;choice.Padding=new Thickness(4,4,4,5);choice.ToolTip=path;
+            choice.FontSize=16;choice.Padding=new Thickness(4,4,4,5);choice.ToolTip=path;
             choice.Height=49;choice.Margin=new Thickness(0,0,5,0);
             choice.IsEnabled=File.Exists(path);
             shelf.Children.Add(choice);
