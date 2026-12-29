@@ -597,6 +597,9 @@ class Extractor:
             next={n:d_pin(r) for n,r in self.reg.items()})
         if self.rail_links:
             graph['rail_paths']=self.rail_links
+        if self.layout.get('clock_link'):
+            from .verify.clockline import extract
+            graph['clock_link']=extract(self)
         if 'initial_state' in self.layout:
             graph['initial_state']=self.presets()
         rt=max(self.arr.values())

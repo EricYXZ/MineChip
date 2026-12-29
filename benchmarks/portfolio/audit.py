@@ -196,7 +196,7 @@ def comparable_options(options, recorded):
     """
     current = asdict(options)
     inactive = {
-        "clock_gating": False, "input_span": None,
+        "clock_gating": False, "input_span": None, "clock_span": None, "clock_line": None,
         "max_blocks": None, "max_period_gt": None, "activity_edges": 0,
         "activity_inputs": None, "activity_wall_peak": 0, "wall_phases": 1, "lamp_panel": None,
     }

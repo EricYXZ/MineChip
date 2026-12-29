@@ -31,6 +31,14 @@ def main(argv=None):
             from .desktop import launch
 
             return launch(args[1:])
+        if mode == "link":
+            from .link import main as link
+
+            return link(args[1:])
+        if mode == "events" or "--clock-domains" in args:
+            from .eventboard import main as events
+
+            return events(args[1:] if mode == "events" else [a for a in args if a != "--clock-domains"])
         if mode == "hex":
             from .hexboard import main as hexboard
 

@@ -17,6 +17,23 @@ from .. import anvil, evidence_audit, qualify, redproof
 from ..export import dump, xyz
 
 
+def backend(kind):
+    """Match a published device format to its audited builder. No dynamic imports from projects."""
+    if kind == "minechip/hex-board-1":
+        from minechip import hexboard
+
+        return hexboard
+    if kind == "minechip/logic-link-1":
+        from minechip import link
+
+        return link
+    if kind == "minechip/event-board-1":
+        from minechip import eventboard
+
+        return eventboard
+    return None
+
+
 def require(ok, message):
     if not ok:
         raise ValueError(f"device verification: {message}")
@@ -105,6 +122,66 @@ def manifest(out, report):
         ):
             files[rel] = digest(local(out, rel))
     return files
+
+
+def release(out, runs, install, *, verify, contract, render):
+    """Stage a complete trial and audit before exposing any lab evidence.
+
+    A failed JVM, missing pulse, changed layout or interrupted first reload
+    must leave a usable offline project so a subsequent release can retry.
+    """
+    out = Path(out).resolve()
+    board, signals, report = verify(out)
+    require(report["game"]["status"] == "NOT_RUN", "already qualified")
+    require(
+        read(out, "exports/implementation.json")["target"]["java"] == "26.4", "Java 26.4 required"
+    )
+    receipt = read(out, "closure.json")
+    original = receipt["files"]
+    with tempfile.TemporaryDirectory(prefix=".device-trial-", dir=out) as temp:
+        stage = Path(temp)
+        for name, expected in original.items():
+            folder = stage / name
+            folder.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(local(out, name), folder)
+            require(digest(folder) == expected, f"changed input {name}")
+        game, activity = board.run(stage, signals, runs)
+        report.update(game=game, activity=activity)
+        dump(stage / "report.json", report)
+        complete = contract(stage, report)
+        dump(stage / "closure.json", complete)
+        verify(stage, published=True)
+        same(read(out, "closure.json"), receipt, "project changed during qualification")
+        same(manifest(out, report), original, "project files changed during qualification")
+        additions = sorted(complete["files"].keys() - original.keys())
+        require(
+            all(
+                "/" not in f and not (out / f).exists() and not (out / f).is_symlink()
+                for f in additions
+            ),
+            "unexpected or existing trial output",
+        )
+        moved = []
+        # Publish the receipt last. Roll back a failed local move as well as
+        # discarding staged results if validation fails.
+        shutil.copyfile(out / "report.json", stage / "previous-report")
+        try:
+            for name in additions:
+                (stage / name).rename(out / name)
+                moved.append(name)
+            (stage / "report.json").replace(out / "report.json")
+            (stage / "closure.json").replace(out / "closure.json")
+        except OSError:
+            (stage / "previous-report").replace(out / "report.json")
+            for name in reversed(moved):
+                (out / name).rename(stage / name)
+            raise
+    verify(out, published=True)
+    render(out)
+    if install:
+        print(qualify.install_archive(out, report, game["world_sha256"]))
+    print(f"CLOSED | {board.top} | {out}", flush=True)
+    return report
 
 
 def summary(report):

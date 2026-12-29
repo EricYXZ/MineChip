@@ -103,6 +103,7 @@ class Circuit:
         self.clock = self.inputs[-1] if layout.get("clock") else None
         self.paths = [phy.stats["clock_paths"][k] for k in layout["registers"]]
         self.masters = {p["master"]: p["q"] for p in self.paths if "master" in p}
+        self.trunk = phy.graph.get("clock_link", {})
         self.probes = [tuple(c["pos"]) for c in layout["cells"]]
         self.taps = [
             p["q"] if "lock" in p or p.get("storage")=="copper_bulb" else extract.rec[p.get("receiver", p["q"])][0]
@@ -113,6 +114,7 @@ class Circuit:
         self.devices = {
             pos: _block(extract.b[pos])
             for pos in self.taps + ([self.clock] if self.clock else [])
+            + [watch["pos"] for watch in self.trunk.get("probes", ())]
         }
         self.probe_types = []
         for p in self.probes:
@@ -230,6 +232,10 @@ class Prediction:
 
         if circuit.clock and old[0][-1] != new[0][-1]:
             add(0, "clock", circuit.clock, powered=_boolean(new[0][-1] == "1"))
+            if circuit.trunk:
+                from .verify.clockline import transitions
+                for gt, signal, pos, props in transitions(circuit.trunk, new[0][-1] == "1"):
+                    add(gt, signal, pos, **props)
         for n,(power,change) in self.copper_power.items():
             if change & (1 << i):
                 add(2*circuit.paths[n]["gate_rt"], f"Q{n}",circuit.taps[n],
@@ -307,6 +313,8 @@ class Prediction:
             and last >= max(times, default=-1)
             and counts["repeater_changes"] >= known["repeater"] + changed["repeater"]
             and counts["torch_changes"] >= changed["torch"]
+            and counts.get("observer_changes", 0) >= known["observer"]
+            and counts.get("comparator_changes", 0) >= known["comparator"]
             and counts["bulb_changes"]
             >= sum(v for k, v in known.items() if k.endswith("copper_bulb")),
             f"{label}: activity counters contradict measured transitions",

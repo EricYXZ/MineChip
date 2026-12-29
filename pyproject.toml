@@ -38,6 +38,7 @@ include = [
     "examples/*.sv",
     "examples/long_input.csv",
     "examples/hex/*.json",
+    "examples/links/*.sv",
     "examples/clocked/board-run.json",
     "examples/clocked/*.sv",
     "examples/peripherals/*.sv",

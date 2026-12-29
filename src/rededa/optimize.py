@@ -59,6 +59,8 @@ class Options:
     cycle:str='settled'
     clock_gating:bool=False
     input_span:int|None=None
+    clock_span:int|None=None
+    clock_line:str|None=None
 
 
 def score(row,objective):
@@ -244,7 +246,8 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
         from .breakout import base_height
         base=max(74 if ring else 68,base_height(place)) if opt.io=='pads' and not front else 72 if front else opt.base
         if opt.lamp_panel:base=max(110 if opt.lamp_panel in ('8x16','16x16') else 78,base)
-        p=Chip(place,pdk,opt.io,max(base,opt.base),half,input_span=opt.input_span)
+        clock_link=dict(span=opt.clock_span,line=opt.clock_line or opt.io) if opt.clock_span else None
+        p=Chip(place,pdk,opt.io,max(base,opt.base),half,input_span=opt.input_span,clock_link=clock_link)
         if p.packed and p.clock and return_path in ('wall','critical'):
             from . import wallgrid
             selected=None
@@ -268,7 +271,7 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
             from .chunk_fit import place_panel
             row["chunk_fit"]=place_panel(p,opt.panel_deck)
         pins=dict(inputs=p.inputs,outputs=p.outputs,registers=p.registers,clock=p.clock,
-                  oscillator=p.oscillator,pads=p.pads)
+                  oscillator=p.oscillator,pads=p.pads,clock_link=p.clock_link)
         if final and getattr(p,'program_rom',{}).get('socket'):
             from . import socket_proof
             row['socket_timing']=socket_proof.bounds(lvs.extract(pins,p.blocks).stats)
@@ -316,6 +319,27 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
 
 
 def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
+    replay=None
+    if opt.floorplan:
+        from .checkpoint import clock_options,settings
+        replay=settings(opt.floorplan)
+        opt=clock_options(opt,replay)
+    if opt.clock_span is not None or opt.clock_line is not None:
+        from dataclasses import replace
+        if type(opt.clock_span) is not int or not 7<=opt.clock_span<=256:
+            raise ValueError('clock span must be between 7 and 256 blocks')
+        if (not g.clock or opt.clock_line not in (None,'rail','pads') or opt.io not in ('rail','pads')
+                or opt.mapper in ('bulb','compound') or opt.clock_gating or opt.console or opt.lamp_panel):
+            raise ValueError('clock span requires ordinary registers and rail or pad wiring')
+        if opt.clock_source=='ring':
+            if (opt.io!='pads' or opt.topology=='matrix' or opt.cts not in ('auto','tree') or opt.spread
+                    or opt.input_span is not None or (opt.grid and opt.grid[2]!=1)):
+                raise ValueError('ring clock span needs a single-bank grid with pads and a balanced tree')
+            opt=replace(opt,topology='grid')
+        else:
+            if opt.topology=='grid' or opt.grid or opt.floorplan or return_path not in ('auto','wall'):
+                raise ValueError('external clock span requires a matrix with wall returns')
+            opt=replace(opt,topology='matrix')
     if opt.input_span is not None:
         from dataclasses import replace
         if type(opt.input_span) is not int or not 7<=opt.input_span<=256:
@@ -345,11 +369,8 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         raise ValueError('critical returns require a clocked folded grid')
     if opt.console_depth not in (6,8,10) or (opt.console_depth!=10 and not opt.console):
         raise ValueError('use --console with a depth of 6, 8 or 10')
-    replay=None
-    if opt.floorplan:
-        from .checkpoint import settings
+    if replay:
         from dataclasses import replace
-        replay=settings(opt.floorplan)
         if replay.get('htree') and opt.cts=='auto':opt=replace(opt,cts='htree')
         if return_path=='auto':
             return_path=replay.get('return_path','auto')
@@ -401,7 +422,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         choices.update(extra)
         modes.extend(extra)
     from .pnr.compound import candidate
-    best=candidate(g,pdk,opt,rows) if opt.input_span is None else None
+    best=candidate(g,pdk,opt,rows) if opt.input_span is None and opt.clock_span is None else None
     if opt.mapper=='compound':
         pareto(rows)
         best[0]['selected']=True
@@ -440,6 +461,8 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         ring=bool(opt.lamp_panel) or opt.clock_source=='ring' or (opt.clock_source=='auto' and auto and opt.topology!='matrix'
                 and opt.io!='rail' and opt.cts!='trunk')
         front=ring and not opt.lamp_panel and supported and not opt.spread and opt.cts not in ('buried','htree') and (not opt.grid or opt.grid[2]==1)
+        if ring and opt.clock_span is not None and not front:
+            raise ValueError('ring clock span requires up to 24 state bits and direct, distinct registered outputs')
         if replay and front!=replay['front']:raise ValueError('board type disagrees with checkpoint')
         if ring and (not c.state or opt.io=='rail' or opt.topology=='matrix' or opt.cts=='trunk'):
             raise ValueError('clock board requires a sequential grid and balanced tree')

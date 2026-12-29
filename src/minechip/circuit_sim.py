@@ -50,10 +50,18 @@ class Circuit:
         design = hashlib.sha256(raw).hexdigest()
         signoff = folder / "signoff.json"
         closure = folder / "closure.json"
+        board = False
         if closure.is_file():
             receipt = redproof._read(closure)
             if not isinstance(receipt, dict):
                 raise ValueError("无效的工程记录 closure.json。")
+            if receipt.get("format") in ("minechip/event-board-1", "minechip/hex-board-1"):
+                raise ValueError("请用 minechip simulate 的输入序列驱动独立时钟或信号强度板。")
+            if receipt.get("format") == "minechip/logic-link-1":
+                files = receipt.get("files", {})
+                _check_file(source, files.get("physical.json"))
+                _check_file(folder / "layout.json", files.get("layout.json"))
+                board = True
             if "signoff_sha256" in receipt:
                 _check_file(signoff, receipt["signoff_sha256"])
         bound = signoff.is_file()
@@ -89,7 +97,7 @@ class Circuit:
             graph = formal._read_graph(data)
         except (KeyError, ValueError, TypeError) as exc:
             raise ValueError(f"需要有效的组合逻辑或单板钟物理网表。{exc}") from exc
-        return cls(graph, design, contacts, bound, folder, positions)
+        return cls(graph, design, contacts, bound or board, folder, positions)
 
     def _settle(self, inputs: dict, state: dict) -> tuple[dict, dict, dict]:
         g = self.graph
@@ -196,6 +204,42 @@ class Circuit:
         return result
 
 
+def _device(args, receipt):
+    from rededa.verify import device_lab as lab
+
+    backend = lab.backend(receipt["format"])
+    if (
+        args.steps
+        or args.bits is not None
+        or args.state is not None
+        or args.until is not None
+        or args.probe
+        or args.trace_limit != 4096
+    ):
+        raise ValueError("请用 --inputs 指定按顺序操作的拉杆或信号强度，每步自动等待稳定。")
+    for key in ("physical.json", "layout.json", "design.json"):
+        _check_file(args.folder / key, receipt["files"].get(key))
+    signature = receipt["files"]["physical.json"]
+    if args.design is not None and args.design != signature:
+        raise ValueError("工程网表已变化，请重新打开试验台。")
+    if args.stimulus and args.stimulus.stat().st_size > 8 * 1024**2:
+        raise ValueError("激励文件不能超过 8 MiB。")
+    values = redproof._read(args.stimulus or (args.inputs or "{}").encode("utf8"))
+    result = backend.simulate(args.folder, values, gt=args.gt, levels=args.levels)
+    result["design"] = signature
+    return result
+
+
+def _write(args, result):
+    encoded = json.dumps(result, separators=(",", ":"))
+    if args.out:
+        with args.out.open("x", encoding="utf-8") as stream:
+            stream.write(encoded + "\n")
+    else:
+        print(encoded)
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="minechip simulate", description=__doc__)
     parser.add_argument("folder", type=Path, help="MineChip 编译工程目录")
@@ -221,6 +265,14 @@ def main(argv=None) -> int:
     parser.add_argument("--out", type=Path, help="将 JSON 写到新文件，默认输出至终端")
     args = parser.parse_args(argv)
     try:
+        receipt = args.folder / "closure.json"
+        if receipt.is_file():
+            record = redproof._read(receipt)
+            if isinstance(record, dict) and record.get("format") in (
+                "minechip/event-board-1",
+                "minechip/hex-board-1",
+            ):
+                return _write(args, _device(args, record))
         circuit = Circuit.load(args.folder)
         if args.bits is not None:
             pins = circuit.graph.inputs
@@ -258,13 +310,7 @@ def main(argv=None) -> int:
                 design=args.design,
                 levels_3d=args.levels,
             )
-        encoded = json.dumps(result, separators=(",", ":"))
-        if args.out:
-            with args.out.open("x", encoding="utf-8") as stream:
-                stream.write(encoded + "\n")
-        else:
-            print(encoded)
-        return 0
+        return _write(args, result)
     except (OSError, ValueError, TypeError, RecursionError) as exc:
         print(f"红石试验台无法求值。{exc}", file=sys.stderr)
         return 2

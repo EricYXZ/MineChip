@@ -141,12 +141,15 @@ def _connections(out, layout):
 def _activity_rows(out, trace, summary):
     if not trace["real"]:
         return None
-    for name in (
+    names = (
         "reloaded_activity.csv",
         "activity-reloaded.csv",
         "reloaded-activity.csv",
         "activity.csv",
-    ):
+    )
+    if "reload_index" in trace:
+        names = (f"load{trace['reload_index']}_activity.csv",)
+    for name in names:
         path = out / name
         if not path.is_file():
             continue
@@ -189,6 +192,26 @@ def _trace(out, layout, report):
     game = report.get("game") or {}
     samples = []
     issues = []
+    # Device-lab projects keep a record per vector and use numbered reloads.
+    # The index comes from the run count, never a path in the project.
+    board = vectors if vectors and isinstance(vectors[0], dict) else None
+    reload_index = None
+    if board:
+        vectors = [[row["drive"], row["observed"]] for row in board]
+        runs = game.get("runs") or []
+        if game.get("status") == "PASS":
+            if not 1 <= len(runs) <= 20 or runs != [f"load{i}" for i in range(len(runs))]:
+                issues.append("重载轮次与验收记录不符")
+            else:
+                reload_index = len(runs) - 1
+                path = out / f"load{reload_index}.csv"
+        plan = out / "test.txt"
+        if plan.is_file():
+            layout["probe_points"] = [
+                list(map(int, line.split()[1:]))
+                for line in plan.read_text(encoding="utf8").splitlines()
+                if re.fullmatch(r"probe -?\d+ -?\d+ -?\d+", line)
+            ]
     digest = hashlib.sha256(json.dumps(inputs, ensure_ascii=False).encode())
     if path.exists() and game.get("status") == "PASS":
         with path.open(encoding="utf-8-sig", newline="") as f:
@@ -214,10 +237,13 @@ def _trace(out, layout, report):
                     break
                 powers = row.get("cell_power_hex", "")
                 if (
-                    len(powers) != len(layout["cells"])
+                    len(powers) != len(layout.get("probe_points", layout["cells"]))
                     or re.fullmatch(r"[0-9a-fA-F]*", powers) is None
                 ):
                     powers = ""
+                if board and (j >= len(board) or powers != board[j].get("probes", "")):
+                    issues.append(f"第 {j + 1} 组探针读数与设计不符")
+                    break
                 samples.append([a, b, y, int(ticks), powers])
                 digest.update((a + "\n").encode())
         if not samples or (
@@ -228,7 +254,12 @@ def _trace(out, layout, report):
             issues.append("实测行数与签核报告不符")
         q = _json(out / "states.json", [])
         state_file = out / "reloaded_states.csv"
-        if q and layout.get("registers") and state_file.exists():
+        if board:
+            q = [row.get("state", "") for row in board] if "state" in board[0] else []
+            state_file = out / f"load{reload_index}_states.csv"
+            if q and not state_file.is_file():
+                issues.append("未找到寄存器回读记录")
+        if q and (board or layout.get("registers")) and state_file.exists():
             with state_file.open(encoding="utf-8-sig", newline="") as f:
                 states = list(csv.DictReader(f))
             if len(states) != len(samples) or any(
@@ -248,6 +279,7 @@ def _trace(out, layout, report):
         # can be distinguished from the user-provided vector set in the UI.
         return {
             "real": True,
+            **({"reload_index": reload_index} if board else {}),
             "lines": samples,
             "restore": len(samples) > len(vectors) > 0,
             "workload": digest.hexdigest(),
@@ -859,7 +891,30 @@ def _regions(out, layout):
         add(k, layout.get(k) or plan.get(k))
     for item in layout.get("instances") or plan.get("instances") or []:
         add("macro", item)
+    if layout.get("logic_link"):
+        for side, master in layout["masters"].items():
+            add("macro", dict(
+                **master["keepout"], name=side + " · " + master["module"],
+                kind="logic", master=master["module"], orient="R" + str(master["rotation"]),
+            ))
     return regions
+
+
+def _link_path(layout):
+    """Expand the extracted receiver arc into the real observer and rail coordinates."""
+    from . import lvs
+
+    e = lvs.Extractor(layout)
+    phy = e.extract()
+    path = []
+    for point in phy.stats["critical_path"]:
+        route = e.rail_links.get("@link")
+        if route and tuple(point[:3]) == route["reader"]:
+            for segment in route["segments"]:
+                path.extend((segment["socket"], *segment["rails"], segment["observer"]))
+            path.append(route["bulb"])
+        path.append(point)
+    return path
 
 
 def payload(out):
@@ -868,6 +923,7 @@ def payload(out):
     top = layout.get("top") or out.name
     links = _connections(out, layout)
     phase_paths = _phase_paths(layout)
+    link_path = _link_path(layout) if layout.get("logic_link") else None
     packed = _pack(layout)
     report = _json(out / "report.json", {})
     if (
@@ -888,7 +944,7 @@ def payload(out):
         engine=report.get("engine"),
         period_gt=report.get("period_gt"),
         coverage=report.get("coverage"),
-        critical_path=report.get("critical_path") or [],
+        critical_path=report.get("critical_path") or link_path or [],
         settle_gt=report.get("settle_gt"),
         delay_scope=report.get("timing_scope"),
         registers=report.get("registers"),
@@ -904,6 +960,21 @@ def payload(out):
         rail_blocks=report.get("rail_blocks"),
     )
     src = out / "input.sv"
+    if layout.get("format") == "minechip/event-layout-1":
+        # Keep source-level names in the inspector. input.sv is the normalized
+        # one-step oracle with a symbolic master edge, not a physical clock.
+        original = out / "source" / "design.sv"
+        if original.is_file() and not original.is_symlink() and original.resolve().is_relative_to(out.resolve()):
+            src = original
+        r.update(
+            domains=report.get("domains", {}),
+            resets=report.get("resets", {}),
+            banks=_json(out / "recipe.json", {}).get("banks", {}),
+            crossings=report.get("crossings", []),
+            clock_gating=report.get("clock_gating"),
+        )
+    if layout.get("logic_link") or "domains" in r:
+        r["predicted"] = report.get("predicted", {})
     source = src.read_bytes() if src.exists() else b""
     trace = _trace(out, layout, report)
     clock_trace = _clock_trace(out, layout, r["autonomous"], r["cts"])

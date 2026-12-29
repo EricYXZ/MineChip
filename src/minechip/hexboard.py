@@ -184,28 +184,10 @@ def verify(out, *, published=False):
 
 
 def release(out, *, runs=2, install=False):
-    out = Path(out).resolve()
-    board, signals, report = verify(out)
-    lab.require(report["game"]["status"] == "NOT_RUN", "already qualified")
-    lab.require(
-        lab.read(out, "exports/implementation.json")["target"]["java"] == "26.4",
-        "Java 26.4 required",
-    )
-    game, activity = board.run(out, signals, runs)
-    report.update(game=game, activity=activity)
-    dump(out / "report.json", report)
-    dump(out / "closure.json", _contract(out, report))
-    verify(out, published=True)
-    render(out)
-    if install:
-        from rededa import qualify
-
-        print(qualify.install_archive(out, report, game["world_sha256"]))
-    print(f"CLOSED | {board.top} | {out}", flush=True)
-    return report
+    return lab.release(out, runs, install, verify=verify, contract=_contract, render=render)
 
 
-def simulate(out, inputs, held=0, *, gt=False):
+def simulate(out, inputs, held=0, *, gt=False, levels=False):
     out = Path(out)
     source = lab.read(out, "design.json")
     layout = place(source)
@@ -235,8 +217,15 @@ def simulate(out, inputs, held=0, *, gt=False):
         held = new
     language.require(1 <= len(cases) <= 1024, "use 1..1024 steps")
     result = dict(samples=cases, period_gt=net.period)
+    if levels:
+        from rededa.verify.levels import encode
+
+        _, _, voltages = net.settle(values, held)
+        result["levels"] = encode(layout, {p for p, v in voltages.items() if v})
     if gt:
-        result["transient"] = net.waveform([c["inputs"] for c in cases], held=cases[0]["held"])
+        result["transient"] = net.waveform(
+            [c["inputs"] for c in cases], held=cases[0]["held"], watch=net.inputs
+        )
     return result
 
 

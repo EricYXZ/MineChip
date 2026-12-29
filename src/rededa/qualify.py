@@ -183,7 +183,10 @@ def run(out,*,install=True,stress=2):
     autonomous=None
     if (out/'osc.json').exists():
         auto=run_lab(out,'osc_'+key,reload=clean,osc=True)
-        aperture=read(out/'osc.json').get('mode')=='aperture'
+        spec=read(out/'osc.json')
+        aperture=spec.get('mode')=='aperture'
+        if spec.get('clock_link'):
+            shutil.copyfile(auto/'events.csv',out/'osc-events.csv')
         for f in ['bank-pulses.csv' if aperture else 'clock-skew.csv','run-trace.csv','clock-hold.csv']:
             shutil.copyfile(auto/f,out/f)
         if (out/'program-rom.json').is_file():

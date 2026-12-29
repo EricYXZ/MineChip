@@ -65,7 +65,19 @@ def explain(exc, args):
         location = str(args[0])
     elif args:
         location = str(args[0])
-    if any(word in lower for word in ("latch", "incomplete assignment", "combinational loop")):
+    if lower.startswith("events:") and ("window" in lower or "pulses" in lower):
+        hint = "对照 vectors.json 与 loadN_events.csv 检查锁定和脉冲宽度，核对游戏版本与区块加载。"
+    elif lower.startswith("events:") and any(word in lower for word in ("settle", "separately", "step")):
+        hint = "先在单独一步设置数据或使能，等电路稳定后再切换时钟。复位和锁存开关也请单独操作。"
+    elif lower.startswith("hex:"):
+        hint = "检查强度是否在 0 到 15 之间、使能是否为 0 或 1。先关闭锁存器再改数据。"
+    elif lower.startswith("logic link:"):
+        hint = "请选已通过证明的组合模块和周边引脚，核对 --connect 输出:输入。可能有毛刺时用 --io pads。"
+    elif "always_latch" in lower or "multiple clocks" in lower or "unsupported edge or sensitivity" in lower:
+        hint = "独立时钟、异步复位和显式锁存器请用 minechip events 或 --clock-domains。时钟应为独立标量输入。"
+    elif "one direct tff" in lower:
+        hint = "单个带使能位可使用铜灯。多位寄存器请用 minechip events，按使能门控整组写入。"
+    elif any(word in lower for word in ("latch", "incomplete assignment", "combinational loop")):
         hint = "检查组合反馈。先给输出默认值，再补齐 if/else 和 case 的所有赋值分支。"
     elif "include" in lower:
         hint = "检查头文件名和相对路径，使用 -I 指定包含目录。"

@@ -10,6 +10,7 @@ from collections import Counter, defaultdict
 from math import ceil
 from .clocktree import straight,pad,SOUTH
 from .layout import LAMP,TORCH
+from .pnr.fastline import data_offset
 
 
 def input_rows(pack):
@@ -62,7 +63,9 @@ def inputs(p,west,east):
                 p.solid((x,y,z),'input')
             else:
                 # Matrix sources are fixed to x=0 in distinct rows.
-                y=p.base-(4 if p.clock and getattr(p,'input_span',None) is not None else 0)
+                span=getattr(p,'input_span',None)
+                y=p.base-(4 if p.clock and span is not None else 0)
+                x-=data_offset(p.clock,span)
                 face='west'
             sx=west+1 if face=='west' else east-1
             socket=sx,y,z
@@ -212,7 +215,7 @@ def attach(p):
         return
     west=p.low[0] if p.io=='rail' or p.oscillator else p.low[0]-3
     if getattr(p,'input_span',None) is not None:
-        west=-p.input_span
+        west=-p.input_span-data_offset(p.clock,p.input_span)
     east=p.high[0]+3
     if p.clock and not p.oscillator:
         clk=p.inputs[p.clock]

@@ -453,17 +453,54 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
     if body:
         _master_views(out, layout)
     timing = _timing(out, layout, r, stats)
-    span = recipe.get("physical", {}).get("input_span")
-    if extractor.rail_links:
-        from .verify.fastline import guard
-        _check(set(extractor.rail_links) == set(g["inputs"]), "partial rail coverage")
-        timing["rail_check"] = guard(extractor, timing["sample_gt"], span)
+    physical = recipe.get("physical", {})
+    span = physical.get("input_span")
+    clock_span = physical.get("clock_span")
+    expected_rails = {}
     if span is not None:
+        # The fixed wall bank extends ten blocks west. A shorter line has
+        # its own launch contact under the bank and a small isolated buffer.
+        _check(type(span) is int and 7 <= span <= 256, "invalid input span")
+        west = -12 if g["clock"] and span < 10 else -span
         _check(
-            bool(extractor.rail_links) == (recipe["physical"]["io"] == "rail")
-            and all(layout["inputs"][k][0] == -span for k in g["inputs"]),
+            bool(g["inputs"]) and physical["io"] in ("rail", "pads")
+            and all(layout["inputs"][k][0] == west for k in g["inputs"]),
             "declared input span differs from actual contacts",
         )
+        if physical["io"] == "rail":
+            expected_rails.update(dict.fromkeys(g["inputs"], span))
+    if clock_span is not None:
+        from .verify.clockline import guard as clock_guard
+        line = physical.get("clock_line") or physical["io"]
+        _check(
+            type(clock_span) is int and 7 <= clock_span <= 256
+            and physical.get("clock_line") in (None, "pads", "rail")
+            and physical.get("io") in ("pads", "rail")
+            and layout.get("clock_link") == dict(span=clock_span, line=line)
+            and (
+                bool(layout.get("oscillator")) and physical.get("clock_source") == "ring"
+                and physical.get("io") == "pads" and r["core"]["topology"] == "grid"
+                or not layout.get("oscillator") and physical.get("clock_source") in ("external", "auto")
+                and r["core"]["topology"] == "matrix"
+            ),
+            "declared clock span differs from the clock source or fork",
+        )
+        if layout.get("oscillator"):
+            route = read(out / "route.json")
+            if "clock_link" in route:
+                _check(
+                    route["clock_link"] == dict(span=clock_span, line=line, cycle=physical["cycle"]),
+                    "clock trunk checkpoint differs from the active route",
+                )
+        timing["clock_check"] = clock_guard(extractor, actual, timing["sample_gt"])
+        if line == "rail":
+            expected_rails[g["clock"]] = clock_span
+    else:
+        _check(not layout.get("clock_link") and physical.get("clock_line") is None, "unexpected clock trunk")
+    _check(set(extractor.rail_links) == expected_rails.keys(), "partial rail coverage")
+    if expected_rails:
+        from .verify.fastline import guard
+        timing["rail_check"] = guard(extractor, timing["sample_gt"], expected_rails)
     if extractor.bulb_reads:
         from .verify.bulb import check_window
         timing["gate_check"] = check_window(layout, actual, timing["sample_gt"])

@@ -85,22 +85,21 @@ class _Evidence:
     def json(self, name):
         return json.loads(self.read(name), object_pairs_hook=_unique)
 
+    def lines(self, name):
+        # Long holds and trunk monitors can write millions of transitions.
+        # Hash and parse a single stream instead of reading the whole file.
+        path = self.out / name
+        size = path.stat().st_size
+        self.sha.update(name.encode() + b"\0" + size.to_bytes(8, "big"))
+        with path.open("rb") as fp:
+            for i, line in enumerate(fp):
+                self.sha.update(line)
+                yield line.decode("utf8" if i else "utf-8-sig")
+            _require(fp.tell() == size, f"{name} changed during audit")
+
     def rows(self, name, header, count):
         cols = header.split(",")
-
-        # A long hold writes one line for every GT. Stream the raw evidence
-        # and hash the same bytes that supplied the CSV reader.
-        def lines():
-            path = self.out / name
-            size = path.stat().st_size
-            self.sha.update(name.encode() + b"\0" + size.to_bytes(8, "big"))
-            with path.open("rb") as fp:
-                for i, line in enumerate(fp):
-                    self.sha.update(line)
-                    yield line.decode("utf8" if i else "utf-8-sig")
-                _require(fp.tell() == size, f"{name} changed during audit")
-
-        source = csv.reader(lines(), strict=True)
+        source = csv.reader(self.lines(name), strict=True)
         _require(next(source, None) == cols, f"{name} header mismatch")
         n = 0
         for raw in source:
@@ -530,6 +529,8 @@ def _summary(report, result):
             _match(row, key, period_gt=period)
         else:
             required = {"status", "edges", "period_gt", "skew_gt", "pause_gt"}
+            if "clock_trunk" in result:
+                required.add("clock_trunk")
             _match(
                 row,
                 key,
@@ -639,6 +640,11 @@ def _verify(out):
     pause = _hold(ev, spec, status, cycles, split, period, wave["insertion_gt"])
     replay = _reference(out, spec, report, names, width)
     reads = {}
+    if spec.get("clock_link"):
+        from .verify.clockline import audit_oscillator
+        reads["clock_trunk"] = audit_oscillator(
+            ev.json("layout.json"), spec, cycles, ev.lines("osc-events.csv")
+        )
     if (out / "program-rom.json").is_file() or (out / "rom-reads.csv").is_file():
         reads["program_rom"] = _program_reads(ev, names, spec, cycles)
     result = {

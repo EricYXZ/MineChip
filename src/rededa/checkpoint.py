@@ -46,6 +46,13 @@ def settings(path):
     if len(raw['grid'])!=3 or any(type(x) is not int or x<0 or x>16384 for x in raw['grid']):
         raise ValueError('invalid checkpoint grid')
     if type(raw.get('front')) is not bool:raise ValueError('invalid board type')
+    if 'clock_link' in raw:
+        link=raw['clock_link']
+        if (not raw['front'] or raw['grid'][2]!=1 or not isinstance(link,dict)
+                or set(link)!={'span','line','cycle'} or type(link['span']) is not int
+                or not 7<=link['span']<=256 or link['line'] not in ('pads','rail')
+                or link['cycle'] not in ('capture','settled')):
+            raise ValueError('invalid clock trunk checkpoint')
     if "tight_spine" in raw and (raw["tight_spine"] is not True or not raw["front"]):
         raise ValueError("invalid compact clock spine checkpoint")
     if 'htree' in raw and (raw['htree'] is not True or not raw.get('buried') or raw['front']):
@@ -59,6 +66,20 @@ def settings(path):
     if 'mapping_objective' in raw and raw['mapping_objective'] not in ('balanced','compact','speed','quiet','throughput'):
         raise ValueError('invalid mapper objective in checkpoint')
     return raw
+
+
+def clock_options(opt,raw):
+    """Replay an optional root-to-tree route without changing historical boards."""
+    from dataclasses import replace
+    if 'clock_link' not in raw:
+        return opt
+    if opt.clock_source=='external':
+        raise ValueError('clock trunk checkpoint requires the board oscillator')
+    link=raw['clock_link']
+    return replace(opt,clock_source='ring',
+                   clock_span=link['span'] if opt.clock_span is None else opt.clock_span,
+                   clock_line=link['line'] if opt.clock_line is None else opt.clock_line,
+                   cycle=link['cycle'] if opt.clock_span is None and opt.cycle=='settled' else opt.cycle)
 
 
 def restore(pack,raw):

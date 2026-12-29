@@ -81,9 +81,16 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False):
         extra-=inc
     if extra:raise ValueError('short oscillator channel')
     # One control row with four-block spacing between the two switches.
-    inhibit=ctrl,yt,k-3
+    # A remote trunk leaves the ring towards the north. Cross beneath it
+    # on glass and use the existing RUN inversion to return to ring height.
+    underground=not north and bool(getattr(p,'clock_link',None))
+    inhibit=(ctrl,yt-2,k-2) if underground else (ctrl,yt,k-3)
     p.solid(inhibit,'clock')
-    p.wall_torch((ctrl,yt,k-2),SOUTH)
+    if underground:
+        p.put((ctrl,yt-1,k-2),TORCH)
+        p.solid((ctrl,yt,k-2),'clock')
+    else:
+        p.wall_torch((ctrl,yt,k-2),SOUTH)
     p.diode((ctrl,yt,k-1),SOUTH,'support_clock')
     if north:
         panel=getattr(getattr(p,'pack',None),'lamp_panel',None)
@@ -100,9 +107,9 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False):
             straight(p,inlet,inhibit)
         pad(p,'RUN','run',run,inlet,'north')
     else:
-        run=west,yt,k-6
+        run=west,inhibit[1],k-6
         inlet=switch(p,'RUN','run',run)
-        corner=ctrl,yt,k-6
+        corner=ctrl,inhibit[1],k-6
         p.solid(corner,'clock')
         straight(p,inlet,corner)
         straight(p,corner,inhibit)
@@ -151,7 +158,11 @@ def tree(p):
     # formerly held only redundant approach wires and their supports.
     west=xt-(5 if getattr(p.pack,"tight_spine",False) else 7)
     p.pad_x=west
-    ring(p,xt,yt,zt,west,p.half_rt)
+    if getattr(p,'clock_link',None):
+        from .pnr.fastline import remote_ring
+        remote_ring(p,xt,yt,zt,west,**p.clock_link)
+    else:
+        ring(p,xt,yt,zt,west,p.half_rt)
     # Odd number of inverters, so the distribution spine is active low.
     for y in range(yt+2,h-1,2):
         p.put((xt,y-1,zt),TORCH)

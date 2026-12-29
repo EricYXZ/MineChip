@@ -22,6 +22,11 @@ def extract(layout, initial=None):
     checked = e.extract()
     values = settled(e, {}, initial or layout.get("idle_state", {}))
     passive_levels(e, values)
+    return devices_for(e, values), checked.stats
+
+
+def devices_for(e, values):
+    """Restore transient contacts, including locks and every physical observer."""
     walls = wall_taps(e)
     devices = {}
     for p, kind in e.kinds.items():
@@ -62,7 +67,7 @@ def extract(layout, initial=None):
         else:
             continue
         devices[p] = Device(op, rear, side, delay, 15 * int(values.get(p, 0)))
-    return devices, checked.stats
+    return devices
 
 
 def preview(

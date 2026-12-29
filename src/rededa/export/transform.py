@@ -86,7 +86,7 @@ def transform(layout, blocks, entities, low, high, angle, colors):
         x, y, z = rotate(local, size, turns)
         return x + low[0], y + low[1], z + low[2]
 
-    extractable = layout.get("format") in ("weave/2", "minechip/hex-layout-1")
+    extractable = layout.get("format") in ("weave/2", "minechip/hex-layout-1", "minechip/event-layout-1")
     if colors and not extractable:
         raise ValueError("color replacement requires a Weave layout with extractable LVS")
     states = set(blocks.values())
@@ -103,6 +103,10 @@ def transform(layout, blocks, entities, low, high, angle, colors):
     # DAG (including every Q, D and driver), not just the material count.
     if extractable:
         def recover(cells):
+            if layout.get("format") == "minechip/event-layout-1":
+                from ..verify.events import Extracted
+                network = Extracted(layout, cells)
+                return network.graph, network.delay
             if layout.get("format") == "minechip/hex-layout-1":
                 from ..verify.hex import Extracted
                 network = Extracted(layout, cells)

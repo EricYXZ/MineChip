@@ -63,8 +63,9 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if return_path not in ('auto','column','wall','critical'):raise ValueError('unknown controller return path')
     replay={}
     if opts.floorplan:
-        from .checkpoint import settings
+        from .checkpoint import clock_options,settings
         replay=settings(opts.floorplan)
+        opts=clock_options(opts,replay)
         if frontend=='native' and replay.get('mapper','').startswith('abc-'):
             raise ValueError('cannot replay an ABC mapping with the native HDL flow')
         if return_path=='auto':
@@ -86,9 +87,9 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         opts=replace(opts,mapper='compound')
         opts.submitted_cell=community.read(cell)
         community.characterize(opts.submitted_cell,tech)
-    if opts.input_span is not None:
+    if opts.input_span is not None or opts.clock_span is not None or opts.clock_line is not None:
         if macro not in ('auto','logic') or libraries or reuse_macros or cell:
-            raise ValueError('input span is only supported for ordinary matrix logic')
+            raise ValueError('input span and clock span require standalone logic or registers')
         macro='logic'
     if opts.clock_gating and opts.mapper not in ('auto','bulb'):
         raise ValueError('clock gating requires automatic or bulb mapping')
@@ -210,6 +211,8 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         if row['mapper'].startswith(('refine-','select-')):
             route['mapping_objective']=replay.get('mapping_objective',opts.objective)
         if chip.clock:
+            if chip.clock_link:
+                route['clock_link']=dict(**chip.clock_link,cycle=opts.cycle)
             policy=row.get('vertical_policy',return_path)
             route['return_path']='column' if policy=='auto' else policy
             if policy=='critical' and wall_budget is not None:
@@ -302,9 +305,10 @@ def generate_clock_test(out,data,oracle,edges,auto_inputs=None,power_on=False):
 def release(out,install=True,runs=2):
     from . import closure
     r=qualify.read(out/'report.json')
-    if r.get("format")=="minechip/hex-board-1":
-        from minechip import hexboard
-        return hexboard.release(out,runs=runs,install=install)
+    from .verify.device_lab import backend
+    device = backend(r.get("format"))
+    if device is not None:
+        return device.release(out,runs=runs,install=install)
     if r.get('formal',{}).get('status')!='PROVED':raise ValueError('proof gate is not green')
     if r['game']['status']=='PASS':raise ValueError('already qualified, preserve the trace and use a fresh output directory')
     contract=closure.gate(out,derive=True)
@@ -347,7 +351,8 @@ def install_release(out):
     if checked['status']!='PASS' or checked.get('closure')!='CLOSED':
         raise ValueError('archive has not passed verification')
     dest=qualify.install_archive(out,report,checked['archive']['sha256'])
-    if report.get("format")=="minechip/hex-board-1":
+    from .verify.device_lab import backend
+    if backend(report.get("format")) is not None:
         return dest
     report['game']['save']=dest
     dump(out/'report.json',report)
@@ -445,6 +450,26 @@ def main(argv=None):
             a.add_argument('--layout',type=Path)
             a.add_argument('--out',type=Path)
         opt=a.parse_args(args);out=opt.directory.resolve()
+        if name in ('view','signoff') and (out/'design.json').is_file():
+            from .verify.device_lab import backend
+            device = backend(qualify.read(out/'report.json').get('format'))
+            if device is not None:
+                if name=='view':
+                    if device.FORMAT=="minechip/hex-board-1":device.render(out)
+                    else:inspector.render(out)
+                    print(out/'index.html')
+                    return 0
+                board,_,report=device.verify(out,published=opt.installed)
+                if report["game"]["status"]=="PASS":
+                    from minechip.verify import verify
+                    verify(out,installed=opt.installed,reprove=opt.reprove,rtl=True)
+                elif opt.reprove:
+                    import tempfile
+                    with tempfile.TemporaryDirectory(prefix="device-proof-") as work:
+                        result=formal.prove(out/'input.sv', board.top, qualify.read(out/'physical.json'), Path(work))
+                        if result['status']!='PROVED':raise ValueError('device reproof failed')
+                print(qualify.read(out/'closure.json')['status'],'|',out/'closure.json')
+                return 0
         if name=='view':inspector.render(out);print(out/'index.html')
         if name=='release':release(out,not opt.no_install,opt.runs)
         if name=='install':print('PASS |',install_release(out))
@@ -472,7 +497,7 @@ def main(argv=None):
             print(proof['status'],dest)
             if proof['status']!='PROVED':raise ValueError('equivalence not established')
         return
-    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, export, simulate, compare, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
+    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, events (--clock-domains), hex, link, export, simulate, compare, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
     from .export.profiles import add_target_option
     add_target_option(a)
     a.add_argument('rtl',nargs='+',type=Path)
@@ -499,6 +524,8 @@ def main(argv=None):
     a.add_argument('--topology',choices=['auto','matrix','grid'],default='auto')
     a.add_argument('--objective',choices=optimize.WEIGHTS,default='balanced')
     a.add_argument('--input-span',type=int,help='external data lever distance in blocks (7..256) with --io rail or pads')
+    a.add_argument('--clock-span',type=int,help='external STEP or ring root distance to the clock tree in blocks (7..256)')
+    a.add_argument('--clock-line',choices=['pads','rail'],help='clock trunk technology for --clock-span (default: same as --io)')
     a.add_argument('--io',choices=['pads','local','rail'],default='pads')
     a.add_argument('--effort',choices=['fast','normal','high'],default='normal')
     a.add_argument('--grid',type=_grid)

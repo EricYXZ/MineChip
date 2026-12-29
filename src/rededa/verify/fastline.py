@@ -50,12 +50,30 @@ def decode(e, reader, sensor):
             "an observer must not be active at rest",
         )
         sections.append(dict(rails=list(reversed(rails)), observer=sensor, socket=p, driver=driver))
+        if e.kind(driver) == "repeater" and e.layout.get("clock_link") and e.oscillator:
+            check(
+                driver == tuple(e.oscillator["root"])
+                and e.dirs[driver] == back
+                and e.prop(driver, "powered", "false") == "false",
+                "RAIL.CLOCK",
+                driver,
+                "oscillator link must start at the parked root",
+            )
+            break
+        if e.kind(driver) == "repeater" and e.layout.get("logic_link"):
+            from .logic_link import check_driver
+
+            check_driver(e, driver, back)
+            break
         if e.kind(driver) == "lever":
             check(
-                driver in e.inputs and e.inputs[driver] != e.clock,
+                driver in e.inputs
+                and (
+                    e.inputs[driver] != e.clock or (e.layout.get("clock_link") and not e.oscillator)
+                ),
                 "RAIL.PIN",
                 driver,
-                "level-restoring lines only accept external data levers",
+                "external data or designated manual clock lever required",
             )
             break
         check(
@@ -75,7 +93,11 @@ def decode(e, reader, sensor):
     )
     e.inputs_by_device[reader] = (driver,)
     e.delay[reader] = len(sections) + 1
-    e.rail_links[e.inputs[driver]] = dict(
+    name = e.inputs.get(driver, "@link")
+    if e.oscillator and driver == tuple(e.oscillator["root"]):
+        name = e.clock
+    check(name not in e.rail_links, "RAIL.SHARE", driver, "source feeds multiple receiver chains")
+    e.rail_links[name] = dict(
         source=driver,
         reader=reader,
         bulb=bulb,
@@ -94,7 +116,8 @@ def guard(e, period, span):
     for name, link in e.rail_links.items():
         source, bulb, reader = (link[k] for k in ("source", "bulb", "reader"))
         actual = sum(abs(a - b) for a, b in zip(source, link["destination"]))
-        lvs.expect(actual == span, "RAIL.SPAN", source, "input span mismatch")
+        requested = span.get(name) if isinstance(span, dict) else span
+        lvs.expect(actual == requested, "RAIL.SPAN", source, "input span mismatch")
         devices = {source: Device("source")}
         sensors = []
         for stage in link["segments"]:

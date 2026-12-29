@@ -154,6 +154,10 @@ def _snapshot(layout, world=None, words=None):
             blocks[q]=_state(cell)
         signals=saved.comparators
         del saved
+    elif layout.get("format")=="minechip/event-layout-1":
+        from .verify.events import Extracted
+        blocks,signals=Extracted(layout,blocks).parked()
+        layout["calculated_idle"]=True
     elif layout.get("format")=="minechip/hex-layout-1":
         from .verify.hex import Extracted
         blocks,signals=Extracted(layout,blocks).parked()

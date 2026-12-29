@@ -218,7 +218,8 @@ main{padding:0 5px 5px}.surface{border-radius:12px}
 #zoom{right:8px;bottom:8px}
 #scale{left:10px;bottom:12px}
 #trace{padding:8px 10px}.traceBar{display:grid;grid-template-columns:auto 1fr auto;gap:6px}#trace .dash{gap:2px}
-#trace h2{font-size:14px}#stepText{font-size:12px}#trace .dash button{width:32px;padding:0}#seek{grid-column:1/-1;grid-row:2}
+#trace h2{font-size:14px}#stepText{font-size:12px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#trace .dash button{width:32px;padding:0}
+#seek{grid-column:1/3;grid-row:2;min-width:0}#trace #bank{display:block!important;grid-column:3;grid-row:2;width:100%;max-width:132px;font-size:13px;justify-self:end}
 #plot{height:116px}#readout{font-size:13px;gap:8px}#readout small{font-size:12px;flex:none}
 #readout .checkText{display:none}#selection{inset:auto 8px 6px 8px;width:auto;max-height:48%;padding:8px 12px}
 #canvasArea.picked #zoom,#canvasArea.picked #scale{display:none}
@@ -235,7 +236,18 @@ dialog{width:calc(100vw - 16px);max-height:calc(100dvh - 20px)}.modalHead{paddin
 .mobileOnly{display:none}
 @media(min-width:681px) and (max-width:870px){#gameState{display:none}}
 @media(max-width:520px){#modalBody .dataTable tr>:first-child{width:30%}.dataTable td,.dataTable th{padding:8px 1px}}
+#eventTiming .dataTable{table-layout:auto}
+#eventTiming .dataTable td{white-space:nowrap}
+#eventTiming .dataTable button{max-width:100%;display:inline-flex}
+#eventTiming h3{margin-top:14px}
 @media(max-width:620px){
+ #eventTiming .scrollTable{max-height:342px}
+ #eventTiming table,#eventTiming tbody{display:block;min-width:0;width:100%}
+ #eventTiming thead{display:none}
+ #eventTiming tr{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px 9px;border-bottom:2px solid var(--ctrl)}
+ #modalBody #eventTiming .dataTable td{padding:5px;width:auto;text-align:left;white-space:normal;border:0;overflow-wrap:anywhere}
+ #modalBody #eventTiming .dataTable td:nth-child(2n+1):last-child{grid-column:1/-1}
+ #eventTiming td[data-caption]:before{display:block;content:attr(data-caption);color:var(--sub);font-size:12px;margin-bottom:3px}
  #pulsePane .scrollTable{max-height:290px}
  #pulsePane table,#pulsePane tbody{display:block;min-width:0}
  #pulsePane thead{display:none}
@@ -404,7 +416,7 @@ const roleData={
  x:['X 布线','#19bccb'],z:['Z 布线','#5d8be3'],join:['汇集','#ea8433'],gate:['逻辑门','#e5ad28'],
  input:['输入','#75ab48'],output:['输出','#9d6a36'],clock:['时钟','#eb5340'],register:['寄存器','#c76eac'],
  oscillator:['振荡器','#7554aa'],pad_in:['输入端子','#47c28b'],pad_out:['输出端子','#ef974b'],
- return:['反馈','#80919d'],other:['其他','#939ba5']
+ return:['反馈','#80919d'],wire:['连线','#19bccb'],support:['支撑','#80919d'],other:['其他','#939ba5']
 };
 const roleKey=k=>roleData[k]||[k||'其他','#939ba5'];
 const helpText='拖动旋转 · Shift 拖动平移 · 单击方块追踪网络';
@@ -466,11 +478,13 @@ for(let i=0;i<L.n;i++){
 }
 if(coords.size!==L.n)throw Error('同一坐标包含多项方块记录');
 const at=p=>Array.isArray(p)&&p.length>=3&&p.slice(0,3).every((v,i)=>v>=L.low[i]&&v<=L.high[i])?coords.get(key(...p)):undefined;
+const eventBank=L.format==='minechip/event-layout-1';
+const eventClocks=eventBank?L.clocks||[]:[];
 const pinSet=new Map(),pins=[];
 for(const [kind,port] of [['输入',L.inputs],['输出',L.outputs]]){
  Object.entries(port).forEach(([name,p],bit)=>{
   const i=at(p);if(i===undefined)return;
-  const pin={kind:kind==='输入'&&name===L.clock?'时钟':kind,name,p,bit,isOut:kind==='输出',i,index:pins.length};
+  const pin={kind:kind==='输入'&&(name===L.clock||eventClocks.includes(name))?'时钟':kind,name,p,bit,isOut:kind==='输出',i,index:pins.length};
   if(!pinSet.has(i))pinSet.set(i,[]);
   pinSet.get(i).push(pin);pins.push(pin);
   nets[tid(i)].pins.push(pin);nets[tid(i)].key+=' '+name.toLowerCase();
@@ -539,7 +553,7 @@ const sampleArea=i=>sampleClock.has(i)||macroAt[i]<0&&(captureOf(i)!=null||!!pul
 const clockPhase=i=>sampleClock.has(i)?(commitClock.has(i)?'共用主干':'先采样'):commitClock.has(i)?'后写回':null;
 const receivers=new Map();
 for(const [name,v] of Object.entries(L.registers)){
- const taps=copper?[['gate','写入脉冲'],['q','铜灯存储'],['read','比较器读出']]:aperture?[['lock','锁线端'],['q','Q 存储端']]:[['master','主锁存'],['slave','从锁存']];
+ const taps=eventBank?[['lock','锁线端'],['store','写入中继器'],['q','Q 存储端']]:copper?[['gate','写入脉冲'],['q','铜灯存储'],['read','比较器读出']]:aperture?[['lock','锁线端'],['q','Q 存储端']]:[['master','主锁存'],['slave','从锁存']];
  for(const [pin,label] of taps){
   const i=at(v[pin]);if(i!=null)receivers.set(i,{name,label});
  }
@@ -598,7 +612,7 @@ for(const [name,q] of Object.entries(L.registers)){
 const markers=[];
 for(const [k,r] of L.roles.entries()){
  let title=({clock:'时钟分配',oscillator:'自运行时钟',pad_in:'输入端子',pad_out:'输出端子',return:L.events.some(e=>e.kind==='column')?'侦测器反馈柱':'反馈链路',
-  input:L.events.some(e=>e.kind==='rail')?'铁轨输入':'输入拉杆',output:'输出灯',join:'跨层汇集'})[r];
+  input:!L.logic_link&&L.events.some(e=>e.kind==='rail')?'铁轨输入':'输入拉杆',output:'输出灯',join:'跨层汇集'})[r];
  if(!title)continue;
  let candidates=[],sum=[0,0,0];
  for(let i=0;i<L.n;i++)if(B[i*6+5]===k){
@@ -669,7 +683,7 @@ function visibleGate(i){
   case 'commits':return pulseAt.has(i)&&!pulseAt.get(i).sample||receivers.has(i)&&!receivers.get(i).temporary||
     commitClock.has(i);
   case 'oscillator':return t==='oscillator'||i===rootAt||i===runAt||i===clkAt||padSet.get(i)?.kind==='run';
-  case 'wire':return t==='x'||t==='z';
+  case 'wire':return t==='x'||t==='z'||t==='wire';
   case 'path':return critical.has(i);
   case 'witness':return witness.has(i);
   default:return true;
@@ -723,11 +737,14 @@ function pinVal(pin,j=gui.step){
  if(!T.length)return null;
  const row=T[j],s=pin.isOut?(real?row[2]:row[1]):row[0];return s?.[pin.bit]??null;
 }
+const meterPoints=new Map((L.probe_points||[]).map((p,j)=>[at(p),j]));
 function sensed(i){
  let n=nets[tid(i)],cell=n.cell;
  if(!real||!T.length)return null;
  if(pinSet.has(i))return pinVal(pinSet.get(i)[0])==='1'?15:0;
- if(cell>=0&&T[gui.step][4]?.[cell]!=null&&at(C[cell].pos)===i)return parseInt(T[gui.step][4][cell],16);
+ const meter=meterPoints.get(i);
+ if(meter!=null&&T[gui.step][4]?.[meter]!=null)return parseInt(T[gui.step][4][meter],16);
+ if(!L.probe_points&&cell>=0&&T[gui.step][4]?.[cell]!=null&&at(C[cell].pos)===i)return parseInt(T[gui.step][4][cell],16);
  return null;
 }
 function color(i){
@@ -1206,6 +1223,7 @@ function annotations(c){
    label(runAt,'RUN · 启动',roleKey('oscillator')[1]);
    label(rootAt,'时钟根',roleKey('clock')[1]);
    label(clkAt,L.clock||'CLK',roleKey('clock')[1]);
+   for(const name of eventClocks)label(at(L.inputs[name]),name,roleKey('clock')[1]);
    if(['clock','pulses','branches','captures','commits'].includes(gui.scope)){
     if(aperture)for(const p of orderedProbes)if(taken.length<18)label(p.i,p.title,p.sample?captureColor:commitColor);
     const register=receivers.get(gui.select);
@@ -1265,12 +1283,12 @@ function initStats(){
  $('topName').title=S.top;document.title=S.top+' · MineChip';
  status('formalState',proofNames[R.formal.status]||'未执行形式验证',R.formal.status);
  status('gameState',gameNames[R.game.status]||'未运行游戏',R.game.status);
- $txt('format',L.format==='weave/2'?'Weave 2':L.format||'Java');
+ $txt('format',eventBank?(eventClocks.length?'时钟域':'锁存器'):L.format==='weave/2'?'Weave 2':L.format||'Java');
  $txt('blocks',num(L.n));
  $html('metrics',kv('尺寸 X·Y·Z',L.size.join('×'))+kv('水平投影',num(x*z)+' 格²')+kv('包围体积',num(x*y*z)+' 格³')+kv('红石粉',num(L.materials.redstone_wire||0)+' 格')+
   (twoPhase?kv('RTL / 临时位',num(recips.length)+' / '+num(captureNames.length)+' 位'):kv('逻辑层 / 寄存位',num(Math.max(0,stageDefs.length-1))+' / '+num(recips.length))));
  $html('mix',L.roles.map((r,j)=>'<span style="flex:'+stats[j]+';background:'+roleKey(r)[1]+'" title="'+esc(roleKey(r)[0])+' · '+num(stats[j])+' 块"></span>').join(''));
- $txt('logicMeta',String(C.length)+' 单元 · '+String(L.vias.length)+' 跨层');
+ $txt('logicMeta',L.logic_link?macros.length+' 个逻辑宏 · '+L.logic_link.span+' 格连线':String(C.length)+' 单元 · '+String(L.vias.length)+' 跨层');
  $txt('sideNote',R.delay_rt!=null?'静态延迟 '+num(R.delay_rt)+' RT':num(nin)+' 入 · '+num(nout)+' 出');
  $('source').disabled=!S.rtl;
  $('clockTab').hidden=!(hasClock||hasOsc);
@@ -1280,7 +1298,7 @@ function initStats(){
  if(regions.length){
   $('outlineQuick').hidden=$('treeLayers').hidden=false;
   $html('regionFilter',opt(-1,'整片')+(macros.length?opt(-2,'外围与布线'):'')+macros.map((r,j)=>opt(j,r.name)).join(''));
-  const flags=[['die','芯片外框'],['core','核心边界'],['macro','存储宏'],['pads','端子标记']];
+  const flags=[['die','芯片外框'],['core','核心边界'],['macro',L.logic_link?'逻辑宏':'存储宏'],['pads','端子标记']];
   $html('outlineFlags',flags.filter(([k])=>k==='pads'?hasPads:regions.some(r=>r.type===k)).map(([k,title])=>'<label><input type="checkbox" data-frame="'+k+'" checked>'+title+'</label>').join(''));
  }
  for(const [k,b] of Object.entries({clock:hasClock,oscillator:hasOsc,pads:hasPads})){
@@ -1300,7 +1318,7 @@ function sectionControls(tab){
  const viewButton=(key,label)=>'<button data-scope="'+key+'" aria-pressed="'+(gui.scope===key)+'">'+label+'</button>';
  let items='';
  if(tab==='clock'){
-  items=(hasClock?viewButton('clock','时钟树'):'')+(probes.length?viewButton('pulses','脉冲源'):'')+
+  items=(hasClock?viewButton('clock',eventBank?'写入控制':'时钟树'):'')+(probes.length?viewButton('pulses','脉冲源'):'')+
     (twoPhase?viewButton('captures','临时采样')+viewButton('commits','写回时钟'):'')+
     (receivers.size?viewButton('branches',aperture?'锁线与 Q':'分支'):'')+(hasOsc?viewButton('oscillator','振荡器'):'')+
     (aperture&&hasOsc?'':viewButton('seq','时序'));
@@ -1312,6 +1330,12 @@ function sectionControls(tab){
  $html('scopeTools',items);
 }
 function clockLines(){
+ if(eventBank){
+  const buttons=eventClocks.map(key=>jumpLink(at(L.inputs[key]),'io',key)).join('');
+  return '<div class="clockList">'+kv('时钟输入',num(eventClocks.length))+kv('寄存位',num(recips.length))+
+   kv('采样等待',timing(R.period_gt))+'<div class="flex">'+buttons+'</div>'+
+   '<button class="jump" data-modal="clock">'+icon('route')+'写入窗口与保持余量'+icon('arrow')+'</button></div>';
+ }
  let text='<div class="clockList">'+(twoPhase?kv('RTL / 临时位',num(recips.length)+' / '+num(captureNames.length)):kv('寄存位',num(recips.length)))+
   kv(aperture?'最迟开锁':'插入延迟',timing(cts.insertion_rt,'RT'))+kv(aperture?'静态锁线到达差':'树偏斜',timing(cts.skew_rt??R.clock_skew_rt,'RT'));
  if(pulseData)text+=twoPhase?kv('实测采样至写回',timing(pulseData.phaseGap))+kv('实测写回偏斜',timing(pulseData.commitSkew)):kv('实测脉冲上升偏斜',timing(pulseData.riseSkew));
@@ -1383,7 +1407,7 @@ function sidebar(){
    const reg=L.registers[name],i=at(copper?reg.q:aperture?reg.lock:reg.master)??at(reg.slave);
    if(i==null||++total>gui.showN)continue;
    const path=R.clock_paths?.[name];
-   const t=copper?timing(path?.gate_rt,'RT'):aperture?timing(fromRoot(path?.open_rt),'RT'):path?.master_rt!=null?timing(path.master_rt,'RT'):coord(i).join(' ');
+   const t=eventBank?(R.domains?.[name]?.clock||'电平锁存'):copper?timing(path?.gate_rt,'RT'):aperture?timing(fromRoot(path?.open_rt),'RT'):path?.master_rt!=null?timing(path.master_rt,'RT'):coord(i).join(' ');
    body+='<button class="line '+(receivers.get(gui.select)?.name===name?'selected':'')+'" data-locate="'+i+'" data-channel="clock" title="'+esc(name)+' · '+(copper?'铜灯存储':aperture?'锁线端':'主锁存')+'"><i class="swatch" style="background:'+roleKey('register')[1]+'"></i><span class="ellipsis grow" style="text-align:left">'+esc(name)+'</span><small>'+esc(t)+'</small></button>';
   }
  }else{
@@ -1468,7 +1492,7 @@ function selection(){
  $('selection').hidden=!picked;$('canvasArea').classList.toggle('picked',picked);
  if(!picked)return;
  const n=nets[tid(i)],cell=C[n.cell],s=state(i),names=pinSet.get(i)?.map(p=>p.name).join(' · ');
- const v=sensed(i),sample=n.cell>=0?T[gui.step]?.[4]?.[n.cell]:null,
+ const v=sensed(i),sample=!L.probe_points&&n.cell>=0?T[gui.step]?.[4]?.[n.cell]:null,
  vText=v!=null?num(v):sample!=null?'门输出 '+parseInt(sample,16):'未采样';
  const pad=padSet.get(i),receiver=receivers.get(i),probe=pulseAt.get(i);
  const temporary=captureOf(i);
@@ -1508,6 +1532,10 @@ function selection(){
   const regName=temporary||receiver?.name||n.name.slice(3),reg=temporary?L.captures[regName]:L.registers[regName];
   if(reg){
    const clockInfo=temporary?R.capture_paths?.[regName]:R.clock_paths?.[regName];
+   if(eventBank&&R.domains?.[regName]){
+    const path=R.domains[regName];
+    info+=kv('写入控制',path.clock||'电平锁存')+(path.clock?kv('打开 / 关闭',timing(path.open_rt,'RT')+' / '+timing(path.close_rt,'RT')):'');
+   }
    if(temporary)info+='<p class="sub">该位仅暂存写回数据或使能，不占 RTL 状态位。</p>';
    if(clockInfo)info+='<h3>时钟与保持</h3>'+(copper?
     kv('铜灯写入',timing(clockInfo.gate_rt,'RT'))+kv('掩码锁定',timing(clockInfo.mask_lock_rt,'RT')):aperture?
@@ -1520,7 +1548,7 @@ function selection(){
    info+='<h3>'+(temporary?'临时采样端子':'寄存器引脚')+'</h3><div class="netList">'+Object.entries(reg).map(([name,p])=>{
     if(!Array.isArray(p))return '';const x=at(p);if(x==null||aperture&&name==='slave')return '';
     const action=temporary?'data-locate="'+x+'" data-channel="captures"':'data-jump="'+x+'"';
-    return '<button class="jump" '+action+'><span>'+esc(({gate:'写入脉冲',read:'比较器读出',master:'主锁存',slave:'从锁存',lock:'锁线端',d:'D 输入',q:temporary?'临时输出':'Q 输出'})[name]||name)+'</span><small>'+p.join(' ')+'</small></button>';
+    return '<button class="jump" '+action+'><span>'+esc(({gate:'写入脉冲',read:'比较器读出',master:'主锁存',slave:'从锁存',lock:'锁线端',store:'写入中继器',d:'D 输入',q:temporary?'临时输出':'Q 输出'})[name]||name)+'</span><small>'+p.join(' ')+'</small></button>';
    }).join('')+'</div>';
   }
  }
@@ -1721,6 +1749,14 @@ function banks(){
     list.push([label+(set.length>4?' '+(j+1)+'–'+(j+part.length):''),part]);
   }
  }
+ if(tracePower&&L.probe_points){
+  for(let j=0;j<L.probe_points.length;j+=4){
+   const rows=L.probe_points.slice(j,j+4).map((p,k)=>({
+    name:L.logic_link?(j+k===0?'发送端':'接收端'):'P'+(j+k)+' · '+p.join(' '),probe:j+k,i:at(p)
+   }));
+   list.push([L.logic_link?'跨宏连线':'探针 '+(j+1)+'–'+(j+rows.length),rows]);
+  }
+ }
  pages=list;
  $html('bank',pages.map(([n],i)=>opt(i,n)).join(''));
  $('bank').onchange=e=>{gui.tracePage=+e.target.value;wave()};
@@ -1741,7 +1777,8 @@ function wave(){
  if(gui.select>=0&&gui.tracePage===0){
    let selectedPins=pinSet.get(gui.select),n=nets[tid(gui.select)];
    if(selectedPins&&!channels.includes(selectedPins[0]))channels[channels.length-1]=selectedPins[0];
-   else if(!selectedPins&&tracePower&&n.cell>=0)channels[channels.length-1]={name:n.name,probe:n.cell};
+   else if(!selectedPins&&tracePower&&meterPoints.has(gui.select))channels[channels.length-1]={name:n.name,probe:meterPoints.get(gui.select)};
+   else if(!selectedPins&&tracePower&&!L.probe_points&&n.cell>=0)channels[channels.length-1]={name:n.name,probe:n.cell};
  }
  if(!channels.length)return;
  const left=narrow?84:126,right=12,span=W-left-right;
@@ -1804,7 +1841,7 @@ function moveTo(step){
  all('[data-pin]').forEach(e=>e.textContent=pinVal(pins[+e.dataset.pin])??missing);
  if(gui.select>=0&&$('pickedPower')){
   let n=nets[tid(gui.select)],v=sensed(gui.select);
-  const gate=T[idx][4]?.[n.cell];
+  const gate=L.probe_points?null:T[idx][4]?.[n.cell];
   $txt('pickedPower',v!=null?num(v):gate!=null?'门输出 '+parseInt(gate,16):'未采样');
  }
  gui.dirty=true;request();wave();
@@ -1830,7 +1867,7 @@ function seekPlot(e){
  let rect=plot.getBoundingClientRect(),k=Math.floor((e.clientX-rect.left-left)/width);
  if(e.clientX-rect.left<left){
    const p=pages[gui.tracePage][1],j=Math.floor((e.clientY-rect.top)/((rect.height-22)/p.length));
-   if(p[j])select(p[j].i,true);
+   if(p[j]?.i!=null)select(p[j].i,true);
    return;
  }
  stop();moveTo(from+clamp(k,0,count-1));
@@ -1872,6 +1909,13 @@ function spanGT(key){
  return lo===Infinity?missing:rangeGT([lo,hi]);
 }
 function clockSummary(){
+ if(eventBank){
+  const forecast=R.predicted||{};
+  return '<h3>独立时钟与锁存</h3><div class="modalGrid"><div>'+kv('时钟输入',eventClocks.join(' / ')||'电平锁存')+
+   kv('寄存位',num(recips.length))+kv('采样等待',timing(R.period_gt))+'</div><div>'+kv('GT 预检 · 写入窗口',num(forecast.open_windows))+
+   kv('禁止写入',num(forecast.inhibited_windows))+kv('状态翻转',num(forecast.state_transitions))+'</div></div>'+
+   '<p>每次改变输入后等待电路稳定，再单独触发时钟。窗口为实际线路提取的静态时刻，按各自时钟上升沿计时。</p>';
+ }
  const hint=S.clockTrace.issues.map(t=>'<p class="negative">'+esc(t)+'</p>').join('');
  const hold=S.clockTrace.hold;
  if(aperture){
@@ -1982,6 +2026,34 @@ function captureSection(){
   '<div id="captureTable" class="scrollTable">'+table(['采样位','锁线端 X Y Z','开启','关闭','保持余量'],rows)+'</div></section>';
 }
 function clockModal(){
+ if(eventBank){
+  const port=(name)=>name?jumpLink(at(L.inputs[name]),'io',name):missing;
+  const control=p=>Array.isArray(p)?port(p[0])+(p[1]?' · 高有效':' · 低有效'):missing;
+  const lines=recips.map(name=>{
+   const route=R.domains?.[name]||{},bank=R.banks?.[name]||{},reg=L.registers[name];
+   return [jumpLink(at(reg.lock),'clock',name),route.clock?port(route.clock):'电平锁存',control(bank.enable),control(bank.reset),
+    route.clock?timing(route.open_rt,'RT'):missing,route.clock?timing(route.close_rt,'RT'):missing,
+    jumpLink(at(reg.q),'seq',padPos(reg.q))];
+  });
+  const crossings=(R.crossings||[]).map(c=>[
+    jumpLink(at(L.registers[c.source]?.q),'seq',c.source),jumpLink(at(L.registers[c.destination]?.lock),'clock',c.destination),
+    c.cross_domain?'跨时钟域':'域内反馈',timing(c.hold_slack_rt,'RT')
+  ]);
+  const resetRows=recips.filter(n=>R.domains?.[n]?.reset).map(n=>{
+    const r=R.domains[n];return [esc(n),port(r.reset),timing(r.assert_slack_rt,'RT'),timing(r.release_slack_rt,'RT')];
+  });
+  showModal('写入窗口与保持余量 · '+S.top,'<section id="eventTiming">'+clockSummary()+
+   '<h3>状态位与控制端</h3><div class="scrollTable">'+table(['状态位','时钟','使能','复位','开启','关闭','Q 坐标'],lines)+'</div>'+
+   (crossings.length?'<h3>反馈与跨时钟域路径</h3><div class="scrollTable">'+table(['源端','接收端','路径','保持余量'],crossings)+'</div>':'')+
+   (resetRows.length?'<h3>异步复位</h3><div class="scrollTable">'+table(['状态位','复位端','置位余量','释放余量'],resetRows)+'</div>':'')+'</section>');
+  for(const grid of all('#eventTiming table')){
+   const headings=Array.from(grid.rows[0].cells,cell=>cell.textContent);
+   for(const row of grid.tBodies[0].rows)
+    for(let i=0;i<row.cells.length;i++)row.cells[i].dataset.caption=headings[i];
+  }
+  $('eventTiming').onclick=inlineAction;
+  return;
+ }
  const note='RT 为红石刻，GT 为游戏刻。'+(aperture?(pulseData?'实测偏斜取自各路脉冲发生器。锁线开启时间由静态提取计算，未在实机逐位采集。':'脉冲源和锁线的时序均为静态提取值，缺少可核对的逐拍脉冲读数。'):'时钟树的静态估计与根时钟的逐拍实测分别列出。');
  const tree='<section>'+clockSummary()+'<p>'+note+'</p>'+
   '<div class="flex" id="clockJumps">'+(hasClock?'<button id="treeJump">定位时钟树</button>':'')+
@@ -2231,7 +2303,7 @@ function report(){
   kv('求解耗时',f.elapsed_ms!=null?num(f.elapsed_ms,1)+' ms':missing)+kv('稳定预算',R.settle_gt!=null?num(R.settle_gt)+' GT':missing)+'</div></div>';
  const evidence=(S.trace.issues||[]).map(v=>'<p class="negative">'+esc(v)+'</p>').join('');
  const formalNote=f.reason?'<p>'+esc(f.reason)+'</p>':'';
- const scope=f.scope==='single_clock_induction'?'单时钟归纳。假设起始状态一致，每步发生一个同步上升沿。':f.scope==='combinational'?'组合逻辑。覆盖全部二值输入。':'';
+ const scope=eventBank?'按输入事件展开每个独立时钟和锁存器，证明输出与下一状态。时序检查另见写入窗口与保持余量。':f.scope==='single_clock_induction'?'单时钟归纳。假设起始状态一致，每步发生一个同步上升沿。':f.scope==='combinational'?'组合逻辑。覆盖全部二值输入。':'';
  const aligned=f.latency&&f.latency.status==='PROVED'?'流水线固定延迟已证明。原设计 '+num(f.latency.source_cycles)+' 拍，新版图 '+num(f.latency.physical_cycles)+' 拍。首个有效输出在第 '+num(f.latency.physical_cycles)+' 个上升沿。':'';
  const power=f.initial_state?'已核对 '+num(Object.keys(f.initial_state).length)+' 位显式上电初值。':'';
  const proofDetail=f.status==='PROVED'&&scope?'<p>'+esc(scope+aligned+power)+'在工艺提取有效且电平稳定的条件下，比对 '+num(f.checked_bits??f.output_bits)+' 位，'+num(f.symbolic_variables)+' 个符号变量。'+esc(f.solver||'')+'</p>':'';
@@ -2247,9 +2319,12 @@ function report(){
  const bars=S.activityRows?'<div class="activity"><div class="between"><select id="actChoice" aria-label="更新计数类型"><option value="0">方块状态变化</option><option value="1">邻居更新</option><option value="2">红石粉变化</option><option value="3">单刻峰值</option></select><button id="actPeak">定位峰值</button></div><canvas id="actPlot" aria-label="按向量排序的更新计数"></canvas><small id="actSummary"></small></div>':'';
  const activity='<section><h3>实机活动</h3>'+(a.changes!=null?
   '<div class="modalGrid"><div>'+kv('方块状态变化',num(a.changes))+kv('红石粉变化',num(a.dust_changes))+'</div><div>'+kv('邻居更新调用',num(a.neighbor_calls))+kv('单刻峰值',num(a.peak))+'</div></div><p>共 '+num(a.tests)+' 组实测。只有核对输入轨迹一致时才比较更新次数。</p>':'<p>本次构建没有提供实机活动计数。</p>')+bars+'</section>';
+ const linkReport=L.logic_link?'<section><h3>跨宏连线</h3>'+kv('物理边界',L.masters.src.module+'.'+L.logic_link.send+' → '+L.masters.dst.module+'.'+L.logic_link.receive)+
+  kv(L.logic_link.io==='rail'?'动力铁轨链':'中继器链',num(L.logic_link.span)+' 格')+kv('传输延迟',timing(R.predicted?.link_delay_rt,'RT'))+
+  kv('单拉杆定向转换',num(R.predicted?.directed_transitions))+'<p>每次切换一个拉杆，至少等待 '+num(R.period_gt)+' GT 后再操作。点击图层中的宏名称可检查固定边界。</p></section>':'';
  const clockSection=hasClock||hasOsc?'<section>'+clockSummary()+'<div class="flex"><button id="clockReport">查看时钟分析</button>'+(pads.length?'<button id="padReport">外部接线表</button>':'')+'</div></section>':
   pads.length?'<section><button id="padReport">外部接线表</button></section>':'';
- showModal('对比报告 · '+S.top,'<section>'+summary+evidence+formalNote+proofDetail+'</section>'+counter+clockSection+baseline+activity+
+ showModal('对比报告 · '+S.top,'<section>'+summary+evidence+formalNote+proofDetail+'</section>'+counter+linkReport+clockSection+baseline+activity+
  '<section class="flex"><button id="detailMat">材料清单</button><button id="detailSrc" '+(!S.rtl?'disabled':'')+'>RTL</button><button id="detailHelp">查看说明</button></section>');
  $('pickReport').onclick=()=>$('baselineFile').click();
  if($('clockReport'))$('clockReport').onclick=clockModal;

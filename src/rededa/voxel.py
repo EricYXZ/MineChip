@@ -13,12 +13,16 @@ def add(p,dx=0,dy=0,dz=0):
 
 class Chip:
     """Only physical primitives are written here. Each voxel has a unique owner."""
-    def __init__(self,placement,pdk,io='local',base=64,half_rt=150,*,input_span=None):
+    # Hard-macro and display geometries also use sources() without a matrix initializer.
+    input_span = clock_link = None
+
+    def __init__(self,placement,pdk,io='local',base=64,half_rt=150,*,input_span=None,clock_link=None):
         self.pdk=pdk
         self.palette=pdk['palette']
         self.base=base
         self.io=io
         self.input_span=input_span
+        self.clock_link=clock_link
         self.plan=plan=placement.plan
         self.pack=placement
         self.packed=hasattr(placement,'sites')
@@ -109,6 +113,14 @@ class Chip:
                 self.put(add(root,dy=1),TORCH)
                 self.solid(add(root,dy=2),'input')
                 self.put(add(root,dy=3),TORCH)
+                from .pnr.fastline import data_offset
+                offset=data_offset(self.clock,self.input_span)
+                if offset:
+                    from .clocktree import straight
+                    landing=add(root,dx=-offset)
+                    self.solid(landing,'input')
+                    straight(self,landing,root,'input','support_io')
+                    root=landing
             if self.front or self.io=='pads':
                 continue
             if self.packed:

@@ -13,9 +13,14 @@ def close(chip):
         raise ValueError('state rows need positive even depth')
     p.tag='CLK'
     p.role='clock'
-    p.inputs[p.clock]=(-5,h-2,-6)
-    p.put(p.inputs[p.clock],'lever[face=wall,facing=north]')
-    p.solid((-5,h-2,-5),'clock')
+    root=(-5,h-2,-5)
+    if getattr(p,'clock_link',None):
+        from .pnr.fastline import clock
+        clock(p,root,**p.clock_link)
+    else:
+        p.inputs[p.clock]=(-5,h-2,-6)
+        p.put(p.inputs[p.clock],'lever[face=wall,facing=north]')
+    p.solid(root,'clock')
     # Equal delay for the two rails: inverter + repeater versus two repeaters.
     for x,dx in [(-3,1),(-7,-1)]:
         p.diode((x-dx,h-2,-5),(dx,0),'support_clock')

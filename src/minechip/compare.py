@@ -21,7 +21,11 @@ def _read(folder):
 
     report = read("report.json")
     layout = read("layout.json")
-    recipe = read("recipe.json")
+    recipe = (
+        dict(top=report["top"], physical={})
+        if report.get("format") == "minechip/hex-board-1"
+        else read("recipe.json")
+    )
     physical = recipe["physical"]
     if not (report["top"] == recipe["top"] == layout["top"]):
         raise ValueError(f"project top differs in {folder}")
@@ -53,6 +57,13 @@ def _read(folder):
         for name in ("input.sv", "process.json", "vectors.json", "states.json")
         if (folder / name).is_file()
     }
+    if report.get("format") == "minechip/event-board-1":
+        # The write windows and contacts are deliberately different after
+        # gating. Compare the actual lever sequence and expected state words.
+        bindings["source/design.sv"] = digest("source/design.sv")
+        bindings["vectors.json"] = redproof._digest(
+            [[row["drive"], row["observed"], row["state"]] for row in read("vectors.json")]
+        )
     bindings["rtl_sha256"] = report["formal"].get("rtl_sha256")
     bindings["budget"] = {
         k: physical.get(k)
@@ -62,6 +73,7 @@ def _read(folder):
             "seed",
             "radius",
             "input_span",
+            "clock_span",
             "max_area",
             "max_volume",
             "max_blocks",

@@ -678,6 +678,9 @@ def _program(out, r, layout):
     expected.extend("probe " + pos(c["pos"]) for c in layout["cells"])
     if clock:
         expected.append("clock " + pos(inputs[clock]))
+        if layout.get("clock_link"):
+            from rededa.verify.clockline import watches
+            expected.extend("watch " + pos(p) for p in watches(layout))
         receivers = {
             tuple(e["destination"]): e["receiver"]
             for e in layout["events"]
@@ -1544,15 +1547,16 @@ def verify(out, *, installed=False, reprove=False, rtl=False, _publishing=False)
     """Check one released project and return JSON-ready measurements."""
     out = Path(out).resolve()
     try:
-        if (out/"design.json").is_file() and _read(out/"report.json").get("format")=="minechip/hex-board-1":
-            from . import hexboard
-            from rededa.verify import device_lab
-            board,_,report=hexboard.verify(out,published=True)
+        from rededa.verify import device_lab
+        backend = (device_lab.backend(_read(out / "report.json").get("format"))
+                   if (out / "design.json").is_file() else None)
+        if backend is not None:
+            board,_,report=backend.verify(out,published=True)
             if reprove:
                 from rededa import formal
-                with tempfile.TemporaryDirectory(prefix="hex-reprove-") as work:
+                with tempfile.TemporaryDirectory(prefix="device-reprove-") as work:
                     result=formal.prove(out/"input.sv",board.top,device_lab.read(out,"physical.json"),Path(work))
-                    _check(result["status"]=="PROVED","strength reproof failed")
+                    _check(result["status"]=="PROVED","device reproof failed")
             summary=device_lab.summary(report)
             if installed:
                 summary["archive"]=device_lab.validate_archive(out,report["game"],True)

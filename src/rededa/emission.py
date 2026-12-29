@@ -22,6 +22,7 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     if getattr(p,'program_rom',None):
         data['program_rom']=p.program_rom
         dump(out/'program-rom.json',p.program_rom)
+    if getattr(p,'clock_link',None):data['clock_link']=p.clock_link
     if getattr(p,'pads',None):data['pads']=p.pads
     if getattr(p,'oscillator',None):data['oscillator']=p.oscillator
     if getattr(p,'sram',None):data['sram']=p.sram
@@ -88,6 +89,9 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     tasks+=['probe '+xyz(c['pos']) for c in p.cells]
     if p.clock:
         tasks.append('clock '+xyz(p.inputs[p.clock]))
+        if data.get('clock_link'):
+            from .verify.clockline import watches
+            tasks+=['watch '+xyz(pos) for pos in watches(data)]
         receivers={e['destination']:e['receiver'] for e in p.events if e['kind'] in ('column','wall')}
         tasks+=['state '+xyz(p.registers[k]['q'] if 'sram' in data or 'memories' in data or p.registers[k].get('storage')=='copper_bulb' else receivers[p.registers[k]['q']]) for k in p.plan.c.state]
     if 'initial_state' in data:
