@@ -1,5 +1,7 @@
 # PicoRV32 红石处理器
 
+[新版裸 die](../../docs/stacked-results.md)可用 `uv run python -m examples.picorv32.build --stacked --out build/pico-stacked --world --runs 2` 重建。这个入口检查[已签核的布线坐标](evidence/stacked/route.json)，再从原始 RTL 生成完整工程。要从零搜索布局，请按[布线复现步骤](../../docs/stacked-decks.md)运行。新版 34 个接点的坐标见[引脚表](evidence/stacked/pin-map.json)。
+
 当前[分簇工程](pico_board_clustered.minechip)输出一颗带近存阵列的裸 die。使用 `uv run python -m examples.picorv32.build --clustered --out build/pico-die --world` 构建并签核。输出端口名称仍为 `panel[0]` 至 `panel[23]`，实际由寄存器旁的独立中继器引出。请按 `pin-map.json` 接线。下文的显示板操作仅适用于原版和紧凑版。新工程的换码与实测步骤见[验收记录](../../docs/next-eda-results.md)。
 
 [紧凑版工程](pico_board_compact.minechip) · [原版工程](pico_board.minechip) · [板卡 RTL](pico_board.sv) · [上电程序](boot.S) · [可改写程序](ram.S) · [内核来源与许可](upstream/COPYING)

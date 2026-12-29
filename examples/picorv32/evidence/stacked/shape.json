@@ -1,0 +1,685 @@
+{
+  "format": "minechip/physical-comparison-1",
+  "before": {
+    "design_sha256": "e664d825e8222842e70be7a29d6321177c35277f9466ddc8a6af015811dd9f9d",
+    "states_sha256": "84f4d0252bb27dec3290cde585930574451fa6f47019f9a8f0992cf015292abc",
+    "trace_sha256": "2309061bc019b0ff56fe597490004ac71ae7c5aeda5b8558c1dc1f6dfe259ad6",
+    "route_sha256": "19048a7a841905a656c4699afba5cadc16012cc45c0d3518c19e0e651940b64a",
+    "layout_sha256": "df72285092d02e0a28ed35e19cdfd5d53e783e2bf43e601f7b6187542584e55d",
+    "snapshot_sha256": "c7f5f2fb02ab5eed50259445ac42bad74b5b1b0e2aaf1cad89a5a442efc93663",
+    "compute_depth": 24,
+    "ingress_depth": 11,
+    "clock_gt": 1464,
+    "insertion_gt": 426,
+    "chunks": 398,
+    "copper_state_bits": 1,
+    "repeaters": 192215,
+    "physical_nodes": 279375,
+    "operators": {
+      "BUF": 177343,
+      "FALSE": 34,
+      "IN": 8,
+      "NOT": 84655,
+      "OR": 15553,
+      "STATE": 1779,
+      "TRUE": 3
+    },
+    "buf_not_ratio": 0.93780045,
+    "shape": {
+      "format": "minechip/die-shape-1",
+      "blocks": 794792,
+      "size": [
+        331,
+        226,
+        327
+      ],
+      "volume": 24461562,
+      "occupied_ratio": 0.03249147,
+      "outline_fill": 0.61604627,
+      "aspect_ratio": 1.01223242,
+      "protruding_blocks": 334,
+      "protruding_cells": 18,
+      "protruding_area": 154,
+      "protrusion_ratio": 0.00042024,
+      "section_balance": 0.70583655,
+      "max_return_column": 167,
+      "module_rectangularity": 0.63501147,
+      "register_rectangularity": 0.18294788,
+      "boundary_planes": {
+        "clock.north": [
+          -10
+        ],
+        "input.north": [
+          -10
+        ],
+        "output.south": [
+          70,
+          82,
+          88,
+          94,
+          100,
+          136,
+          142,
+          148,
+          154,
+          160
+        ],
+        "run.north": [
+          -10
+        ]
+      },
+      "layers": [
+        {
+          "low": -9,
+          "high": 6,
+          "occupied": 7887,
+          "area": 62287,
+          "cover": 0.07286787
+        },
+        {
+          "low": 7,
+          "high": 22,
+          "occupied": 8761,
+          "area": 74472,
+          "cover": 0.08094275
+        },
+        {
+          "low": 23,
+          "high": 38,
+          "occupied": 6065,
+          "area": 88708,
+          "cover": 0.05603444
+        },
+        {
+          "low": 39,
+          "high": 54,
+          "occupied": 1376,
+          "area": 101617,
+          "cover": 0.01271284
+        },
+        {
+          "low": 55,
+          "high": 70,
+          "occupied": 7076,
+          "area": 106251,
+          "cover": 0.06537506
+        },
+        {
+          "low": 71,
+          "high": 86,
+          "occupied": 25112,
+          "area": 105938,
+          "cover": 0.23200939
+        },
+        {
+          "low": 87,
+          "high": 102,
+          "occupied": 12367,
+          "area": 96922,
+          "cover": 0.11425853
+        },
+        {
+          "low": 103,
+          "high": 118,
+          "occupied": 23254,
+          "area": 89145,
+          "cover": 0.21484335
+        },
+        {
+          "low": 119,
+          "high": 134,
+          "occupied": 28736,
+          "area": 69840,
+          "cover": 0.26549147
+        },
+        {
+          "low": 135,
+          "high": 150,
+          "occupied": 37514,
+          "area": 72957,
+          "cover": 0.34659128
+        },
+        {
+          "low": 151,
+          "high": 166,
+          "occupied": 27294,
+          "area": 63450,
+          "cover": 0.25216885
+        },
+        {
+          "low": 167,
+          "high": 182,
+          "occupied": 26047,
+          "area": 56797,
+          "cover": 0.24064784
+        },
+        {
+          "low": 183,
+          "high": 198,
+          "occupied": 20703,
+          "area": 54189,
+          "cover": 0.1912747
+        },
+        {
+          "low": 199,
+          "high": 214,
+          "occupied": 13980,
+          "area": 41292,
+          "cover": 0.12916101
+        },
+        {
+          "low": 215,
+          "high": 216,
+          "occupied": 1794,
+          "area": 22200,
+          "cover": 0.01657474
+        }
+      ],
+      "modules": [
+        {
+          "name": "RAM",
+          "footprint": 3279,
+          "box": [
+            182,
+            280,
+            330,
+            318
+          ],
+          "box_area": 5811,
+          "rectangularity": 0.56427465
+        },
+        {
+          "name": "RF",
+          "footprint": 12676,
+          "box": [
+            0,
+            196,
+            156,
+            326
+          ],
+          "box_area": 20567,
+          "rectangularity": 0.61632713
+        },
+        {
+          "name": "ROM",
+          "footprint": 9234,
+          "box": [
+            30,
+            16,
+            166,
+            112
+          ],
+          "box_area": 13289,
+          "rectangularity": 0.69486041
+        }
+      ],
+      "register_groups": [
+        {
+          "name": "cpu.alu_out_q@225",
+          "footprint": 32,
+          "box": [
+            0,
+            0,
+            22,
+            12
+          ],
+          "box_area": 299,
+          "rectangularity": 0.10702341
+        },
+        {
+          "name": "cpu.cpu_state@197",
+          "footprint": 167,
+          "box": [
+            0,
+            0,
+            21,
+            18
+          ],
+          "box_area": 418,
+          "rectangularity": 0.39952153
+        },
+        {
+          "name": "cpu.decoded_imm@169",
+          "footprint": 69,
+          "box": [
+            0,
+            0,
+            20,
+            11
+          ],
+          "box_area": 252,
+          "rectangularity": 0.27380952
+        },
+        {
+          "name": "cpu.mem_wdata@169",
+          "footprint": 75,
+          "box": [
+            0,
+            0,
+            26,
+            18
+          ],
+          "box_area": 513,
+          "rectangularity": 0.14619883
+        },
+        {
+          "name": "cpu.reg_next_pc@225",
+          "footprint": 32,
+          "box": [
+            0,
+            0,
+            22,
+            17
+          ],
+          "box_area": 414,
+          "rectangularity": 0.07729469
+        },
+        {
+          "name": "cpu.reg_out@225",
+          "footprint": 74,
+          "box": [
+            0,
+            0,
+            23,
+            18
+          ],
+          "box_area": 456,
+          "rectangularity": 0.1622807
+        },
+        {
+          "name": "led@169",
+          "footprint": 21,
+          "box": [
+            0,
+            0,
+            4,
+            13
+          ],
+          "box_area": 70,
+          "rectangularity": 0.3
+        },
+        {
+          "name": "serial@141",
+          "footprint": 60,
+          "box": [
+            0,
+            0,
+            24,
+            18
+          ],
+          "box_area": 475,
+          "rectangularity": 0.12631579
+        }
+      ]
+    },
+    "penalty": 2.82934732,
+    "projections": {
+      "coverage": {
+        "XZ": 0.61604627,
+        "XY": 0.55599818,
+        "ZY": 0.4126546
+      },
+      "occupied_bins": 16386,
+      "empty_interior_bins": 6105,
+      "interior_bin_fill": 0.72855809,
+      "longest_internal_gap_bins": 17,
+      "bin_width": 8
+    }
+  },
+  "after": {
+    "design_sha256": "e664d825e8222842e70be7a29d6321177c35277f9466ddc8a6af015811dd9f9d",
+    "states_sha256": "84f4d0252bb27dec3290cde585930574451fa6f47019f9a8f0992cf015292abc",
+    "trace_sha256": "2309061bc019b0ff56fe597490004ac71ae7c5aeda5b8558c1dc1f6dfe259ad6",
+    "route_sha256": "ef30f86846a12c7b3d5684093e0d7043d435036040ce0f8c6c2908c0872d1bc0",
+    "layout_sha256": "ea2ede1337be59320be6209ff4622b72d872fa1fb3f80d5571cab097c3f890de",
+    "snapshot_sha256": "b797cf5d4701a97c48ed1b26a3ca5fb6d2d94366c7fa57b2c1891b328524e030",
+    "compute_depth": 24,
+    "ingress_depth": 9,
+    "clock_gt": 1292,
+    "insertion_gt": 370,
+    "chunks": 336,
+    "copper_state_bits": 6,
+    "repeaters": 170534,
+    "physical_nodes": 252138,
+    "operators": {
+      "BUF": 156058,
+      "FALSE": 34,
+      "IN": 8,
+      "NOT": 79563,
+      "OR": 14688,
+      "STATE": 1779,
+      "TRUE": 8
+    },
+    "buf_not_ratio": 0.93449222,
+    "shape": {
+      "format": "minechip/die-shape-1",
+      "blocks": 716419,
+      "size": [
+        305,
+        201,
+        307
+      ],
+      "volume": 18820635,
+      "occupied_ratio": 0.03806561,
+      "outline_fill": 0.62236343,
+      "aspect_ratio": 1.00655738,
+      "protruding_blocks": 0,
+      "protruding_cells": 0,
+      "protruding_area": 0,
+      "protrusion_ratio": 0.0,
+      "section_balance": 0.78447819,
+      "max_return_column": 143,
+      "module_rectangularity": 0.63501147,
+      "register_rectangularity": 0.19759127,
+      "boundary_planes": {
+        "clock.north": [
+          -12
+        ],
+        "input.north": [
+          -12
+        ],
+        "output.south": [
+          60,
+          66,
+          72,
+          78,
+          84,
+          90,
+          96,
+          102
+        ],
+        "run.north": [
+          -12
+        ]
+      },
+      "layers": [
+        {
+          "low": 17,
+          "high": 32,
+          "occupied": 7924,
+          "area": 57605,
+          "cover": 0.08462648
+        },
+        {
+          "low": 33,
+          "high": 48,
+          "occupied": 10099,
+          "area": 72136,
+          "cover": 0.10785497
+        },
+        {
+          "low": 49,
+          "high": 64,
+          "occupied": 6456,
+          "area": 90280,
+          "cover": 0.06894858
+        },
+        {
+          "low": 65,
+          "high": 80,
+          "occupied": 8376,
+          "area": 91805,
+          "cover": 0.08945373
+        },
+        {
+          "low": 81,
+          "high": 96,
+          "occupied": 25140,
+          "area": 91506,
+          "cover": 0.26848935
+        },
+        {
+          "low": 97,
+          "high": 112,
+          "occupied": 17067,
+          "area": 72851,
+          "cover": 0.18227159
+        },
+        {
+          "low": 113,
+          "high": 128,
+          "occupied": 24857,
+          "area": 54707,
+          "cover": 0.26546697
+        },
+        {
+          "low": 129,
+          "high": 144,
+          "occupied": 27228,
+          "area": 57375,
+          "cover": 0.2907887
+        },
+        {
+          "low": 145,
+          "high": 160,
+          "occupied": 26441,
+          "area": 55647,
+          "cover": 0.28238372
+        },
+        {
+          "low": 161,
+          "high": 176,
+          "occupied": 22499,
+          "area": 52441,
+          "cover": 0.24028408
+        },
+        {
+          "low": 177,
+          "high": 192,
+          "occupied": 18381,
+          "area": 47475,
+          "cover": 0.1963048
+        },
+        {
+          "low": 193,
+          "high": 208,
+          "occupied": 17847,
+          "area": 43581,
+          "cover": 0.1906018
+        },
+        {
+          "low": 209,
+          "high": 217,
+          "occupied": 3666,
+          "area": 23200,
+          "cover": 0.03915203
+        }
+      ],
+      "modules": [
+        {
+          "name": "RAM",
+          "footprint": 3279,
+          "box": [
+            156,
+            260,
+            304,
+            298
+          ],
+          "box_area": 5811,
+          "rectangularity": 0.56427465
+        },
+        {
+          "name": "RF",
+          "footprint": 12676,
+          "box": [
+            0,
+            176,
+            156,
+            306
+          ],
+          "box_area": 20567,
+          "rectangularity": 0.61632713
+        },
+        {
+          "name": "ROM",
+          "footprint": 9234,
+          "box": [
+            28,
+            16,
+            164,
+            112
+          ],
+          "box_area": 13289,
+          "rectangularity": 0.69486041
+        }
+      ],
+      "register_groups": [
+        {
+          "name": "cpu.alu_out_q@199",
+          "footprint": 32,
+          "box": [
+            0,
+            0,
+            14,
+            6
+          ],
+          "box_area": 105,
+          "rectangularity": 0.3047619
+        },
+        {
+          "name": "cpu.decoded_imm@171",
+          "footprint": 32,
+          "box": [
+            0,
+            0,
+            13,
+            5
+          ],
+          "box_area": 84,
+          "rectangularity": 0.38095238
+        },
+        {
+          "name": "cpu.decoded_imm_j@171",
+          "footprint": 80,
+          "box": [
+            0,
+            0,
+            19,
+            16
+          ],
+          "box_area": 340,
+          "rectangularity": 0.23529412
+        },
+        {
+          "name": "cpu.instr_beq@143",
+          "footprint": 29,
+          "box": [
+            0,
+            0,
+            16,
+            12
+          ],
+          "box_area": 221,
+          "rectangularity": 0.13122172
+        },
+        {
+          "name": "cpu.mem_wdata@143",
+          "footprint": 98,
+          "box": [
+            0,
+            0,
+            24,
+            18
+          ],
+          "box_area": 475,
+          "rectangularity": 0.20631579
+        },
+        {
+          "name": "cpu.reg_op1@199",
+          "footprint": 43,
+          "box": [
+            0,
+            0,
+            11,
+            12
+          ],
+          "box_area": 156,
+          "rectangularity": 0.27564103
+        },
+        {
+          "name": "cpu.reg_out@199",
+          "footprint": 73,
+          "box": [
+            0,
+            0,
+            24,
+            18
+          ],
+          "box_area": 475,
+          "rectangularity": 0.15368421
+        },
+        {
+          "name": "cpu.reg_pc@171",
+          "footprint": 78,
+          "box": [
+            0,
+            0,
+            16,
+            14
+          ],
+          "box_area": 255,
+          "rectangularity": 0.30588235
+        },
+        {
+          "name": "cpu.reg_sh@171",
+          "footprint": 5,
+          "box": [
+            0,
+            0,
+            1,
+            2
+          ],
+          "box_area": 6,
+          "rectangularity": 0.83333333
+        },
+        {
+          "name": "serial@115",
+          "footprint": 55,
+          "box": [
+            0,
+            0,
+            26,
+            19
+          ],
+          "box_area": 540,
+          "rectangularity": 0.10185185
+        }
+      ]
+    },
+    "penalty": 2.72249003,
+    "projections": {
+      "coverage": {
+        "XZ": 0.62236343,
+        "XY": 0.58616752,
+        "ZY": 0.47881116
+      },
+      "occupied_bins": 14193,
+      "empty_interior_bins": 3674,
+      "interior_bin_fill": 0.79436951,
+      "longest_internal_gap_bins": 13,
+      "bin_width": 8
+    }
+  },
+  "progress": {
+    "fewer_chunks": true,
+    "fewer_blocks": true,
+    "smaller_volume": true,
+    "faster_clock": true,
+    "denser": true,
+    "better_balance": true,
+    "shorter_returns": true,
+    "fewer_relays": true,
+    "lower_penalty": true,
+    "no_narrow_projections": true,
+    "aligned_inputs": true,
+    "aspect_ratio": true
+  },
+  "physical_targets": {
+    "chunks": false,
+    "blocks": false,
+    "volume": false,
+    "clock_gt": false,
+    "single_output_face": false,
+    "taller_stack": false
+  }
+}

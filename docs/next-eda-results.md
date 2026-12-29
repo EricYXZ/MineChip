@@ -1,5 +1,7 @@
 # 同源 PicoRV32 下一阶段验收记录
 
+> **后续试验**　本文保留 794,792 方块裸 die 的原始验收及当时的比较对象。最新的 9 层写入网格、六位铜灯和双排时钟走廊见[新版裸 die 的同批对照](stacked-results.md)。
+
 **验收通过。** 同一套 RV32I RTL 的[分簇裸 die](../examples/picorv32/pico_board_clustered.minechip)在 Java 26.4 中通过 `CLOSED` 双轮回读和 [240 拍 ABBA 对照](../benchmarks/wallclock/picorv32/die/comparison.json)。最终布局使用受保护快线。CPU、寄存器堆、RAM、可原位换码的 ROM 和 34 个引脚全部在同一颗 die 上。
 
 | 验收项 | 门槛 | 同批紧凑版 | 最终裸 die |
