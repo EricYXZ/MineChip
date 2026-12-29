@@ -179,10 +179,10 @@ def parallel(p):
     return taps
 
 
-def phases(p,taps):
-    t=p.bank_top
+def phases(p,taps,*,top=None,sites=None):
+    t=p.bank_top if top is None else top
     yt=t-2
-    for x,z in p.pack.sites.values():
+    for x,z in (p.pack.sites.values() if sites is None else sites):
         k=z+2
         if taps[x+1,k]!=(x+1,yt,k):raise ValueError('misplaced clock terminal')
         p.tag='CLK.PHASE'

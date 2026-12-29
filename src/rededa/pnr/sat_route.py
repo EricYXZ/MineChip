@@ -106,7 +106,7 @@ class Orders:
         self.add(*guards)
 
 
-def neighborhoods(p, reach=8, depth=2):
+def neighborhoods(p, reach=8, depth=2, *, blocked_vias=None):
     """Union of geometric conflict windows. The returned tracks and exits
     are independently movable. All other intervals remain as obstacles."""
     from .legalize import conflicts
@@ -114,6 +114,11 @@ def neighborhoods(p, reach=8, depth=2):
     if any(type(x) is not int or x < 0 for x in (reach, depth)):
         raise ValueError("expected nonnegative integer window reach and depth")
     centers = defaultdict(set)
+    for (u, v), obstacles in (blocked_vias or {}).items():
+        x, z = p.coord[v], p.coord[u]
+        if (x, z) in obstacles:
+            for level in range(max(0, u[0]-depth), min(p.plan.depth, v[0]+depth)+1):
+                centers[level].add((x, z) if level % 2 else (z, x))
     for a, b, part in conflicts(p):
 
         def ends(k):
@@ -256,7 +261,8 @@ def _install(p, slots, starts, coord, stats, problem):
     return p
 
 
-def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window=None):
+def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window=None,
+             blocked_vias=None, locked=(), max_nodes=None):
     """Resolve residual collisions with MineChip's integer track solver.
 
     Old solver names remain valid for replaying existing call sites. They
@@ -268,12 +274,15 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
         raise ValueError("expected a nonnegative track radius")
     if type(budget_s) not in (float, int) or not isfinite(budget_s):
         raise ValueError("expected a finite routing time budget")
-    f = TrackConstraints(monotonic() + budget_s)
+    f = TrackConstraints(monotonic() + budget_s, max_nodes=max_nodes)
     f.check_time()
     nx, nz = p.grid
     if any(type(n) is not int or n <= 0 for n in (nx, nz)):
         raise ValueError("expected positive integer track dimensions")
     keys = set(p.keys)
+    locked = frozenset(locked)
+    if not locked <= keys:
+        raise ValueError("unknown frozen track")
     if (
         len(keys) != len(p.keys)
         or keys != p.coord.keys()
@@ -291,7 +300,7 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
     if window is not None:
         if not isinstance(window, (tuple, list)) or len(window) > 2:
             raise ValueError("expected a track window (reach, depth)")
-        tracks, exits = neighborhoods(p, *window)
+        tracks, exits = neighborhoods(p, *window, blocked_vias=blocked_vias)
     constants = {}
 
     def position(x, width, movable):
@@ -309,7 +318,7 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
 
     slots, starts, shapes = {}, {}, []
     for k in p.keys:
-        movable = k not in p.fixed and (window is None or k in tracks)
+        movable = k not in p.fixed and k not in locked and (window is None or k in tracks)
         slots[k] = position(p.coord[k], nx if k[0] % 2 else nz, movable)
     for k in p.keys:
         d, i = k
@@ -321,7 +330,7 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
         if d or not outgoing:
             # Inverting cells need the two side torches strictly outside
             # *all* collector contacts. Either polarity of the bend is legal.
-            movable = window is None or k in exits or (not d and k in tracks)
+            movable = k not in locked and (window is None or k in exits or (not d and k in tracks))
             t = starts[k] = position(p.spans[k].launch, width, movable)
             if d:
                 if p.plan.rows[d][i].inv:
@@ -340,6 +349,10 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
     if any(_overlaps(obstacles.values())):
         raise Congested("unmovable track conflict")
     cuts = set()
+    # A through-via is the intersection of a lower X rail and an upper Z
+    # collector. Exclude each forbidden point lazily, in either dimension.
+    vias = [(slots[v], slots[u], obstacles) for (u, v), obstacles in (blocked_vias or {}).items()]
+    via_cuts = set()
     coord = None
     for iteration in range(120):
         coord = f.solve(coord)
@@ -351,6 +364,8 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
         for lane, intervals in groups.items():
             intervals.extend(obstacles.get(lane, ()))
         hits = sorted(_overlaps(groups.values()))
+        blocked = [(a, b, coord[a], coord[b]) for a, b, forbidden in vias
+                   if (coord[a], coord[b]) in forbidden]
         f.check_time()
         if verbose:
             print(
@@ -368,7 +383,7 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
                 f.nodes,
                 flush=True,
             )
-        if not hits:
+        if not hits and not blocked:
             stats = dict(
                 solver="native-interval",
                 variables=len(f.pref),
@@ -381,10 +396,20 @@ def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window
             )
             if window is not None:
                 stats.update(window=window, movable=len(active), frozen_shapes=len(frozen))
+            if vias:
+                stats.update(crossings=len(vias),via_cuts=len(via_cuts))
             return _install(p, slots, starts, coord, stats, f)
         if f.impact is None:
             f.impact = _Impact(shapes, dynamic, active, obstacles)
         f.impact.lanes = groups
+        for a,b,x,z in blocked:
+            if (a,b,x,z) in via_cuts:
+                raise AssertionError("unsatisfied via clearance")
+            via_cuts.add((a,b,x,z))
+            ix, iz = position(x, nx, False), position(z, nz, False)
+            f.disjoin(((a,), (ix,)), ((ix,), (a,)), ((b,), (iz,)), ((iz,), (b,)))
+        if len(coord) < len(f.pref):
+            coord = [*coord, *f.pref[len(coord):]]
         for a, b in hits:
             if (a, b) in cuts:
                 raise AssertionError("unsatisfied conductor separation")

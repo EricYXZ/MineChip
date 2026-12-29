@@ -583,11 +583,13 @@ def _proof(out, r, layout, recipe, temp, reprove=False, *, rtl=False, replay=Non
     _check(offset == p["checked_bits"], "incomplete formal endpoint coverage")
     src = _sources(out, recipe, p, temp, split=rtl)
     graph = _read(out / "physical.json")
-    # Re-proving in a temporary directory loses the compiler's sibling
-    # firmware files. Carry over the ROM cone strategy explicitly, using
-    # a bounded local budget. All endpoints and proof checks remain active.
-    rom_cones = native and bool(layout.get("program_rom"))
-    budget = 600_000 if rom_cones else 60_000
+    # Carry the large array / ROM cone strategy into the temporary
+    # directory. Keep the time limit local to this verifier. Every
+    # resolution step and every endpoint must still be checked.
+    use_cuts = native and (
+        bool(layout.get("program_rom")) or formal.compact_cuts(r.get("core") or {}, n)
+    )
+    budget = 600_000 if use_cuts else 60_000
     if native:
         formal.replay_redproof(
             folder,
@@ -610,7 +612,7 @@ def _proof(out, r, layout, recipe, temp, reprove=False, *, rtl=False, replay=Non
             defines=recipe["defines"],
             timeout_ms=budget,
             proof_engine=engine,
-            cut_lemmas=rom_cones,
+            cut_lemmas=use_cuts,
         )
         if fresh["status"] != "PROVED":
             note = (
@@ -692,7 +694,8 @@ def _program(out, r, layout):
                 "state "
                 + pos(
                     q
-                    if "sram" in layout or "memories" in layout or register.get("storage")=="copper_bulb"
+                    if "sram" in layout or "memories" in layout
+                    or register.get("storage") in ("locked_repeater", "copper_bulb")
                     else receivers[tuple(q)]
                 )
             )
@@ -889,7 +892,7 @@ def _construction(out, r, layout, temp, proof_hash):
         x, y, z = register["d"]
         late.add(
             tuple(register["slave"])
-            if "sram" in layout or "memories" in layout
+            if "sram" in layout or "memories" in layout or register.get("storage")=="locked_repeater"
             else (x, y - 1, z)
             if packed
             else (x - 1, y, z)
@@ -1470,8 +1473,17 @@ def _verify(out, temp, installed, reprove, rtl=False, *, publishing=False):
     from rededa import closure
 
     current = closure.implementation(
-        out, report, layout, recipe, legacy_unsealed=not frozen.is_file()
+        out, report, layout, recipe, legacy_unsealed=not frozen.is_file(),
+        reprove_socket=bool(rtl or reprove),
     )
+    direct = (layout.get("program_rom") or {}).get("direct")
+    if direct:
+        # implementation() re-extracts the real lift devices and replays the
+        # independent open proof. --rtl/--reprove additionally solve it afresh.
+        result["program_rom"] = current["program_rom"]
+        closure.direct_readback(current, result)
+        if rtl:
+            replay["socket"] = current["program_rom"]["socket"]
     if "phase" in current:
         if rtl or reprove:
             from rededa.phase_proof import audit_project
@@ -1520,6 +1532,12 @@ def _verify(out, temp, installed, reprove, rtl=False, *, publishing=False):
                 _check(
                     data.get(field) == result.get(field),
                     "different receipt evidence: " + field,
+                )
+            if direct:
+                _check(
+                    data.get("program_readback")
+                    == {k: v for k, v in result["program_readback"].items() if k != "words"},
+                    "saved ROM readback differs from closure receipt",
                 )
             if data.get("memory_coverage") or (out / "coverage.json").exists():
                 cov = coverage.analyze(out, mode="game")

@@ -98,6 +98,7 @@ class Circuit:
         self.pulses = {
             p for p, node in phy.ids.items() if phy.graph["nodes"][node][0] == "TRUE"
         }
+        self.mixed = bool(phy.stats["cts"].get("bank_pulses"))
         self.captures = tuple(extract.sample_pins)
         self.inputs = [tuple(pos) for pos in layout["inputs"].values()]
         self.clock = self.inputs[-1] if layout.get("clock") else None
@@ -117,13 +118,15 @@ class Circuit:
             + [watch["pos"] for watch in self.trunk.get("probes", ())]
         }
         self.probe_types = []
+        copies = {link["receiver"] for link in extract.toggle_copies.values()}
         for p in self.probes:
             kind = self.kinds[p]
+            binary_comparator = p in self.subtract or p in extract.bulb_reads or p in extract.rec
             _require(
-                p in self.deps and kind in lvs.TORCH | {"repeater"},
+                p in self.deps and (kind in lvs.TORCH | {"repeater"} or binary_comparator or p in copies),
                 f"unsupported settled probe {kind} at {p}",
             )
-            self.probe_types.append("torch" if kind in lvs.TORCH else "repeater")
+            self.probe_types.append("torch" if kind in lvs.TORCH else "bulb" if p in copies else kind)
         _require(len(set(self.probes)) == len(self.probes), "duplicate settled probe")
 
     def levels(self, drives, states, mask, *, during_write=False, captured=None):
@@ -190,7 +193,15 @@ class Prediction:
                 )
                 captured[p] = value
                 self.retained[p] = value >> (count - 1)
-            self.unlocks = [self.rising & ~setup[p["lock"]] for p in circuit.paths]
+            for p in circuit.paths:
+                if "lock" in p:
+                    grant = ~setup[p["lock"]]
+                elif p.get("storage") == "copper_bulb":
+                    grant = setup[p["gate"]]
+                else:
+                    _require("master" in p, "unknown synchronous storage cut")
+                    grant = mask
+                self.unlocks.append(self.rising & grant)
         else:
             self.unlocks = [self.rising] * len(states)
         for n, (old, new, grant) in enumerate(
@@ -200,9 +211,16 @@ class Prediction:
                 not (old ^ new) & ~grant,
                 f"Q probe {n} changed without a physical write",
             )
+            if circuit.mixed:
+                p = circuit.paths[n]
+                if p.get("storage") == "copper_bulb":
+                    _require(grant == old ^ new, f"Q probe {n} differs from pulsed copper gate")
+                elif "lock" in p:
+                    _require(not (new ^ setup[p["d"]]) & grant,
+                             f"Q probe {n} differs from selected D")
         self.copper_power={}
         for n,path in enumerate(circuit.paths):
-            if path.get("storage")=="copper_bulb":
+            if path.get("storage")=="copper_bulb" and not circuit.mixed:
                 setup = circuit.levels(drives, before, mask)
                 grant = self.rising & ~setup[path["mask"]] if "mask" in path else self.rising
                 _require(grant == before[n] ^ states[n], f"Q probe {n} differs from copper gate")
@@ -250,7 +268,12 @@ class Prediction:
                 signal = f"Q{n}"
                 q0 = _boolean(old[2][n] == "1")
                 q1 = _boolean(new[2][n] == "1")
-                if "lock" in path:
+                if path.get("storage") == "copper_bulb":
+                    # A masked one-shot always drops during the rising STEP
+                    # vector. Its falling power edge leaves the new LIT value.
+                    add(2 * path["open_rt"], signal, pos, lit=q1, powered="true")
+                    add(2 * path["close_rt"], signal, pos, lit=q1, powered="false")
+                elif "lock" in path:
                     opened = 2 * path["open_rt"]
                     add(opened, signal, pos, powered=q0, locked="false")
                     if q0 != q1:
@@ -314,9 +337,9 @@ class Prediction:
             and counts["repeater_changes"] >= known["repeater"] + changed["repeater"]
             and counts["torch_changes"] >= changed["torch"]
             and counts.get("observer_changes", 0) >= known["observer"]
-            and counts.get("comparator_changes", 0) >= known["comparator"]
+            and counts.get("comparator_changes", 0) >= known["comparator"] + changed["comparator"]
             and counts["bulb_changes"]
-            >= sum(v for k, v in known.items() if k.endswith("copper_bulb")),
+            >= sum(v for k, v in known.items() if k.endswith("copper_bulb")) + 2 * changed["bulb"],
             f"{label}: activity counters contradict measured transitions",
         )
 

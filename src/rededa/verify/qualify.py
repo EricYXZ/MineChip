@@ -187,7 +187,10 @@ def run(out,*,install=True,stress=2):
         aperture=spec.get('mode')=='aperture'
         if spec.get('clock_link'):
             shutil.copyfile(auto/'events.csv',out/'osc-events.csv')
-        for f in ['bank-pulses.csv' if aperture else 'clock-skew.csv','run-trace.csv','clock-hold.csv']:
+        logs=['bank-pulses.csv' if aperture else 'clock-skew.csv','run-trace.csv','clock-hold.csv']
+        if spec.get('mode')=='mixed':
+            logs.extend(['bank-pulses.csv','gated-windows.csv'])
+        for f in logs:
             shutil.copyfile(auto/f,out/f)
         if (out/'program-rom.json').is_file():
             shutil.copyfile(auto/'rom-reads.csv',out/'rom-reads.csv')

@@ -4,6 +4,24 @@ from __future__ import annotations
 from collections import defaultdict
 
 
+def loaded(blocks, pads, *, deck=True):
+    """Count occupied 16x16 columns, including the complete play platform."""
+    tickets = {(x // 16, z // 16) for x, y, z in blocks}
+    if deck:
+        from .panel_stage import deck_bounds
+
+        left, right, near, far = deck_bounds(pads)
+        tickets.update((x, z) for x in range(left // 16, right // 16 + 1)
+                       for z in range(near // 16, far // 16 + 1))
+    return len(tickets)
+
+
+def steps(grid, *, north=18):
+    """Grid lower envelope used for *ordering* outlines, before exact voxelization."""
+    nx, nz = grid[:2]
+    return ((2 * nx - 1 + 15) // 16) * ((2 * nz - 1 + north + 15) // 16)
+
+
 def search(footprint):
     """Exact count for each 16x16 translation. Works across the zero axes.
 
@@ -61,7 +79,11 @@ def place_panel(chip, display):
                     if field in row:
                         row[field] = shift(row[field])
 
-        move(chip.registers.values(), ("master", "slave", "q", "d"))
+        move(chip.registers.values(), ("master", "slave", "q", "d", "lock", "gate", "read", "branch"))
+        for deck in getattr(chip, "near_banks", {}).values():
+            deck["offset"] = shift(deck["offset"])
+            for field in ("inputs", "outputs"):
+                deck[field] = {n: shift(p) for n, p in deck[field].items()}
         move(chip.pads, ("contact", "socket"))
         move(chip.events, ("source", "receiver", "destination"))
         move(chip.cells, ("pos",))

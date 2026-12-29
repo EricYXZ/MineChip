@@ -115,7 +115,7 @@ def _commands(out, layout):
         x, y, z = reg["d"]
         later.add(
             tuple(reg["slave"])
-            if "sram" in layout or "memories" in layout
+            if "sram" in layout or "memories" in layout or reg.get("storage")=="locked_repeater"
             else (x, y - 1, z)
             if folded
             else (x - 1, y, z)
@@ -216,9 +216,15 @@ def _timing(out, layout, r, extracted):
     )
     _check(len(paths) == len(layout["registers"]), "unconstrained storage bit")
     copper=any(p.get("storage")=="copper_bulb" for p in paths.values())
-    expected_sinks = len(paths) * (1 if aperture or copper else 2) + len(
-        layout.get("captures", {})
-    )
+    mixed = bool(tree.get("bank_pulses"))
+    if mixed:
+        expected_sinks = sum(2 if "master" in r else 1 for r in paths.values())
+        _check(tree["skew_rt"] == 0 and tree["min_bank_hold_rt"] >= 3,
+               "mixed capture skew or hold failure")
+    else:
+        expected_sinks = len(paths) * (1 if aperture or copper else 2) + len(
+            layout.get("captures", {})
+        )
     _check(tree["sinks"] == expected_sinks, "clock sink coverage differs")
     result = {
         "status": "PASS",
@@ -227,7 +233,9 @@ def _timing(out, layout, r, extracted):
         "sample_slack_gt": slack,
         "sample_guard_gt": guard,
         "clock_sinks": tree["sinks"],
-        "clock_model": "aperture"
+        "clock_model": "mixed"
+        if mixed
+        else "aperture"
         if aperture
         else "copper_bulb"
         if copper
@@ -264,7 +272,7 @@ def _timing(out, layout, r, extracted):
             "oscillator does not match the physical root",
         )
         _check(
-            (spec.get("mode") == "aperture") == aperture,
+            (spec.get("mode") == "aperture") == aperture and (spec.get("mode") == "mixed") == mixed,
             "clock test uses the wrong receiver type",
         )
         if aperture:
@@ -316,7 +324,7 @@ def _bindings(out):
         "memory-models.v",
     )
     files = {name: digest(out / name) for name in roots if (out / name).is_file()}
-    for folder in ("formal", "masters", "phase", "socket-formal", "firmware", "reuse", "pipeline"):
+    for folder in ("formal", "masters", "phase", "socket-formal", "firmware", "reuse", "pipeline", "banks"):
         for item in sorted((out / folder).rglob("*")):
             if item.is_file() and item.suffix not in (".log", ".html"):
                 _check(
@@ -361,7 +369,8 @@ def _master_views(out, layout):
             )
 
 
-def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=False):
+def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=False,
+                   reprove_socket=False):
     """Recompute the physical contract without running Java or trusting a receipt."""
     _check(layout["top"] == r["top"] == recipe["top"], "wrong top module")
     _check(
@@ -498,11 +507,14 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
             expected_rails[g["clock"]] = clock_span
     else:
         _check(not layout.get("clock_link") and physical.get("clock_line") is None, "unexpected clock trunk")
+    if extractor.rail_links:
+        from .fast_trunk import spans
+        expected_rails.update(spans(extractor, physical))
     _check(set(extractor.rail_links) == expected_rails.keys(), "partial rail coverage")
     if expected_rails:
         from ..verify.fastline import guard
         timing["rail_check"] = guard(extractor, timing["sample_gt"], expected_rails)
-    if extractor.bulb_reads:
+    if extractor.bulb_reads and not layout.get("near_banks"):
         from ..verify.bulb import check_window
         timing["gate_check"] = check_window(layout, actual, timing["sample_gt"])
     from ..synth import wallclock
@@ -522,6 +534,10 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         plan["die"],
     )
     clock_preflight.verify(out, layout, r, recipe, extractor, stats)
+    if layout.get("near_banks"):
+        from ..synth import near_flow
+        _check(r.get("storage_boundaries") == near_flow.boundaries(out,layout,extractor=extractor),
+               "storage boundary certificates differ from the re-extracted board")
     contract = {
         "top": r["top"],
         "die": plan["die"],
@@ -567,6 +583,18 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
     panel = _lamp_panel(layout, recipe, pins)
     if panel is not None:
         contract["lamp_panel"] = panel
+    if layout.get("distributed_io") or r["core"].get("distributed_io"):
+        _check(
+            layout.get("distributed_io") is True and r["core"].get("distributed_io") is True
+            and read(out / "route.json").get("distributed_io") is True
+            and not recipe["display"] and not layout.get("operator_panel") and panel is None
+            and not stats["materials"].get("redstone_lamp") and pins
+            and pins["outputs"] == len(layout["outputs"])
+            and all(pin.get("device") == "repeater" for pin in pins["pins"]
+                    if pin["kind"] == "output"),
+            "bare die must have verified local contacts and no display",
+        )
+        contract["distributed_io"] = True
     if (out / "input.sv").is_file() or (out / "phase").exists():
         from .phase_proof import audit_project
 
@@ -574,12 +602,66 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         if binding is not None:
             contract["phase"] = binding
     from .. import program_bus
-    program = program_bus.audit(out, layout, contract.get("phase"), extractor, actual)
+    program = program_bus.audit(out, layout, contract.get("phase"), extractor, actual,
+                                reprove=reprove_socket)
     if program is not None:
         if bounds is not None:
             program["all_masks_timing"] = bounds
+        if layout["program_rom"].get("direct"):
+            # The same two proofs and clock envelope are required during
+            # offline preflight, before Java or archive creation is possible.
+            _direct_socket(contract, program)
         contract["program_rom"] = program
     return contract
+
+
+def _direct_socket(contract, program):
+    socket = program["socket"]
+    files = contract["bindings"]
+    board = contract["formal"]
+    envelope = program["all_masks_timing"]
+    has_assembly = socket["assembly_sha256"] is not None
+    _check(
+        socket["format"] == "minechip/direct-socket-1"
+        and socket["top"] == contract["top"]
+        and board["status"] == socket["status"] == "PROVED"
+        and socket["rtl_sha256"] == board["rtl_sha256"]
+        and socket["checked_bits"] == board["checked_bits"] + 6
+        and socket["address_bits"] == program["address_pins"] == 6
+        and socket["free_instruction_bits"] == program["data_pins"] == 32
+        and program["read_bits"] == envelope["contacts"] == 2048
+        and envelope["skew_rt"] == 0 and envelope["hold_rt"] > 0
+        and socket["cpu_sha256"] == files["firmware/socket/gold.json"]
+        and socket["program_sha256"] == files["firmware/program.hex"] == program["program_sha256"]
+        and socket["binary_sha256"] == files["firmware/program.bin"]
+        and socket["assembly_sha256"] == files.get("firmware/boot.S")
+        and has_assembly == ("firmware/boot.lst" in files) == (program["assembly"] == "PASS"),
+        "direct instruction socket and board signoff differ",
+    )
+
+
+def direct_readback(contract, verification):
+    """Bind all saved cells and every live Java read to the actual source proof."""
+    program = contract["program_rom"]
+    socket = program["socket"]
+    saved = verification["program_readback"]
+    clock = verification["clock"]
+    observed = clock["program_rom"]
+    _check(
+        verification["program_rom"] == program
+        and saved["status"] == observed["status"] == "PASS"
+        and saved["archive_sha256"] == verification["archive"]["sha256"]
+        and saved["pin_map_sha256"] == contract["bindings"]["program-rom.json"]
+        and saved["hex_sha256"] == observed["program_sha256"] == socket["program_sha256"]
+        and saved["binary_sha256"] == socket["binary_sha256"]
+        and saved["assembly"] == program["assembly"]
+        and saved["assembly_sha256"] == socket["assembly_sha256"]
+        and saved["mask_torches"] == program["mask_torches"]
+        and saved["word_count"] == program["depth"] == 64
+        and saved["width"] == program["width"] == 32
+        and observed["samples"] == clock["edges"],
+        "direct instruction socket, source, Java reads or saved mask differ",
+    )
 
 
 def preflight(out, *, derive=False):
@@ -657,6 +739,8 @@ def publish(out, contract, *, verification=None):
         )
         if contract.get("program_rom"):
             rom = verification["program_readback"]
+            if contract["program_rom"].get("socket", {}).get("format") == "minechip/direct-socket-1":
+                direct_readback(contract, verification)
             _check(rom["hex_sha256"] == contract["program_rom"]["program_sha256"]
                    and rom["mask_torches"] == contract["program_rom"]["mask_torches"],
                    "ROM readback differs from signoff")

@@ -458,6 +458,17 @@ def _miter(z, g, p, out, report, timeout_ms, partition_bits, positions):
         report["solver_ms"] = round((time.perf_counter() - start) * 1000, 3)
 
 
+def compact_cuts(core, state_bits):
+    """Keep proof search stable when a small route change renumbers a large ALU.
+
+    CutProver only proposes internal equalities. Both directions still
+    require resolution from the original clauses, with normal replay.
+    """
+    return state_bits >= 128 and isinstance(core, dict) and (
+        core.get("mapper") == "compact" or core.get("schedule") == "compact"
+    )
+
+
 def prove(
     path,
     top: str,

@@ -107,6 +107,8 @@ uv run minechip verify build/bcd --rtl
 | [行为级处理器](examples/processor/behavioral_cpu.sv) | [自动推断存储与逐指令复核](docs/behavioral-check.md) |
 | [ROM 对照实验](docs/vex-well.md#堆肥桶是否更紧凑) | 以同一套指令比较火把与堆肥桶存储的占地、时延和更新量 |
 | [SERV 板卡](examples/board/serv_board.sv) | [32 位位串行 RISC-V 核与片上固件](docs/board-rtl.md) |
+| [PicoRV32 裸 die](examples/picorv32/pico_board_clustered.minechip) | [分簇近存、分布式引脚与 ROM 换码](docs/next-eda-results.md) · [持续墙钟与峰值裁决](docs/wallclock.md) |
+| [PicoRV32 紧凑版](examples/picorv32/pico_board_compact.minechip) · [原版](examples/picorv32/pico_board.minechip) | [32 位处理器、RAM 与启动 ROM](examples/picorv32/README.md) · [分层布线与 240 拍 ABBA 对照](docs/compact-picorv32.md) |
 | [VexRiscv 系统级演示板](examples/snake/board.sv) | 模板库末尾的 [CPU 贪吃蛇参考工程](examples/snake/README.md)，可追踪取指总线、64 × 32 位火把 ROM 和 256 盏红石灯的连线 |
 
 ![MineChip 实体引脚与操作区](docs/images/cabinet.png)
@@ -128,6 +130,6 @@ uv run minechip pdk --check
 
 - [开发与测试](CONTRIBUTING.md)说明源码目录、环境、打包和发布检查。
 - [本机构建物](docs/artifacts.md)列出生成文件的位置与检查方法。
-- [第三方资源](THIRD_PARTY_NOTICES.md)列出字体、SERV、VexRiscv 和 LiteX 等资源及相应许可。
+- [第三方资源](THIRD_PARTY_NOTICES.md)列出字体、SERV、PicoRV32、VexRiscv 和 LiteX 等资源及相应许可。
 
 MineChip 是独立社区项目，与 Mojang Studios 及 Microsoft 无隶属或背书关系。

@@ -1,0 +1,50 @@
+{
+  "before": {
+    "mapper": "parity",
+    "schedule": "banked",
+    "grid": [
+      320,
+      294
+    ],
+    "initial_grid": [
+      284,
+      274,
+      32
+    ],
+    "rounds": 549,
+    "seed": 17,
+    "escape": 1,
+    "profile_cycles": 64,
+    "gates": 13758,
+    "rows": 34,
+    "rails": 83579,
+    "steps": 630089,
+    "binding": "613111c26e83a442d346d2c8cb91e69f4d5920673663a0224c8a5fb22a9a91c5",
+    "geometry_sha256": "11d1bebc401c40564a92e57c91e21d020924cc87f31a966427c59880f29889b1",
+    "matches_original": true
+  },
+  "after": {
+    "mapper": "compact",
+    "schedule": "compact",
+    "grid": [
+      306,
+      287
+    ],
+    "initial_grid": [
+      284,
+      274,
+      32
+    ],
+    "rounds": 549,
+    "seed": 17,
+    "escape": 1,
+    "profile_cycles": 64,
+    "gates": 12084,
+    "rows": 24,
+    "rails": 54819,
+    "steps": 432290,
+    "binding": "55dc612c21b857d2cf0223a97cce476a26eb6bde3303f1cedddc720155c0c104",
+    "geometry_sha256": "9f9cce7c7e6e3fa9a66e3656539d28d5d42e5468aa85221fc8af1a80ce4e0a00"
+  },
+  "wire_reduction": 0.31392231891050315
+}

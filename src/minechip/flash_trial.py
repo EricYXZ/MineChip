@@ -10,6 +10,7 @@ import tempfile
 import uuid
 
 from rededa import gold, patterns, formal, runtime
+from . import pico_flash
 from .flash import (
     archive_name,
     digest,
@@ -28,11 +29,36 @@ TRACE = "edge,segment,rise_gt,fall_gt,period_gt,high_gt,low_gt,sample_gt,run,clo
 
 
 def plan(project, archive, edges):
-    cfg = console_plan(project, check=True)
     top = read(project / "closure.json")["top"]
+    cfg = pico_flash.monitor(project) if top == pico_flash.TOP else console_plan(project, check=True)
     require(len(cfg["lamps"]) == lamp_count(top), "wrong lamp interface for CPU")
     with (project / "test.txt").open(encoding="ascii") as stream:
         states = [list(map(int, line.split()[1:])) for line in stream if line.startswith("state ")]
+    probes = {}
+    if top == pico_flash.TOP:
+        require(len(states) == 1779, "incomplete PicoRV32 register bank")
+        # Probe the physical type as well as the position. A paired FF's
+        # receiver is a bulb. A side-locked memory bit is the repeater itself.
+        registers = read(project / "osc.json")["registers"]
+        paths = read(project / "report.json")["clock_paths"]
+        require(
+            len(registers) == len(states) == len(paths)
+            and {reg["name"] for reg in registers} == paths.keys(),
+            "PicoRV32 clock paths and state order differ",
+        )
+        kinds = []
+        for reg, point in zip(registers, states, strict=True):
+            path = paths[reg["name"]]
+            if path.get("storage") == "locked_repeater":
+                require(path["q"] == point, "incorrect locked memory probe")
+                kinds.append("r")
+            else:
+                require("master" in path or path.get("storage") == "copper_bulb",
+                        "unsupported PicoRV32 probe")
+                kinds.append("b")
+        probes["stateKinds"] = "".join(kinds)
+        if cfg.get("distributed"):
+            probes["distributed"] = True
     pins = read(project / "program-rom.json")
     require(4 <= edges <= 4096, "choose 4..4096 edges")
     return dict(
@@ -42,6 +68,7 @@ def plan(project, archive, edges):
         edges=edges,
         width=len(states),
         states=states,
+        **probes,
         address=pins["address_probes"],
         data=pins["data_probes"],
         **{
@@ -57,13 +84,24 @@ def expected(project, words, count):
     order = [r["name"] for r in spec["registers"]]
     names = read(project / "program-rom.json")["address_q"]
     paths = [order.index(n) for n in names]
-    payload = read(project / "socket-formal" / "gold.json")
     top = read(project / "closure.json")["top"]
+    pico = top == pico_flash.TOP
+    folder = "firmware/socket" if pico else "socket-formal"
+    payload = read(project / folder / "gold.json")
     words = profile(top).validate(words)
     circuit = gold.decode(payload["modules"][top], order)
     rom = [circuit.inputs[f"rom_data[{i}]"] for i in range(32)]
-    require(len(circuit.outputs) == lamp_count(top), "wrong frozen lamp bus")
-    outputs = [circuit.outputs[f"led[{i}]"] for i in range(lamp_count(top))]
+    require(len(circuit.outputs) == lamp_count(top) + 6 * pico, "wrong frozen lamp bus")
+    if pico:
+        require(
+            names == pico_flash.ADDRESS and not any(circuit.initial_state.values())
+            and all(circuit.outputs[f"__minechip_program_address[{i}]"] == circuit.state[name]
+                    for i, name in enumerate(names)),
+            "wrong PicoRV32 reset or address wiring",
+        )
+        outputs = [circuit.outputs[name] for name in pico_flash.PANEL]
+    else:
+        outputs = [circuit.outputs[f"led[{i}]"] for i in range(lamp_count(top))]
     regs = [circuit.state[n] for n in order]
     ds = [circuit.next_state[n] for n in order]
     q = [False] * len(order)
@@ -241,3 +279,21 @@ def check(project, out, edges):
     report.update(status="VERIFIED", game=game)
     write(out / "flash.json", report)
     return game
+
+
+def replay(project, out, report):
+    """Recompute the blind trial from saved Java samples after verifying the ROM."""
+    trial = report["game"]
+    cfg = plan(project, report["archive_sha256"], trial["edges"])
+    rows, computed = validate(project, out, out, cfg)
+    require(
+        {k: v for k, v in trial.items() if k != "lab"} == computed,
+        "blind RUN receipt differs from physical samples",
+    )
+    with (out / "run-trace.csv").open(encoding="ascii", newline="") as stream:
+        recorded = list(csv.reader(stream, strict=True))
+    require(
+        recorded == [TRACE.split(","), *[list(map(str, row)) for row in rows]],
+        "blind RUN comparison trace changed",
+    )
+    return computed

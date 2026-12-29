@@ -83,10 +83,20 @@ def share_decoders(circuit, fanin, *, minimum=8):
 def distribute(plan: Plan, *, limit=16):
     if type(limit) is not int or limit < 4:
         raise ValueError("at least four local row taps are required")
+    caps = {}
+    if plan.compact:
+        from .word_lanes import fanout_limits
+        caps = fanout_limits(plan)
     rows = [r.copy() for r in plan.rows]
     clone = max((k for row in rows for k in row), default=0) + 1
     aliases = {}
-    before = after = 0
+    # Count before reverse cloning creates new pins on preceding rows.
+    before = max(
+        (max(Counter(v for g in row.values() for v in g.args).values(), default=0)
+         for row in rows[1:]),
+        default=0,
+    )
+    after = 0
     for d in range(len(rows) - 1, 0, -1):
         parents, children = rows[d - 1], rows[d]
         sinks = defaultdict(list)
@@ -94,8 +104,8 @@ def distribute(plan: Plan, *, limit=16):
             for source in gate.args:
                 sinks[source].append(child)
         for source, pins in sinks.items():
-            before = max(before, len(pins))
-            if len(pins) <= limit or d == 1:
+            bound = caps.get((d, source), limit)
+            if len(pins) <= bound or d == 1:
                 after = max(after, len(pins))
                 continue
             # A repowered line and a replicated collector have exactly the
@@ -104,7 +114,7 @@ def distribute(plan: Plan, *, limit=16):
             driver = parents[source]
             if driver is None:
                 raise ValueError("attempt to clone an external terminal")
-            groups = (len(pins) + limit - 1) // limit
+            groups = (len(pins) + bound - 1) // bound
             stride = (len(pins) + groups - 1) // groups
             after = max(after, stride)
             for start in range(stride, len(pins), stride):
@@ -117,11 +127,16 @@ def distribute(plan: Plan, *, limit=16):
                         tuple(clone if x == source else x for x in cell.args), cell.inv
                     )
                 clone += 1
-    result = Plan(plan.c, rows, plan.level, plan.uses)
+    result = Plan(
+        plan.c, rows, plan.level, plan.uses, banked=plan.banked,
+        compact=plan.compact, returns=plan.returns.copy(), input_pad=plan.input_pad,
+    )
     result.copies = aliases
     result.distribution = dict(
         limit=limit, copies=len(aliases), initial_peak=before, final_peak=after
     )
+    if caps:
+        result.distribution["wordline_overrides"] = len(caps)
     return result
 
 
@@ -215,7 +230,8 @@ def bank_seed(pack, fallback):
         locations = {}
         for k in nodes:
             if k in pack.left:
-                locations[k] = (pack.left[k], pack.fixed[k], 1)
+                a, b = pack.left[k], pack.fixed[k]
+                locations[k] = (b, a, 1) if k[0] % 2 else (a, b, 1)
                 continue
             points = [locations[t] for t in edges[k] if t in locations]
             if not points:

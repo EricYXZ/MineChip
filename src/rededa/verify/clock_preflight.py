@@ -63,11 +63,26 @@ def timing_fields(report, stats):
 def _bindings(layout, extractor, stats):
     """The declared D is the package-side conductor, not the driver's voxel."""
     memory = bool(layout.get("memories") or layout.get("sram"))
+    mixed = bool(layout.get("near_banks"))
+    _require(not (memory and mixed), "conflicting clock layouts")
     events = [ev for ev in layout["events"] if ev["kind"] in {"column", "wall"}]
     by_destination = {_pin(ev["destination"]): ev for ev in events}
     _require(
         len(by_destination) == len(events), "duplicate register feedback destination"
     )
+    copies = getattr(extractor, "toggle_copies", {})
+    auxiliaries = [ev for ev in events if ev.get("auxiliary")]
+    _require(len(auxiliaries) == len(copies), "missing or extra auxiliary copper column")
+    if copies:
+        _require(mixed, "auxiliary column without a gated primary")
+        probes = [_pin(cell["pos"]) for cell in layout["cells"]]
+        for name, link in copies.items():
+            event = by_destination.get(link["destination"])
+            _require(event is not None, f"missing auxiliary column for {name}")
+            _match(event, name + " auxiliary", kind="column", state=name, auxiliary=True,
+                   source=list(link["source"]), receiver=list(link["receiver"]))
+            for key in ("receiver", "reader", "relay"):
+                _require(probes.count(link[key]) == 1, f"missing or duplicate {name} copy probe")
     rails = [ev for ev in layout["events"] if ev["kind"] == "rail"]
     _require(
         len(rails) + len(events) == len(layout["events"]), "unknown edge transport"
@@ -89,7 +104,7 @@ def _bindings(layout, extractor, stats):
         len(declared) == len(rails) and declared == actual_rails,
         "rail receiver or external source differs from physical connections",
     )
-    if extractor.bulb_reads:
+    if extractor.bulb_reads and not mixed:
         _require(not events and not memory and len(layout["registers"])==1,"unbound copper bit")
         name,reg=next(iter(layout["registers"].items()))
         path=stats["clock_paths"][name]
@@ -97,8 +112,10 @@ def _bindings(layout, extractor, stats):
         _require(set(reg)=={"q","read","storage","gate"},"unexpected copper register fields")
         return
     if not memory:
+        paired = sum("master" in r for r in stats["clock_paths"].values())
         _require(
-            len(events) == len(layout["registers"]), "unbound register feedback event"
+            len(events) == paired + len(copies) and (mixed or paired == len(layout["registers"])),
+            "unbound register feedback event",
         )
     for regs, paths in [
         (layout["registers"], stats["clock_paths"]),
@@ -107,9 +124,18 @@ def _bindings(layout, extractor, stats):
         _require(regs.keys() == paths.keys(), "missing or extra clocked cut")
         for name, reg in regs.items():
             actual = paths[name]
+            if mixed and actual.get("storage") == "copper_bulb":
+                fields = {"q", "read", "storage", "gate"}
+                _require(reg.keys() == fields, "unexpected copper register fields")
+                _match(reg, name, **{k: actual[k] for k in fields})
+                continue
             slave = _pin(actual["slave"])
             _match(reg, name, slave=actual["slave"])
-            if memory:
+            if memory or (mixed and actual.get("storage") == "locked_repeater"):
+                if mixed:
+                    _require(reg.keys() == {"storage", "slave", "q", "d", "lock"},
+                             "unexpected gated memory fields")
+                    _match(reg, name, storage="locked_repeater")
                 _match(reg, name, q=actual["q"], lock=actual["lock"])
                 _require(
                     _pin(reg["d"]) == lvs.shift(slave, extractor.facing(slave)),
@@ -153,7 +179,7 @@ def _bindings(layout, extractor, stats):
             )
 
 
-def _oscillator(out, layout, report, recipe, stats):
+def _oscillator(out, layout, report, recipe, stats, *, fresh=None):
     osc = layout.get("oscillator")
     if not osc:
         _require(not report.get("autonomous"), "unbound automatic clock claim")
@@ -161,6 +187,8 @@ def _oscillator(out, layout, report, recipe, stats):
     spec = json.loads((out / "osc.json").read_bytes(), object_pairs_hook=_unique)
     tree = stats["cts"]
     aperture = bool(tree.get("pulse_sources"))
+    mixed = bool(tree.get("bank_pulses"))
+    _require(mixed == bool(layout.get("near_banks")), "mixed clock topology differs")
     root = tree["source"]
     names = list(layout["registers"])
     width = len(layout["outputs"])
@@ -245,20 +273,26 @@ def _oscillator(out, layout, report, recipe, stats):
             "sample before memory write closure or read propagation",
         )
     else:
-        _require("mode" not in spec and not spec.get("pulses"), "paired clock expected")
         _require(
             [p["name"] for p in spec["registers"]] == names,
             "wrong register probe order",
         )
-        for pin, name in zip(spec["registers"], names, strict=True):
-            record = stats["clock_paths"][name]
-            _match(
-                pin,
-                name + " test probe",
-                master=record["master"],
-                slave=record["slave"],
-            )
-            controls.extend([_pin(pin["master"]), _pin(pin["slave"])])
+        if mixed:
+            from . import mixed_clock
+
+            _require(fresh, "missing extracted write-enable bindings")
+            controls.extend(mixed_clock.controls(spec, report))
+        else:
+            _require("mode" not in spec and not spec.get("pulses"), "paired clock expected")
+            for pin, name in zip(spec["registers"], names, strict=True):
+                record = stats["clock_paths"][name]
+                _match(
+                    pin,
+                    name + " test probe",
+                    master=record["master"],
+                    slave=record["slave"],
+                )
+                controls.extend([_pin(pin["master"]), _pin(pin["slave"])])
         limit = _integer(
             spec.get("lockLimit", spec["maxPeriod"]), "lockLimit", 1, 20_000_000
         )
@@ -284,7 +318,7 @@ def _oscillator(out, layout, report, recipe, stats):
             _require("resetQ" not in spec, "unbound reset transition")
     _require(len(set(controls)) == len(controls), "overlapping automatic clock probes")
     _require(
-        clockaudit._reference(out, spec, report, names, width, aperture=aperture),
+        clockaudit._reference(out, spec, report, names, width, aperture=aperture, fresh=fresh),
         "missing physical DAG for oscillator replay",
     )
 
@@ -316,7 +350,8 @@ def verify(out, layout, report, recipe, extractor, stats):
                 and all(0 < shift < phases for shift in shifts.values()),
                 "wall schedule differs from extracted output delays",
             )
-        _oscillator(Path(out), layout, report, recipe, stats)
+        _oscillator(Path(out), layout, report, recipe, stats,
+                    fresh=getattr(extractor, "write_enable", None))
     except (
         KeyError,
         ValueError,

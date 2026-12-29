@@ -501,6 +501,7 @@ def test_missing_eda_tools_do_not_block_lab_only_prepare(env, monkeypatch):
 
 
 def test_native_probe_is_syntax_only(monkeypatch):
+    monkeypatch.delenv("MINECHIP_PORTABLE_ROUTERS", raising=False)
     seen = []
     monkeypatch.setattr(
         rt.shutil, "which", lambda tool: {"g++": "/tools/compiler"}.get(tool)

@@ -117,11 +117,20 @@ def grids(plan,opt,front=False):
             # landing stages are inserted. Only first-stage Q loads are fixed.
             side=max(math.ceil(math.sqrt(peak)*4.5),math.ceil(math.sqrt(n*12)))
         factors={'fast':[1.17],'normal':[1,1.16],'high':[.94,1.04,1.18]}[opt.effort]
+    word_width=0
+    if plan.compact:
+        from ..pnr.compact_schedule import words
+        sizes=Counter(len(group) for group in words(plan.c,plan.uses).values())
+        # A word per row aligns hold, write and read cones. Reject a
+        # pathological aspect ratio in favour of the regular grid estimate.
+        word_width=max(sizes,key=lambda w:w*sizes[w],default=0)
     seen=set()
     for scale in factors:
         t=max(4,round(side*scale),math.ceil(math.sqrt(n*8)))
         cols=(max(1,min(t//4,round(math.sqrt(n/2))))) if n else 0
         if n and deep:cols=max(1,min(t//4,round(math.sqrt(n*.84))))
+        if word_width and cols<=2*word_width and 4*word_width<=t:
+            cols=word_width
         if opt.lamp_panel:
             if opt.lamp_panel in ('8x16','16x16'):
                 width = int(opt.lamp_panel.split('x')[0])
@@ -180,7 +189,7 @@ def continue_grid(p,opt):
     return p
 
 
-def run_grid(plan,grid,opt,front=False):
+def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
     nx,nz,nc=grid
     names=list(plan.c.state)
     if nc and opt.bank_order=='snake':
@@ -191,24 +200,30 @@ def run_grid(plan,grid,opt,front=False):
     if opt.lamp_panel:
         from ..pnr.pixel_panel import bank_order
         names=bank_order(plan.c,names,nc,opt.lamp_panel)
-        if opt.lamp_panel=='16x16' and not opt.floorplan and opt.bank_order=='normal':
+        if opt.lamp_panel=='16x16' and not plan.banked and not opt.floorplan and opt.bank_order=='normal':
             from ..pnr.panel_distribution import bank_affinity
             names=bank_affinity(plan.c,names,nc,nx,nz)
+    if plan.banked and not opt.floorplan and opt.bank_order=='normal':
+        if plan.compact:
+            from ..pnr.compact_schedule import word_order
+        else:
+            from ..pnr.banked import word_order
+        names=word_order(plan.c,names,nc)
     from ..pnr.checkpoint import settings
     replay=settings(opt.floorplan) if opt.floorplan else None
     deep=sum(map(len,plan.rows))>=1000
     auto_bank=bool(nc and deep and (not opt.grid or opt.lamp_panel) and not replay and not front)
-    dense=auto_bank and opt.effort!='fast' and opt.router!='classic'
+    dense=auto_bank and not plan.banked and opt.effort!='fast' and opt.router!='classic'
     seed_rounds=max(opt.iters,650) if dense else opt.iters
-    if opt.lamp_panel=='16x16' and opt.effort=='fast' and opt.router=='adaptive':
+    if not plan.banked and opt.lamp_panel=='16x16' and opt.effort=='fast' and opt.router=='adaptive':
         # Starting at physical bank locations leaves relatively few hot
         # crossings. Spend the longer pass on sliding the two-plane handoff.
         seed_rounds=min(220,seed_rounds)
     p=negotiated.Packed(plan,nx,nz,nc,seed=opt.seed,iters=seed_rounds,padding=opt.padding,
-        diagnose=True,escape=opt.escape or ((2 if dense else 1) if auto_bank and opt.padding>0 else 0),
+        diagnose=True,escape=opt.escape or ((3 if plan.compact else 2 if dense else 1) if (auto_bank or plan.banked) and opt.padding>0 else 0),
         spread=opt.spread or auto_bank or bool(opt.lamp_panel) or opt.cts=='htree',permutation=names,front=front,checkpoint=replay,
         lamp_panel=opt.lamp_panel)
-    if not replay and max(nx,nz)<=512 and (opt.router=='continuation' or
+    if not replay and not plan.banked and max(nx,nz)<=512 and (opt.router=='continuation' or
             (opt.router=='adaptive' and (deep or opt.effort=='high' or
                 (p.collisions and opt.effort!='fast') or opt.shrink_passes))):
         try:p=continue_grid(p,opt)
@@ -216,9 +231,9 @@ def run_grid(plan,grid,opt,front=False):
             if opt.router=='continuation':raise
     if p.collisions:
         if opt.repair=='none':raise negotiated.Congested(f'{p.collisions} conflicting incidences')
-        if opt.repair=='split' or (opt.lamp_panel and opt.repair=='auto'):
+        if opt.repair=='split' or ((opt.lamp_panel or plan.banked) and opt.repair=='auto'):
             from ..pnr.track_split import split
-            p=split(p)
+            p=split(p,ordered=plan.banked)
         elif opt.repair=='sat' or (opt.repair=='auto' and p.collisions<=80):
             try:
                 sat_route.legalize(p,opt.radius,budget_s=25 if opt.effort!='fast' else 4,solver='native')
@@ -228,9 +243,30 @@ def run_grid(plan,grid,opt,front=False):
         elif front:raise negotiated.Congested('need more tracks for exterior pins')
         else:legalize.repair(p)
     p.validate()
+    if plan.compact and not replay:
+        from ..pnr.compact_route import squeeze
+        p=squeeze(p)
     if opt.activity_edges:
         from ..pnr.activity_route import trim
         p=trim(p,opt.activity_edges,opt.activity_inputs)
+    if p.plan.returns:
+        from ..pnr.terrace import clear
+        p=clear(p,replay=bool(replay) and not opt.activity_edges)
+    if plan.compact and not replay:
+        from ..pnr import path_balance
+        p=path_balance.balance(p,fast=fast_returns,margin=160)
+        if p.plan.returns:
+            first=p.clearance
+            p=clear(p)
+            p.clearance['repaired']+=first['repaired']
+        if (opt.objective in ('wallclock','throughput','speed') and opt.iters>=1300
+                and p.plan.returns and p.lamp_panel in (None,'4x6')
+                and not getattr(plan.c,'program',None)):
+            from ..pnr.delay_cut import refine_paths
+            p=refine_paths(p,fast=fast_returns)
+            if opt.iters>=2000:
+                from ..pnr.critical_window import improve
+                p=improve(p,fast=fast_returns)
     return p
 
 
@@ -253,8 +289,12 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
         from ..pnr.breakout import base_height
         base=max(74 if ring else 68,base_height(place)) if opt.io=='pads' and not front else 72 if front else opt.base
         if opt.lamp_panel:base=max(110 if opt.lamp_panel in ('8x16','16x16') else 78,base)
+        if hasattr(place,'ingress'):base=max(base,104)
         clock_link=dict(span=opt.clock_span,line=opt.clock_line or opt.io) if opt.clock_span else None
         p=Chip(place,pdk,opt.io,max(base,opt.base),half,input_span=opt.input_span,clock_link=clock_link)
+        if hasattr(place, 'ingress'):
+            from ..pnr import compact_compound
+            row['compound']=compact_compound.apply(p,min_shared=1,max_extra_rt=3)
         if p.packed and p.clock and return_path in ('wall','critical'):
             from .. import wallgrid
             selected=None
@@ -274,16 +314,29 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
                 row['return_path']='column'
             else:
                 row['return_path']='wall' if not counts.get('retained') else 'mixed'
-        if opt.lamp_panel:
+        if opt.lamp_panel or p.distributed_io:
             from ..pnr.chunk_fit import place_panel
-            row["chunk_fit"]=place_panel(p,opt.panel_deck)
+            deck = opt.panel_deck and not p.distributed_io
+            row["chunk_fit"]=place_panel(p,deck)
+            if getattr(place, "ticket_objective", False):
+                from ..pnr.chunk_fit import loaded
+                p.ticket_objective = dict(deck=deck, chunks=row["chunk_fit"]["after"])
+                if loaded(p.blocks,p.pads,deck=deck)!=p.ticket_objective["chunks"]:
+                    raise ValueError("placed footprint differs from the selected chunk phase")
         pins=dict(inputs=p.inputs,outputs=p.outputs,registers=p.registers,clock=p.clock,
                   oscillator=p.oscillator,pads=p.pads,clock_link=p.clock_link)
+        if getattr(p,'near_banks',None):
+            pins['near_banks']=p.near_banks
+        if p.distributed_io:
+            pins['distributed_io']=True
+            row['distributed_io']=True
         if final and getattr(p,'program_rom',{}).get('socket'):
             from .. import socket_proof
             row['socket_timing']=socket_proof.bounds(lvs.extract(pins,p.blocks).stats)
             socket_proof.paint(p)
         result=lvs.extract(pins,p.blocks)
+        if getattr(p,'near_banks',None):
+            p.bank_clock={k:result.stats['cts'][k] for k in ('insertion_rt','bank_pulses')}
         if 'wall_timing' in row:
             after=result.stats['delay_rt']
             if p.oscillator:
@@ -414,6 +467,14 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         if opt.grid and tuple(opt.grid)!=tuple(replay['grid']):raise ValueError('grid disagrees with routing file')
         opt=replace(opt,topology='grid',grid=tuple(replay['grid']),mapper=replay['mapper'],
                     schedule='alap' if replay['schedule']=='all' else replay['schedule'],padding=replay['padding'])
+    if opt.schedule in ('banked','compact') and (not g.clock or opt.topology=='matrix' or opt.io=='rail'
+            or opt.mapper in ('bulb','compound') or opt.clock_gating):
+        raise ValueError(f'{opt.schedule} scheduling requires a clocked folded grid')
+    if opt.schedule=='compact':
+        from dataclasses import replace
+        if opt.cts not in ('auto','htree') or opt.clock_span is not None:
+            raise ValueError('compact scheduling requires the folded H-tree')
+        opt=replace(opt,cts='htree',topology='grid')
     if opt.io=='rail' and opt.topology=='grid':
         raise ValueError('rail edge links need an accessible boundary, choose matrix')
     if opt.cts=='htree' and not g.clock:raise ValueError('H-tree requires registers')
@@ -424,6 +485,9 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
     if opt.mapper=='bulb' or opt.clock_gating:
         from ..pnr import bulb
         return bulb.candidate(g,pdk,opt,rows)
+    if opt.schedule=='clustered':
+        from . import near_flow
+        return near_flow.search(g,pdk,opt,rows,replay,return_path,wall_budget)
     large=len(g.nodes)>500
     choices={}
     if opt.mapper not in ('auto','refine'):modes=[opt.mapper]
@@ -462,7 +526,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         pareto(rows)
         best[0]['selected']=True
         return best
-    schedules={'auto':(['balanced'] if large else [True,False]),'early':[False],'late':[True],'alap':['all'],'balanced':['balanced']}[opt.schedule]
+    schedules={'auto':(['balanced'] if large else [True,False]),'early':[False],'late':[True],'alap':['all'],'balanced':['balanced'],'banked':['banked'],'compact':['compact']}[opt.schedule]
     if opt.grid:schedules=schedules[:1]
     seen=set()
     for mode in modes:
@@ -519,7 +583,8 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                 if screen and mode in choices:row['cover_screen']=screen
                 rows.append(row)
                 try:
-                    place=packing.Placement(plan) if topology=='matrix' else run_grid(plan,grid,opt,front)
+                    place=packing.Placement(plan) if topology=='matrix' else run_grid(
+                        plan,grid,opt,front,fast_returns=return_path in ('wall','critical'))
                     if grid:
                         place.tree=bool(c.state) and opt.cts!='trunk'
                         place.htree=opt.cts=='htree'
@@ -537,6 +602,10 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                         row['padding']=opt.padding
                         row['final_grid']=place.grid
                         if hasattr(place,'activity'):row['activity']=place.activity
+                        if hasattr(place,'clearance'):row['shelf_clearance']=place.clearance
+                        if hasattr(place,'path_balance'):row['feedback_paths']=place.path_balance
+                        if hasattr(place,'delay_cut'):row['timing_cut']=place.delay_cut
+                        if hasattr(place,'critical_window'):row['critical_window']=place.critical_window
                         if hasattr(c,'decoder_stats'):row['decoder_sharing']=c.decoder_stats
                         if hasattr(place.plan,'distribution'):row['distribution']=place.plan.distribution
                         if hasattr(place,'split_count'):

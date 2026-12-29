@@ -59,13 +59,14 @@ class Seed(negotiated.Packed):
         self.length = sum(s.hi - s.lo + 1 for s in self.spans.values())
 
 
-def test_orthogonal_track_split_keeps_inverting_launch_and_ledger():
+@pytest.mark.parametrize("ordered", [False, True])
+def test_orthogonal_track_split_keeps_inverting_launch_and_ledger(ordered):
     c = fabric.Circuit(inputs={"a": 1, "b": 2}, state={}, clock=None)
     c.gates = {3: fabric.Gate((1, 2)), 4: fabric.Gate((1, 2), True)}
     c.outputs = {"s": 3, "t": 4}
     p = Seed(fabric.plan(c), 4, 4, padding=0, diagnose=True)
     saved = deepcopy(p.coord)
-    q = track_split.split(p)
+    q = track_split.split(p, ordered=ordered)
     assert p.collisions and saved == p.coord and not q.collisions
     assert q.split_count > 0 and q.split_rounds >= 2
     q.validate()

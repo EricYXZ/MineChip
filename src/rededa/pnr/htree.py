@@ -229,16 +229,21 @@ def distribute(p):
     center = (x, level, z)
     p.solid(center, "clock")
     straight(p, start, center)
+    return branches(p, center, ax, az, order, sites, p.top)
+
+
+def branches(p, center, ax, az, order, sites, top):
+    """Emit only paths to the specified terminal subset on the frozen tree."""
     taps = {}
 
     def emit(at, a, b, points, k):
         if k == len(order):
-            if len(points) != 1 or at != (points[0][0], p.top + 2, points[0][1]):
+            if len(points) != 1 or at != (points[0][0], top + 2, points[0][1]):
                 raise ValueError("misplaced H-tree clock contact")
             taps[points[0]] = at
             return
         axis, off = order[k]
-        at = rise(p, at, (p.top + off - at[1]) // 2)
+        at = rise(p, at, (top + off - at[1]) // 2)
         along_x = axis == "X"
         for child, delay in (a if along_x else b).routes:
             active = [pt for pt in points if pt[0 if along_x else 1] in child.leaves]

@@ -30,6 +30,19 @@ def conflicts(p):
 
 
 def repair(p, *, max_steps=220, debug=0, squeeze=0):
+    if getattr(p.plan, 'compact', False):
+        # Expansion on a tiered bank must keep intermediate D terminals,
+        # phase splitter pitch and panel switches in the same coordinate
+        # system. The two-plane expander handles these anchors together.
+        if conflicts(p):
+            from .track_split import split
+            expanded=split(p,ordered=True)
+            for key in ('grid','coord','fixed','left','sites','spans','length',
+                        'split_count','split_rounds'):
+                setattr(p,key,getattr(expanded,key))
+        p.validate()
+        p.collisions=0
+        return p
     # Project landing buffers into their register's private escape bay.
     # Otherwise a crossed local connection would impose an ordering cycle
     # between a fixed bank and the next unconstrained routing layer.

@@ -24,7 +24,9 @@ def setup(folder, dest, edges):
         "use a qualified board",
     )
     spec = read(folder, "osc.json")
-    require("mode" not in spec and "reset" in spec, "expected a resettable single clock")
+    require(spec.get("mode", "locks") in ("locks", "mixed"), "expected a single clock")
+    power_on = "reset" not in spec and read(folder, "recipe.json").get("power_on", False)
+    require(power_on or "reset" in spec, "expected power-on or resettable single clock")
     key = report["game"]["lab"]
     require(len(key) == 10 and all(c in "0123456789abcdef" for c in key), "unexpected lab key")
     clean = ROOT / "build" / "lab" / ("fab_" + key) / "release"
@@ -34,13 +36,22 @@ def setup(folder, dest, edges):
     dest.mkdir()
     for name in ("lab.json", "layout.json", "test.txt", "place.mcfunction"):
         shutil.copyfile(folder / name, dest / name)
-    weave.generate_clock_test(dest, layout, oracle, edges, spec["inputs"][:-1])
+    if (folder / "program-rom.json").is_file():
+        shutil.copyfile(folder / "program-rom.json", dest / "program-rom.json")
+    weave.generate_clock_test(dest, layout, oracle, edges, spec["inputs"][:-1], power_on=power_on)
     longer = read(dest, "osc.json")
     require(longer["expected"][: len(spec["expected"])] == spec["expected"], "oracle changed")
     require(
         all(longer[k] == v for k, v in spec.items() if k not in ("expected", "pauseAfter")),
         "probe changed more than the duration",
     )
+    # Keep the old capture cap for short trials. Make room for the
+    # complete RUN segments on slow boards, including startup and drain.
+    required = (edges + 4) * longer["period_gt"]
+    require(required < 1_000_000, "reduce --edges to fit the sustained trace")
+    if required >= 250_000:
+        longer["sprintLimit"] = 1_000_000
+        dump(dest / "osc.json", longer)
     return clean, longer
 
 
@@ -65,24 +76,41 @@ def main():
         status = read(place, "status.json")
         period = spec["period_gt"]
         require(
-            status["fast"]
+            status["status"] == "PASS"
+            and status["fast"]
+            and status["errors"] == 0
+            and status["max_pair_skew_gt"] == status["max_lock_spread_gt"] == 0
+            and status["paused_hold_gt"] >= period
             and status["qualified_edges"] == args.edges
             and status["max_period_gt"] == status["min_period_gt"] == period,
             "incomplete RUN",
         )
-        measured = _sprint(place / "wallclock.csv")
+        measured = _sprint(place / "wallclock.csv", limit=spec.get("sprintLimit", 250_000))
         require(
-            measured["mode"] == "oscillator" and measured["segments"] == 2, "missing RUN segment"
+            measured["mode"] == "oscillator"
+            and measured["segments"] == 2
+            and measured["ticks"] >= (args.edges - 2) * period,
+            "incomplete RUN segments",
         )
         result = dict(
-            take=key,
+            take=place.name,
             order=i,
             board=name,
+            chunks=status["chunks"],
             period_gt=period,
             edges=args.edges,
             measured_hz=measured["measured_tps"] / period,
             **measured,
         )
+        if spec.get("mode") == "mixed" or (place / "program-rom.json").exists():
+            from rededa.verify.mixed_clock import sustained
+
+            source = args.a if name == "A" else args.b
+            audit = sustained(source, place, expected=spec)
+            require(audit["skew_gt"] == 0 and audit["pause_gt"] >= period,
+                    "sustained clock audit failed")
+            dump(args.out / f"clock-{i}-{name}.json", audit)
+            result["clock_evidence_sha256"] = audit["evidence_sha256"]
         results.append(result)
         print(json.dumps(result), flush=True)
         dump(args.out / "measurements.json", results)

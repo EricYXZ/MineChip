@@ -150,6 +150,9 @@ class Products:
                             self.terms[j]=key;self.cache[key]=j
                         return -self.cache[key]
                     table[i]=nand(nand(a,c),nand(b,c))
+        # Keep the literal correspondence on the short-lived mapper. Physical
+        # cone queries must follow both phases and cannot infer it from IDs.
+        self.table=table
         return {k:lit(v) for k,v in g.outputs.items()},{k:lit(v) for k,v in g.next_bits.items()}
 
     def bind(self,outs,ds):
@@ -185,10 +188,14 @@ class Products:
                     c.gates[t]=Gate((v,))
                     c.next[k]=t
                 used.add(v)
+        self.fixed=fixed
         return c
 
 
 def cover(g,mode='factor',fanin=6):
+    if mode=='compact':
+        from .compact_logic import cover as compact_cover
+        return compact_cover(g,fanin)
     mapper=Products(g,fanin)
     return mapper.bind(*mapper.translate(mode))
 
@@ -199,9 +206,18 @@ class Plan:
     rows:list[dict[int,Gate|None]]
     level:dict[int,int]
     uses:dict[int,list[int]]
+    banked:bool=False
+    compact:bool=False
+    # Only early D landings are listed. Registration is synchronous across
+    # the whole chip regardless of the physical height of the landing.
+    returns:dict[str,int]=field(default_factory=dict)
+    input_pad:int=0
 
     @property
     def depth(self):return len(self.rows)-1
+
+    def end(self,name):
+        return self.returns.get(name,self.depth)
 
 
 def plan(c,late=False,even=False):
@@ -215,10 +231,18 @@ def plan(c,late=False,even=False):
         depth=max(2,depth+depth%2)
     elif even and depth%2:
         depth+=1
+    if late=='compact':
+        from ..pnr.compact_schedule import schedule
+        return schedule(c,earliest,uses,depth)
     levels=dict(earliest)
-    if late=='balanced':
+    if late in ('balanced','banked'):
         from ..pnr.schedule import spread
         levels=spread(c,earliest,uses,depth)
+        if late=='banked':
+            from ..pnr.banked import schedule
+            if not c.next:
+                raise ValueError('banked scheduling requires a register bank')
+            depth=schedule(c,levels,earliest,uses,depth)
     elif late:
         for i in reversed(c.gates):
             latest=min((levels[v]-1 for v in uses[i]),default=depth)
@@ -232,5 +256,5 @@ def plan(c,late=False,even=False):
         if d: rows[d][n]=c.gates[n]
         for t in range(d+1,end+1):
             rows[t][n]=Gate((n,))
-    return Plan(c,rows,levels,uses)
+    return Plan(c,rows,levels,uses,banked=late=='banked')
 

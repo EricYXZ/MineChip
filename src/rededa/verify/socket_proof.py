@@ -118,13 +118,50 @@ def bounds(stats):
                 if p["hold_rt"] is not None), skew_rt=tree["skew_rt"])
 
 
+def _isolate_mask(info, extractor):
+    """Prove that no possible torch contact can bypass a free data pin.
+
+    On the populated template all contacts are present simultaneously.
+    A constant factory column would otherwise conceal a second fanout
+    that becomes observable only after a later edit.
+    """
+    devices = extractor.inputs_by_device
+    rails = {tuple(p) for p in info["rails"]}
+    allowed = set()
+    for point, probe in zip(info["rails"], info["data_probes"], strict=True):
+        p, stop = tuple(point), tuple(probe)
+        while p != stop:
+            _require(p not in allowed and len(devices[p]) == 1, "shared or broken lift")
+            allowed.add(p)
+            p = devices[p][0]
+    active = {p for _, _, p in mask_positions(info)}
+    _require(len(rails) == 32 and len(active) == 2048, "incomplete mask template")
+    x, y = info["x"], info["y"]
+    low, high = info["data_z"][0], info["data_z"][-1]
+    reached = set()
+    for p in extractor.order:
+        if p in active or not any(q in active for q in devices[p]):
+            continue
+        if p in rails:
+            reached.add(p)
+            continue
+        a, b, z = p
+        _require(p in allowed or (x - 130 <= a <= x and b == y + 6 and low <= z <= high),
+                 f"program contact has a path outside the socket at {p}")
+        active.add(p)
+    _require(reached == rails, "some landing devices cannot be programmed")
+
+
 def all_masks(layout, report):
     """Re-extract the union of every possible data arc, before normal signoff."""
     blocks = lvs.layout_blocks(layout)
     for _,_,point in mask_positions(layout["program_rom"]):
         _require(blocks.get(point) in (None, "redstone_torch"), "invalid mask site")
         blocks[point] = "redstone_torch"
-    envelope = bounds(lvs.extract(layout,blocks).stats)
+    extractor = lvs.Extractor(layout,blocks)
+    envelope = bounds(extractor.extract().stats)
+    if layout["program_rom"].get("direct"):
+        _isolate_mask(layout["program_rom"], extractor)
     _require(report["core"].get("socket_timing") == envelope
              and layout["oscillator"]["half_rt"] >= envelope["min_half_rt"]
              and report["period_gt"] >= 2 * envelope["delay_rt"] + 16

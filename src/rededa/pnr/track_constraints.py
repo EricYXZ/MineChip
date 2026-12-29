@@ -28,8 +28,11 @@ class _Frame:
 class TrackConstraints:
     """Sparse incremental problem. Each solve may reuse the previous witness."""
 
-    def __init__(self, deadline: float):
+    def __init__(self, deadline: float, *, max_nodes: int | None = None):
         self.deadline = deadline
+        if max_nodes is not None and (type(max_nodes) is not int or max_nodes < 1):
+            raise ValueError("expected a positive track search budget")
+        self.max_nodes = max_nodes
         self.low = []
         self.high = []
         self.pref = []
@@ -82,6 +85,8 @@ class TrackConstraints:
         return _Search(self, self.pref if preferred is None else preferred).solve()
 
     def check_time(self):
+        if self.max_nodes is not None and self.nodes > self.max_nodes:
+            raise TimeoutError("native track legalization node budget")
         if monotonic() >= self.deadline:
             raise TimeoutError("native track legalization time budget")
 

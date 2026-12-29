@@ -25,6 +25,7 @@ class Chip:
         self.clock_link=clock_link
         self.plan=plan=placement.plan
         self.pack=placement
+        self.distributed_io=bool(getattr(placement,'distributed_io',False))
         self.packed=hasattr(placement,'sites')
         self.front=getattr(placement,'front',False)
         self.half_rt=half_rt
@@ -39,15 +40,31 @@ class Chip:
         self.tag='IO';self.role='input'
         self.panel=False
         self.clock=plan.c.clock
+        if hasattr(placement,'lower_pins'):
+            from .near_place import DROP
+            if getattr(placement,'compact_decks',False):
+                placement.switch_level=base-106
+                # RUN/STEP share the walking deck with the data levers.
+                # Pass the ring below the switch support row while keeping
+                # the RUN lever within two blocks of the data contacts.
+                placement.clock_root_y=base-112
+            else:
+                placement.switch_level=base-DROP
         self.depth=plan.depth
-        self.top=base+4*plan.depth
+        self.shelf=min(plan.returns.values(),default=plan.depth)
+        self.gaps=dict.fromkeys(sorted(set(plan.returns.values())),4)
+        if getattr(plan.c,'partition',None):
+            from .clustered import clearances
+            self.gaps=clearances(plan)
+        self.top=base+4*plan.depth+sum(self.gaps.values())
         if self.top>pdk['max_y']:raise ValueError(f'{self.depth} stages exceed build height')
         self.frontier={}
         self.pins={}
         self.events=[]
         self.sources()
         for d,row in enumerate(plan.rows):
-            self.stages.append(dict(stage=d,y=base+4*d,axis='Z' if d%2 else 'X',nets=list(row)))
+            extra=sum(gap for shelf,gap in self.gaps.items() if d>shelf)
+            self.stages.append(dict(stage=d,y=base+4*d+extra,axis='Z' if d%2 else 'X',nets=list(row)))
             self.layer(d,row)
         if self.clock:
             self.bank()
@@ -63,6 +80,9 @@ class Chip:
             attach(self)
         else:self.outputs={name:self.pins[v] for name,v in plan.c.outputs.items()}
         self.inputs={name:self.inputs[name] for name in [*plan.c.inputs,*([self.clock] if self.clock else [])]}
+        if hasattr(placement,'lower_pins'):
+            from .near_emit import attach as attach_banks
+            attach_banks(self)
         self.refresh()
 
     def refresh(self):
@@ -140,6 +160,10 @@ class Chip:
             self.tag='ROM.'+name
             self.role='input'
             self.solid((2*self.pack.spans[0,v].launch,self.base,2*self.pack.coord[0,v]),'input')
+        for name,v in getattr(c,'read_pins',{}).items():
+            self.tag='READ.'+name
+            self.role='input'
+            self.solid((2*self.pack.spans[0,v].launch,self.base,2*self.pack.coord[0,v]),'input')
         for v,value in c.ties.items():
             z=2*self.pack.coord[0,v]
             p=2*self.pack.spans[0,v].launch,self.base,z
@@ -174,7 +198,8 @@ class Chip:
 
     def layer(self,d,row):
         pack=self.pack
-        y=self.base+4*d
+        y=self.stages[d]['y']
+        gap=self.gaps.get(d-1,0)
         outs=set(self.plan.c.outputs.values())
         axis='z' if d%2 else 'x'
         for n,gate in row.items():
@@ -195,9 +220,14 @@ class Chip:
             if gate:
                 self.role='join'
                 for v,u in zip(gate.args,pins,strict=True):
+                    # Two extra inverters cross an intermediate register
+                    # plane without changing the logic level or the state cut.
+                    for off in range(-4-gap,-4,2):
+                        self.put(pt(u,off+1),TORCH)
+                        self.solid(pt(u,off+2),'join')
                     self.put(pt(u,-3),TORCH)
                     self.vias.append(dict(stage=d,src=v,dst=n,kind='vertical_inverter',
-                                      start=pt(u,-4),end=pt(u,-2)))
+                                      start=pt(u,-4-gap),end=pt(u,-2)))
                 for u in range(min([c,*pins]),max([c,*pins])+1):
                     if u%2:
                         self.diode(pt(u,-2),direction(1 if u<c else -1))

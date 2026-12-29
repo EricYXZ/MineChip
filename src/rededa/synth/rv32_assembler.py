@@ -12,6 +12,8 @@ LABEL = r"[A-Za-z_.$][A-Za-z0-9_.$]*"
 
 def source_name(top):
     """Select the signed assembly file for a physical board generation."""
+    if top == "pico_board":
+        return "boot.S"
     return "snake.S" if top == "vex_snake" else "well.S"
 
 
@@ -66,6 +68,11 @@ def _encode(code, pc, labels):
         raise ValueError("expected an instruction and operands")
     op = parts[0].lower()
     args = [s.strip() for s in parts[1].split(",")]
+    if op == ".word" and len(args) == 1:
+        value = _integer(args[0])
+        if not 0 <= value < 2**32:
+            raise ValueError(".word expects an unsigned 32-bit value")
+        return value
     if op in ("addi", "slli") and len(args) == 3:
         rd, rs = map(_reg, args[:2])
         value = _integer(args[2])

@@ -7,22 +7,47 @@ from collections import Counter
 import random
 
 
-def spread(c,earliest,uses,depth,seed=11,effort=6):
+def spread(c,earliest,uses,depth,seed=11,effort=6,*,deadlines=None,locked=None,proportional=False):
     rng=random.Random(seed)
     end=set(c.terminals)
+    deadlines=deadlines or {}
+    locked=locked or {}
+    for bounds in (deadlines,locked):
+        if any(n not in c.gates or type(d) is not int or not 1<=d<=depth
+               for n,d in bounds.items()):
+            raise ValueError('invalid collector layer constraint')
     times=earliest.copy()
     # Start with gates on the critical paths in place. Bring very late
     # independent cones back toward the slots with spare collector capacity.
     latest={}
     for i in reversed(c.gates):
-        latest[i]=min((latest[v]-1 for v in uses[i]),default=depth)
+        bound=deadlines.get(i,depth)
+        latest[i]=min(bound,min((latest[v]-1 for v in uses[i]),default=depth))
+        if deadlines and latest[i]<earliest[i]:
+            raise ValueError('infeasible collector deadline')
+        if i in locked:
+            if not earliest[i]<=locked[i]<=latest[i]:
+                raise ValueError('infeasible fixed collector layer')
+            latest[i]=times[i]=locked[i]
+            continue
         if len(c.gates[i].args)==1 and c.gates[i].inv:continue
         if all(len(uses[a])>1 for a in c.gates[i].args):
-            times[i]=min((times[v]-1 for v in uses[i]),default=depth)
+            times[i]=min(bound,min((times[v]-1 for v in uses[i]),default=depth))
+    if proportional:
+        # A reverse deadline can be much earlier than the tallest cluster.
+        # Interpolate on each complete path, including its clock clearance.
+        distance={}
+        for i in reversed(c.gates):
+            distance[i]=max((distance[n]+1 for n in uses[i]),default=0)
+        for i in c.gates:
+            start=earliest[i]
+            rank=round(start+(latest[i]-start)*start/(start+distance[i]))
+            times[i]=max(rank,1+max(times[v] for v in c.gates[i].args))
+            if times[i]>latest[i]:raise ValueError('infeasible proportional gate rank')
     hist={i:Counter(times[j] for j in uses[i]) for i in times}
     live=[0]*(depth+1);logic=[0]*(depth+1);fanin=[0]*(depth+1);fanout=[0]*(depth+1)
     def last(i):
-        return depth if i in end else max(times[i],max(hist[i],default=0)-1)
+        return deadlines.get(i,depth) if i in end else max(times[i],max(hist[i],default=0)-1)
     for i in times:
         for d in range(times[i],last(i)+1):live[d]+=1
         for d,n in hist[i].items():fanout[d]+=n*n
@@ -32,14 +57,14 @@ def spread(c,earliest,uses,depth,seed=11,effort=6):
         # Heavy fanout distorts every destination projection, and a broad
         # fanin needs collector space distinct from live vertical rails.
         return (live[d]+1.35*logic[d]+fanin[d]*.85)**2+fanout[d]*95
-    order=[i for i in c.gates if latest[i]>earliest[i]]
+    order=[i for i in c.gates if latest[i]>earliest[i] and i not in locked]
     for sweep in range(effort):
         if sweep%3==2:rng.shuffle(order)
         else:order.sort(reverse=bool(sweep%3==0))
         for i in order:
             args=c.gates[i].args
             lo=max(times[a] for a in args)+1
-            hi=min((times[v]-1 for v in uses[i]),default=depth)
+            hi=min(deadlines.get(i,depth),min((times[v]-1 for v in uses[i]),default=depth))
             old=times[i]
             if hi<=lo:continue
             wt=len(args)**1.3

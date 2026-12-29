@@ -1,0 +1,120 @@
+{
+  "status": "PASS",
+  "upstream": "ef203c2b0a3fb793280f5114941416c425c5b461",
+  "icarus": true,
+  "sha256": {
+    "picorv32.v": "0836050971b3c6cdd28ac3b1e5719a67fb645161912bef1e472e63995ceb0622",
+    "picorv32_redstone.v": "893576ddcb56ba0bd7355206016365a12e8c40553a505b7fa06f1b3721eb6df2",
+    "program.sv": "036fe7e2e4c3f5e5534a7b8f5091aa39e92abe44bf9a4a7436c039a5bec88e9d",
+    "pico_board.sv": "b5c175e6965ac55b075f42886409a7e0a534ec3819f3df59d15ec6c0134fe970",
+    "checks.S": "4bfa16c59bf6d67d6e03d63307736c489d427a91c43b7de0a3d1ca0e03e8ac00",
+    "checks.hex": "6e4b58fcab70dea9231f3dd2b5e19563993233b6a7c9a6670f61b5e607888868",
+    "bench.sv": "16885597d8ffb68fea40b81f6c4deed363fc30cbc6ca9aa198538dcebaca4ac3"
+  },
+  "state_bits": 1779,
+  "panel_bits": 24,
+  "edges": {
+    "automatic": 62,
+    "manual": 60,
+    "live_inputs": 178,
+    "isa": 1632
+  },
+  "rom_writes": [
+    [
+      13,
+      165
+    ],
+    [
+      22,
+      90
+    ],
+    [
+      61,
+      255
+    ]
+  ],
+  "ram_writes": [
+    [
+      48,
+      801
+    ],
+    [
+      60,
+      802
+    ]
+  ],
+  "programs": [
+    {
+      "name": "arithmetic",
+      "trap_at": 34,
+      "register_writes": 6,
+      "led": 65517
+    },
+    {
+      "name": "shifts",
+      "trap_at": 58,
+      "register_writes": 7,
+      "led": 0
+    },
+    {
+      "name": "immediates",
+      "trap_at": 38,
+      "register_writes": 7,
+      "led": 0
+    },
+    {
+      "name": "logic",
+      "trap_at": 31,
+      "register_writes": 6,
+      "led": 0
+    },
+    {
+      "name": "byte",
+      "trap_at": 36,
+      "register_writes": 4,
+      "led": 0
+    },
+    {
+      "name": "halfword",
+      "trap_at": 36,
+      "register_writes": 4,
+      "led": 0
+    },
+    {
+      "name": "beq-bne-blt",
+      "trap_at": null,
+      "register_writes": 16,
+      "led": 0
+    },
+    {
+      "name": "bge-bltu-bgeu",
+      "trap_at": null,
+      "register_writes": 16,
+      "led": 0
+    },
+    {
+      "name": "jump",
+      "trap_at": 27,
+      "register_writes": 4,
+      "led": 127
+    },
+    {
+      "name": "illegal",
+      "trap_at": 6,
+      "register_writes": 0,
+      "led": 0
+    },
+    {
+      "name": "misaligned",
+      "trap_at": 8,
+      "register_writes": 0,
+      "led": 0
+    },
+    {
+      "name": "ecall",
+      "trap_at": 6,
+      "register_writes": 0,
+      "led": 0
+    }
+  ]
+}

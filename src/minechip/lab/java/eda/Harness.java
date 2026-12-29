@@ -482,23 +482,26 @@ final class Harness {
     }
 
     /** Live clock qualification. The only writes are pulls on the explicitly
-     * declared external switches. Observe the real root and either the two
-     * latch phases or each bank's pulse-forming redstone torch. */
+     * declared external switches. Paired locks, pulse sources and locally
+     * gated writes can all be observed on the same physical root cycle. */
     private final class AutoClock {
         enum Stage { RESET_SETUP, RESET_HIGH, RESET_LOW, DATA, RUN, DRAIN, HOLD }
         final LabPlan.Oscillator spec;
-        final PrintWriter trace,phaseLog,hold;
+        final PrintWriter trace,phaseLog,pulseLog,gateLog,hold;
         final PrintWriter reads;
         final List<BlockPos> addressBus=new ArrayList<>(), dataBus=new ArrayList<>();
         final ArrayList<Wave> waves=new ArrayList<>();
         final HashMap<BlockPos,Integer> monitors=new HashMap<>();
         final List<BlockPos> taps=new ArrayList<>();
+        final List<GateWatch> gates=new ArrayList<>();
         final int[] cursor,rawAt;
         final boolean[] locked,raw;
         Stage stage;
         String segment="run",glitch;
         int launched,completed,finishedWaves,finishedPulses,holdStart,holdLength,held,segmentStart;
         int periodMin=Integer.MAX_VALUE,periodMax,spreadMax,pairMax;
+        int gatedWaves,gateSkew;
+        long gatedOpenings,gatedChanges;
         boolean previousRoot,watch;
         Cycle cycle;
         PulseWave pulse;
@@ -508,7 +511,7 @@ final class Harness {
             final String part;
             int fall=-1,sample=-1;
             String row;
-            boolean emitted;
+            boolean emitted,gatesDone;
             Cycle(Cycle preceding) {
                 id=launched++; rise=t; part=segment;
                 period=preceding==null?-1:t-preceding.rise;
@@ -541,9 +544,9 @@ final class Harness {
                 int min=Integer.MAX_VALUE,max=-1;
                 for(int at:arrival){min=Math.min(at,min);max=Math.max(at,max);}
                 spreadMax=Math.max(spreadMax,max-min);
-                boolean ok=max-min<=spec.maxSkew;
+                boolean ok=max-min<=spec.maxSkew&&(!spec.mixed||min==origin+spec.capture);
                 record(ok?"PASS":"FAIL");
-                if(!ok)throw new IllegalStateException("lock skew "+(max-min)+" GT exceeds "+spec.maxSkew+" at edge "+owner.id);
+                if(!ok)throw new IllegalStateException("lock delays "+(min-origin)+".."+(max-origin)+" GT at edge "+owner.id);
                 ++finishedWaves;
             }
         }
@@ -552,7 +555,7 @@ final class Harness {
          * rise and one fall at each source. No root fall starts a new pulse. */
         final class PulseWave {
             final Cycle owner;
-            final int[] begins=new int[taps.size()],ends=new int[taps.size()];
+            final int[] begins=new int[spec.pulses.size()],ends=new int[spec.pulses.size()];
             int count;
             boolean emitted;
             PulseWave(Cycle cycle) {
@@ -565,11 +568,11 @@ final class Harness {
                     var pin=spec.pulses.get(i);
                     int a=begins[i],b=ends[i];
                     String name=pin.name().replace("\"","\"\"");
-                    phaseLog.println(owner.id+","+owner.part+","+owner.rise+","+i+",\""+name+"\","+
+                    pulseLog.println(owner.id+","+owner.part+","+owner.rise+","+i+",\""+name+"\","+
                         number(a)+","+number(b)+","+number(a-owner.rise)+","+
                         (a<0||b<0?"":Integer.toString(b-a))+","+pin.delay()+","+pin.width()+","+result);
                 }
-                phaseLog.flush();emitted=true;
+                pulseLog.flush();emitted=true;
             }
             void observe(int i,boolean high) {
                 var pin=spec.pulses.get(i);
@@ -593,6 +596,102 @@ final class Harness {
             }
         }
 
+        /** A quiet word has no opening, even on a busy cycle. Capture the
+         * LOCKED bit on the stored repeater, or POWERED on both the primary
+         * bulb and its subtractor. Separately record the actual stored bit.
+         * No expected-enable stream is supplied to the Java observer. */
+        final class GateWatch {
+            final LabPlan.GatePin pin;
+            final String quoted;
+            boolean active,signal,before,value;
+            int opened,closed,changed,gateOn,gateOff;
+            GateWatch(LabPlan.GatePin pin) {
+                this.pin=pin;
+                quoted="\""+pin.name().replace("\"","\"\"")+"\"";
+            }
+            boolean active(BlockState st) {
+                return pin.copper()?st.getValue(BlockStateProperties.POWERED):!st.getValue(BlockStateProperties.LOCKED);
+            }
+            boolean stored(BlockState st) {
+                return st.getValue(pin.copper()?BlockStateProperties.LIT:BlockStateProperties.POWERED);
+            }
+            boolean valid(BlockState st) {
+                return st.is(pin.copper()?Blocks.COPPER_BULB.waxed().unaffected():Blocks.REPEATER);
+            }
+            void read(boolean initialize) {
+                var st=level.getBlockState(pin.q());
+                if(!valid(st))throw new IllegalStateException("missing gated storage "+pin.name());
+                if(initialize)value=stored(st);
+                if(active(st)!=active||stored(st)!=value)
+                    throw new IllegalStateException("unobserved storage transition "+pin.name()+" at GT "+t);
+                if(pin.copper()) {
+                    var gate=level.getBlockState(pin.gate());
+                    if(!gate.is(Blocks.COMPARATOR)||gate.getValue(BlockStateProperties.POWERED)!=signal||
+                            signal!=active||!(level.getBlockEntity(pin.gate()) instanceof ComparatorBlockEntity cmp)||
+                            cmp.getOutputSignal()!=(active?15:0))
+                        throw new IllegalStateException("toggle driver differs from bulb power "+pin.name()+" at GT "+t);
+                }
+            }
+            void begin() {
+                read(false);
+                if(active)throw new IllegalStateException("gate already open "+pin.name()+" at GT "+t);
+                before=value;
+                opened=closed=changed=gateOn=gateOff=-1;
+            }
+            void fault(int gt,String reason) {
+                if(glitch==null)glitch=reason+" "+pin.name()+" at GT "+gt;
+            }
+            void observe(int gt,BlockPos pos,BlockState st) {
+                boolean driver=pos.equals(pin.gate());
+                if(!(driver?st.is(Blocks.COMPARATOR):valid(st))) {
+                    fault(gt,"gated element replaced");return;
+                }
+                boolean on=driver?st.getValue(BlockStateProperties.POWERED):active(st);
+                boolean level=driver?value:stored(st);
+                boolean edge=on!=(driver?signal:active);
+                if(!edge&&level==value)return;
+                if(cycle==null||cycle.gatesDone) {
+                    fault(gt,"gated transition outside a cycle");return;
+                }
+                int start=cycle.rise+spec.capture;
+                if(edge) {
+                    int first=driver?gateOn:opened,last=driver?gateOff:closed;
+                    if(on)gateSkew=Math.max(gateSkew,Math.abs(gt-start));
+                    if(gt!=start+(on?0:spec.width)||last>=0||on!=(first<0)) {
+                        fault(gt,"missing, extra or displaced gate edge");return;
+                    }
+                    if(driver) {
+                        signal=on;
+                        if(on)gateOn=gt;else gateOff=gt;
+                    } else {
+                        active=on;
+                        if(on)opened=gt;else closed=gt;
+                    }
+                }
+                if(level!=value) {
+                    if(changed>=0||gt!=start+(pin.copper()?0:2)) {
+                        fault(gt,"repeated or displaced Q update");return;
+                    }
+                    value=level;
+                    changed=gt;
+                }
+            }
+            void finishWindow() {
+                read(false);
+                if(active||(opened<0)!=(closed<0)||(changed>=0&&opened<0)||
+                        (pin.copper()&&(gateOn!=opened||gateOff!=closed||(opened>=0)!=(before!=value))))
+                    throw new IllegalStateException("invalid or unclosed write "+pin.name()+" at GT "+t);
+                if(opened>=0)++gatedOpenings;
+                if(changed>=0)++gatedChanges;
+            }
+            void record(String result) {
+                gateLog.println(cycle.id+","+cycle.part+","+cycle.rise+","+pin.bit()+","+quoted+","+
+                    number(opened)+","+number(closed)+","+number(opened-cycle.rise)+","+
+                    (closed<0||opened<0?"":Integer.toString(closed-opened))+","+
+                    bit(before)+","+bit(value)+","+number(changed)+","+result);
+            }
+        }
+
         AutoClock(LabPlan.Oscillator config) throws IOException {
             spec=config;
             Path pins=Path.of("program-rom.json");
@@ -605,9 +704,12 @@ final class Harness {
                 reads=csv("rom-reads.csv","edge,sample_gt,address,word");
             } else reads=null;
             trace=csv("run-trace.csv","edge,segment,rise_gt,fall_gt,period_gt,high_gt,low_gt,sample_gt,run,clock,root,inputs,expected_q,observed_q,expected,observed,status");
-            phaseLog=spec.aperture ?
-                csv("bank-pulses.csv","edge,segment,root_gt,bank,name,rise_gt,fall_gt,delay_gt,width_gt,expected_delay_gt,expected_width_gt,status") :
+            phaseLog=spec.aperture?null:
                 csv("clock-skew.csv","edge,segment,phase,root_gt,bit,name,master_gt,slave_gt,master_delay_gt,slave_delay_gt,skew_gt,master_locked,slave_locked,status");
+            pulseLog=spec.pulses.isEmpty()?null:
+                csv("bank-pulses.csv","edge,segment,root_gt,bank,name,rise_gt,fall_gt,delay_gt,width_gt,expected_delay_gt,expected_width_gt,status");
+            gateLog=spec.mixed?
+                csv("gated-windows.csv","edge,segment,root_gt,bit,name,open_gt,close_gt,delay_gt,width_gt,before,after,change_gt,status"):null;
             hold=csv("clock-hold.csv","tick,elapsed_gt,run,clock,root,observed_q,observed,status");
             names.put(spec.run,"RUN"); names.put(spec.root,"ROOT");
             for(var pair:spec.locks) {
@@ -615,14 +717,24 @@ final class Harness {
                 names.put(pair.master(),pair.name()+".master");
                 names.put(pair.slave(),pair.name()+".slave");
             }
-            for(var pin:spec.pulses) {
-                taps.add(pin.pos());
-                names.put(pin.pos(),"PULSE."+pin.name());
-            }
             cursor=new int[taps.size()];locked=new boolean[taps.size()];
-            rawAt=new int[taps.size()+1];raw=new boolean[taps.size()+1];
+            rawAt=new int[taps.size()+spec.pulses.size()+1];raw=new boolean[rawAt.length];
             monitors.put(spec.root,0);
             for(int i=0;i<taps.size();i++)monitors.put(taps.get(i),i+1);
+            for(int i=0;i<spec.pulses.size();i++) {
+                var pin=spec.pulses.get(i);
+                monitors.put(pin.pos(),taps.size()+1+i);
+                names.put(pin.pos(),"PULSE."+pin.name());
+            }
+            for(var pin:spec.gated) {
+                int channel=~gates.size();
+                gates.add(new GateWatch(pin));
+                monitors.put(pin.q(),channel);
+                if(pin.copper()) {
+                    monitors.put(pin.gate(),channel);
+                    names.put(pin.gate(),"GATE."+pin.name());
+                }
+            }
         }
 
         void loadBus(JsonObject rom,String key,int width,List<BlockPos> bus) throws IOException {
@@ -668,7 +780,11 @@ final class Harness {
             if(!watch)return;
             Integer channel=monitors.get(p);
             if(channel==null)return;
-            boolean sensePulse=spec.aperture&&channel!=0;
+            if(channel<0) {
+                gates.get(~channel).observe(tick,p,st);
+                return;
+            }
+            boolean sensePulse=channel>taps.size();
             if(!st.is(sensePulse?Blocks.REDSTONE_TORCH:Blocks.REPEATER)){glitch="clock element removed at "+p;return;}
             boolean next=st.getValue(channel==0?BlockStateProperties.POWERED:
                 sensePulse?BlockStateProperties.LIT:BlockStateProperties.LOCKED);
@@ -683,11 +799,18 @@ final class Harness {
             out.addProperty("root_rises",launched);
             out.addProperty("qualified_edges",completed);
             out.addProperty("lock_waves",finishedWaves);
-            if(spec.aperture) {
-                out.addProperty("mode","aperture");
+            if(spec.aperture||spec.mixed) {
+                out.addProperty("mode",spec.mixed?"mixed":"aperture");
                 out.addProperty("pulse_sources",spec.pulses.size());
                 out.addProperty("pulse_waves",finishedPulses);
                 out.addProperty("qualified_pulses",(long)finishedPulses*spec.pulses.size());
+            }
+            if(spec.mixed) {
+                out.addProperty("gated_bits",gates.size());
+                out.addProperty("gated_waves",gatedWaves);
+                out.addProperty("gated_openings",gatedOpenings);
+                out.addProperty("gated_changes",gatedChanges);
+                out.addProperty("max_gate_skew_gt",gateSkew);
             }
             if(periodMax>0) {
                 out.addProperty("min_period_gt",periodMin);
@@ -712,10 +835,9 @@ final class Harness {
             status("RUNNING","manual setup");
         }
         void assertLocks(boolean high) {
-            if(spec.aperture) {
-                for(var p:taps)if(torch(p))throw new IllegalStateException("pulse source not idle at "+p.toShortString());
-                return;
-            }
+            for(var pin:spec.pulses)if(torch(pin.pos()))
+                throw new IllegalStateException("pulse source not idle at "+pin.pos().toShortString());
+            for(var gate:gates)gate.read(!watch);
             for(int i=0;i<taps.size();i++) {
                 boolean actual=repeater(taps.get(i),true),expected=(i%2==0)==high;
                 if(actual!=expected)throw new IllegalStateException("bad "+(i%2==0?"master":"slave")+
@@ -755,9 +877,10 @@ final class Harness {
             if(!inputs().equals(spec.data)||lever(spec.run)||repeater(spec.root,false))
                 throw new IllegalStateException("unexpected control level before RUN");
             assertLocks(false);
-            previousRoot=raw[0]=false;
+            previousRoot=false;
+            Arrays.fill(raw,false);
             pulse=null;
-            for(int i=0;i<taps.size();i++)locked[i]=raw[i+1]=!spec.aperture&&i%2==1;
+            for(int i=0;i<taps.size();i++)locked[i]=raw[i+1]=i%2==1;
             watch=true;segmentStart=t;
             stage(Stage.RUN);
             Meter.begin(level,t);
@@ -777,8 +900,9 @@ final class Harness {
                 if(cycle.period<spec.minPeriod||cycle.period>spec.maxPeriod||cycle.low<spec.minLow)
                     throw new IllegalStateException("edge "+index+" period="+cycle.period+" low="+cycle.low+" GT outside bounds");
             }
-            if(spec.aperture)pulse=new PulseWave(cycle);
-            else waves.add(new Wave(cycle,true));
+            if(!spec.pulses.isEmpty())pulse=new PulseWave(cycle);
+            if(!spec.aperture)waves.add(new Wave(cycle,true));
+            for(var gate:gates)gate.begin();
             event(t,"ROOT_RISE",segment);
         }
         void fall() {
@@ -795,14 +919,30 @@ final class Harness {
             }
         }
         void monitorPulses() {
-            for(int i=0;i<taps.size();i++) {
-                boolean lit=torch(taps.get(i));
+            for(int i=0;i<spec.pulses.size();i++) {
+                var p=spec.pulses.get(i).pos();
+                boolean lit=torch(p);
                 if(pulse!=null)pulse.observe(i,lit);
-                else if(lit)throw new IllegalStateException("pulse before root rise at "+taps.get(i)+" GT "+t);
+                else if(lit)throw new IllegalStateException("pulse before root rise at "+p+" GT "+t);
             }
-            if(pulse!=null&&!pulse.emitted&&pulse.count==taps.size()) {
+            if(pulse!=null&&!pulse.emitted&&pulse.count==spec.pulses.size()) {
                 pulse.record("PASS");
                 ++finishedPulses;
+            }
+        }
+        void monitorGates() {
+            if(cycle==null||cycle.gatesDone)return;
+            int age=t-cycle.rise-spec.capture;
+            // The passive change listener covers every intervening GT, including
+            // glitches shorter than an end-of-tick poll. Cross-check both ends
+            // in the world so a missing callback cannot substitute for a write.
+            if(age==0)for(var gate:gates)gate.read(false);
+            if(age==spec.width) {
+                for(var gate:gates)gate.finishWindow();
+                for(var gate:gates)gate.record("PASS");
+                gateLog.flush();
+                cycle.gatesDone=true;
+                ++gatedWaves;
             }
         }
         void monitorLocks() {
@@ -876,7 +1016,9 @@ final class Harness {
                 if(root)rise();else fall();
                 previousRoot=root;
             }
-            if(spec.aperture)monitorPulses();else monitorLocks();
+            if(!spec.pulses.isEmpty())monitorPulses();
+            if(!spec.aperture)monitorLocks();
+            if(spec.mixed)monitorGates();
             if(stage==Stage.HOLD){holdCheck();return;}
             if(stage==Stage.RUN) {
                 if(cycle==null && t-segmentStart>=spec.startupLimit)
@@ -886,7 +1028,7 @@ final class Harness {
             }
             if(cycle!=null && cycle.sample<0 && t-cycle.rise>=spec.sampleDelay)sample();
             if(cycle!=null && cycle.sample>=0 && cycle.fall>=0 && !cycle.emitted &&
-                (!spec.aperture || finishedPulses==launched)) {
+                (spec.pulses.isEmpty() || finishedPulses==launched)&&(!spec.mixed||cycle.gatesDone)) {
                 emit("PASS");
                 if(!plan.loadStep(level))throw new IllegalStateException("lost active clock chunk "+plan.waiting);
                 status("RUNNING","observed edge "+cycle.id);
@@ -895,7 +1037,8 @@ final class Harness {
                 int limit=Math.max(plan.settleTicks,Math.max(spec.sampleDelay,spec.lockLimit)+plan.minTicks+plan.quiet);
                 if(!ready(limit,false))return;
                 if(cycle==null||!cycle.emitted||finishedWaves!=waves.size()||
-                        (spec.aperture&&finishedPulses!=launched)) {
+                        (!spec.pulses.isEmpty()&&finishedPulses!=launched)||
+                        (spec.mixed&&gatedWaves!=launched)) {
                     if(t-start>=limit)throw new IllegalStateException("incomplete final clock wave");
                     return;
                 }
@@ -916,18 +1059,28 @@ final class Harness {
             }
         }
         void verify() throws IOException {
-            boolean complete=spec.aperture?finishedPulses==completed:finishedWaves==2*completed;
+            boolean complete=(spec.aperture||finishedWaves==2*completed)&&
+                (spec.pulses.isEmpty()||finishedPulses==completed)&&(!spec.mixed||gatedWaves==completed);
             if(completed!=spec.edges.size()||!complete||held<holdLength||!segment.equals("resume"))
                 throw new IllegalStateException("incomplete autonomous clock verification");
-            if(trace.checkError()||phaseLog.checkError()||hold.checkError())throw new IOException("clock CSV write failed");
+            if(trace.checkError()||hold.checkError()||(phaseLog!=null&&phaseLog.checkError())||
+                    (pulseLog!=null&&pulseLog.checkError())||(gateLog!=null&&gateLog.checkError()))
+                throw new IOException("clock CSV write failed");
         }
         void failed(Throwable e) {
             if(!watch && launched==0)return;
             ++errors;emit("FAIL");
             for(var wave:waves)if(!wave.emitted)wave.record("FAIL");
             if(pulse!=null&&!pulse.emitted)pulse.record("FAIL");
+            if(cycle!=null&&!cycle.gatesDone)for(var gate:gates)gate.record("FAIL");
             event(t,"OSC_FAIL",e.toString());
         }
-        void close(){trace.close();phaseLog.close();hold.close();}
+        void close(){
+            trace.close();hold.close();
+            if(phaseLog!=null)phaseLog.close();
+            if(pulseLog!=null)pulseLog.close();
+            if(gateLog!=null)gateLog.close();
+            if(reads!=null)reads.close();
+        }
     }
 }

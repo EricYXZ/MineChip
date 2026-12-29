@@ -94,7 +94,9 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False):
     p.diode((ctrl,yt,k-1),SOUTH,'support_clock')
     if north:
         panel=getattr(getattr(p,'pack',None),'lamp_panel',None)
-        if panel:
+        if getattr(getattr(p,'pack',None),'distributed_io',False):
+            edge = -18
+        elif panel:
             from .pixel_panel import north_edge
             edge=north_edge(panel)
         else:

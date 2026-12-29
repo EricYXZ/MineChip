@@ -1,0 +1,363 @@
+"""Pin-constrained two-deck placement of the compact read and write cones.
+
+The upper grid keeps the compute state; a second, much shallower grid
+receives only the Qs and levers used by the memory ports. Fixed contacts
+are physical routing constraints on both grids, never logical aliases.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from ..synth import fabric, storage_cut
+from . import near_bank, pixel_panel, negotiated
+
+DROP = 134
+
+
+def toggle_position(grid):
+    """Eastern service strip outside the ROM, panel and register array."""
+    return 2 * grid[0] - 24, -54, 5
+
+
+@dataclass(frozen=True)
+class Region:
+    name: str
+    x: int
+    y: int
+    z: int
+    spec: near_bank.Plan
+
+    def point(self, pos):
+        x, y, z = pos
+        return x + self.x, y, z + self.z
+
+    def input(self, pin):
+        return self.point(self.spec.inputs[pin])
+
+    def output(self, pin):
+        return self.point(self.spec.outputs[pin])
+
+
+def regions(c, grid):
+    """Abut the two widest decks along X. Both interfaces point north."""
+    nx, nz = grid[:2]
+    specs = sorted(c.partition.banks, key=lambda b: -len(b.rows))
+    if len(specs) != 2 or min(nx, nz) < 142:
+        raise ValueError("side-by-side near-memory placement needs two banks and room for the ports")
+    result = {}
+    for i, b in enumerate(specs):
+        y = -36 - 4 * i
+        spec = near_bank.plan(b.rows, b.width, len(b.we), q_y=y)
+        x = 0 if not i else 2 * (nx - 79)
+        z = 2 * nz - (140 if not i else 56)
+        result[b.name] = Region(b.name, x, y, z, spec)
+    return result
+
+
+def sites(c, grid):
+    nx, nz, nc = grid
+    nr = (len(c.state) + nc - 1) // nc
+    if 4 * nc > nx or 3 * nr > nz:
+        raise ValueError("register island exceeds grid")
+    left = min(nx - 4 * nc, max(0, (nx - 4 * nc) * 3 // 4))
+    front = max(0, (nz - 3 * nr) // 4)
+    if getattr(c, "cluster_cover", None) in ("shared", "grouped"):
+        left = (nx - 4 * nc) * 3 // 5
+        front = (nz - 3 * nr) * 3 // 10
+    return [left + 4 * i for i in range(nc)], [front + 3 * i for i in range(nr)]
+
+
+def _locations(c, grid):
+    nx, nz, nc = grid
+    xs, zs = sites(c, grid)
+    return [(2 * xs[j % nc], 2 * zs[j // nc]) for j in range(len(c.state))]
+
+
+def _eligible(grid, xy, areas):
+    """Do not let a long shaft punch through ROM, a row or a port riser."""
+    x, z = xy
+    if z <= 96 and x < 178:
+        return False
+    for i, area in enumerate(areas.values()):
+        if not area.x - 6 <= x <= area.x + 156:
+            continue
+        if area.z - 14 <= z <= area.z + (132 if not i else 42):
+            return False
+    return True
+
+
+def order(c, grid, *, distributed=False):
+    """Keep DOUT consumers and DIN producers near their own bit columns."""
+    nx, nz, nc = grid
+    loc = _locations(c, grid)
+    areas = regions(c, grid)
+    initial = list(c.state) if distributed else pixel_panel.bank_order(c, list(c.state), nc, "4x6")
+    fixed = set(c.program["address"])
+    if not distributed:
+        fixed.update(k for k, v in c.state.items() if v in c.outputs.values())
+    slots = {i: k for i, k in enumerate(initial) if k in fixed}
+    # Keep the address leads in a single column by the ROM decoder.
+    # On a bare die all other bits remain free to trade positions.
+    col = next(i for i in range(nc) if loc[i][0] >= 170)
+    for i, k in enumerate(c.program["address"]):
+        slots.pop(initial.index(k))
+    slots.update({(i + 2) * nc + col: k for i, k in enumerate(c.program["address"])})
+    free = set(range(len(loc))) - slots.keys()
+    pc_x, pc_z = loc[7 * nc + col]
+    eligible = {
+        i for i in free if _eligible(grid, loc[i], areas)
+        and not (loc[i][1] <= pc_z and 145 <= loc[i][0] < pc_x)
+    }
+    eligible_all = eligible.copy()
+    ports = set(c.ingress.inputs) & c.state.keys() - fixed
+    if len(eligible) < len(ports):
+        raise ValueError(f"only {len(eligible)} free write shafts for {len(ports)} registered sources")
+    preferences = {}
+    # Walk real connectivity, including shared decoder roots and control bits.
+    positions = {}
+    for b in c.partition.banks:
+        area = areas[b.name]
+        for pin in b.inputs():
+            pos = area.input(pin.split(".")[-1])
+            positions[c.ingress.outputs[pin]] = [(pos[0], pos[2] - 12)]
+    for n, gate in reversed(c.ingress.gates.items()):
+        if n in positions:
+            for u in gate.args:
+                positions.setdefault(u, []).extend(positions[n][:32])
+    for name in ports:
+        points = positions[c.ingress.inputs[name]]
+        preferences[name] = (
+            sum(x for x, _ in points) / len(points),
+            sum(z for _, z in points) / len(points),
+        )
+    # Place the most constrained targets first; break ties in source order.
+    rank = {k: i for i, k in enumerate(c.state)}
+    for key in sorted(ports, key=lambda k: (preferences[k][0], preferences[k][1], rank[k])):
+        x, z = preferences[key]
+        i = min(eligible, key=lambda j: (abs(loc[j][0] - x) + abs(loc[j][1] - z), j))
+        slots[i] = key
+        eligible.remove(i)
+        free.remove(i)
+    occupied = set(slots.values())
+    remaining = [n for n in c.state if n not in occupied]
+    remaining.sort(key=lambda n: (c.clusters[n], rank[n]))
+    slots.update(zip(sorted(free), remaining, strict=True))
+    from .locality import arrange
+    names = [slots[i] for i in range(len(c.state))]
+    return arrange(c, loc, names, fixed, eligible_all, areas)
+
+
+def read_contacts(pack, *, replay=False):
+    """Assign a free short X row to each asynchronous read pin."""
+    c = pack.plan.c
+    nx, nz = pack.grid
+    pack.areas = regions(c, pack.grid)
+    pack.read_lanes = {}
+    occupied = {z for key,z in pack.fixed.items() if key[1] not in c.read_pins.values()}
+    for b in c.partition.banks:
+        area = pack.areas[b.name]
+        rows = sorted(
+            (row for row in range(50, nz) if row not in occupied),
+            key=lambda t: (abs(2 * t - area.z - 4), t),
+        )[:b.width]
+        if replay:
+            rows = [pack.coord[0, c.read_pins[k]] for k in b.outputs()]
+            if rows != sorted(set(rows)) or set(rows).intersection(occupied):
+                raise ValueError("crossed memory exit contacts")
+        if len(rows) != b.width:
+            raise ValueError("short of near-memory readout lanes")
+        occupied.update(rows)
+        for name, row in zip(b.outputs(), sorted(rows), strict=True):
+            x, _, _ = area.output(name.split(".")[-1])
+            key = 0, c.read_pins[name]
+            if replay and 2 * pack.spans[key].launch != x:
+                raise ValueError("misaligned memory bitline")
+            pack.fixed[key], pack.left[key] = row, x // 2
+            pack.read_lanes[name] = (x, 2 * row)
+    pack.lower_pins = {
+        k: (x + 4, z) for k, (x, z) in pack.sites.items() if k in c.ingress.inputs
+    }
+    pack.lower_pins.update({
+        name: (2 * pack.left[0, v], 4 * i) for i, (name, v) in enumerate(c.inputs.items())
+        if name in c.ingress.inputs
+    })
+    if len(set(pack.lower_pins.values())) != len(pack.lower_pins):
+        raise ValueError("duplicate registered input contact")
+    pack.lower_targets = {}
+    for b in c.partition.banks:
+        area = pack.areas[b.name]
+        for name in b.inputs():
+            pin = name.split(".")[-1]
+            x, y, z = area.input(pin)
+            # Cross above the clock approach only after leaving its X lane.
+            bend = 2 if x == area.input("clk")[0] else 0
+            pack.lower_targets[name] = (x + bend, z - (8 if pin.startswith("din") else 12))
+    for name in c.partition.toggles:
+        x, _, z = toggle_position(pack.grid)
+        node = storage_cut.sense(name)
+        key = 0, c.read_pins[node]
+        if replay:
+            z = 2 * pack.coord[key] - 9
+            if not 5 <= z <= 29 or 2 * pack.spans[key].launch != x + 4:
+                raise ValueError("moved copper Q tap")
+        pack.toggle_z = z
+        point = x + 4, z + 9
+        pack.fixed[key], pack.left[key] = point[1] // 2, point[0] // 2
+        pack.read_lanes[node] = pack.lower_pins[name] = point
+        pack.lower_targets[storage_cut.enable(name)] = (x + 4, 0)
+
+
+def ingress_plan(c):
+    """Give each binding one isolated exit, including shared data and Q bits."""
+    source = c.ingress
+    base = fabric.plan(source, "balanced")
+    depth = base.depth + 2 + int(base.depth % 2 == 0)
+    rows = [base.rows[0], {v: fabric.Gate((v,)) for v in base.rows[0]}, *base.rows[1:]]
+    ids = list(source.outputs.values())
+    if len(ids) != len(set(ids)):
+        raise ValueError("independent bank input contacts required")
+    while len(rows) <= depth:
+        rows.append({v: fabric.Gate((v,)) for v in ids})
+    return fabric.Plan(source, rows, base.level, base.uses, compact=True, input_pad=1)
+
+
+def branch_inputs(pack):
+    """Tap a post-slave Q locally before its long leg to the write deck.
+
+    PC and visible words keep their reserved horizontal package turns.
+    An auxiliary column has a two-block eastern offset at the second grid.
+    """
+    c = pack.plan.c
+    external = set(c.outputs.values()) | {c.state[k] for k in c.program["address"]}
+    pack.branch_names = {
+        k for k in c.state if k in pack.lower_pins and c.state[k] not in external
+    }
+    for name in pack.branch_names:
+        x, z = pack.sites[name]
+        pack.lower_pins[name] = (x + 6, z)
+
+
+def lower(pack, *, seed=17, iters=280, replay=None):
+    c = pack.plan.c
+    plan = ingress_plan(c)
+
+    def pinout(sub):
+        for name, n in plan.c.inputs.items():
+            x, z = pack.lower_pins[name]
+            sub.left[0, n], sub.fixed[0, n] = x // 2, z // 2
+        for name, n in plan.c.outputs.items():
+            x, z = pack.lower_targets[name]
+            sub.left[plan.depth, n], sub.fixed[plan.depth, n] = z // 2, x // 2
+
+    sub = negotiated.Packed(
+        plan, *pack.grid, seed=seed, iters=iters, padding=0,
+        pinout=pinout, escape=3, diagnose=True, checkpoint=replay,
+    )
+    return sub
+
+
+def _continue(pack, seed, rounds):
+    """Reheat only the neighborhood of the remaining crossings."""
+    from ..synth import refine
+
+    nx, nz = pack.grid
+    step = refine.Pass(
+        nx, nz, seed, rounds, escape=pack.escape, heat=7, quiet_skip=95,
+        exchange_radius=6, history_divisor=3, reheat_period=19, relay_radius=8,
+    )
+    windows = {
+        k: (max(0, pos - 15), min((nx if k[0] % 2 else nz) - 1, pos + 15))
+        for k, pos in pack.coord.items()
+        if k not in pack.fixed and not any(u in pack.left for u in pack.neighbors(k))
+    }
+    refine.compact(pack, refine.ROOT / "build/bin", [step], limits=windows,
+                   allow_congested=True, timeout=900)
+
+
+def _legalize(pack, replay, *, gates=False):
+    from . import sat_route, terrace, track_split
+
+    if pack.collisions > 500:
+        raise negotiated.Congested(f"overloaded placement, {pack.collisions} incidences")
+    if pack.collisions:
+        if gates and pack.collisions <= 128:
+            try:
+                split = track_split.split(pack, ordered=True)
+                if split.grid == pack.grid and split.left == pack.left:
+                    read_contacts(split, replay=True)
+                    terrace.clear(split)
+                    return split
+            except (negotiated.Congested, ValueError, TimeoutError):
+                pass
+        for radius in (2, 4, 7):
+            try:
+                sat_route.legalize(pack, radius, budget_s=35, window=(radius + 2, 1),
+                                   blocked_vias=terrace.crossings(pack) if gates else None)
+                break
+            except (TimeoutError, negotiated.Congested):
+                if radius == 7:
+                    raise
+    pack.validate()
+    if gates:
+        terrace.clear(pack, replay=bool(replay))
+    return pack
+
+
+def route(plan, grid, *, seed=17, iters=600, padding=1, escape=3, replay=None, progress=None,
+          distributed=True):
+    """Replay uses independent fingerprints for each grid and fixed pin sets."""
+    if padding < 1:
+        raise ValueError("near-memory routing requires a separate pin escape plane")
+    c = plan.c
+    if replay:
+        distributed = replay.get("distributed_io", False)
+    names = list(c.state) if replay else order(c, grid, distributed=distributed)
+
+    def contacts(pack):
+        if distributed:
+            pixel_panel.switch_sites(pack, *pack.grid)
+        read_contacts(pack)
+
+    pack = negotiated.Packed(
+        plan, *grid, seed=seed, iters=iters, padding=padding, permutation=names,
+        diagnose=True, escape=escape, lamp_panel=None if distributed else "4x6", checkpoint=replay,
+        pinout=contacts if not replay else None,
+    )
+    if replay:
+        read_contacts(pack, replay=True)
+    if progress:
+        progress("compute", pack)
+    if not replay:
+        # Initial negotiation may leave a few long buses with no legal
+        # one-track move. Refresh prices rather than let a local split
+        # shift the fixed bitline columns or pierce a capture shelf.
+        tries = [(seed, 2300), (seed + 10, 3000), (seed + 29, 1400)]
+        for restart, budget in tries:
+            if not pack.collisions or pack.collisions > 800:
+                break
+            if pack.collisions <= 48:
+                try:
+                    pack = _legalize(pack, None, gates=True)
+                    break
+                except (TimeoutError, negotiated.Congested):
+                    pass
+            _continue(pack, restart, min(2 * iters, budget))
+            if progress:
+                progress("repair", pack)
+    pack = _legalize(pack, replay, gates=True)
+    if progress:
+        progress("shelves", pack)
+    pack.tree = pack.buried = pack.htree = pack.ring = pack.console = True
+    pack.distributed_io = distributed
+    pack.console_depth = 10
+    pack.fast_trunk = True if replay is None else replay["fast_trunk"]
+    pack.compact_decks = bool(not replay or replay.get("compact_decks"))
+    if ((not replay and c.cluster_cover != "compact") or (replay and replay.get("branched"))):
+        branch_inputs(pack)
+    upper = replay and replay["ingress"]
+    pack.ingress = lower(pack, seed=seed, iters=max(160, iters // 2), replay=upper)
+    if progress:
+        progress("ingress", pack.ingress)
+    _legalize(pack.ingress, upper)
+    return pack

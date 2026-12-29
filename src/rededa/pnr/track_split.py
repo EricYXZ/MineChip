@@ -13,8 +13,62 @@ from ..synth.packing import Span
 from .negotiated import Congested
 
 
-def split(pack):
-    """Return a legal copy or raise Congested without touching the seed."""
+def _align_tracks(original, earliest, links):
+    """Move unconstrained rails with their neighboring stretched planes.
+
+    A split on one layer can push an entire row of gates to the right. Its
+    predecessor and successor may still be at their old coordinates. Compute
+    the latest legal position on the *same* outline, then use the same
+    horizontal/vertical displacement for contacts where there is slack.
+    """
+    def axis(key):
+        if key[0] == -3:
+            return key[1]  # register column / row anchor
+        if key[0] == -2:
+            return 0  # fixed X contact
+        if key[0] == -1:
+            return key[1] % 2  # launch transverse to this layer's tracks
+        return 1 - key[0] % 2
+
+    maxima = [0, 0]
+    offsets = [defaultdict(int), defaultdict(int)]
+    for k, value in original.items():
+        a = axis(k)
+        maxima[a] = max(maxima[a], earliest[k])
+        offsets[a][value] = max(offsets[a][value], earliest[k] - value)
+    for row in offsets:
+        shift = 0
+        for value in sorted(row):
+            shift = row[value] = max(shift, row[value])
+    prior = defaultdict(list)
+    for k, edges in links.items():
+        for neighbor, delta in edges.items():
+            prior[neighbor].append((k, delta))
+    latest = {k: maxima[axis(k)] for k in original}
+    q = deque(sorted(prior, key=earliest.get, reverse=True))
+    queued = set(q)
+    while q:
+        k = q.popleft()
+        queued.remove(k)
+        for v, delta in prior[k]:
+            limit = latest[k] - delta
+            if latest[v] > limit:
+                latest[v] = limit
+                if v not in queued:
+                    q.append(v)
+                    queued.add(v)
+    for k, value in original.items():
+        earliest[k] = min(latest[k], value + offsets[axis(k)][value])
+
+
+def split(pack, *, ordered=False):
+    """Return a legal copy or raise Congested without touching the seed.
+
+    On large banks keep each disjoint group on one track and order all
+    groups in a plane up front. This uses more space than adding only the
+    violated inequalities, but avoids a cascade of new conflicts as each
+    split moves the terminals of the adjacent planes.
+    """
     by_lane = defaultdict(list)
     spans = {}
     for key in pack.keys:
@@ -49,7 +103,7 @@ def split(pack):
         for idx, group in enumerate(groups):
             slot = (d, pos, idx)
             for key in group:
-                tracks[key] = (*slot, key[1])
+                tracks[key] = slot if ordered else (*slot, key[1])
             if len(group) > 1:
                 same.append(group)
     original = {track: track[1] for track in tracks.values()}
@@ -60,6 +114,13 @@ def split(pack):
         if a == b:
             raise Congested("cannot split a shared endpoint")
         edges[a].add(b)
+
+    if ordered:
+        previous = None
+        for slot in sorted(original):
+            if previous is not None and slot[0] == previous[0]:
+                before(previous, slot)
+            previous = slot
 
     def constant(value):
         k = (-2, value)
@@ -95,9 +156,9 @@ def split(pack):
         for part in (0, 1):
             if part == 0 and group[0][0] == 0:
                 continue
-            ordered = sorted(group, key=lambda k: spans[k][part])
+            by_position = sorted(group, key=lambda k: spans[k][part])
             prev = None
-            for k in ordered:
+            for k in by_position:
                 ends = points(k, part)
                 if prev is not None:
                     for a in prev:
@@ -153,6 +214,11 @@ def split(pack):
                 if v not in queued:
                     queued.add(v)
                     q.append(v)
+        if ordered and iteration == 0:
+            _align_tracks(original, earliest, links)
+            q = deque(sorted(links, key=earliest.get))
+            queued = set(q)
+            continue
         trial = copy(pack)
 
         def move(axis, x):

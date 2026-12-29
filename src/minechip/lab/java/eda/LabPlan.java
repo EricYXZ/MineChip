@@ -25,6 +25,9 @@ final class LabPlan {
     record Vector(String drive, String expected, String state) {}
     record LockPair(String name,BlockPos master,BlockPos slave) {}
     record PulsePin(String name,BlockPos pos,int delay,int width) {}
+    record GatePin(int bit,String name,BlockPos q,BlockPos gate) {
+        boolean copper(){return gate!=null;}
+    }
     record EdgeSpec(String q,String out) {}
     final Oscillator osc;
     final String assembly;
@@ -147,12 +150,14 @@ final class LabPlan {
     final class Oscillator {
         final JsonObject spec;
         final BlockPos run,root,reset;
-        final boolean aperture;
+        final boolean aperture,mixed;
+        final int capture,width;
         final String data,resetQ;
-        final int minPeriod,maxPeriod,minHigh,minLow,sampleDelay,pauseAfter,pauseTicks,
+        final int minPeriod,maxPeriod,minHigh,minLow,sampleDelay,pauseAfter,pauseTicks,sprintLimit,
             startupLimit,lockLimit,maxSkew;
         final List<LockPair> locks=new ArrayList<>();
         final List<PulsePin> pulses=new ArrayList<>();
+        final List<GatePin> gated=new ArrayList<>();
         final List<EdgeSpec> edges=new ArrayList<>();
 
         Oscillator() throws IOException {
@@ -160,7 +165,8 @@ final class LabPlan {
             spec=JsonParser.parseString(Files.readString(Path.of("osc.json"))).getAsJsonObject();
             String mode=spec.has("mode")?spec.get("mode").getAsString():"locks";
             aperture=mode.equals("aperture");
-            if(!aperture&&!mode.equals("locks"))throw new IllegalArgumentException("unknown osc.json mode "+mode);
+            mixed=mode.equals("mixed");
+            if(!aperture&&!mixed&&!mode.equals("locks"))throw new IllegalArgumentException("unknown osc.json mode "+mode);
             run=pin(spec,"run");root=pin(spec,"root");
             var manual=pin(spec,"clock");
             reset=spec.has("reset")&&!spec.get("reset").isJsonNull()?pin(spec,"reset"):null;
@@ -182,8 +188,12 @@ final class LabPlan {
             Set<BlockPos> pins=new HashSet<>(inputs);
             pins.add(run);pins.add(root);
             Set<String> labels=new HashSet<>();
-            if(aperture) {
-                if(reset!=null||!clock.equals(inputs.getLast()))
+            if(mixed) {
+                for(var p:states)if(!pins.add(p))throw new IllegalArgumentException("duplicate mixed Q pin "+p);
+                for(var p:outputs)if(!pins.add(p))throw new IllegalArgumentException("duplicate mixed output "+p);
+            }
+            if(aperture||mixed) {
+                if(aperture&&(reset!=null||!clock.equals(inputs.getLast())))
                     throw new IllegalArgumentException("aperture requires no manual reset and CLK as the last input");
                 if(!spec.has("pulses")||spec.getAsJsonArray("pulses").isEmpty())
                     throw new IllegalArgumentException("aperture requires at least one pulse source");
@@ -198,17 +208,34 @@ final class LabPlan {
                     int width=pulseSetting(row,"width_gt",1);
                     pulses.add(new PulsePin(name,pos,delay,width));
                 }
-            } else {
+            }
+            if(!aperture) {
                 for(var e:spec.getAsJsonArray("registers")) {
                     var row=e.getAsJsonObject();
+                    int bit=locks.size()+gated.size();
+                    String name=row.has("name")?row.get("name").getAsString():"q["+bit+"]";
+                    if(name.isBlank()||name.contains("\n")||name.contains("\r")||!labels.add(name))
+                        throw new IllegalArgumentException("invalid or duplicate register name "+name);
+                    if(mixed&&row.has("storage")) {
+                        String kind=row.get("storage").getAsString();
+                        boolean copper=kind.equals("copper_bulb");
+                        var q=pin(row,"q");
+                        if((!copper&&!kind.equals("locked_repeater"))||bit>=states.size()||
+                                !q.equals(states.get(bit))||row.has("master")||row.has("slave")||
+                                row.has("gate")!=copper)
+                            throw new IllegalArgumentException("inconsistent mixed state binding "+name);
+                        BlockPos gate=copper?pin(row,"gate"):null;
+                        if(copper&&!pins.add(gate))throw new IllegalArgumentException("duplicate toggle gate "+name);
+                        gated.add(new GatePin(bit,name,q,gate));
+                        continue;
+                    }
                     var m=pin(row,"master");var s=pin(row,"slave");
-                    String name=row.has("name")?row.get("name").getAsString():"q["+locks.size()+"]";
-                    if(name.isBlank()||!labels.add(name)||!pins.add(m)||!pins.add(s))
+                    if(!pins.add(m)||!pins.add(s))
                         throw new IllegalArgumentException("duplicate register name or lock position "+name);
                     locks.add(new LockPair(name,m,s));
                 }
-                if(locks.size()!=states.size())
-                    throw new IllegalArgumentException("expected one master/slave pair per state line");
+                if(locks.size()+gated.size()!=states.size()||locks.isEmpty()||mixed&&gated.isEmpty())
+                    throw new IllegalArgumentException("expected one physical capture per state line");
             }
             for(var e:spec.getAsJsonArray("expected")) {
                 var row=e.getAsJsonObject();
@@ -227,9 +254,21 @@ final class LabPlan {
             sampleDelay=setting("sampleDelay",Math.max(1,minPeriod/2),1,maxPeriod-1);
             pauseAfter=setting("pauseAfter",edges.size()/2,2,edges.size()-2);
             pauseTicks=setting("pauseTicks",maxPeriod,1,20_000_000);
+            // Optional telemetry only. Large processor trials can exceed
+            // the normal sidecar cap even at a few hundred clock edges.
+            sprintLimit=setting("sprintLimit",250_000,250_000,1_000_000);
             startupLimit=setting("startupLimit",2*maxPeriod,1,20_000_000);
             lockLimit=setting("lockLimit",maxPeriod,1,20_000_000);
             maxSkew=setting("maxSkew",lockLimit,0,lockLimit);
+            capture=mixed?pulseSetting(spec,"capture_gt",1):0;
+            width=mixed?pulseSetting(spec,"width_gt",1):0;
+            if(mixed) {
+                if(width!=8||maxSkew!=0||capture>lockLimit||capture+width>sampleDelay||
+                        capture+width>=minPeriod/2)
+                    throw new IllegalArgumentException("invalid balanced capture or gate window");
+                for(var pulse:pulses)if(pulse.width()!=width||pulse.delay()>=capture)
+                    throw new IllegalArgumentException("invalid mixed one-shot "+pulse.name());
+            }
         }
         private int pulseSetting(JsonObject row,String key,int lower) {
             if(!row.has(key)||!row.getAsJsonPrimitive(key).isNumber())

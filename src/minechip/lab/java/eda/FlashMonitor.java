@@ -25,12 +25,13 @@ public final class FlashMonitor implements ClientModInitializer {
     private BlockPos run,root;
     private List<BlockPos> keys,lamps,states,address,data;
     private PrintWriter raw,reads;
-    private boolean high,started,parked;
+    private boolean high,started,parked,distributed;
     private volatile boolean done;
     private int t,limit,delay,period,wait,count,observed,rise,fall,armed,cap,batch;
     private long epoch;
     private String archive;
     private String lastLampBits;
+    private String stateKinds;
 
     private static BlockPos pos(JsonArray v){
         if(v.size()!=3)throw new IllegalArgumentException("invalid coordinate");
@@ -50,10 +51,18 @@ public final class FlashMonitor implements ClientModInitializer {
         archive=cfg.get("archive").getAsString();
         run=pos(cfg.getAsJsonArray("run")); root=pos(cfg.getAsJsonArray("root"));
         int lights=cfg.getAsJsonArray("lamps").size();
-        if(lights!=128 && lights!=256)throw new IOException("expected an 8x16 or 16x16 lamp panel");
+        if(lights!=24 && lights!=128 && lights!=256)
+            throw new IOException("invalid output width");
+        distributed=cfg.has("distributed") && cfg.get("distributed").getAsBoolean();
+        if(distributed && lights!=24)throw new IOException("invalid distributed output binding");
         keys=bus(cfg,"switches",9); lamps=bus(cfg,"lamps",lights);
         int width=cfg.get("width").getAsInt();
         if(width<lights || width>4096)throw new IOException("invalid register count");
+        if(lights==24){
+            stateKinds=cfg.has("stateKinds")?cfg.get("stateKinds").getAsString():"";
+            if(width!=1779 || stateKinds.length()!=width || !stateKinds.matches("[br]+"))
+                throw new IOException("incomplete PicoRV32 state probe types");
+        }
         states=bus(cfg,"states",width); address=bus(cfg,"address",6); data=bus(cfg,"data",32);
         cap=cfg.get("rate").getAsInt(); limit=cfg.get("edges").getAsInt();
         delay=cfg.get("delay").getAsInt(); period=cfg.get("period").getAsInt(); wait=cfg.get("wait").getAsInt();
@@ -77,10 +86,16 @@ public final class FlashMonitor implements ClientModInitializer {
     }
     private String stateBits(){
         var buf=new StringBuilder();
-        for(var p:states){
+        for(int i=0;i<states.size();i++){
+            var p=states.get(i);
             var state=level.getBlockState(p);
-            if(!(state.getBlock() instanceof CopperBulbBlock))throw new IllegalStateException("not a register "+p);
-            buf.append(state.getValue(BlockStateProperties.LIT)?'1':'0');
+            if(stateKinds!=null && stateKinds.charAt(i)=='r'){
+                if(!state.is(Blocks.REPEATER))throw new IllegalStateException("missing repeater Q "+p);
+                buf.append(state.getValue(BlockStateProperties.POWERED)?'1':'0');
+            }else{
+                if(!(state.getBlock() instanceof CopperBulbBlock))throw new IllegalStateException("missing bulb Q "+p);
+                buf.append(state.getValue(BlockStateProperties.LIT)?'1':'0');
+            }
         }
         return buf.toString();
     }
@@ -156,7 +171,7 @@ public final class FlashMonitor implements ClientModInitializer {
         if(count>observed && t==rise+delay){
             String switches=bits(keys,Blocks.LEVER);
             if(switches.contains("1"))throw new IOException("data or manual clock changed");
-            lastLampBits=bits(lamps,Blocks.REDSTONE_LAMP);
+            lastLampBits=bits(lamps,distributed?Blocks.REPEATER:Blocks.REDSTONE_LAMP);
             raw.printf(Locale.ROOT,"%d,%d,%d,%d,%s,%s,%s%n",observed,rise,fall,t,switches,
                     stateBits(),lastLampBits);
             reads.printf(Locale.ROOT,"%d,%d,%d,%08x%n",observed,t,number(address),number(data));

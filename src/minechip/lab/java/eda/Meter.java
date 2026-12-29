@@ -58,7 +58,7 @@ public final class Meter {
      * separately from the in-tick work used to calibrate relative costs. */
     private static final class Sprint {
         final PrintWriter trace;
-        final int chunks,entities;
+        final int chunks,entities,limit;
         final String mode;
         final long origin=System.nanoTime();
         long start,n0,wn0;
@@ -69,6 +69,7 @@ public final class Meter {
             chunks=plan.chunkCount();
             entities=(int)plan.readback.stream().filter(p->w.getBlockState(p).hasBlockEntity()).count();
             mode=plan.osc==null?"vectors":"oscillator";
+            limit=plan.osc==null?250_000:plan.osc.sprintLimit;
         }
         void snapshot() {
             c0=writes;r0=rails;d0=dust;b0=entityChanges;
@@ -76,7 +77,7 @@ public final class Meter {
         }
         void record() {
             // Limit this optional sidecar for very large signoff campaigns.
-            if(rows++>=250000||start==0)return;
+            if(rows++>=limit||start==0)return;
             long elapsed=System.nanoTime()-start;
             trace.println(tick+","+segment+","+mode+","+(start-origin)+","+elapsed+","+chunks+","+entities+","+
                 (writes-c0)+","+(neighbors-n0)+","+(rails-r0)+","+(dust-d0)+","+(wireNeighbors-wn0)+","+(entityChanges-b0));

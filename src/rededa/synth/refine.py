@@ -19,7 +19,11 @@ from .packing import Span
 
 @dataclass(frozen=True)
 class Pass:
-    """A continuation step, with iteration budget and local move controls."""
+    """A continuation step, with iteration budget and local move controls.
+
+    A positive relay_radius enables coupled paths on alternating planes.
+    preserve_launch carries existing handoffs through same-grid iterations.
+    """
 
     nx: int
     nz: int
@@ -33,6 +37,14 @@ class Pass:
     exchange_radius: int = 0
     history_divisor: int = 7
     reheat_period: int = 11
+    relay_radius: int = 0
+    preserve_launch: bool = False
+
+    def __post_init__(self):
+        if type(self.relay_radius) is not int or not 0 <= self.relay_radius <= 512:
+            raise ValueError("relay radius must be an integer in 0..512")
+        if type(self.preserve_launch) is not bool or (self.preserve_launch and not self.relay_radius):
+            raise ValueError("preserving launches requires a positive relay radius")
 
 
 def build_native(directory):
@@ -40,10 +52,76 @@ def build_native(directory):
     return compile_helper("compact", directory)
 
 
+def solve_cut(data, directory=None):
+    """Send one integer cut problem to the same checked native router."""
+    folder = Path(directory or ROOT / "build/bin").resolve()
+    result = subprocess.run(
+        build_native(folder),
+        cwd=folder,
+        input=data,
+        check=True,
+        capture_output=True,
+        timeout=240,
+    )
+    return list(map(int, result.stdout.split()))
+
+
+def min_cut(n, edges, *, directory=None):
+    """Return the minimum directed cut cost and its source-side membership.
+
+    Vertices 0..n-1 are free, vertex n is the source and n+1 the sink.
+    A triple (u, v, -1) makes u => v mandatory. All other capacities are
+    nonnegative integers. Verify the returned witness in Python as well.
+    """
+    if type(n) is not int or not 1 <= n <= 400000:
+        raise ValueError("expected 1..400000 cut vertices")
+    arcs = edges if isinstance(edges, (list, tuple)) else list(edges)
+    if len(arcs) > 12_000_000:
+        raise ValueError("too many cut edges")
+    total = 0
+    data = bytearray(f"CUT {n} {len(arcs)}\n", "ascii")
+    for u, v, cost in arcs:
+        if (
+            type(u) is not int
+            or not 0 <= u <= n + 1
+            or type(v) is not int
+            or not 0 <= v <= n + 1
+            or type(cost) is not int
+            or cost < -1
+        ):
+            raise ValueError("invalid directed cut edge")
+        total += max(cost, 0)
+        if total >= 2**63 - 1:
+            raise ValueError("sum of finite cut capacities exceeds the native limit")
+        data.extend(f"{u} {v} {cost}\n".encode("ascii"))
+    answer = solve_cut(data, directory)
+    if answer == [-1]:
+        raise negotiated.Congested("incompatible hard cut constraints")
+    if len(answer) != n + 1 or not set(answer[1:]) <= {0, 1}:
+        raise ValueError("invalid native cut membership")
+    selected = [bool(x) for x in answer[1:]] + [True, False]
+    actual = 0
+    for u, v, cost in arcs:
+        if selected[u] and not selected[v]:
+            if cost < 0:
+                raise ValueError("native cut violated a hard constraint")
+            actual += cost
+    if actual != answer[0]:
+        raise ValueError("native cut has an inconsistent cost")
+    return actual, selected[:-2]
+
+
 def rescale(p, step):
     """Fit the register bank on the new grid and project the previous routes."""
     nx, nz = step.nx, step.nz
     ox, oz = p.grid
+    if step.preserve_launch and (nx, nz) != (ox, oz):
+        raise ValueError("preserving launches requires an unchanged grid")
+    if (nx, nz) == (ox, oz) and (step.relay_radius or getattr(p.plan, "compact", False)):
+        # Keep the nonuniform row spacing and interior D landings selected
+        # by the compact floorplanner through all same-grid routing passes.
+        p.coord.update(p.fixed)
+        return
 
     def project(value, new, old):
         if step.remap == 1:
@@ -74,10 +152,13 @@ def rescale(p, step):
         p.grid = (nx, nz)
         return
     xs = bank({x // 2 for x, z in p.sites.values()}, nx, 4)
-    zs = bank({z // 2 for x, z in p.sites.values()}, nz, 2)
+    # A compact clock leaf uses a six-block pitch but needs only four
+    # blocks at the final row. Legacy grids retain their four-block pitch.
+    rows = {z // 2 for x, z in p.sites.values()}
+    zs = bank(rows, nz + 1, 3) if getattr(p.plan, "compact", False) else bank(rows, nz, 2)
     for name, (x, z) in p.sites.items():
         i, j = xs[x // 2], zs[z // 2]
-        a, b = (0, p.plan.c.state[name]), (p.plan.depth, p.plan.c.next[name])
+        a, b = (0, p.plan.c.state[name]), (p.plan.end(name), p.plan.c.next[name])
         p.sites[name] = (2 * i, 2 * j)
         p.left[a] = i + 2
         p.left[b] = i
@@ -92,6 +173,8 @@ def rescale(p, step):
 def encode(p, step, limits=None):
     """Pass only the logical dependencies, constraints and initial lane order."""
     nx, nz = p.grid
+    extra = (step.relay_radius, int(step.preserve_launch)) if step.relay_radius else ()
+    guarded = bool(extra and getattr(p.plan.c, "partition", None) and p.plan.returns)
     records = [
         (
             len(p.keys),
@@ -101,13 +184,14 @@ def encode(p, step, limits=None):
             step.rounds,
             step.seed,
             0,
-            1,
+            3 if guarded else 2 if extra else 1,
             step.peer_penalty,
             step.heat,
             step.quiet_skip,
             step.exchange_radius,
             step.history_divisor,
             step.reheat_period,
+            *extra,
         )
     ]
     for k in p.keys:
@@ -127,6 +211,9 @@ def encode(p, step, limits=None):
             high = min(b, high)
         if low > high:
             raise negotiated.Congested(f"landing windows do not meet at {k}")
+        if step.preserve_launch and not low <= p.coord[k] <= high:
+            raise negotiated.Congested(f"warm contact outside landing window at {k}")
+        seam = (p.spans[k].launch,) if step.preserve_launch else ()
         records.append(
             (
                 d,
@@ -138,8 +225,18 @@ def encode(p, step, limits=None):
                 high,
                 len(args),
                 *args,
+                *seam,
             )
         )
+    if guarded:
+        from ..pnr.terrace import keepouts
+
+        masks = keepouts(p)
+        records.append((sum(map(len, masks.values())),))
+        for d, cells in sorted(masks.items()):
+            if d % 2:
+                raise ValueError("clustered capture shelf must be on an X plane")
+            records.extend((d + 1, x, z) for x, z in sorted(cells))
     return ("\n".join(" ".join(map(str, r)) for r in records) + "\n").encode("ascii")
 
 
@@ -179,7 +276,7 @@ def decode(p, stdout):
         p.validate()
 
 
-def compact(p, directory: Path, stages, *, progress=None, allow_congested=False, limits=None):
+def compact(p, directory: Path, stages, *, progress=None, allow_congested=False, limits=None, timeout=240):
     """Run a schedule in place. Conflicted output requires explicit opt-in."""
     directory = Path(directory).resolve()
     cmd = build_native(directory)
@@ -192,7 +289,7 @@ def compact(p, directory: Path, stages, *, progress=None, allow_congested=False,
             input=encode(p, step, limits),
             check=True,
             capture_output=True,
-            timeout=240,
+            timeout=timeout,
         )
         decode(p, child.stdout)
         if progress is not None:

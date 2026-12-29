@@ -57,15 +57,28 @@ class WordMonitor:
         self.pulses = []
         self.widths = {}
         self.rising = {}
+        self.copper = set()
+        self.paired = set()
         for name, r in self.paths.items():
-            self.locks[r["lock"]].append(name)
-            self.data[r["d"]].append(name)
+            if "master" in r:
+                self.paired.add(name)
+                continue
+            if r.get("storage") == "copper_bulb":
+                self.copper.add(name)
+                lock, data = r["gate"], r["mask"]
+            else:
+                lock, data = r["lock"], r["d"]
+            self.locks[lock].append(name)
+            self.data[data].append(name)
             self.q[r["q"]] = name
             lvs.expect(
-                devices[r["lock"]].initial == 15, "RAM.IDLE", r["q"], "open lock at power up"
+                devices[lock].initial == (0 if name in self.copper else 15),
+                "RAM.IDLE", r["q"], "open gate at power up"
             )
         timing = stats["cts"]
-        for i, row in enumerate(timing["pulse_sources"]):
+        self.mixed = "bank_pulses" in timing
+        sources = timing["bank_pulses"] if self.mixed else timing["pulse_sources"]
+        for i, row in enumerate(sources):
             p = tuple(row["position"])
             label = "@sample" if p == timing.get("sample_source") else f"@commit[{i}]"
             self.widths[p] = row["width_rt"] * 2
@@ -76,7 +89,14 @@ class WordMonitor:
             if name not in self.paths:
                 raise ValueError(f"unknown RAM state or capture {name}")
             r = self.paths[name]
-            for kind in ("lock", "d", "q"):
+            if name in self.paired:
+                for key in ("master", "slave"):
+                    (side,) = devices[r[key]].side
+                    self.channels[f"@{key}_lock:{name}"] = side
+                kinds = ("d", "q")
+            else:
+                kinds = ("gate", "mask", "q") if name in self.copper else ("lock", "d", "q")
+            for kind in kinds:
                 self.channels[f"@{kind}:{name}"] = r[kind]
         if watch.keys() & self.channels.keys():
             raise ValueError("RAM signal name conflicts with an external pin")
@@ -99,19 +119,21 @@ class WordMonitor:
         if point in self.locks:
             for name in self.locks[point]:
                 r = self.paths[name]
-                q, d = r["q"], r["d"]
-                if not value:
+                toggle = name in self.copper
+                q, d = r["q"], r["mask"] if toggle else r["d"]
+                if bool(value) == toggle:
                     self.opened += 1
+                    before = int(bool(net.values[q]))
                     row = dict(
                         name=name,
-                        phase="capture" if name in self.captures else "commit",
-                        lock=point,
+                        phase="toggle" if toggle else "capture" if name in self.captures else "commit",
+                        **({"gate": point} if toggle else {"lock": point}),
                         q=q,
                         d=d,
                         open_gt=gt,
                         close_gt=None,
-                        before=int(bool(net.values[q])),
-                        data=int(bool(net.values[d])),
+                        before=before,
+                        data=1 - before if toggle else int(bool(net.values[d])),
                         writes=0,
                         first_write_gt=None,
                         after=None,
@@ -138,6 +160,10 @@ class WordMonitor:
                         )
                     if row["after"] != row["data"] or row["writes"] > 1:
                         net._alert("RAM_WRITE", q, name=name)
+                    if self.mixed and row["writes"] and (
+                        row["first_write_gt"] != row["open_gt"] + (0 if toggle else 2)
+                    ):
+                        net._alert("RAM_WRITE_TIME", q, name=name)
         if point in self.data:
             self.last_data[point] = gt
             for name in self.data[point]:
@@ -171,5 +197,8 @@ class WordMonitor:
                 closed=self.closed,
                 active=len(self.active),
                 q_changes=self.changed,
+                **(dict(paired_bits=len(self.paired), copper_bits=len(self.copper),
+                        word_bits=len(self.states) - len(self.paired) - len(self.copper))
+                   if self.paired or self.copper else {}),
             ),
         )

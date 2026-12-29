@@ -180,19 +180,32 @@ def _profile(layout, blocks, physical, period_gt, edges, planned=None):
                 )
     stop = start + edges * step
     meter = _Meter(e, devices, start, stop)
+    # The physical check above is independent of the simulation. Release its
+    # reverse maps before allocating a second copy of the fanout on large dies.
+    clock, oscillator = bool(e.clock), bool(e.oscillator)
+    entities = checked.stats["materials"].get("comparator", 0)
+    del e, checked, values
     network = Network(devices, monitor=meter, trace_limit=2, event_limit=10_000_000)
     trace = network.run(drives, stop - 1)
-    if e.clock and meter.edges != edges:
+    if clock and meter.edges != edges:
         raise ValueError(f"cycle activity observed {meter.edges} of {edges} real clock edges")
     result = meter.report(edges)
+    if "ticket_objective" in layout:
+        from ..pnr.chunk_fit import loaded
+        ticket = layout["ticket_objective"]
+        chunks = loaded(blocks, layout["pads"], deck=ticket["deck"])
+        if chunks != ticket["chunks"]:
+            raise ValueError("wallclock ticket count disagrees with physical occupancy")
+    else:
+        chunks = len({(x // 16, z // 16) for x, _, z in blocks})
     result.update(
         period_gt=step,
         window_gt=period_gt,
-        chunks=len({(x // 16, z // 16) for x, _, z in blocks}),
-        block_entities=checked.stats["materials"].get("comparator", 0),
+        chunks=chunks,
+        block_entities=entities,
         pending=trace["pending"],
-        stimulus_count=1 if e.oscillator else edges,
-        oscillator=int(bool(e.oscillator)),
+        stimulus_count=1 if oscillator else edges,
+        oscillator=int(oscillator),
         burnout_count=trace["warning_counts"].get("TORCH_BURNOUT", 0),
     )
     return result

@@ -1,0 +1,282 @@
+{
+  "format": "minechip/picorv32-comparison-1",
+  "common": {
+    "rtl_sha256": "997be330979e9d7a2947b642cec3715630787646ca9b4562b1b78958b9fa4366",
+    "manual_observations": "1a27f1e3ca3baa272a886dd1121da6718afda4474dc44527bdeaa67bd15082f9",
+    "oscillator_vectors": "daf9352fe43c7eb98360ab1a4a25e60580a4cde2e63968170956c8bc2cb97483",
+    "input.sv": "e664d825e8222842e70be7a29d6321177c35277f9466ddc8a6af015811dd9f9d",
+    "process.json": "5baa30c48403ef699465b2139be1cc4c2a24ac57e11420b96872c574da84ab0e",
+    "states.json": "84f4d0252bb27dec3290cde585930574451fa6f47019f9a8f0992cf015292abc",
+    "vectors.json": "55f20d87d7ad170d651071d12f5f45d222deed0fb6ae16f670cd4961a85a66a3",
+    "trace.csv": "2309061bc019b0ff56fe597490004ac71ae7c5aeda5b8558c1dc1f6dfe259ad6",
+    "sustained_boot": {
+      "edges_per_take": 240,
+      "expected_sha256": "a7a0db9746a412845e503489cc0d4f8575844fb0a02308f8a0112363a82fa9a0",
+      "led_writes": [
+        [
+          13,
+          165
+        ],
+        [
+          22,
+          90
+        ],
+        [
+          61,
+          255
+        ],
+        [
+          100,
+          345
+        ],
+        [
+          139,
+          600
+        ],
+        [
+          178,
+          945
+        ],
+        [
+          217,
+          1545
+        ]
+      ]
+    }
+  },
+  "before": {
+    "size": [
+      640,
+      155,
+      605
+    ],
+    "area": 387200,
+    "volume": 60016000,
+    "blocks": 2610171,
+    "sampled_vectors": 362,
+    "loads": 2,
+    "archive_sha256": "52957115175930342911db100000091e3753351a272914131b702d5d2b6a15d4",
+    "physical_graph_sha256": "73537d7c939a7b67b5bf29691dd3aae229997c29fc12d2c3bc62f4cb95ed5050",
+    "signoff_sha256": "651f4c1167817a8462961e714f2475bfd6b93e811b91655d33c346dbb8cdff78",
+    "snapshot_sha256": "42d5e3cc834af27cc340f1d6e59a4714d43f0af9d2933ae36dc29765a243a101",
+    "mapper": "parity",
+    "schedule": "banked",
+    "binding": "613111c26e83a442d346d2c8cb91e69f4d5920673663a0224c8a5fb22a9a91c5",
+    "grid": [
+      320,
+      294
+    ],
+    "gates": 13758,
+    "routing_layers": 34,
+    "early_bits": 0,
+    "early_layer": null,
+    "rails": 83579,
+    "wire_steps": 630089,
+    "chunks": 1504,
+    "period_gt": 3616,
+    "edges": 62,
+    "skew_gt": 0,
+    "insertion_gt": 1070,
+    "pause_gt": 3616,
+    "setup_slack_rt": 13,
+    "nominal_hz": 0.0055309734513274336,
+    "feedback_rt": 1795,
+    "manual_wait_gt": 4710,
+    "visible": {
+      "size": [
+        640,
+        146,
+        585
+      ],
+      "area": 374400,
+      "volume": 54662400,
+      "blocks": 2459351,
+      "owners": {
+        "CPU": 2190318,
+        "RAM": 254783,
+        "ROM": 14250
+      },
+      "occupied_chunks": 1476,
+      "register_y": {
+        "218": 1721
+      },
+      "expanded_sha256": "3921a4ecd1236aeabf0e2e9a02ea4e624d3a33107e9a3a8ac3d6d1fca69529df"
+    },
+    "sustained": {
+      "edges": 480,
+      "gt_per_second": 1444.1199730628337,
+      "hz": 0.39936946157711106,
+      "seconds_per_cycle": 2.5039470871182723,
+      "changes_per_cycle": 145239.70416666666,
+      "neighbor_calls_per_cycle": 1763460.675,
+      "peak_changes_per_gt": 7180,
+      "takes": [
+        {
+          "take": "sustained_0_A_f0d64ee3",
+          "order": 0,
+          "board": "A",
+          "chunks": 1504,
+          "period_gt": 3616,
+          "edges": 240,
+          "measured_hz": 0.3856909243061561,
+          "measured_tps": 1394.6583822910604,
+          "ticks": 867896,
+          "elapsed_ns": 622300063600,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "c58567cbe18f2d9ccf13ee889719f0ce4f746af6632aa69877fc29c7dd69c350",
+          "changes": 34857529,
+          "neighbor_calls": 423230562,
+          "peak": 7180,
+          "clock_evidence_sha256": "746c4ba25189be2bf866dc30f7153c21474885dbc36d51bb87dfbfb0b6d9cee5",
+          "lock_pairs": 853920,
+          "activity_sha256": "cbf33f96f694e1951af3392db332343a6bbebb98734aacf69bc10adb9135a60a"
+        },
+        {
+          "take": "sustained_3_A_fb244d41",
+          "order": 3,
+          "board": "A",
+          "chunks": 1504,
+          "period_gt": 3616,
+          "edges": 240,
+          "measured_hz": 0.4140538921376096,
+          "measured_tps": 1497.2188739695964,
+          "ticks": 867896,
+          "elapsed_ns": 579672094100,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "c2ef2fab4d082c2e8695a3668bd197376d60ece498e6dffee3833b0a977b5854",
+          "changes": 34857529,
+          "neighbor_calls": 423230562,
+          "peak": 7180,
+          "clock_evidence_sha256": "746c4ba25189be2bf866dc30f7153c21474885dbc36d51bb87dfbfb0b6d9cee5",
+          "lock_pairs": 853920,
+          "activity_sha256": "63b246380be39431c4c0edd1bb8c7bce00e545077ddf3bee95f5ce80aa1747a9"
+        }
+      ]
+    }
+  },
+  "after": {
+    "size": [
+      453,
+      119,
+      463
+    ],
+    "area": 209739,
+    "volume": 24958941,
+    "blocks": 1599059,
+    "sampled_vectors": 362,
+    "loads": 2,
+    "archive_sha256": "e7066c69fd364e10b48ab1b8d0f902c6e3328aa5c127a431dc353e764d91ca09",
+    "physical_graph_sha256": "a1c04b487b3502b5fc0b506d0f7c4adc36db6b64a731cbd2758bf5e946a7db1c",
+    "signoff_sha256": "4466faab98e1782ca501c07725aecf6ddbbde51693e5b6183f8f48fa17b193bb",
+    "snapshot_sha256": "0f866abd23898a9c2f171cd62e480e6f080d488adf61c6132d01802def2e3000",
+    "mapper": "compact",
+    "schedule": "compact",
+    "binding": "55dc612c21b857d2cf0223a97cce476a26eb6bde3303f1cedddc720155c0c104",
+    "grid": [
+      227,
+      223
+    ],
+    "gates": 12084,
+    "routing_layers": 24,
+    "early_bits": 992,
+    "early_layer": 16,
+    "rails": 54819,
+    "wire_steps": 362406,
+    "chunks": 829,
+    "period_gt": 1756,
+    "edges": 62,
+    "skew_gt": 0,
+    "insertion_gt": 796,
+    "pause_gt": 1756,
+    "setup_slack_rt": 12,
+    "nominal_hz": 0.011389521640091117,
+    "feedback_rt": 866,
+    "manual_wait_gt": 2578,
+    "visible": {
+      "size": [
+        453,
+        110,
+        445
+      ],
+      "area": 201585,
+      "volume": 22174350,
+      "blocks": 1486851,
+      "owners": {
+        "CPU": 1333668,
+        "RAM": 149805,
+        "ROM": 3378
+      },
+      "occupied_chunks": 812,
+      "register_y": {
+        "146": 992,
+        "182": 729
+      },
+      "expanded_sha256": "9b4eaf2130d65ff81f5464f2b90e89092f69bc9f13f6c81fef0b269c22a4718c"
+    },
+    "sustained": {
+      "edges": 480,
+      "gt_per_second": 1601.433638748277,
+      "hz": 0.911978154184668,
+      "seconds_per_cycle": 1.0965174937704794,
+      "changes_per_cycle": 117321.29166666667,
+      "neighbor_calls_per_cycle": 1511252.175,
+      "peak_changes_per_gt": 7268,
+      "takes": [
+        {
+          "take": "sustained_1_B_5739dcca",
+          "order": 1,
+          "board": "B",
+          "chunks": 829,
+          "period_gt": 1756,
+          "edges": 240,
+          "measured_hz": 0.9023556967057426,
+          "measured_tps": 1584.536603415284,
+          "ticks": 422376,
+          "elapsed_ns": 266561213600,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "34c9bdaa4dc56fc01a1ea3462ff7be61d1a24f826bd5fd62e20df0dc3a5fbe46",
+          "changes": 28157110,
+          "neighbor_calls": 362700522,
+          "peak": 7268,
+          "clock_evidence_sha256": "dc700575026ddf1ced11f8d5fd86d5c2a49311d5db970354f288e3cedeb6172f",
+          "lock_pairs": 853920,
+          "activity_sha256": "dd5c846331e493b513e3128273857eaa3970fff3af5cff53312e33919acca66f"
+        },
+        {
+          "take": "sustained_2_B_995535ed",
+          "order": 2,
+          "board": "B",
+          "chunks": 829,
+          "period_gt": 1756,
+          "edges": 240,
+          "measured_hz": 0.9218080458306329,
+          "measured_tps": 1618.6949284785915,
+          "ticks": 422376,
+          "elapsed_ns": 260936136000,
+          "mode": "oscillator",
+          "segments": 2,
+          "sha256": "8b01bb159c55eed09019957197c4ed87cae51cde16a9b42c864bce93aab54a8e",
+          "changes": 28157110,
+          "neighbor_calls": 362700522,
+          "peak": 7268,
+          "clock_evidence_sha256": "dc700575026ddf1ced11f8d5fd86d5c2a49311d5db970354f288e3cedeb6172f",
+          "lock_pairs": 853920,
+          "activity_sha256": "e4652fe5b98ab63c8c70fc111d0737ca1c98e3d5607b5cbe5798ff24fc040a93"
+        }
+      ]
+    }
+  },
+  "ratio": {
+    "nominal_frequency": 2.059225512528474,
+    "sustained_frequency": 2.283545042686198
+  },
+  "telemetry": {
+    "take-0.zip": "dc779dc58d869193f226ae5081e5a1c36a32143ffae92cecbbc732dd0c628d60",
+    "take-1.zip": "44013fe7bb73da21ca374a6e0a1caea9c288922681fe3ae6a3f406f63e5a0c36",
+    "take-2.zip": "20bb3807740f2490766311d86d7182555d789dadb0fb7d206315ca73ae7e668d",
+    "take-3.zip": "4329591e3dc3c2cd808b42d4f5d91d8993834cb104f6e72241d1e421e5fd6614"
+  }
+}

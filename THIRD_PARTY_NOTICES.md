@@ -9,6 +9,8 @@
 
 ## RTL 示例
 
+[PicoRV32 板卡](examples/picorv32/README.md)使用 [YosysHQ/picorv32 固定版本](https://github.com/YosysHQ/picorv32/tree/ef203c2b0a3fb793280f5114941416c425c5b461)的[原始内核](examples/picorv32/upstream/picorv32.v)及[适配版本](examples/picorv32/picorv32_redstone.v)。原始文件、派生 RTL 和工程内嵌的内核保留 Claire Xenia Wolf 的版权和 [ISC 许可](examples/picorv32/upstream/COPYING)。
+
 [examples/serv](examples/serv) 中的 SERV 来自 [Olof Kindgren 的 SERV 工程](https://github.com/olofk/serv/tree/f200eb2ed7b69ac1c6b8eddd47654522aeee5ce8)。[ISC 许可](examples/serv/LICENSE)适用于这些文件及其测试副本。[上游版本与文件摘要](examples/frontend/evidence/serv-source.json)用于核对输入。
 
 [双井演示板](examples/falling/serv_well8.sv)在处理器外部实现存储、总线握手、可编程指令字段和灯屏控制。SERV 作为待综合的第三方 RTL 输入使用。影片工具可以调用用户本地的 FFmpeg，将实机截图按顺序编码为静音视频。

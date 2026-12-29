@@ -133,6 +133,8 @@ def test_valid_partial_catalogues_do_not_pass_as_the_default_pdk(monkeypatch, tm
 
 
 def test_native_cache_only_publishes_successful_builds(monkeypatch, tmp_path):
+    # Exercise the source compiler even when other tests use the Windows bundle.
+    monkeypatch.delenv("MINECHIP_PORTABLE_ROUTERS", raising=False)
     native = tmp_path / "sources"
     native.mkdir()
     source = native / "channel.cpp"

@@ -72,6 +72,11 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
             return_path=replay.get('return_path','auto')
             if wall_budget is None:wall_budget=replay.get('wall_budget')
     if wall_budget is not None and return_path!='critical':raise ValueError('use --wall-budget with --return-path critical')
+    if ((opts.schedule=='clustered' or replay.get('schedule')=='clustered')
+            and opts.lamp_panel is None):
+        from dataclasses import replace
+        display=False
+        opts=replace(opts,panel_deck=False)
     request=constraints.prepare(out,top,tech,opts)
     def finish(report):
         from . import wallclock
@@ -193,10 +198,18 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
             g=program_cut.read_core(out/'phase',top)
             rom=phase['rom']
         g.program_rom=rom
+    placement_graph=g
+    if opts.schedule=='clustered' or replay.get('schedule')=='clustered':
+        if phase or frontend!='native' or proof_engine!='redproof-native':
+            raise ValueError('clustered storage needs the original native design and RedProof')
+        from ..pnr import near_rom
+        placement_graph=near_rom.open_design(g,files,top,adder=adder,case_style=case_style,**opts_kw)
+        if placement_graph is None:
+            raise ValueError('no independent direct 64x32 ROM socket')
     print(f'{top} | {len(g.nodes)} RTL nodes | {len(g.inputs)} data inputs | {len(g.state_bits)} state bits | {len(g.outputs)} outputs',flush=True)
     rows=[]
     try:
-        row,chip,physical=optimize.search(g,tech,opts,rows,workdir=out/'abcmap',return_path=return_path,wall_budget=wall_budget)
+        row,chip,physical=optimize.search(placement_graph,tech,opts,rows,workdir=out/'abcmap',return_path=return_path,wall_budget=wall_budget)
     finally:dump(out/'candidates.json',rows)
     if getattr(g,'initial_state',None) and row['mapper']!='bulb':
         from ..pnr.presets import apply
@@ -211,6 +224,9 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         recipe['clock_line_search']=['pads','rail']
         dump(out/'recipe.json',recipe)
     c=chip.plan.c
+    if getattr(chip,'near_banks',None):
+        from . import near_flow
+        c=near_flow.interface(chip,physical)
     stats=physical.stats
     dump(out/'netlist.json',c.as_dict())
     if chip.packed:
@@ -230,7 +246,9 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if chip.pads:dump(out/'pin-map.json',chip.pad_result)
     from ..verify import debug_map
     debug_map.write(out,g,physical,chip,files)
-    proof=formal.prove(files,top,physical.graph,out/'formal',timeout_ms=timeout_ms,proof_engine=proof_engine,**opts_kw)
+    proof=formal.prove(files,top,physical.graph,out/'formal',timeout_ms=timeout_ms,
+                       proof_engine=proof_engine,cut_lemmas=formal.compact_cuts(row,len(c.state)),
+                       **opts_kw)
     if phase.get('socket'):
         socket_proof.prove(out,top,physical,chip.program_rom,phase['socket'],timeout_ms)
     settle=max(stats['delay_rt'],row.get('socket_timing',{}).get('delay_rt',0))
@@ -243,6 +261,11 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if proof['status']!='PROVED':
         if proof['status']=='COUNTEREXAMPLE':debug_map.failed_layout(out,top,chip)
         raise ValueError(f"equivalence {proof['status']}: {proof.get('reason','see counterexample.json')} ({out/'formal'})")
+    if getattr(chip,'near_banks',None):
+        from ..pnr import near_rom
+        print('physical board proved, verifying array contacts and open firmware socket',flush=True)
+        report['storage_boundaries']=near_flow.prove(out,chip,physical,timeout_ms)
+        near_rom.prove(out,top,physical,chip.program_rom,files=files,timeout_ms=timeout_ms)
     oracle=patterns.Oracle(out,top,c)
     prog=oracle.generate(limit,trace,cycles)
     if not prog.vectors or any(len(a)!=len(chip.inputs) or len(b)!=len(chip.outputs) for a,b in prog.vectors):
@@ -270,11 +293,11 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     cfg=dict(fast=True,dynamic=True,forceChunks=True,keepChunks=True,
              maxTicks=max(period*2,512),settleTicks=max(period*3,1024),quietTicks=14,minTicks=16,
              failFast=True,heapMB=2700 if chip.area>10000 else 2200,timeoutSeconds=1800)
-    if opts.lamp_panel:
+    if opts.lamp_panel or data.get('distributed_io'):
         cfg.update(lowImpact=True,heapMB=1536,chunksPerTick=6,blocksPerTick=4096,timeoutSeconds=7200)
         from ..verify.evidence_audit import required_chunks
         actual=len(required_chunks((out/'place.mcfunction').read_text(encoding='utf8').splitlines()))
-        if actual!=row['chunk_fit']['after']:raise ValueError('panel construction footprint differs from chunk plan')
+        if actual!=row['chunk_fit']['after']:raise ValueError('construction footprint differs from chunk plan')
     dump(out/'lab.json',cfg)
     report['elapsed_s']=round(time.perf_counter()-t,3)
     dump(out/'report.json',report)
@@ -299,13 +322,17 @@ def generate_clock_test(out,data,oracle,edges,auto_inputs=None,power_on=False):
         reset=list(front);reset[controls.index(pin)]='1'
         q=oracle.step(''.join(reset),q)[1]
         signal.update(reset=data['inputs'][pin],resetQ=q)
-    locks=[dict(name=k,master=r['master'],slave=r['slave']) for k,r in data['registers'].items()]
+    if data.get('near_banks'):
+        from ..verify import mixed_clock
+        signal.update(mixed_clock.probes(data))
+    else:
+        signal['registers']=[dict(name=k,master=r['master'],slave=r['slave']) for k,r in data['registers'].items()]
     expected=[]
     for j in range(edges):
         q=oracle.step(front,q)[1]
         lamps=oracle.step(front,q)[0]
         expected.append(dict(q=q,out=lamps))
-    signal.update(registers=locks,minPeriod=period,maxPeriod=period,sampleDelay=period-8,
+    signal.update(minPeriod=period,maxPeriod=period,sampleDelay=period-8,
                   pauseAfter=edges//2,pauseTicks=period,maxSkew=0,inputs=front+'0',expected=expected)
     dump(out/'osc.json',signal)
 
@@ -321,7 +348,7 @@ def release(out,install=True,runs=2):
     if r['game']['status']=='PASS':raise ValueError('already qualified, preserve the trace and use a fresh output directory')
     contract=closure.gate(out,derive=True)
     if not contract.get('pads') or contract['pads'].get('status')!='PASS':
-        raise ValueError('A released chip needs verified perimeter IO pads. Recompile with --io pads')
+        raise ValueError('A released chip needs verified IO pads. Recompile with --io pads')
     r['game']={'status':'RUNNING'}
     dump(out/'report.json',r)
     closure.publish(out,contract)
@@ -345,7 +372,7 @@ def release(out,install=True,runs=2):
         raise
     finally:
         dump(out/'report.json',r)
-        if not desktop_mode():inspector.render(out)
+        if not desktop_mode() and not r.get('core',{}).get('distributed_io'):inspector.render(out)
     print('PASS |',r['game']['save'] or out/(r['top']+'.zip'))
     return r
 
@@ -366,7 +393,7 @@ def install_release(out):
         return dest
     report['game']['save']=dest
     dump(out/'report.json',report)
-    if not desktop_mode():inspector.render(out)
+    if not desktop_mode() and not report.get('core',{}).get('distributed_io'):inspector.render(out)
     return dest
 
 
@@ -408,7 +435,7 @@ def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,run
     artifacts=delivery.export(path,target_version=target_version)
     for file in delivery.paths(path,artifacts):
         print(file,flush=True)
-    if not desktop_mode():
+    if not desktop_mode() and not r.get('core',{}).get('distributed_io'):
         inspector.render(path)
         print(path/'index.html',flush=True)
     if not offline:r=release(path,install,runs)
@@ -541,7 +568,7 @@ def main(argv=None):
     a.add_argument('--adder',choices=['auto','ripple','prefix','kogge-stone','brent-kung'],default='auto')
     a.add_argument('--case-style',choices=['priority','parallel'],default='priority')
     from .abcmap import MODES as abc_modes
-    a.add_argument('--mapper',choices=['auto','compound','bulb','select','refine','refine-1','refine-2','portfolio','binary','factor','sop','parity','cut2','cut3','cut4','cut4d',
+    a.add_argument('--mapper',choices=['auto','compact','compound','bulb','select','refine','refine-1','refine-2','portfolio','binary','factor','sop','parity','cut2','cut3','cut4','cut4d',
             'select-parity','select-guard','select-outer','select-unate','select-kernel','select-kernel-care',
             'select-cut','select-binary','select-exclusive','select-sop','select-factor','select-dual',*abc_modes],default='auto')
     a.add_argument('--topology',choices=['auto','matrix','grid'],default='auto')
@@ -555,7 +582,7 @@ def main(argv=None):
     a.add_argument('--floorplan',help='replay a saved route.json against the freshly synthesized RTL')
     a.add_argument('--router',choices=['adaptive','classic','continuation'],default='adaptive')
     a.add_argument('--shrink-passes',type=int,help='maximum number of progressive compaction passes')
-    a.add_argument('--schedule',choices=['early','late','alap','balanced','auto'],default='auto')
+    a.add_argument('--schedule',choices=['early','late','alap','balanced','banked','compact','clustered','auto'],default='auto')
     a.add_argument('--clock-source',choices=['auto','ring','external'],default='auto')
     a.add_argument('--cts',choices=['auto','tree','trunk','buried','htree'],default='auto')
     a.add_argument('--cycle',choices=['settled','capture'],default='settled',

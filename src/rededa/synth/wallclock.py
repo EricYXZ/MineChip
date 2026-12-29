@@ -113,6 +113,39 @@ def forecast(events, window, profile):
     return result
 
 
+def measured_choice(before, after, max_peak_per_gt):
+    """Admit a fast trunk only on complete matched, measured ABBA records.
+
+    Both candidates have already passed static closure. A smaller period
+    alone never wins. On a frequency tie keep the incumbent. Check each
+    take's maximum, independent of any average or activity prediction.
+    """
+    _require(type(max_peak_per_gt) is int and max_peak_per_gt > 0, "positive peak cap required")
+    rows = []
+    for label, summary, order in (("A", before, [0, 3]), ("B", after, [1, 2])):
+        takes = summary["takes"]
+        _require(
+            [t["order"] for t in takes] == order
+            and all(t["board"] == label and t["edges"] == 240 and t["mode"] == "oscillator"
+                    and t["segments"] == 2 and t["ticks"] >= 238 * t["period_gt"]
+                    and t["elapsed_ns"] > 0 and t["period_gt"] == takes[0]["period_gt"]
+                    and type(t["peak"]) is int and t["peak"] >= 0 for t in takes),
+            "incomplete matched 240-edge measurements",
+        )
+        hz = (sum(t["ticks"] for t in takes) * 1e9
+              / sum(t["elapsed_ns"] for t in takes) / takes[0]["period_gt"])
+        peak = max(t["peak"] for t in takes)
+        _require(summary["hz"] == hz and summary["peak_changes_per_gt"] == peak,
+                 "changed pooled wallclock or peak")
+        rows.append(dict(board=label, hz=hz, peak=peak, eligible=peak <= max_peak_per_gt))
+    legal = [r for r in rows if r["eligible"]]
+    winner = max(legal, key=lambda r: r["hz"])["board"] if legal else None
+    return dict(
+        objective="wallclock", max_peak_per_gt=max_peak_per_gt, measurements=rows,
+        winner=winner, faster_within_budget=winner == "B" and rows[1]["hz"] > rows[0]["hz"],
+    )
+
+
 def candidate(row, chip, physical, options, process, *, memory=False):
     if not requested(options):
         return
@@ -180,8 +213,9 @@ def replay(out, layout, physical, recipe, report):
     return result
 
 
-def _sprint(path):
+def _sprint(path, *, limit=250000):
     """Account for the complete monotonic interval, including GC and idle GTs."""
+    _require(type(limit) is int and 250000 <= limit <= 1000000, "invalid trace limit")
     prev = mode = None
     elapsed = ticks = 0
     segment = -1
@@ -190,7 +224,7 @@ def _sprint(path):
             gt, t = int(row["gt"]), int(row["start_ns"])
             part = int(row["segment"])
             _require(
-                i < 250000 and gt >= 0 and t >= 0 and int(row["tick_ns"]) > 0,
+                i < limit and gt >= 0 and t >= 0 and int(row["tick_ns"]) > 0,
                 "invalid sprint sample",
             )
             if prev is None:
@@ -211,7 +245,7 @@ def _sprint(path):
             prev = (gt, t)
             segment = part
     _require(
-        ticks >= 20 and mode in ("vectors", "oscillator") and i + 1 < 250000,
+        ticks >= 20 and mode in ("vectors", "oscillator") and i + 1 < limit,
         "insufficient or truncated sprint interval",
     )
     return dict(

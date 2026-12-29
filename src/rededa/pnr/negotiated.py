@@ -27,8 +27,28 @@ def pad(p:Plan,k=1):
     if not k:return p
     c=p.c
     first=[{v:Gate((v,)) for v in p.rows[0] if p.uses.get(v) or v in c.terminals} for _ in range(k)]
-    last=[{v:Gate((v,)) for v in c.terminals} for _ in range(k)]
-    return Plan(c,[p.rows[0],*first,*p.rows[1:],*last],p.level,p.uses)
+    early={c.next[name] for name in p.returns}
+    last=[{v:Gate((v,)) for v in c.terminals if v not in early} for _ in range(k)]
+    rows=[p.rows[0],*first,*p.rows[1:],*last]
+    if early:
+        rows=[row.copy() for row in rows]
+        for name,level in p.returns.items():
+            v=c.next[name]
+            for d in range(level+k+1,level+2*k+1):
+                if v in rows[d]:
+                    raise ValueError('interior landing still drives another layer')
+                rows[d][v]=Gate((v,))
+    return Plan(c,rows,p.level,p.uses,banked=p.banked,compact=p.compact,input_pad=p.input_pad+k,
+                returns={name:d+2*k for name,d in p.returns.items()})
+
+
+def prepare_plan(p, padding=1, lamp_panel=None):
+    """Replayable landing and distribution pass shared with layout analysis."""
+    plan=pad(p,padding) if p.c.next else p
+    if p.banked or lamp_panel == "16x16":
+        from .panel_distribution import distribute
+        plan=distribute(plan,limit=8 if p.banked else 16)
+    return plan
 
 
 class Congested(ValueError):
@@ -36,12 +56,9 @@ class Congested(ValueError):
 
 
 class Packed(Placement):
-    def __init__(self,p,nx,nz,columns=0,*,seed=17,iters=200,padding=1,verbose=False,permutation=None,diagnose=False,escape=0,spread=False,front=False,checkpoint=None,lamp_panel=None):
+    def __init__(self,p,nx,nz,columns=0,*,seed=17,iters=200,padding=1,verbose=False,permutation=None,diagnose=False,escape=0,spread=False,front=False,checkpoint=None,lamp_panel=None,pinout=None):
         if nx<2 or nz<2:raise ValueError('insufficient grid')
-        self.plan=plan=pad(p,padding) if p.c.next else p
-        if lamp_panel == "16x16":
-            from .panel_distribution import distribute
-            self.plan=plan=distribute(plan)
+        self.plan=plan=prepare_plan(p,padding,lamp_panel)
         self.columns=columns
         self.front=front
         self.lamp_panel=lamp_panel
@@ -64,13 +81,21 @@ class Packed(Placement):
                 raise ValueError('bank exceeds grid')
             names=permutation or list(plan.c.state)
             if sorted(names)!=sorted(plan.c.state):raise ValueError('register permutation')
+            locations=None
+            if p.compact and hasattr(plan.c,'partition'):
+                from .near_place import sites as cluster_sites
+                locations=cluster_sites(plan.c,(nx,nz,columns))
+            elif p.compact and not checkpoint:
+                from .compact_schedule import sites
+                locations=sites(names,columns,nx,nz)
             for j,name in enumerate(names):
                 col,row=j%columns,j//columns
                 x=4*col;z=2*row
                 if spread:
                     x+=round((nx-4*columns)*col/max(columns-1,1))
                     z+=round((nz-2*math.ceil(len(names)/columns))*row/max(math.ceil(len(names)/columns)-1,1))
-                a,b=(0,plan.c.state[name]),(plan.depth,plan.c.next[name])
+                if locations is not None:x,z=locations[0][col],locations[1][row]
+                a,b=(0,plan.c.state[name]),(plan.end(name),plan.c.next[name])
                 self.fixed[a]=self.fixed[b]=z
                 self.left[a]=x+2
                 self.left[b]=x
@@ -81,14 +106,22 @@ class Packed(Placement):
                 if 2*j+1>=nz:raise ValueError('insufficient front IO slots')
                 self.fixed[0,v]=2*j+1
                 self.left[0,v]=0
-        if lamp_panel and not checkpoint:
+        if lamp_panel and (not checkpoint or pinout):
             from .pixel_panel import switch_sites
             switch_sites(self,nx,nz)
+        if pinout:
+            pinout(self)
         self.table={k:i for i,k in enumerate(self.keys)}
         self.escape=escape
         if checkpoint is not None:
             from .checkpoint import restore
             restore(self,checkpoint)
+        elif p.compact:
+            from .compact_route import route
+            route(self,iters)
+        elif p.banked:
+            from .banked import route
+            route(self,iters)
         else:self.solve(iters,verbose)
         if not diagnose:self.validate()
 

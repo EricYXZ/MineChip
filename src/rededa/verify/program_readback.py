@@ -56,6 +56,22 @@ def _pins(raw):
     pins = {k: meta[k] for k in names}
     address, data = program_rom._geometry(**pins, translated=True)
     x, y = pins["x"], pins["y"]
+    if meta.get("direct"):
+        mask = meta.get("mask") or {}
+        if (
+            meta["direct"] is not True
+            or meta.get("socket") is not True
+            or type(mask) is not dict
+            or mask.get("word_0_x") != x - 2
+            or mask.get("word_step_x") != -2
+            or mask.get("mask_y") != y + 5
+            or mask.get("bit_z") != list(data)
+            or mask.get("width") != 32 or mask.get("depth") != 64
+            or mask.get("zero") != "air" or mask.get("one") != "redstone_torch"
+            or mask.get("byte_order") != "little" or mask.get("word_bytes") != 4
+            or mask.get("data_direction") != "west"
+        ):
+            raise ValueError("program mask map differs from the socket")
     low, high = (x - 130, y, address[0]), (x, y + 6, data[-1])
     for name, expected in (
         ("inputs", [[x, y, z] for z in address]),
@@ -73,7 +89,7 @@ def _world(project, archive):
     # world MineChip-<top>. A downloaded copy may use the latter for both.
     candidates = [
         project / f"{prefix}{name}.zip"
-        for name in ("vex_flash8", "vex_rom8", "vex_snake")
+        for name in ("vex_flash8", "vex_rom8", "vex_snake", "pico_board")
         for prefix in ("", "MineChip-")
     ]
     found = [path for path in candidates if path.is_file()]
@@ -183,7 +199,7 @@ def _firmware(project):
         folder = project / tag
         if folder.is_symlink():
             raise ValueError(f"redirected program {tag} directory")
-        candidates = [folder / name for name in ("snake.S", "well.S")]
+        candidates = [folder / name for name in ("snake.S", "well.S", "boot.S")]
         sources = [p for p in candidates if p.exists() or p.is_symlink()]
         if len(sources) > 1:
             raise ValueError(f"conflicting assembly files in {tag}")

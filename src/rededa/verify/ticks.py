@@ -25,6 +25,9 @@ KINDS = {
     "trapdoor",
     "wire",
 }
+# Includes the physical observers in each return shaft. The large reference
+# processor needs over a million devices even though its RTL is much smaller.
+MAX_DEVICES = 1_500_000
 
 
 @dataclass(frozen=True, slots=True)
@@ -56,8 +59,8 @@ class Network:
     def __init__(
         self, devices, *, probes=None, event_limit=2_000_000, trace_limit=4096, monitor=None
     ):
-        if not devices or len(devices) > 500_000:
-            raise ValueError("tick model requires 1..500000 devices")
+        if not devices or len(devices) > MAX_DEVICES:
+            raise ValueError(f"tick model requires 1..{MAX_DEVICES} devices")
         if not 1 <= event_limit <= 10_000_000 or not 2 <= trace_limit <= 100_000:
             raise ValueError("invalid update or trace limit")
         self.monitor = monitor

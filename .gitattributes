@@ -3,6 +3,8 @@
 * -text whitespace=cr-at-eol
 # Vendored content and frozen inputs must retain their byte-level provenance.
 examples/serv/** -whitespace
+examples/picorv32/upstream/** -whitespace linguist-vendored
+examples/picorv32/picorv32_redstone.v linguist-generated
 examples/macros/rtl/pixel_count.sv -whitespace
 examples/macros/rtl/sweep.sv -whitespace
 benchmarks/reference/measurements.json -whitespace

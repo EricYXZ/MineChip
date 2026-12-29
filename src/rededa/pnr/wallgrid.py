@@ -36,6 +36,10 @@ def path(blocks, base, cap_y):
     """Return the minimum number of new braces, with deterministic tie breaks."""
     x, y0, z = base
     anchor = (x, cap_y + 1, z - 1)
+    # A tall DC bypass at the edge of a buried register can also
+    # power a raised trapdoor. Keep the ordinary observer shaft there.
+    if any(_kind(blocks, (x + dx, cap_y + 1, z - 1)) in lvs.TORCH for dx in (-1, 1)):
+        return None
     if cap_y + 1 > 319 or any(
         q in blocks
         for q in [anchor, (x, cap_y + 1, z), (x, cap_y + 2, z), (x, cap_y + 1, z + 1)]
@@ -87,7 +91,7 @@ def retrofit(chip, include=None):
     changes = Counter()
     b = chip.blocks
     for event in chip.events:
-        if event["kind"] != "column":
+        if event["kind"] != "column" or event.get("auxiliary"):
             continue
         x, h, z = event["source"]
         _, lo, _ = base = event["receiver"]
@@ -240,7 +244,15 @@ def select_critical(chip, cycle="settled", budget=None, half_rt=0, *, margins=No
         fixed = max(36, 2 * (tree["insertion_rt"] + 6))
         insertion = e.arr[tuple(e.oscillator["root"])]
         for r in e.reg.values():
-            tail[r["d"]] = max(tail[r["d"]], guard + 2 - r["master_rt"])
+            if "master" in r:
+                tail[r["d"]] = max(tail[r["d"]], guard + 2 - r["master_rt"])
+            else:
+                # A conditional write must settle both the stored data
+                # and the enable cone before the common aperture opens.
+                gate = r["lock"] if "lock" in r else r["gate"]
+                tail[gate] = max(tail[gate], guard - r["open_rt"])
+                if "d" in r:
+                    tail[r["d"]] = max(tail[r["d"]], guard + 1 - r["open_rt"])
         for endpoint in [*e.outputs.values(), *[r["q"] for r in e.reg.values()]]:
             tail[endpoint] = max(tail[endpoint], guard - insertion)
     starts = {r["q"]: r for r in e.reg.values()}

@@ -112,7 +112,7 @@ class _Evidence:
         _require(n == count, f"incomplete {name}: {n}/{count} rows")
 
 
-def _reference(out, spec, report, names, width, *, aperture=False):
+def _reference(out, spec, report, names, width, *, aperture=False, activation=None, fresh=None):
     """Seal the source oracle against simultaneous edits of expected and observed."""
     from .formal import _read_graph
 
@@ -123,6 +123,11 @@ def _reference(out, spec, report, names, width, *, aperture=False):
 
     layout = load("layout.json") if (out / "layout.json").exists() else None
     clock = report["clock"]
+    mixed = spec.get("mode") == "mixed"
+    if mixed:
+        from . import mixed_clock
+
+        _require(layout is not None and not aperture, "missing mixed oscillator layout")
     if layout is not None:
         _match(layout, "layout", clock=clock, top=report["top"])
         for key, value in layout["oscillator"].items():
@@ -131,7 +136,9 @@ def _reference(out, spec, report, names, width, *, aperture=False):
         _require(len(layout["inputs"]) == len(spec["inputs"]), "input width mismatch")
         _require(len(layout["outputs"]) == width, "output width mismatch")
         _require(set(layout["registers"]) == set(names), "layout register set mismatch")
-        if aperture:
+        if mixed:
+            mixed_clock.bind(out, layout, report, spec)
+        elif aperture:
             _require(
                 spec.get("mode") == "aperture"
                 and list(layout["registers"]) == list(names),
@@ -155,7 +162,10 @@ def _reference(out, spec, report, names, width, *, aperture=False):
         _require(spec["inputs"][-1] == "0", "manual CLK must be low")
     if not (out / "physical.json").exists():
         return False
-    graph = _read_graph(load("physical.json"))
+    raw = load("physical.json")
+    graph = _read_graph(raw)
+    write_ids = mixed_clock.enables(raw, graph, report["clock_paths"], fresh=fresh) if mixed else {}
+    del raw
     bundle = [
         graph.inputs,
         graph.outputs,
@@ -182,7 +192,7 @@ def _reference(out, spec, report, names, width, *, aperture=False):
     q0 = (layout or {}).get("idle_state", {})
     q = _bits("".join(str(q0.get(n, 0)) for n in names), len(names), "idle state")
 
-    def step(state, mask):
+    def step(state, mask, *, capture=False):
         # Each bit of a Python integer is one independent evaluation. The
         # selected data pins remain stable throughout this trial (_cycles).
         values = {v: mask if data[k] else 0 for k, v in graph.inputs.items()}
@@ -206,6 +216,11 @@ def _reference(out, spec, report, names, width, *, aperture=False):
             else:
                 raise ValueError(f"unsupported extracted device {op}")
             values[node] = value
+        if capture and mixed and activation is not None:
+            activation.update(
+                initial="".join(map(str, initial)),
+                writes={name: read(node) for name, node in write_ids.items()},
+            )
         return (
             [read(graph.next_state[n]) for n in names],
             [read(graph.outputs[n]) for n in lamps],
@@ -238,7 +253,7 @@ def _reference(out, spec, report, names, width, *, aperture=False):
 
     after = columns("q")
     before = [((col << 1) & mask) | q0 for col, q0 in zip(after, initial, strict=True)]
-    actual_q, _ = step(before, mask)
+    actual_q, _ = step(before, mask, capture=True)
     _, actual_y = step(after, mask)
     failures = []
     for keys, got, expected in (
@@ -326,12 +341,25 @@ def _program_reads(ev, names, spec, cycles):
     import io
 
     pins = ev.json("program-rom.json")
-    phase = ev.json("phase/binding.json")
-    if pins.get("socket"):
+    if pins.get("direct"):
+        binding = ev.json("firmware/socket/binding.json")
+        image = ev.read("firmware/program.hex")
+        _require(
+            pins.get("socket") is True
+            and binding.get("format") == "minechip/direct-socket-1"
+            and binding["status"] == "PROVED"
+            and binding["free_instruction_bits"] == 32
+            and binding["address_bits"] == 6,
+            "missing direct instruction proof",
+        )
+        binding = dict(binding, words=[int(w, 16) for w in image.splitlines()])
+    elif pins.get("socket"):
+        phase = ev.json("phase/binding.json")
         image = ev.read("firmware/program.hex")
         binding = dict(**phase["socket"], words=[int(w,16) for w in image.splitlines()],
                        program_sha256=hashlib.sha256(image.encode()).hexdigest())
     else:
+        phase = ev.json("phase/binding.json")
         binding = phase["rom"]
         image = ev.read("phase/program.hex")
     _require(
@@ -339,6 +367,7 @@ def _program_reads(ev, names, spec, cycles):
         and pins["address_q"] == binding["projected_address"]
         and len(set(pins["address_q"])) == 6
         and len(binding["words"]) == 64
+        and all(type(word) is int and 0 <= word < 2**32 for word in binding["words"])
         and image == "".join(f"{w:08x}\n" for w in binding["words"])
         and hashlib.sha256(image.encode()).hexdigest() == binding["program_sha256"],
         "oscillator trial has a different program",
@@ -582,7 +611,12 @@ def _verify(out):
     period = _integer(spec["period_gt"], "period_gt", 4, 10_000_000)
     half_rt = _integer(spec["half_rt"], "half_rt", 1)
     _require(period == 4 * half_rt, "nominal ring period inconsistent with half_rt")
-    _match(report["cts"], "CTS", sinks=2 * n)
+    mixed = spec.get("mode") == "mixed"
+    if mixed:
+        from . import mixed_clock
+    else:
+        _require(not report["cts"].get("bank_pulses"), "missing mixed clock mode")
+        _match(report["cts"], "CTS", sinks=2 * n)
     _match(
         report["cts"]["source"],
         "CTS source",
@@ -596,14 +630,17 @@ def _verify(out):
     if spec.get("reset") is not None:
         pins.append(_pin(spec["reset"]))
         _bits(spec["resetQ"], n, "resetQ")
-    for r in registers:
-        pins.extend((_pin(r["master"]), _pin(r["slave"])))
-        _match(
-            report["clock_paths"][r["name"]],
-            "lock pin " + r["name"],
-            master=r["master"],
-            slave=r["slave"],
-        )
+    if mixed:
+        pins.extend(mixed_clock.controls(spec, report))
+    else:
+        for r in registers:
+            pins.extend((_pin(r["master"]), _pin(r["slave"])))
+            _match(
+                report["clock_paths"][r["name"]],
+                "lock pin " + r["name"],
+                master=r["master"],
+                slave=r["slave"],
+            )
     _require(len(set(pins)) == len(pins), "duplicate switch or lock coordinates")
     _match(
         status,
@@ -626,7 +663,14 @@ def _verify(out):
     )
     _lab(out, status)
     cycles, pulse = _cycles(ev, spec, status, width, period, split)
-    wave = _locks(ev, spec, report, cycles, split, period)
+    if mixed:
+        activation = {}
+        replay = _reference(out, spec, report, names, width, activation=activation)
+        _require(replay, "missing physical replay of gated write events")
+        wave = mixed_clock.locks(ev, spec, report, cycles, split, period,
+                                 status=status, activation=activation)
+    else:
+        wave = _locks(ev, spec, report, cycles, split, period)
     _require(
         pulse["sample_delay_gt"] >= wave["insertion_gt"],
         "sample precedes the last rising lock transition",
@@ -638,7 +682,8 @@ def _verify(out):
         max_pair_skew_gt=wave["max_pair_skew_gt"],
     )
     pause = _hold(ev, spec, status, cycles, split, period, wave["insertion_gt"])
-    replay = _reference(out, spec, report, names, width)
+    if not mixed:
+        replay = _reference(out, spec, report, names, width)
     reads = {}
     if spec.get("clock_link"):
         from ..verify.clockline import audit_oscillator

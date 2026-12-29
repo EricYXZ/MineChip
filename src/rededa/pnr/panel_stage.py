@@ -89,6 +89,7 @@ def design(layout):
         "vex_flash8",
     )
     snake = layout["top"] == "vex_snake"
+    pico = layout["top"] == "pico_board" and size == "4x6"
     left, right, back, front = deck_bounds(pads)
     deck = min(p["contact"][1] for p in pads) - 2
     # A small deck, leaving the rest of the machine and its clocks visible.
@@ -121,6 +122,15 @@ def design(layout):
         helpers["slot[1]"] = ["S1 · 2", "编程选井", "0 A  1 B", "镜像 B"]
     for i in range(4):
         helpers[f"nibble[{i}]"] = [f"D{i} · {1 << i}", f"第 {i + 1} 列", "1 亮  0 暗", "从左往右"]
+    if pico:
+        helpers.update({
+            "reset": ["RESET", "同步复位", "保持一拍", "保留 RAM"],
+            "prog": ["WRITE", "复位时写入", "每拍四位", "关闭归零地址"],
+            "boot_ram": ["BOOT", "复位时选择", "开  RAM", "关  ROM"],
+            "stall": ["STALL", "等待访存", "开启时暂停", "总线应答"],
+        })
+        for i in range(4):
+            helpers[f"nibble[{i}]"] = [f"D{i} · {1 << i}", "四位输入", "低位组先写", "8 拍一字"]
     if snake:
         helpers.update(
             {
@@ -232,6 +242,15 @@ def design(layout):
         signs += [
             (center + 7, ["左井 A", "上行 1100", "下行 1111", "落底等 B"]),
             (center - 7, ["右井 B", "上行 0011", "下行 1111", "满八格消行"]),
+        ]
+    if pico:
+        text = ["MINECHIP", "32 位红石处理器", "PicoRV32", "4 × 6"]
+        signs = [
+            (center + 6, ["MINECHIP", "PicoRV32", "32 位处理器", "原版红石"]),
+            (center + 3, ["全部拨杆关", "只开 RUN", "首次写灯", "第 13 拍"]),
+            (center, ["首行从左起", "异常  RAM", "运行  取指", "次行取指字号"]),
+            (center - 3, ["下四行", "十六位输出", "高位在左上", "低位在右下"]),
+            (center - 6, ["板钟周期", f"{layout['oscillator']['period_gt']} GT", "启动示例", "00A5 → 005A"]),
         ]
     for x, lines in signs:
         stage.put(x, ly - 4, z - 2, EDGE)

@@ -76,7 +76,13 @@ def columns(p):
     p.tag='CLK'
     p.role='clock'
     p.bank_top=t
-    if p.front:
+    if hasattr(p.pack,'fast_trunk'):
+        from ..pnr.fast_trunk import distribute
+        distribute(p, floor=p.base - 30 if getattr(p.pack,'lower_pins',None) else None)
+    elif getattr(p.plan,'returns',None):
+        from ..pnr.terrace import distribute
+        distribute(p)
+    elif p.front:
         from ..clocktree import tree
         tree(p)
     elif getattr(p.pack,'tree',False):
@@ -117,7 +123,6 @@ def trunk(p):
                 p.diode((a,t,z+1),(0,-1),'support_clock')
 def bank_tiles(p):
     c=p.plan.c
-    t=p.bank_top
     # Each pair of screen rows shares a routing plane. Dropping the
     # receiver in multiples of four preserves Q polarity through the
     # additional vertical inverter pairs on the path back into the ALU.
@@ -127,15 +132,23 @@ def bank_tiles(p):
     if panel in DEEP:
         width,_=SIZES[panel]
         drop={v:(i//(2*width))*4 for i,v in enumerate(c.outputs.values())}
-        if getattr(c,'program',None):
-            from ..pnr.program_bus import ADDRESS_DROP
-            drop.update({c.state[name]: ADDRESS_DROP for name in c.program['address']})
+    if getattr(c,'program',None):
+        from ..pnr.program_bus import ADDRESS_DROP, DIRECT_DROP
+        address_drop=DIRECT_DROP if c.program.get('direct') else ADDRESS_DROP
+        drop.update({c.state[name]: address_drop for name in c.program['address']})
+    returns=getattr(p.plan,'returns',{})
     for name,(x,z) in p.pack.sites.items():
+        top=p.stages[returns[name]]["y"] if name in returns else p.top
+        t=top+4 if name in returns else p.bank_top
         q=c.state[name]
-        y=p.base-3-drop.get(q,0)
+        high=p.base-3-drop.get(q,0)
+        branched=name in getattr(p.pack,'branch_names',())
+        low=(not branched and name in getattr(p.pack,'lower_pins',{}))
+        level0=p.pack.switch_level if low else p.base
+        y=level0-3 if low else high
         p.tag='FF.'+name
         p.role='register'
-        for h in range(p.top,t,2):
+        for h in range(top,t,2):
             p.put((x,h+1,z),TORCH)
             p.solid((x,h+2,z),'register')
         for j in range(1,8):
@@ -152,13 +165,26 @@ def bank_tiles(p):
         p.diode((x+6,y,z+1),(-1,0),'support_register',True)
         p.diode((x+5,y,z+1),(-1,0),'support_register')
         tap=x+4,y,z+1
-        if q in c.outputs.values() and not p.front:
+        if q in c.outputs.values() and not p.front and not low and not getattr(p,'distributed_io',False):
             p.put(tap,LAMP)
             p.pins[q]=tap
         else:p.solid(tap,'register')
         p.wall_torch((x+4,y,z),(0,-1))
-        for level in range(y+1,p.base,2):
+        for level in range(y+1,level0,2):
             p.solid((x+4,level,z),'register')
             p.put((x+4,level+1,z),TORCH)
         p.registers[name]=dict(master=(x+1,t,z),slave=(x+5,t,z),q=tap,d=(x,t,z))
+        if low:
+            from ..pnr.near_emit import tap_compute
+            p.solid((x+4,level0,z),'register')
+            visible=q in c.outputs.values() and not getattr(p,'distributed_io',False)
+            p.registers[name]['branch']=tap_compute(p,tap,high,visible)
+        if branched:
+            from ..pnr import toggle_copy
+            bottom=p.pack.switch_level
+            u,h,v=toggle_copy.attach(p,tap,bottom-3,paired=name)
+            p.wall_torch((u,h,v-1),(0,-1))
+            p.solid((u,h+1,v-1),'register')
+            p.put((u,h+2,v-1),TORCH)
+            p.solid((u,bottom,v-1),'register')
         p.events.append(dict(kind='column',source=src,receiver=dst,destination=tap))

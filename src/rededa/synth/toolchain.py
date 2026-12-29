@@ -10,10 +10,23 @@ import platform
 import shutil
 import subprocess
 import tempfile
+import time
 
 from minechip.paths import NATIVE
 
 FLAGS = ("-O3", "-std=c++17")
+
+
+def _retry_sharing(operation, *args):
+    """Retry a short-lived Windows file or byte-range lock, never a real access denial."""
+    for delay in (0.01, 0.02, 0.04, 0.08, 0.16, 0.32, 0.64):
+        try:
+            return operation(*args)
+        except OSError as exc:
+            if getattr(exc, "winerror", None) not in (32, 33):
+                raise
+            time.sleep(delay)
+    return operation(*args)
 
 
 def compiler_command() -> list[str]:
@@ -64,13 +77,18 @@ def compile_helper(name: str, directory: Path) -> list[str]:
     suffix = ".exe" if os.name == "nt" and not via_wsl else ""
     binary = directory / f"{name}-{key}{suffix}"
     if not binary.is_file():
-        # WSL maps cwd itself. Pass no host paths through to its compiler.
-        with tempfile.TemporaryDirectory(dir=directory) as staging:
-            cpp = Path(staging) / f"{name}.cpp"
+        # WSL / conhost can retain the child cwd after run() returns. Keep
+        # cwd on the persistent cache, never on the directory to be removed.
+        # Only relative, forward-slash paths cross the Windows/WSL boundary.
+        staging = Path(tempfile.mkdtemp(prefix="router-", dir=directory))
+        try:
+            cpp = staging / f"{name}.cpp"
+            pending = staging / binary.name
             cpp.write_bytes(source)
             result = subprocess.run(
-                [*command, *FLAGS, "-o", binary.name, cpp.name],
-                cwd=staging,
+                [*command, *FLAGS, "-o", pending.relative_to(directory).as_posix(),
+                 cpp.relative_to(directory).as_posix()],
+                cwd=directory,
                 capture_output=True,
                 timeout=120,
                 check=False,
@@ -78,11 +96,17 @@ def compile_helper(name: str, directory: Path) -> list[str]:
             if result.returncode:
                 raise OSError(result.stderr.decode(errors="replace"))
             try:
-                os.replace(Path(staging) / binary.name, binary)
+                _retry_sharing(os.replace, pending, binary)
             except PermissionError:
                 # Another worker may already be using the identical Windows binary.
                 if not binary.is_file():
                     raise
+        finally:
+            # A scanner may still have the source file open. Only this
+            # invocation owns this staging leaf. Leave other builds alone.
+            if staging.resolve().parent != directory or staging.is_symlink():
+                raise OSError("native staging directory escaped its cache")
+            _retry_sharing(shutil.rmtree, staging)
     if via_wsl:
         priority = ["nice", "-n", "9"] if name == "compact" else []
         return [*command[:-1], *priority, "./" + binary.name]

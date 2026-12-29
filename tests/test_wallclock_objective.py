@@ -92,3 +92,20 @@ def test_sprint_observation_excludes_pause_and_rejects_a_hole(tmp_path):
     with pytest.raises(ValueError, match="discontinuous"):
         wallclock.measured(tmp_path, board)
     assert wallclock.summary(tmp_path, {"clocks": ["a", "b"], "period_gt": 100}) is None
+
+
+def test_long_trials_require_a_bounded_explicit_sprint_limit(tmp_path):
+    path = tmp_path / "wallclock.csv"
+    with path.open("w", encoding="ascii", newline="") as f:
+        f.write("gt,segment,mode,start_ns,tick_ns\n")
+        for tick in range(250001):
+            f.write(f"{tick},0,oscillator,{tick * 500000},10\n")
+    with pytest.raises(ValueError, match="invalid sprint sample"):
+        wallclock._sprint(path)
+    with pytest.raises(ValueError, match="truncated"):
+        wallclock._sprint(path, limit=250001)
+    for invalid in (249999, 1000001, True):
+        with pytest.raises(ValueError, match="invalid trace limit"):
+            wallclock._sprint(path, limit=invalid)
+    sample = wallclock._sprint(path, limit=1000000)
+    assert sample["ticks"] == 250000 and sample["measured_tps"] == 2000

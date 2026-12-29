@@ -19,21 +19,25 @@ import zipfile
 
 from rededa import rv32_assembler, rv32_profile, snake_profile
 from rededa.rv32_assembler import source_name
+from . import pico_flash
 
 TOP = "vex_flash8"
 ARCHIVE = TOP + ".zip"  # original public API
 SNAKE = "vex_snake"
-PROFILES = {TOP: rv32_profile, SNAKE: snake_profile}
+PICO = pico_flash.TOP
+PROFILES = {TOP: rv32_profile, SNAKE: snake_profile, PICO: pico_flash}
 
 
 def profile(top):
     if not isinstance(top, str) or top not in PROFILES:
-        raise ValueError("expected a reusable vex_flash8 or vex_snake hardware build")
+        raise ValueError("expected a socketed vex_flash8, vex_snake or pico_board hardware build")
     return PROFILES[top]
 
 
 def lamp_count(top):
     profile(top)
+    if top == PICO:
+        return len(pico_flash.PANEL)
     return 256 if top == SNAKE else 128
 
 
@@ -63,6 +67,8 @@ def require(ok, why):
 def decode_word(word, i, *, top=TOP):
     """Canonical source for a validated binary, with signed JAL displacements."""
     op = profile(top).kind(word, i)
+    if top == PICO and op is not None:
+        return f".word 0x{word:08x}"
     rd, rs1, rs2 = (word >> 7) & 31, (word >> 15) & 31, (word >> 20) & 31
     if op == "addi":
         imm = (word >> 20) - ((word >> 31) << 12)
@@ -126,7 +132,8 @@ def hardware(project, *, world=True):
     from rededa import closure
 
     if world:
-        signed = check_release(project)
+        direct = (project / "firmware/socket/binding.json").is_file()
+        signed = pico_flash.check_release(project) if direct else check_release(project)
         source_sha = signed["archive"]["sha256"] if signed.get("archive") else None
     else:
         signed = read(project / "closure.json")
@@ -145,6 +152,23 @@ def hardware(project, *, world=True):
         and approval["formal"]["status"] == "PROVED",
         "stale hardware proof or modified project",
     )
+    if top == PICO:
+        pico_flash.check_socket(project, approval)
+    else:
+        _check_vex_socket(approval, top)
+    socket = approval["program_rom"]["socket"]
+    return dict(
+        top=top,
+        source_sha256=source_sha,
+        layout_sha256=approval["bindings"]["layout.json"],
+        cpu_sha256=socket["cpu_sha256"],
+        route_sha256=approval["bindings"]["route.json"],
+        socket_miter=socket["miter"],
+        pin_map_sha256=approval["bindings"]["program-rom.json"],
+    )
+
+
+def _check_vex_socket(approval, top):
     rom = approval["program_rom"]
     socket = rom.get("socket", {})
     phase = approval["phase"]
@@ -162,15 +186,6 @@ def hardware(project, *, world=True):
         and phase["socket"]["address"] == [f"cpu.iBus_cmd_rData_pc[{i}]" for i in range(2, 8)]
         and phase["socket"]["data"] == [f"rom_data[{i}]" for i in range(32)],
         "missing independent instruction-port proof or full-mask timing",
-    )
-    return dict(
-        top=top,
-        source_sha256=source_sha,
-        layout_sha256=approval["bindings"]["layout.json"],
-        cpu_sha256=socket["cpu_sha256"],
-        route_sha256=approval["bindings"]["route.json"],
-        socket_miter=socket["miter"],
-        pin_map_sha256=approval["bindings"]["program-rom.json"],
     )
 
 
@@ -331,6 +346,10 @@ def verify_burn(project, out):
             and rebuilt["archive_sha256"] == report["archive_sha256"],
             "the save contains changes outside the firmware patch",
         )
+    if top == pico_flash.TOP and report["status"] == "VERIFIED":
+        from . import flash_trial
+
+        flash_trial.replay(project, out, report)
     return report
 
 
@@ -447,7 +466,7 @@ def main(argv=None):
     p.add_argument(
         "project",
         type=Path,
-        help="vex_flash8 or vex_snake board at LAYOUT_PROVED or CLOSED (CLOSED for worlds)",
+        help="socketed pico_board, vex_flash8 or vex_snake at LAYOUT_PROVED or CLOSED (CLOSED for worlds)",
     )
     p.add_argument(
         "source", type=Path, nargs="?", help="RV32I .S, .asm, .hex or little-endian .bin"

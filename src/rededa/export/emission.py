@@ -27,6 +27,10 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     if getattr(p,'oscillator',None):data['oscillator']=p.oscillator
     if getattr(p,'sram',None):data['sram']=p.sram
     if getattr(p,'memories',None):data['memories']=p.memories
+    if getattr(p,'near_banks',None):
+        data.update(near_banks=p.near_banks,ingress_stages=p.ingress_stages,
+                    clusters=p.plan.c.cluster_report,bank_clock=p.bank_clock)
+    if getattr(p,'ticket_objective',None):data['ticket_objective']=p.ticket_objective
     if getattr(p,'captures',None):data['captures']=p.captures
     if getattr(p,'instances',None):
         data['instances']=p.instances
@@ -34,7 +38,9 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
         data['nets']=[dict(name=k,paths=v) for k,v in p.nets.items()]
         data['core']=p.core
         data['die']=dict(low=p.low,high=p.high)
-    if getattr(getattr(p,'pack',None),'console',False):data['operator_panel']=True
+    if getattr(p,'distributed_io',False):
+        data['distributed_io']=True
+    elif getattr(getattr(p,'pack',None),'console',False):data['operator_panel']=True
     if getattr(getattr(p,'pack',None),'lamp_panel',None):data['lamp_panel']=p.pack.lamp_panel
     if getattr(p,'instances',None) and p.oscillator and all(q['facing']=='north' for q in p.pads):
         data['operator_panel']=True
@@ -57,7 +63,7 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     data['blocks']=data.pop('blocks')
     dump(out/'layout.json',data)
     from minechip.paths import desktop_mode
-    if not data.get('instances') and not desktop_mode():
+    if not data.get('instances') and not data.get('distributed_io') and not desktop_mode():
         macro_view.render(out)
     first,presets,late=[],[],[]
     # Raise preset slaves only after the clock locks settle. Their startup
@@ -69,7 +75,7 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     enable_last=set()
     for reg in [*p.registers.values(),*data.get('captures',{}).values()]:
         if reg.get('storage')=='copper_bulb':continue
-        if 'sram' in data or 'memories' in data:
+        if 'sram' in data or 'memories' in data or reg.get('storage')=='locked_repeater':
             enable_last.add(reg['slave'])
             continue
         x,y,z=reg['d']
@@ -93,9 +99,14 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
             from ..verify.clockline import watches
             tasks+=['watch '+xyz(pos) for pos in watches(data)]
         receivers={e['destination']:e['receiver'] for e in p.events if e['kind'] in ('column','wall')}
-        tasks+=['state '+xyz(p.registers[k]['q'] if 'sram' in data or 'memories' in data or p.registers[k].get('storage')=='copper_bulb' else receivers[p.registers[k]['q']]) for k in p.plan.c.state]
+        names=p.registers if 'near_banks' in data else p.plan.c.state
+        for k in names:
+            reg=p.registers[k]
+            direct=('sram' in data or 'memories' in data or
+                    reg.get('storage') in ('copper_bulb','locked_repeater'))
+            tasks.append('state '+xyz(reg['q'] if direct else receivers[reg['q']]))
     if 'initial_state' in data:
-        tasks.append('init '+''.join(str(data['idle_state'][k]) for k in p.plan.c.state))
+        tasks.append(initial_line(data))
     for i,(a,b) in enumerate(vectors):
         tasks.append(f'test {a or "-"} {b}'+(' '+program.states[i] if p.clock and program else ''))
     if program is None or program.restore:
@@ -103,3 +114,8 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
         tasks.append(f'test {a or "-"} {b}'+(' '+program.states[0] if p.clock and program else ''))
     (out/'test.txt').write_text('\n'.join(tasks)+'\n',encoding='ascii')
     return data
+
+
+def initial_line(data):
+    """Both registered decks use the complete, ordered physical Q list."""
+    return 'init '+''.join(str(data['idle_state'][k]) for k in data['registers'])

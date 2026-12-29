@@ -117,6 +117,7 @@ class Extractor:
         self.locks={}
         self.subtract={}
         self.bulb_reads={}
+        self.toggle_copies={}
         self.rec={}
         self.rails=set()
         self.rail_links={}
@@ -149,7 +150,11 @@ class Extractor:
 
     def index(self):
         for p,n in self.inputs.items():self.require(p,'lever')
-        for p in self.outputs.values():self.require(p,LAMP)
+        die = self.layout.get('distributed_io') is True
+        if die:
+            expect(len(self.outputs)==len(set(self.outputs.values())), 'PIN.ALIAS', None,
+                   'distributed outputs must be distinct')
+        for p in self.outputs.values():self.require(p,'repeater' if die else LAMP)
         for p,b in self.kinds.items():
             expect(-64<=p[1]<=319,'GEOM.HEIGHT',p,'outside Java overworld')
             if b in DIODES:
@@ -204,6 +209,13 @@ class Extractor:
             elif incoming:
                 expect(b=='repeater' and len(incoming)==1,'SIG.SIDE',p,'ambiguous side input')
                 self.locks[p]=incoming[0]
+        if die:
+            for pin in self.outputs.values():
+                socket=shift(pin,self.dirs[pin])
+                expect(self.delay[pin]==1 and pin not in self.locks
+                       and self.kind(shift(pin,self.dirs[pin],-1))=='air'
+                       and conductor(self.kind(socket)) and len(self.driven[socket])==1,
+                       'PIN.BUFFER',pin,'expected an isolated one-tick output with a clear face')
 
     def power(self,p):
         # A mechanism can also receive from a neighboring strongly powered
@@ -246,6 +258,10 @@ class Extractor:
         pin=shift(p,self.dirs[p],-1)
         expect(self.driven[pin]==[p],'EDGE.SHORT',pin,'receiver has another driver')
         self.rec[p]=(b,obs)
+        if (self.layout.get('near_banks') and self.dirs[p]==SIDE['west']
+                and self.facing(obs)==UP and self.kind(target) in ('observer',TRAP)):
+            from ..pnr.toggle_copy import decode
+            return decode(self,p,obs,pin)
         if self.kind(target)==RAIL:
             if self.facing(obs)!=DOWN:
                 from ..verify.fastline import decode
@@ -398,6 +414,9 @@ class Extractor:
 
     def extract(self):
         self.trace_devices()
+        if self.layout.get('near_banks'):
+            from ..pnr.near_bank_lvs import extract
+            return extract(self)
         if self.bulb_reads:
             from ..verify import bulb
             return bulb.extract(self)
@@ -426,6 +445,9 @@ class Extractor:
             actual={p for p in self.kinds if self.kind(p)==typ}
             expect(actual==expected,'EDGE.ORPHAN',next(iter(actual^expected),None),f'unmatched {typ}')
         self.timing()
+        if self.rail_links:
+            from .fast_trunk import qualify
+            qualify(self)
         return self.netlist()
 
     def clock_source(self):

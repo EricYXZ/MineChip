@@ -625,6 +625,7 @@ def _check_events(layout, at, issue):
 
 def _controls(layout, at, issue):
     idle = {}
+    distributed = layout.get("distributed_io") is True
     osc = layout.get("oscillator") or {}
     run = None
     if osc:
@@ -659,7 +660,7 @@ def _controls(layout, at, issue):
             raise AnvilError(f"invalid pad role {kind!r}")
         if target is None or term != _pos(target):
             issue("pad_binding", term, target, name)
-        want = "redstone_lamp" if kind == "output" else "lever"
+        want = ("repeater" if distributed else "redstone_lamp") if kind == "output" else "lever"
         if at(term)[0] != want:
             issue("pad_device", term, want, at(term)[0])
         facing = pad["facing"]
@@ -676,7 +677,7 @@ def _controls(layout, at, issue):
             or b in ("polished_deepslate", "smooth_quartz", "redstone_lamp")
         ):
             issue("socket_material", socket, "conductive pad", b)
-    if contacts:
+    if contacts or distributed:
         required = {
             _pos(p) for group in ("inputs", "outputs") for p in layout[group].values()
         }
@@ -685,6 +686,33 @@ def _controls(layout, at, issue):
         for p in sorted(required - contacts):
             issue("missing_pad", p, "external terminal", "missing")
     return idle
+
+
+def _distributed_ports(layout, blocks, lo, hi, projection, issue, check_flag):
+    """Read the registered contacts and their branch levels from the saved world."""
+    from ..verify import lvs, padcheck
+
+    if layout.get("display") or layout.get("lamp_panel"):
+        issue("die_display", None, "no display on a distributed die", "display present")
+    surface = padcheck._Surface({**layout, "blocks": blocks}, bounds=(lo, hi))
+    for pad in layout.get("pads", []):
+        try:
+            pin = surface.inspect(pad)
+        except lvs.RuleError as err:
+            issue("pad_electrical", err.info["position"], "valid distributed contact",
+                  err.info["reason"], rule=err.info["rule"])
+            continue
+        if pin["kind"] != "output":
+            continue
+        contact = _pos(pin["contact"])
+        reg = layout["registers"][pin["register"]]
+        expected = projection[_pos(reg["q"])]
+        check_flag(contact, "powered", expected, "registered_output")
+        # A forged output level cannot hide a broken branch. Every level
+        # between the physical Q and the terminal must agree with the Q.
+        for point, inverted in surface.paths[contact]:
+            field = "lit" if surface.at(point)[0] in lvs.TORCH else "powered"
+            check_flag(point, field, bool(expected) ^ inverted, "output_driver_phase")
 
 
 def _wall_contacts(layout):
@@ -714,6 +742,9 @@ def _audit(snapshot, layout, expected, lo, hi, margin):
     input_bits, register_bits, output_bits = {}, {}, {}
     projection, events = _idle_contract(layout)
     contacts = _wall_contacts(layout)
+    distributed = layout.get("distributed_io", False)
+    if type(distributed) is not bool:
+        raise AnvilError("invalid distributed IO selector")
 
     def issue(kind, pos, before, after, **fields):
         changes.append(
@@ -791,7 +822,9 @@ def _audit(snapshot, layout, expected, lo, hi, margin):
                 continue
             if now.get(key) != value:
                 issue("property", p, value, now.get(key), block=kind, property=key)
-        if kind == "lever":
+        if distributed and kind == "redstone_lamp":
+            issue("die_lamp", p, "no lamp on a distributed die", actual)
+        elif kind == "lever":
             check_flag(p, "powered", 0, "input_not_clear")
         elif kind == "observer":
             check_flag(p, "powered", 0, "observer_in_flight")
@@ -835,6 +868,8 @@ def _audit(snapshot, layout, expected, lo, hi, margin):
 
     _check_events(layout, at, issue)
     controls = _controls(layout, at, issue)
+    if distributed:
+        _distributed_ports(layout, blocks, lo, hi, projection, issue, check_flag)
     trimmed = _legacy_trim(layout)
     for p, state in blocks.items():
         if p in expected:
@@ -868,11 +903,12 @@ def _audit(snapshot, layout, expected, lo, hi, margin):
         input_bits[name] = int(at(p)[1].get("powered") == "true")
     for name, pos in layout["outputs"].items():
         p = _pos(pos)
-        if at(p)[0] != "redstone_lamp":
-            issue("output_binding", p, "redstone_lamp", at(p)[0], name=name)
-        output_bits[name] = int(at(p)[1].get("lit") == "true")
+        device, field = ("repeater", "powered") if distributed else ("redstone_lamp", "lit")
+        if at(p)[0] != device:
+            issue("output_binding", p, device, at(p)[0], name=name)
+        output_bits[name] = int(at(p)[1].get(field) == "true")
         if name in layout.get("idle_outputs", {}):
-            check_flag(p, "lit", layout["idle_outputs"][name], "idle_output")
+            check_flag(p, field, layout["idle_outputs"][name], "idle_output")
     for name, reg in layout.get("registers", {}).items():
         if reg.get("storage")=="copper_bulb":
             q=_pos(reg["q"])
@@ -883,7 +919,7 @@ def _audit(snapshot, layout, expected, lo, hi, margin):
             register_bits[name]=int(at(q)[1].get("lit")=="true")
             continue
         slave, q = (_pos(reg[k]) for k in ("slave", "q"))
-        if layout.get("sram") or layout.get("memories"):
+        if layout.get("sram") or layout.get("memories") or reg.get("storage")=="locked_repeater":
             if slave != q or at(slave)[0] != "repeater":
                 issue("word_cell", slave, "Q at storage repeater", q)
         else:

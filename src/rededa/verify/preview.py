@@ -104,7 +104,7 @@ def preview(
             raise ValueError(f"no active device at {point}")
         watch[",".join(map(str, p))] = p
     monitor = None
-    if layout.get("sram") or layout.get("memories"):
+    if layout.get("sram") or layout.get("memories") or layout.get("near_banks"):
         from .memory_ticks import WordMonitor
 
         monitor = WordMonitor(stats, devices, watch, trace_limit, watch_state)

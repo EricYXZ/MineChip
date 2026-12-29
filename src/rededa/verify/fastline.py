@@ -6,7 +6,7 @@ from .. import lvs
 
 
 def decode(e, reader, sensor):
-    """Trace from the bulb towards the external lever, ignoring route metadata."""
+    """Trace from the bulb towards its level source, ignoring route metadata."""
     back = e.facing(sensor)
     check = lvs.expect
     check(
@@ -17,6 +17,7 @@ def decode(e, reader, sensor):
     )
     shape = "east_west" if back[0] else "north_south"
     sections = []
+    internal = False
     while True:
         p = lvs.shift(sensor, back)
         rails = []
@@ -90,6 +91,20 @@ def decode(e, reader, sensor):
                 "external data or designated manual clock lever required",
             )
             break
+        if (e.kind(driver) == "repeater" and e.clock and e.qpins
+                and e.layout.get("format") in (None, "weave/2")
+                and not e.layout.get("clock_link")):
+            # Defer the proof of the actual launch cone until the DFF cuts
+            # and oscillator have been recognized and clock timing is known.
+            check(
+                e.dirs[driver] == back and driver not in e.locks
+                and e.prop(driver, "powered", "false") == "false"
+                and e.prop(reader, "powered", "false") == "false"
+                and lvs.conductor(e.kind(lvs.shift(reader, back, -1))),
+                "TRUNK.LAUNCH", driver, "isolated level launch and clear reader required",
+            )
+            internal = True
+            break
         check(
             e.kind(driver) == "observer" and e.facing(driver) == back and driver not in e.observers,
             "RAIL.CASCADE",
@@ -112,6 +127,8 @@ def decode(e, reader, sensor):
         name = "@rail." + ",".join(map(str, driver))
     if e.oscillator and driver == tuple(e.oscillator["root"]):
         name = e.clock
+    if internal:
+        name = "@trunk." + ",".join(map(str, driver))
     check(name not in e.rail_links, "RAIL.SHARE", driver, "source feeds multiple receiver chains")
     e.rail_links[name] = dict(
         source=driver,
@@ -121,6 +138,8 @@ def decode(e, reader, sensor):
         segments=list(reversed(sections)),
         delay_rt=e.delay[reader],
     )
+    if internal:
+        e.rail_links[name]["internal"] = True
 
 
 def guard(e, period, span):
@@ -147,13 +166,19 @@ def guard(e, period, span):
         watch = {i: p for i, p in enumerate([*sensors, bulb, reader])}
         net = Network(devices, probes=watch)
         t = 2 * link["delay_rt"]
-        drives = [(i * period + 1, source, 15 if i % 2 == 0 else 0) for i in range(4)]
-        result = net.run(drives, 4 * period)
+        interval = period
+        if link.get("internal") and e.oscillator:
+            # Clock levels change twice per cycle. A captured Q can change
+            # only once. Check the tighter of the manual and RUN windows.
+            divisor = 2 if link["domain"] == "clock" else 1
+            interval = min(interval, e.oscillator["period_gt"] // divisor)
+        drives = [(i * interval + 1, source, 15 if i % 2 == 0 else 0) for i in range(4)]
+        result = net.run(drives, 4 * interval)
         lvs.expect(
-            not result["warning_counts"] and period > t,
+            not result["warning_counts"] and interval > t,
             "RAIL.WINDOW",
             source,
-            "in-flight pulse at next manual input",
+            "in-flight pulse at next level change",
         )
         frames = result["samples"]
         for i, p in watch.items():

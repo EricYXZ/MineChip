@@ -62,7 +62,7 @@ internal sealed class RtlOptions : Grid
             new (string Key,string Caption)[]{("","关闭"),("retime","等拍重定时"),("auto","自动选择"),("retime+1","重定时 + 1 拍"),("retime+2","重定时 + 2 拍")}
                 .Concat(Enumerable.Range(1,16).Select(n=>(n.ToString(CultureInfo.InvariantCulture),$"{n} 级"))).ToArray());
         Choice(0,"--mapper","红石映射","选择 MineChip 原生逻辑分解算法。后端会将网表映射为可放置的红石单元。",
-            ("auto","自动"),("compound","原生复合单元"),("bulb","铜灯触发器"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
+            ("auto","自动"),("compact","紧凑映射"),("compound","原生复合单元"),("bulb","铜灯触发器"),("select","结构筛选"),("refine","局部优化"),("cut4d","Cut 4D"),("factor","因式分解"),
             ("cut4","Cut 4"),("cut3","Cut 3"),("cut2","Cut 2"),("binary","二输入"),("sop","与或式"),("parity","奇偶校验"),
             ("refine-1","局部优化 1"),("refine-2","局部优化 2"),("select-parity","筛选 · 奇偶"),
             ("select-guard","筛选 · 条件"),("select-outer","筛选 · 外层"),("select-unate","筛选 · 单调"),
@@ -91,8 +91,11 @@ internal sealed class RtlOptions : Grid
             ("auto","自动"),("column","侦测器列"),("wall","墙柱"),("critical","关键路径墙柱"));
         Choice(1,"--io","输入输出","动力铁轨输入接入矩阵边缘。使用板载环振时请选择周边引脚，在约束页单独设置时钟主干。",
             ("pads","周边引脚"),("local","本地端子"),("rail","动力铁轨"));
-        Choice(1,"--schedule","层级调度","设置红石逻辑单元在各层的排布顺序。",
-            ("auto","自动"),("early","前置"),("late","后置"),("alap","尽量后置"),("balanced","均衡"));
+        Choice(1,"--schedule","层级调度","分层回传允许短路径在中间层结束。含两组可抽离阵列和 64×32 ROM 的工程可使用近存分簇，配合紧凑映射和 H 树。默认直接引出分布式接口。",
+            ("auto","自动"),("early","前置"),("late","后置"),("alap","尽量后置"),("balanced","均衡"),("banked","寄存器组"),("compact","分层回传"),("clustered","近存分簇"));
+        Choice(1,"--lamp-panel","输出灯阵","按顶层端口位序排列直接寄存器输出，最多支持八个数据拨杆。需要板载环振和周边引脚。",
+            ("","普通引脚"),("4x6","4 × 6"),("8x16","8 × 16"),("16x16","16 × 16"));
+        TextField(1,"--activity-edges","活动采样拍数","用指定拍数的稳定翻转数据优化寄存器网格走线。留空关闭。",min:0,max:65536);
         TextField(1,"--input-span","输入距离","外部拉杆到矩阵入口的距离，7 至 256 格。周边引脚使用中继器，动力铁轨使用侦测器链。留空使用默认走线。",min:7,max:256);
         TextField(1,"--grid","网格尺寸","例如 16x12 或 16x12x2，依次为 X、Z、寄存器列数。留空自动搜索。");
         TextField(1,"--wall-budget","墙柱上限","仅适用于关键路径墙柱。允许零条。",min:0);
@@ -149,6 +152,7 @@ internal sealed class RtlOptions : Grid
         _pages[3].Children.Add(Split(_trace,Button("清除",()=>Set("--trace",""),"FlatButton","恢复自动生成测试向量"),gap:3).Gap(0,6));
         TextField(3,"--limit","采样上限","组合逻辑可穷举时遍历输入空间，超出上限时采样。小型时序电路可遍历可达状态。","512",2,65536);
         TextField(3,"--cycles","仿真周期","时序电路的采样周期或 CSV 读取行数。留空由引擎决定。",min:1,max:65536);
+        TextField(3,"--timeout-ms","证明时限 · ms","设置等价证明的最大求解时间，单位为毫秒。留空使用引擎默认值。",min:1);
         Hint(3,"CSV 使用 inputs 列。时序激励可加 expected 列核对输出，或用 drive 列逐步驱动时钟。");
         _pages[3].Children.Add(Rule(10));
         _pages[3].Children.Add(Text("板载环振验收",14,strong:true).Gap(0,4));

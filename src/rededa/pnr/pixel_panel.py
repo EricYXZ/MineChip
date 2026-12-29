@@ -73,6 +73,16 @@ def bank_order(c, names, nc, panel="4x6"):
         col = n // 6
         row = n % 6 if col < 2 else 5 - n % 6
         slots[left + n // 2 + (1 - n % 2) * nc] = states[bits[row * 4 + 3 - col]]
+    if getattr(c, "program", {}).get("direct"):
+        # Prefer the eastern side of the panel so six consecutive address
+        # taps can reach the decoder below the matrix, off the switch shelf.
+        column = min(nc - 1, max(left + 12, round((nc - 1) * 2 / 3)))
+        first = 2 if column in slots else 0
+        for i, name in enumerate(c.program["address"]):
+            index = (i + first) * nc + column
+            if index >= len(names) or index in slots or name in slots.values():
+                raise ValueError("no independent column for the program address taps")
+            slots[index] = name
     occupied = set(slots.values())
     rest = iter(n for n in names if n not in occupied)
     return [slots[i] if i in slots else next(rest) for i in range(len(names))]
@@ -81,11 +91,30 @@ def bank_order(c, names, nc, panel="4x6"):
 def switch_sites(pack, nx, nz):
     """Reserve short landing tracks under the first data layer."""
     inputs = pack.plan.c.inputs
+    direct = getattr(pack.plan.c, "program", {}).get("direct")
     taken = {z // 2 for _, z in pack.sites.values()}
+    if direct:
+        from .program_bus import DIRECT_ROWS
+
+        taken.update(DIRECT_ROWS)
     lanes = [i for i in range(8, nz) if i not in taken]
     if len(lanes) < len(inputs) or len(inputs) > 8:
         raise ValueError("lamp panel requires at most eight data switches and free input rows")
     avoid = {t for x, z in pack.sites.values() for t in (x // 2, x // 2 + 1)}
+    if direct:
+        from . import forest, htree
+
+        avoid.update(pack.sites[name][0] // 2 + 2 for name in pack.plan.c.program["address"])
+        sites = pack.sites.values()
+        ax = htree.plan_axis((x + 1 for x, _ in sites), {x + 7 for x, _ in sites})
+        inlet = forest.plan(ax.leaves).location
+        # Control shafts run past both front-panel clock lines. Depending on
+        # parity the intermediate shaft is two blocks east of its landing.
+        for t in range(nx):
+            if abs(2 * t - ax.location) <= 1 or any(
+                abs(x - pin) <= 1 for x in (2 * t, 2 * t + 2) for pin in (inlet - 2, inlet + 3)
+            ):
+                avoid.add(t)
     if getattr(pack, "lamp_panel", None) in DEEP:
         # The deeper receivers return through x+4. Keep power-up columns
         # clear of the extended Q and the two northbound escape lanes.
@@ -109,12 +138,62 @@ def switch_sites(pack, nx, nz):
         reserve(pack, nx, nz)
 
 
+def _switch_pair(p, name, x, index, edge, start, lower):
+    """One lever feeds two positive-polarity logic planes at even heights.
+
+    Approach each lower terminal from the north. Its entire east-west row
+    remains clear, including where the following switches pass underneath.
+    The tall part of the lift stays north of the program decoder.
+    """
+    upper = start[1]
+    if type(lower) is not int or lower - 5 < -64 or lower > upper - 4 or (upper - lower) % 2:
+        raise ValueError("invalid lower switch plane")
+    level = lower - 4
+    contact = x, level, edge
+    socket = x, level, edge + 1
+    split = x, level, -13
+    p.put(contact, "lever[face=wall,facing=north]")
+    p.solid(socket, "input")
+    p.solid(split, "input")
+    straight(p, socket, split, "input", "support_io")
+    tap = x, lower, 4 * index
+    low = x, level, tap[2] - 2
+    p.solid(low, "input")
+    straight(p, split, low, "input", "support_io")
+    tip = lift(p, low, lower, "input")
+    p.solid(tap, "input")
+    straight(p, tip, tap, "input", "support_io")
+    p.switch_taps[name] = tap
+
+    # Replace a single vertical inversion by a two-step diagonal pair
+    # when the two decks are out of phase by two blocks.
+    point = split
+    if (upper - level) % 4:
+        for _ in range(2):
+            a, y, z = point
+            p.wall_torch((a + 1, y, z), (1, 0))
+            point = a + 1, y + 1, z
+            p.solid(point, "input")
+    high = lift(p, point, upper, "input")
+    bend = x, upper, split[2]
+    if high != bend:
+        p.solid(bend, "input")
+        straight(p, high, bend, "input", "support_io")
+    straight(p, bend, start, "input", "support_io")
+    return contact, socket
+
+
 def attach(p):
     c = p.plan.c
     edge = p.oscillator["run"][2]
     large = p.pack.lamp_panel in DEEP
     width, height_rows = SIZES[p.pack.lamp_panel]
     level = p.base - 12 - (32 if large else 0)
+    lower = getattr(p.pack, "switch_level", None)
+    if lower is not None:
+        if p.pack.lamp_panel != "4x6":
+            raise ValueError("dual input planes require the 4x6 panel")
+        p.switch_taps = {}
     # Fan eight programming inputs into a two-block-pitch front strip.
     # Lanes nearest the centre turn last in the direction of signal flow.
     taps = [2 * p.pack.spans[0, v].launch for v in c.inputs.values()]
@@ -130,10 +209,13 @@ def attach(p):
         contact = dest, level, edge
         socket = dest, level, edge + 1
         start = x, level, z
-        p.solid(socket, "input")
-        p.put(contact, "lever[face=wall,facing=north]")
         p.solid(start, "input")
-        if dest != x:
+        if lower is None:
+            p.solid(socket, "input")
+            p.put(contact, "lever[face=wall,facing=north]")
+        if lower is not None:
+            contact, socket = _switch_pair(p, name, x, i, edge, start, lower)
+        elif dest != x:
             join = -2 - 3 * min(abs(i - 3), abs(i - 4))
             near, far = (dest, level, join), (x, level, join)
             p.solid(near, "input")
@@ -158,9 +240,14 @@ def attach(p):
     ):
         raise ValueError("display requires distinct register outputs")
     for index, (name, v) in enumerate(c.outputs.items()):
-        x, y, z = p.registers[state[v]]["q"]
+        reg = p.registers[state[v]]
+        x, y, z = reg.get("branch", reg["q"])
         near = index // width % 2 == 0 if large else z == front + 1
-        tx = x - (2 if near else 4)
+        # The tight eight-block island pitch puts a four-step outer
+        # turn next to the preceding Q bulb. Use two in-line diodes
+        # before the corner so it remains two blocks clear of that Q.
+        far = 3 if hasattr(p.pack, "lower_pins") else 4
+        tx = x - (2 if near else far)
         lanes.append((tx, x, y, z, index, name))
     ordered = sorted(lanes)
     half = len(ordered) // 2

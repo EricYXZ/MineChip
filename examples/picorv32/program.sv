@@ -1,0 +1,72 @@
+// Assembled 64 x 32 instruction ROM. Word addresses, bits 31 down to 0.
+module program_rom(input wire [5:0] addr, output reg [31:0] data);
+    always @* begin
+        case (addr)
+            6'd0: data = 32'h0a500f93;
+            6'd1: data = 32'h21f02023;
+            6'd2: data = 32'h05a00f13;
+            6'd3: data = 32'h21e02023;
+            6'd4: data = 32'h20402183;
+            6'd5: data = 32'h01ef8eb3;
+            6'd6: data = 32'h003e8eb3;
+            6'd7: data = 32'h11d02023;
+            6'd8: data = 32'h10002203;
+            6'd9: data = 32'h000f0f93;
+            6'd10: data = 32'h00020f13;
+            6'd11: data = 32'hfe1ff06f;
+            6'd12: data = 32'h0000006f;
+            6'd13: data = 32'h0000006f;
+            6'd14: data = 32'h0000006f;
+            6'd15: data = 32'h0000006f;
+            6'd16: data = 32'h0000006f;
+            6'd17: data = 32'h0000006f;
+            6'd18: data = 32'h0000006f;
+            6'd19: data = 32'h0000006f;
+            6'd20: data = 32'h0000006f;
+            6'd21: data = 32'h0000006f;
+            6'd22: data = 32'h0000006f;
+            6'd23: data = 32'h0000006f;
+            6'd24: data = 32'h0000006f;
+            6'd25: data = 32'h0000006f;
+            6'd26: data = 32'h0000006f;
+            6'd27: data = 32'h0000006f;
+            6'd28: data = 32'h0000006f;
+            6'd29: data = 32'h0000006f;
+            6'd30: data = 32'h0000006f;
+            6'd31: data = 32'h0000006f;
+            6'd32: data = 32'h0000006f;
+            6'd33: data = 32'h0000006f;
+            6'd34: data = 32'h0000006f;
+            6'd35: data = 32'h0000006f;
+            6'd36: data = 32'h0000006f;
+            6'd37: data = 32'h0000006f;
+            6'd38: data = 32'h0000006f;
+            6'd39: data = 32'h0000006f;
+            6'd40: data = 32'h0000006f;
+            6'd41: data = 32'h0000006f;
+            6'd42: data = 32'h0000006f;
+            6'd43: data = 32'h0000006f;
+            6'd44: data = 32'h0000006f;
+            6'd45: data = 32'h0000006f;
+            6'd46: data = 32'h0000006f;
+            6'd47: data = 32'h0000006f;
+            6'd48: data = 32'h0000006f;
+            6'd49: data = 32'h0000006f;
+            6'd50: data = 32'h0000006f;
+            6'd51: data = 32'h0000006f;
+            6'd52: data = 32'h0000006f;
+            6'd53: data = 32'h0000006f;
+            6'd54: data = 32'h0000006f;
+            6'd55: data = 32'h0000006f;
+            6'd56: data = 32'h0000006f;
+            6'd57: data = 32'h0000006f;
+            6'd58: data = 32'h0000006f;
+            6'd59: data = 32'h0000006f;
+            6'd60: data = 32'h0000006f;
+            6'd61: data = 32'h0000006f;
+            6'd62: data = 32'h0000006f;
+            6'd63: data = 32'h0000006f;
+            default: data = 32'h0000006f;
+        endcase
+    end
+endmodule
