@@ -48,10 +48,10 @@ def matches_saved_view(actual: bytes, expected: bytes) -> bool:
         saved = base64.b64decode(actual[start:end], validate=True)
     except ValueError:
         return False
-    if (
-        hashlib.sha256(saved).hexdigest()
-        != "6104910619226b25089e79ae5ce719cae1dd71443554a6b6c4edd9b3e7edde6f"
-    ):
+    if hashlib.sha256(saved).hexdigest() not in {
+        "6104910619226b25089e79ae5ce719cae1dd71443554a6b6c4edd9b3e7edde6f",
+        "ae942c3c8e8d32bd9c0c7a413d3418a1389aa389fa23d1158a1852d5b9455406",
+    }:
         return False
     return (
         base64.b64encode(saved) == actual[start:end]

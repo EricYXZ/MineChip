@@ -65,13 +65,21 @@ internal static class RtlDiagnostics
     }
 
     // Only resolve already open translation units. Log content cannot open arbitrary paths.
-    internal static (int Index,int Line)? FindLocation(string message,IReadOnlyList<string> names)
+    internal static (int Index,int Line)? FindLocation(string message,IReadOnlyList<string> names,bool eventSource=false)
     {
         for(int i=0;i<names.Count;i++)
         {
             string pattern=@"(?:^|[\\/\s:])"+Regex.Escape(names[i])+@":([1-9][0-9]*)(?=[:\s|]|$)";
             var match=Regex.Match(message,pattern,RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
             if(match.Success&&int.TryParse(match.Groups[1].Value,out int line))return(i,line);
+        }
+        if(eventSource&&names.Count==1)
+        {
+            // The independent event parser uses a stable virtual filename.
+            // Map it only to the single source already loaded by this editor.
+            var alias=Regex.Match(message,@"(?:^|[\\/\s:])(?:source|design)\.sv:([1-9][0-9]*)(?=[:\s|]|$)",
+                RegexOptions.CultureInvariant|RegexOptions.IgnoreCase);
+            if(alias.Success&&int.TryParse(alias.Groups[1].Value,out int line))return(0,line);
         }
         return null;
     }

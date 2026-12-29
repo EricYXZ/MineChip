@@ -10,6 +10,11 @@ public partial class MainWindow
 {
     private static string OutputPosition(DesignData data,string name)
     {
+        if(data.IsDevice)
+        {
+            var point=data.Pins.List("pins").FirstOrDefault(p=>p.Text("name")==name).Coordinates("contact");
+            if(point.Length>0)return point;
+        }
         var relative=data.Manifest.Get("ports").Get("outputs").List(name).Select(v=>v.GetInt32()).ToArray();
         var low=data.Manifest.List("low").Select(v=>v.GetInt32()).ToArray();
         if(relative.Length!=3 || low.Length!=3)return name;
@@ -29,14 +34,22 @@ public partial class MainWindow
     }
     private FrameworkElement WavePage(DesignData data)
     {
-        var local=TraceData.Read(data.Project.Folder,data.Project.Top=="vex_snake");
         var traces=new List<TraceData>();
-        if(local.Samples.Count!=0)traces.Add(local);
+        if(data.IsDevice)traces.AddRange(TraceData.ReadBoard(data));
+        else
+        {
+            var local=TraceData.Read(data.Project.Folder,data.Project.Top=="vex_snake");
+            if(local.Samples.Count!=0)traces.Add(local);
+        }
+        if(_bench?.SessionTrace is {Samples.Count:>0} boardSession)traces.Add(boardSession);
+        if(_bench?.TickTrace is {Samples.Count:>0} deviceTicks)traces.Add(deviceTicks);
         if(_sim?.SessionTrace is {Samples.Count:>0} session)traces.Add(session);
         if(_sim?.TickTrace is {Samples.Count:>0} ticks)traces.Add(ticks);
-        traces.AddRange(RecordedSnake.ForBoard(_env,data));
+        if(!data.IsDevice)traces.AddRange(RecordedSnake.ForBoard(_env,data));
         if(traces.Count==0)return Empty("此工程还没有波形","外部文件和未经运行的固件镜像不会自动补造实测信号。");
         var pick=Pick(traces.Select(t=>t.Source).ToArray());
+        if(_bench?.SessionTrace is {Samples.Count:>0} current)pick.SelectedIndex=traces.IndexOf(current);
+        if(_bench?.ShowTicks==true)pick.SelectedIndex=Math.Max(0,traces.FindIndex(t=>ReferenceEquals(t,_bench.TickTrace)));
         if(_preferTickTrace)pick.SelectedIndex=Math.Max(0,traces.FindIndex(t=>ReferenceEquals(t,_sim?.TickTrace)));
         pick.Width=205;pick.Tag="trace-picker";
         var first=Pick([]);first.Width=124;first.Tag="output-picker";
@@ -44,9 +57,7 @@ public partial class MainWindow
         var hasInputs=Horizontal(Text("输入",12,"Sub").Gap(right:5),input.Gap(right:12));
         string[] Ordered(string group,int width)
         {
-            var pins=data.Manifest.Get("ports").Get(group);
-            if(pins.ValueKind!=JsonValueKind.Object)return [];
-            var names=pins.EnumerateObject().Select(k=>k.Name).ToArray();
+            var names=data.PortNames(group);
             return names.Length==width?names:[];
         }
         var display=new ContentControl { HorizontalContentAlignment=HorizontalAlignment.Stretch,
@@ -61,20 +72,26 @@ public partial class MainWindow
             if(pick.SelectedIndex<0)return;
             var trace=traces[pick.SelectedIndex];
             int n=trace.Samples.Count;
-            bool snake=data.Project.Top=="vex_snake" && trace.Samples.All(t=>t.Outputs.Length==256);
+            bool snake=!data.IsDevice && data.Project.Top=="vex_snake" && trace.Samples.All(t=>t.Outputs.Length==256);
             bool manual=ReferenceEquals(trace,_sim?.SessionTrace);
             bool gt=ReferenceEquals(trace,_sim?.TickTrace);
+            bool deviceGt=ReferenceEquals(trace,_bench?.TickTrace);
             int inBits=trace.Samples[0].Inputs.Length,outBits=trace.Samples[0].Outputs.Length;
             string[] ins=gt?_sim!.TickInputs:manual?_sim!.InputNames:Ordered("inputs",inBits);
-            string[] outs=gt?_sim!.TickOutputs:manual?_sim!.OutputNames:Ordered("outputs",outBits);
-            var chart=new WaveChart(trace){Inputs=ins,Outputs=outs};
+            string[] outs=gt?_sim!.TickOutputs:manual?_sim!.OutputNames:deviceGt?_bench!.TickOutputs:Ordered("outputs",outBits);
+            bool hex=data.IsHex && !gt;
+            var chart=new WaveChart(trace){Inputs=ins,Outputs=outs,HexChannels=hex,
+                InputMax=ins.Select(k=>data.Report.Get("inputs").Int(k)==4?15:1).ToArray()};
             applyPin=()=>{};
             first.ItemsSource=outs.Length>0?outs:Enumerable.Range(0,outBits).Select(i=>$"OUT[{i}]").ToArray();
             first.SelectedIndex=0;
             input.ItemsSource=ins.Length>0?ins:Enumerable.Range(0,inBits).Select(i=>$"IN[{i}]").ToArray();
             input.SelectedIndex=0;
             hasInputs.Visibility=Visible(inBits>0);
-            var location=AsyncButton("定位输出灯",()=>Locate(OutputPosition(data,first.SelectedItem?.ToString()??"")),"BaseButton");
+            var location=AsyncButton(hex?"定位比较器":deviceGt?"定位器件":"定位输出灯",()=>{
+                string name=first.SelectedItem?.ToString()??"";
+                return Locate(deviceGt?_bench!.Position(name):OutputPosition(data,name));
+            },"BaseButton");
             location.Visibility=Visible(outs.Length>0&&!snake);
             var probe=new LampProbe();
             var position=Text("",13,"Warm",true);
@@ -86,8 +103,8 @@ public partial class MainWindow
             var lit=Text("",12.5,"Warm",true);
             var rom=Text("",13,"Main",true);
             var detail=Text("",12,"Sub");
-            count.Text=$"{n:N0} 个采样点"+(snake?"    /    点选灯阵查看对应输出":"");
-            int start=gt?_sim!.TickStart:manual?n-1:0;
+            count.Text=$"{n:N0} 个采样点"+(hex?"    /    强度 0–F":snake?"    /    点选灯阵查看对应输出":"");
+            int start=gt?_sim!.TickStart:deviceGt?_bench!.TickStart:manual||ReferenceEquals(trace,_bench?.SessionTrace)?n-1:0;
             if(snake)
             {
                 // Start on the first nonempty observation. No game state is reconstructed here.
@@ -120,11 +137,17 @@ public partial class MainWindow
                 position.Text=$"第 {i+1:N0} / {n:N0} 个样本"+at;
                 back.IsEnabled=firstChange>=0&&i>=firstChange;
                 next.IsEnabled=i<=lastChange;
-                inputs.Text=TraceData.Hex(sample.Inputs);bus.Text=TraceData.Hex(sample.Outputs);
-                comparison.Text=sample.Expected==""?"":"期望  "+TraceData.Hex(sample.Expected);
+                inputs.Text=hex?string.Join(" ",sample.Inputs.ToUpperInvariant().ToCharArray()):TraceData.Hex(sample.Inputs);
+                bus.Text=hex?$"{first.SelectedItem}  {char.ToUpperInvariant(sample.Outputs[bit])}  ·  强度 {Uri.FromHex(sample.Outputs[bit])} / 15":TraceData.Hex(sample.Outputs);
+                comparison.Text=sample.Expected==""?"":"期望  "+(hex?string.Join(" ",sample.Expected.ToUpperInvariant().ToCharArray()):TraceData.Hex(sample.Expected));
                 comparison.Visibility=Visible(sample.Expected!="");
                 state.Text=sample.Status switch{"模型"=>"离线参考值","仿真"=>"提取电路 · 稳定态","GT"=>"离线预测 · GT",_=>Pretty(sample.Status)};
                 state.Foreground=Brush(Tone(sample.Status));
+                if(data.IsDevice)
+                {
+                    detail.Text=hex ? "各端口按引脚顺序排列，每端口一位十六进制数。输出  "+string.Join(" ",sample.Outputs.ToUpperInvariant().ToCharArray()) : sample.Detail;
+                    detail.Visibility=Visible(detail.Text.Length>0);
+                }
                 if(snake)
                 {
                     probe.Select(sample.Outputs,bit);
@@ -144,6 +167,14 @@ public partial class MainWindow
             var line=Split(go,steps,gap:10);
             var readout=Column(Split(position,state),line.Gap(4,8),
                  Split(bus,Horizontal(Text("输入",12,"Sub").Gap(right:10),inputs),gap:15),comparison.Gap(top:5));
+            if(data.IsDevice)readout.Children.Add(detail.Gap(top:4));
+            if(deviceGt)
+            {
+                string guidance=hex?"时间从本次操作开始计算，强度范围 0 到 15。":
+                    "edge 是时钟上升沿脉冲，lock 为 0 时允许写入。时间从本次操作开始计算。";
+                readout.Children.Add(Text(guidance,12,"Sub").Gap(top:4));
+                if(_bench!.Warning!="")readout.Children.Add(Text(_bench.Warning,12,"Warm").Gap(top:3));
+            }
             if(gt)
             {
                 readout.Children.Add(Text(_sim!.TickSummary,12,"Sub").Gap(top:4));

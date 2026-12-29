@@ -17,6 +17,37 @@ internal static class RtlSources
     private static readonly Regex Dependency=new(Inert+
         @"|\x60include[ \t]+""(?<header>[^""\r\n]+)""|\$readmem[hb]\s*\(\s*""(?<image>[^""\r\n]+)""");
 
+    private static readonly Regex EventProcess=new(
+        @"\b(?:(?<latch>always_latch)\b|(?:always|always_ff)\s*@\s*\(\s*posedge\s+(?<clk>[a-zA-Z_]\w*)\s*(?<rst>(?:or\b|,)\s*(?:pos|neg)edge\s+[a-zA-Z_]\w*)?\s*\))",
+        RegexOptions.CultureInvariant|RegexOptions.NonBacktracking,TimeSpan.FromMilliseconds(150));
+
+    // Never infer an event domain from a comment, a string, two ordinary
+    // processes sharing a clock, or clocks local to different modules.
+    internal static bool SuggestEvents(IReadOnlyList<Unit> files)
+    {
+        if(files.Count!=1||files[0].Content.Length>1_048_576)return false;
+        var unit=files[0];
+        var code=CommentsAndStrings.Replace(unit.Content,m=>new string(' ',m.Length));
+        var modules=Declaration.Matches(code);
+        if(modules.Count!=1)return false;
+        var name=modules[0].Groups["name"].Value;
+        bool sample=(name is "event_bank" or "event_counter" or "event_latch" or "event_gated")
+            &&unit.Name.Equals(name+".sv",StringComparison.OrdinalIgnoreCase);
+        string? first=null;
+        try
+        {
+            foreach(Match result in EventProcess.Matches(code))
+            {
+                if(sample||result.Groups["latch"].Success||result.Groups["rst"].Success)return true;
+                string clock=result.Groups["clk"].Value;
+                first??=clock;
+                if(clock!=first)return true;
+            }
+        }
+        catch(RegexMatchTimeoutException){ /* Leave manual selection available. */ }
+        return false;
+    }
+
     internal static List<Module> Discover(IReadOnlyList<Unit> files,HashSet<string>? referenced=null)
     {
         var found=new List<Module>();

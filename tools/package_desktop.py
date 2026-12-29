@@ -231,6 +231,7 @@ def _sources():
                 in {
                     "clocked",
                     "peripherals",
+                    "links",
                     "macros",
                     "memory",
                     "processor",

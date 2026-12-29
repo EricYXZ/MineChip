@@ -18,7 +18,7 @@ public partial class MainWindow
     private static string Pretty(string word)=>word switch{
         "PASS"=>"通过","PROVED"=>"已证明","CLOSED"=>"实机通过","LAYOUT_PROVED"=>"离线证明通过",
         "VERIFIED"=>"实机复验通过","BURNED"=>"回读通过","EXPORTED"=>"投影已生成",
-        "NOT_RUN"=>"未运行","NOT_REQUESTED"=>"未请求","RUNNING"=>"运行中","FAILED" or "FAIL"=>"失败",
+        "PENDING"=>"待复核","NOT_RUN"=>"未运行","NOT_REQUESTED"=>"未请求","RUNNING"=>"运行中","FAILED" or "FAIL"=>"失败",
         "STATIC_PASS"=>"静态检查通过","IMPORTED"=>"外部文件","LOCAL_TERMINALS"=>"局部端子",
         ""=>"无记录",_=>word
     };
@@ -45,10 +45,10 @@ public partial class MainWindow
                         Text(data.Kind,12,"Sub"),Rule(16),
                         Text("版图尺寸  ·  X × Y × Z",12,"Sub"),
                         Text(data.Size==""?"—":data.Size,16,"Main",true,true).Gap(7,9),
-                        Pair("方块数",Fmt(data.Count)),Pair("寄存器位",Fmt(data.Registers)),
+                        Pair("方块数",Fmt(data.Count)),Pair(data.IsHex?"保持位":"寄存器位",Fmt(data.Registers)),
                         Pair("输出端",Fmt(data.Pins.Int("outputs",data.Manifest.Get("ports").Get("outputs").ValueKind==JsonValueKind.Object?
                             data.Manifest.Get("ports").Get("outputs").EnumerateObject().Count():0))),
-                        Pair("板钟周期",ClockUnits(data.Period),"Main",false),Rule(15));
+                        Pair(data.IsDevice?"采样等待":"板钟周期",ClockUnits(data.IsDevice?data.SampleWait:data.Period),"Main",false),Rule(15));
         if(p.State=="IMPORTED")
         {
             main.Children.Add(Text("导入文件",13,strong:true));main.Children.Add(Text(data.Summary.Text("source"),12,"Sub").Gap(6));
@@ -62,6 +62,12 @@ public partial class MainWindow
                 main.Children.Add(Pair("机器字",Fmt(data.Summary.List("changed_words").Count()," 个变化")));
                 main.Children.Add(Pair("掩模位",Fmt(data.Summary.Int("changed_bits"))));
                 main.Children.Add(Pair("烧录",Pretty(p.State),Tone(p.State),false));
+            }
+            else if(data.IsDevice)
+            {
+                foreach(var (title,state) in new[]{("LVS",data.Summary.Text("lvs")),("RedProof",data.Summary.Text("logic")),
+                        ("GT 预检",data.Timing.Text("gt")),("世界实测",data.GameStatus)})
+                    main.Children.Add(Pair(title,Pretty(state),Tone(state),false));
             }
             else
             {
@@ -93,7 +99,7 @@ public partial class MainWindow
             main.Children.Add(AsyncButton("打开实体 ROM 烧录器",()=>Navigate("Flash")));
         }
         if(p.State!="IMPORTED" && File.Exists(Path.Combine(p.Folder,"physical.json")))
-            main.Children.Add(AsyncButton("拨杆仿真",()=>Navigate("Sim"),"PrimaryButton").Gap(9));
+            main.Children.Add(AsyncButton(data.IsHex?"信号强度仿真":data.IsEvents?"时钟与输入仿真":"拨杆仿真",()=>Navigate("Sim"),"PrimaryButton").Gap(9));
         main.Children.Add(AsyncButton("材料与区块",()=>Navigate("Materials")).Gap(6));
         if(File.Exists(p.Layout))main.Children.Add(AsyncButton("分层施工图",()=>Navigate("Layers")).Gap(6));
         var panel=Box(Scroll(main.Gap(17,16,16,16)),0,false,"Panel",0);
@@ -184,6 +190,99 @@ public partial class MainWindow
             section.Children.Add(Pair("文件",d.Summary.Text("source")));
             section.Children.Add(Pair("方块实体",d.Summary.Int("block_entities").ToString()));
             section.Children.Add(Text("外部文件未做逻辑等价证明。",13,"Warm"));
+        }
+        else if(d.IsDevice)
+        {
+            var forecast=d.Report.Get("predicted");
+            var game=d.Report.Get("game");
+            var measured=d.Report.Get("activity");
+            var gate=Section("版图与逻辑");
+            gate.Children.Add(Pair("设计",d.Kind,"Main",false));
+            foreach(var (name,status) in new[]{("方块连通 LVS",d.Summary.Text("lvs")),
+                        ("RedProof 等价",d.Summary.Text("logic")),("逐刻预检",d.Timing.Text("gt"))})
+                gate.Children.Add(Pair(name,Pretty(status),Tone(status),false));
+            gate.Children.Add(Pair("证明端点",Value(d.Summary,"checked_bits","位")));
+            gate.Children.Add(Pair("占地 / 包围盒",Value(d.Report,"area","格²")+" / "+Value(d.Report,"volume","格³")));
+            gate.Children.Add(Pair("内部探针",Value(d.Report,"probes","个")));
+            gate.Children.Add(Text(d.IsHex
+                ?"每个强度端口用 4 位表示 0–15。模拟锁存器另检查写入、关闭与保持。"
+                :d.IsEvents?"将独立时钟的上升沿表示成事件输入，分别核对每个状态位的下一值。调整数据与推钟之间须等待稳定。"
+                :"重放两个主单元的证明，并用原始子模块重建顶层等价检查。",12,"Sub").Gap(7));
+            if(d.IsLink)
+            {
+                var reuse=d.Report.Get("incremental");
+                var boundary=reuse.Get("boundary");
+                var endpoints=Section("跨宏连线","rail");
+                endpoints.Children.Add(Pair("复用方块",Value(reuse,"reused_blocks","个")));
+                endpoints.Children.Add(Pair("连线",boundary.Text("send")+" → "+boundary.Text("receive")));
+                endpoints.Children.Add(Pair(boundary.Text("io")=="rail"?"动力铁轨链":"中继器链",Value(boundary,"span","格")));
+                endpoints.Children.Add(Pair("传输延迟",Value(forecast,"link_delay_rt","RT")));
+                endpoints.Children.Add(Pair("单拉杆定向转换",Value(forecast,"directed_transitions","次")));
+                endpoints.Children.Add(Pair("连线翻转",Value(forecast,"link_edges","次")));
+                endpoints.Children.Add(Text("每次只切换一个拉杆。信号稳定后再操作下一个。",12,"Warm").Gap(7));
+                foreach(var (key,title) in new[]{("driver","定位发送端"),("reader","定位接收端")})
+                    if(boundary.Coordinates(key) is {Length:>0} point)
+                        endpoints.Children.Add(AsyncButton(title,()=>Locate(point),"FlatButton").Gap(4));
+            }
+            if(d.IsEvents)
+            {
+                var domains=Section("独立时钟与写入窗口","clock");
+                var clocks=d.Report.List("clocks").Select(v=>v.ToString()).ToArray();
+                domains.Children.Add(Pair("时钟输入",clocks.Length==0?"电平锁存":string.Join(" / ",clocks)));
+                domains.Children.Add(Pair("写窗校验",Pretty(forecast.Text("windows")),Tone(forecast.Text("windows")),false));
+                domains.Children.Add(Pair("写入窗口",Value(forecast,"open_windows","次")));
+                domains.Children.Add(Pair("禁止写入",Value(forecast,"inhibited_windows","次")));
+                var resets=d.Report.Get("resets");
+                if(resets.ValueKind==JsonValueKind.Object)
+                    foreach(var reset in resets.EnumerateObject())
+                        domains.Children.Add(Pair(reset.Name,reset.Value.ToString()=="0"?"异步复位 · 低有效":"异步复位 · 高有效"));
+                var paths=d.Report.Get("domains");
+                if(paths.ValueKind==JsonValueKind.Object)
+                    foreach(var bit in paths.EnumerateObject())
+                    {
+                        var path=bit.Value;
+                        var timing=path.Text("clock")==""?"电平锁存":
+                            $"{path.Text("clock")}  ·  {path.Int("open_rt")}–{path.Int("close_rt")} RT";
+                        domains.Children.Add(Pair(bit.Name,timing));
+                    }
+                foreach(var cross in d.Report.List("crossings").Where(q=>q.Get("cross_domain").ValueKind==JsonValueKind.True))
+                    domains.Children.Add(Pair(cross.Text("source")+" → "+cross.Text("destination"),
+                        "保持余量 "+Value(cross,"hold_slack_rt","RT")));
+            }
+            var timingCard=Section("传播与采样","repeater",true);
+            timingCard.Children.Add(Pair("最坏传播延时",ClockUnits(2*d.Report.Int("delay_rt")),"Main",false));
+            timingCard.Children.Add(Pair("采样等待",ClockUnits(d.SampleWait),"Main",false));
+            timingCard.Children.Add(Pair("参考输入",Value(d.Report,"vectors","组")));
+            timingCard.Children.Add(Pair("预测变化量",Value(forecast,"predicted_changes","次")));
+            timingCard.Children.Add(Pair("预测单刻峰值",Value(forecast,"peak_changes_per_gt","次")));
+            if(forecast.Get("warning_counts").Int("GLITCH")>0)
+                timingCard.Children.Add(Pair("预测瞬态重复翻转",Value(forecast.Get("warning_counts"),"GLITCH","次"),"Warm"));
+            timingCard.Children.Add(Text("1 RT 等于 2 GT。采样等待是手动切换输入的稳定时间。GT 模型统计的器件变化与游戏方块更新分开计数。",12,"Sub").Gap(8));
+            var audit=Section("世界验收","chest",true);
+            audit.Children.Add(Pair("目标版本","Java "+p.TargetJava));
+            audit.Children.Add(Pair("实机重载",Pretty(d.GameStatus),Tone(d.GameStatus),false));
+            if(p.State=="CLOSED")
+            {
+                int runs=game.List("runs").Count();
+                audit.Children.Add(Pair("重载轮数 / 每轮采样",$"{runs} × {game.Int("vectors_per_run"):N0}"));
+                audit.Children.Add(Pair("逐格回读",Value(game,"blocks_checked","个方块")));
+                audit.Children.Add(Pair("强制加载",Value(game,"forced_chunks","个区块")));
+                if(game.Get("cold_reload").ValueKind==JsonValueKind.True)
+                    audit.Children.Add(Pair("断电保持复查","冷启动通过","Accent",false));
+                audit.Children.Add(Pair("实测变化量",Value(measured,"changes","次")));
+                audit.Children.Add(Pair("实测单刻峰值",Value(measured,"peak","次")));
+                audit.Children.Add(Pair("邻居更新调用",Value(measured,"neighbor_calls","次")));
+                audit.Children.Add(Text("活动统计取最后一轮独立重载。已验收的范围仅限这份世界和所列输入。",12,"Sub").Gap(8));
+                audit.Children.Add(AsyncButton("重放证明并核对存档",()=>Run("重建证明并核对存档",["verify",p.Folder,"--rtl","--reprove"])).Gap(9));
+            }
+            else
+            {
+                var command=d.IsHex?"hex":d.IsEvents?"events":"link";
+                audit.Children.Add(Text(p.State=="PENDING"?"验证记录不完整或与文件不一致，请重新复核。":
+                    p.TargetJava=="26.4"?"目前只有离线证明。可在导出页生成隔离世界并实测。":
+                    "此版本仅提供文件导出与离线验证。实机验收使用 Java 26.4。",12,"Warm").Gap(8));
+                audit.Children.Add(AsyncButton("重新检查签核",()=>Run("复核版图签核",[command,"verify",p.Folder])).Gap(9));
+            }
         }
         else
         {
@@ -314,7 +413,7 @@ public partial class MainWindow
             var low=info.Manifest.List("low").Select(v=>v.GetInt32()).ToArray();
             void Add(string name,string kind,JsonElement pos)
             {
-                if(pos.ValueKind!=JsonValueKind.Array)return;
+                if(pos.ValueKind!=JsonValueKind.Array || pos.GetArrayLength()!=3 || low.Length!=3)return;
                 var contact=pos.EnumerateArray().Select((v,i)=>v.GetInt32()+low[i]).ToArray();
                 pins.Add(JsonSerializer.SerializeToElement(new{name,kind,contact}));
             }
@@ -338,11 +437,17 @@ public partial class MainWindow
                 if(side.SelectedIndex==1&&pin.Kind!="input"||side.SelectedIndex==2&&pin.Kind!="output"
                     ||side.SelectedIndex==3&&pin.Kind is not("clock" or "run"))continue;
                 var label=PinClass(pin.Kind);
-                if(!(pin.Name+" "+pin.Position+" "+label+" "+pin.Material).Contains(query.Text.Trim(),StringComparison.OrdinalIgnoreCase))continue;
+                if(info.IsHex)label=pin.Kind=="output"?"强度输出":info.Report.Get("inputs").Int(pin.Name)==4?"强度输入":"逻辑输入";
+                var reset=info.Report.Get("resets").Get(pin.Name);
+                if(reset.ValueKind==JsonValueKind.Number)label=reset.ToString()=="0"?"低有效复位":"高有效复位";
+                var heading=pin.Side switch {"west"=>"西 −X","east"=>"东 +X","north"=>"北 −Z","south"=>"南 +Z",
+                    "up"=>"上 +Y","down"=>"下 −Y",""=>"—",_=>pin.Side};
+                var material=MaterialCountFor(pin.Material).Label;
+                if(!(pin.Name+" "+pin.Position+" "+label+" "+pin.Material+" "+material+" "+heading+" "+pin.Side).Contains(query.Text.Trim(),StringComparison.OrdinalIgnoreCase))continue;
                 string search=info.Project.IsBurn ? Relative(pin.Position,info) : pin.Position;
                 var row=Split(Horizontal(Fixed(Text(pin.Name,13,"Main",true,wrap:false),176),
                                         Fixed(Text(label,12,pin.Kind=="output"?"Warm":"Accent"),100),
-                                        Fixed(Text(pin.Position,13,"Main",true),165),Text(pin.Side+"   "+pin.Material,12,"Sub")),
+                                        Fixed(Text(pin.Position,13,"Main",true),165),Text(heading+"   "+material,12,"Sub")),
                               AsyncButton("定位",()=>Locate(search),"FlatButton"));
                 row.Tag=search;
                 rows.Items.Add(row);
@@ -365,9 +470,10 @@ public partial class MainWindow
 
     private FrameworkElement LibraryPage()
     {
-        var root=Column(Bar("设计模板","从真实 RTL 开始。打开示例后编辑副本，不改变原始文件。"));
+        var root=Column(Bar("设计模板","RTL 模板会打开副本，强度电路和硬宏连接可直接生成版图。"));
+        AddDeviceTemplates(root);
         var files=new List<(string group,string path)>();
-        foreach(var (group,folder) in new[]{("入门电路",""),("时序控制","clocked"),("常用外设","peripherals"),("处理器","processor"),
+        foreach(var (group,folder) in new[]{("入门电路",""),("时序控制","clocked"),("硬宏模块","links"),("常用外设","peripherals"),("处理器","processor"),
                  ("存储宏","macros/rtl"),("只读存储","memory/rom"),("随机存储","memory/sram"),("参考设计","reference")})
         {
             string dir=Path.Combine(_env.Samples,folder);

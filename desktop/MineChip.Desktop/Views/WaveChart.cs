@@ -49,6 +49,76 @@ internal sealed record TraceData(string Source,List<TraceSample> Samples)
                 rows.Add(new TraceSample((rows.Count+1).ToString(),vector[0].ToString(),vector[1].ToString(),"","模型"));
         return new TraceData("离线仿真 · 参考向量",rows);
     }
+    // The board lab stores one digit per pin (including 0..f strengths),
+    // plus the expected vector and a separate readback after each restart.
+    public static List<TraceData> ReadBoard(DesignData design)
+    {
+        var traces=new List<TraceData>();
+        string folder=design.Project.Folder;
+        var seal=design.Summary.Get("files");
+        bool Valid(string file)=>ProjectItem.MatchesFile(folder,file,seal.Text(file));
+        if(!Valid("vectors.json"))return traces;
+        var reference=JsonFiles.Read(Path.Combine(folder,"vectors.json"),32L*1024*1024);
+        if(reference.ValueKind!=JsonValueKind.Array || reference.GetArrayLength() is 0 or >65536 ||
+           reference.GetArrayLength()!=design.Report.Int("vectors"))return traces;
+        var ins=design.PortNames("inputs");
+        var outs=design.PortNames("outputs");
+        int count=reference.GetArrayLength();
+        var model=new List<TraceSample>(count);
+        var ranges=ins.Select(name=>design.IsHex && design.Report.Get("inputs").Int(name)==4?15:1).ToArray();
+        foreach(var row in reference.EnumerateArray())
+        {
+            string a=row.Text("drive"),y=row.Text("observed");
+            if(a.Length!=ins.Length || y.Length!=outs.Length || y.Length==0 ||
+               a.Where((c,i)=>!Uri.IsHexDigit(c)||Uri.FromHex(c)>ranges[i]).Any() ||
+               y.Any(c=>design.IsHex?!Uri.IsHexDigit(c):c is not ('0' or '1')))return traces;
+            model.Add(new TraceSample("",a,y,"","模型",Detail:Detail(row,design)));
+        }
+        TraceData? ReadRun(string name,string label,bool cold=false)
+        {
+            string csv=name+".csv",stateCsv=name+"_states.csv";
+            if(!Valid(csv) || !Valid(stateCsv))return null;
+            using var stream=File.OpenText(Path.Combine(folder,csv));
+            using var states=File.OpenText(Path.Combine(folder,stateCsv));
+            if(stream.ReadLine()!="tick,inputs,expected,observed,cell_power_hex,status" ||
+               states.ReadLine()!="vector,tick,inputs,clock,expected_q,observed_q,status,q_checked")return null;
+            var samples=new List<TraceSample>();
+            long prior=-1;
+            for(int j=0;j<(cold?1:count);j++)
+            {
+                var row=reference[cold?count-1:j];
+                var fields=stream.ReadLine()?.Split(',');
+                var bits=states.ReadLine()?.Split(',');
+                if(fields is not {Length:6} || bits is not {Length:8} ||
+                   !long.TryParse(fields[0],NumberStyles.None,CultureInfo.InvariantCulture,out var t) || t<=prior ||
+                   fields[1]!=row.Text("drive") || fields[2]!=row.Text("observed") || fields[3]!=fields[2] ||
+                   fields[4]!=row.Text("probes") || fields[5]!="PASS" ||
+                   bits[0]!=j.ToString(CultureInfo.InvariantCulture) || bits[1]!=fields[0] ||
+                   bits[2]!=fields[1] || bits[4]!=row.Text("state") || bits[4]!=bits[5] ||
+                   bits[6]!="PASS")return null;
+                prior=t;
+                samples.Add(new TraceSample(fields[0],fields[1],fields[3],fields[2],fields[5],Detail:Detail(row,design)));
+            }
+            return stream.EndOfStream && states.EndOfStream ? new TraceData(label,samples) : null;
+        }
+        if(design.Project.State=="CLOSED")
+        {
+            var game=design.Report.Get("game");
+            int runs=game.List("runs").Count();
+            for(int i=runs-1;i>=0;i--)
+                if(ReadRun("load"+i,$"实机重载 · 第 {i+1} 轮") is { } read)traces.Add(read);
+            if(game.Get("cold_reload").ValueKind==JsonValueKind.True &&
+               ReadRun("cold","冷启动 · 保持值实测",true) is { } saved)traces.Add(saved);
+        }
+        traces.Add(new TraceData("离线仿真 · 参考向量",model));
+        return traces;
+    }
+    private static string Detail(JsonElement row,DesignData design)
+    {
+        string probes=row.Text("probes"),state=row.Text("state");
+        if(design.IsLink && probes.Length==2)return $"发送 {char.ToUpperInvariant(probes[0])}  ·  接收 {char.ToUpperInvariant(probes[1])}";
+        return state==""?"":"Q  "+state;
+    }
     public static string Hex(string word)
     {
         if(word.Length==0)return "—";
@@ -68,6 +138,8 @@ internal sealed class WaveChart : FrameworkElement
     public string[] Inputs {get;init;}=[];
     public string[] Outputs {get;init;}=[];
     public int StartInput {get;set;}
+    public bool HexChannels {get;init;}
+    public int[] InputMax {get;init;}=[];
     public event Action<int>? Picked;
     public int StartPin {get;set;}
     public int Index {get=>_index;set{_index=value;InvalidateVisual();}}
@@ -114,13 +186,15 @@ internal sealed class WaveChart : FrameworkElement
         Label(Samples[0].Status=="GT"?"PIN    /  GT":"PIN    /  #",14,9);
         double xhere=LeftEdge+step*(_index-start);
         c.DrawRectangle(new SolidColorBrush(Color.FromArgb(22,255,188,122)),null,new Rect(xhere,30,Math.Max(1,step),h-30));
-        int limit=(int)((h-31)/33);
         var sample=Samples[_index];
+        int channels=Math.Max(1,sample.Inputs.Length+sample.Outputs.Length);
+        double pitch=HexChannels?Math.Clamp(Math.Floor((h-34)/channels),42d,136d):33d;
+        int limit=Math.Max(1,(int)((h-31)/pitch));
         int inputCount=Math.Max(0,Math.Min(sample.Inputs.Length-StartInput,Math.Min(9,limit/2)));
         int outputCount=Math.Max(0,Math.Min(sample.Outputs.Length-StartPin,limit-inputCount));
         for(int row=0;row<inputCount+outputCount;row++)
         {
-            double y=33+row*33;
+            double y=33+row*pitch;
             bool input=row<inputCount;
             int bit=input?StartInput+row:StartPin+row-inputCount;
             string ink=input?"Sub":"Accent";
@@ -129,15 +203,29 @@ internal sealed class WaveChart : FrameworkElement
             string[] labels=input?Inputs:Outputs;
             string name=bit<labels.Length?labels[bit]:(input?"IN":"OUT")+"["+bit+"]";
             if(name.Length>14)name=name[..7]+"…"+name[^6..];
-            Label(name,12,y+9,ink);
-            Label(Word(sample)[bit].ToString(),123,y+9,"Warm");
+            double center=y+pitch*.5;
+            Label(name,12,center-7,ink);
+            Label(char.ToUpperInvariant(Word(sample)[bit]).ToString(),123,center-7,"Warm");
+            int max=HexChannels?(input && bit<InputMax.Length ? InputMax[bit] : 15):1;
+            if(max==15 && pitch>=72)
+            {
+                var faint=new Pen(Brush("Rule"),.6);
+                foreach(int mark in new[]{0,5,10,15})
+                {
+                    double level=y+pitch-9-(pitch-17)*mark/15;
+                    c.DrawLine(faint,new Point(LeftEdge,level),new Point(w,level));
+                    if(mark is 0 or 15)Label(mark.ToString("X"),132,level-7,"Sub");
+                }
+            }
+            else if(max==15)c.DrawLine(grid,new Point(LeftEdge,center),new Point(w,center));
             c.DrawLine(grid,new Point(0,y),new Point(w,y));
             double last=double.NaN;
             for(int offset=0;offset<visible;offset++)
             {
                 var bits=Word(Samples[start+offset]);
                 if(bit>=bits.Length)continue;
-                double level=y+(bits[bit]=='1'?8:24);
+                int signal=Uri.IsHexDigit(bits[bit])?Uri.FromHex(bits[bit]):0;
+                double level=y+pitch-9-(pitch-17)*Math.Min(max,signal)/max;
                 double x=LeftEdge+offset*step;
                 if(!double.IsNaN(last)&&last!=level)c.DrawLine(pen,new Point(x,last),new Point(x,level));
                 c.DrawLine(pen,new Point(x,level),new Point(x+step+.15,level));last=level;

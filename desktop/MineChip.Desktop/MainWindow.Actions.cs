@@ -52,7 +52,7 @@ public partial class MainWindow
     }
     internal async Task JumpToRtl(string message)
     {
-        var location=RtlDiagnostics.FindLocation(message,_rtl.SourceNames);
+        var location=RtlDiagnostics.FindLocation(message,_rtl.SourceNames,_rtl.EventMode);
         if(location is not { } pos)return;
         await Navigate("Code");
         _rtl.SelectSource(pos.Index);
@@ -132,7 +132,7 @@ public partial class MainWindow
     private void DetachProject()
     {
         _sourceOwner=null;_editingNew=true;
-        _data=null;_sim=null;_loadedLayout=null;_queuedLocate=null;
+        _data=null;_sim=null;_bench=null;_loadedLayout=null;_queuedLocate=null;
         _skipSelect=true;Projects.SelectedItem=null;_skipSelect=false;
         ShowLog(false);
     }
@@ -262,6 +262,12 @@ public partial class MainWindow
                     await Run("解析投影与方块实体",["preview",path,"--out",dest],"minechip.desktop");
                     ShowLog(false);path=dest;break;
                 case ".json":
+                    var spec=JsonFiles.Read(path,1024*1024);
+                    if(spec.Text("format")=="minechip/hex-1" && !(
+                       Path.GetFileName(path)=="design.json"&&File.Exists(Path.Combine(Path.GetDirectoryName(path)!,"closure.json"))))
+                    {
+                        await CompileHex(path);return;
+                    }
                     path=Path.GetDirectoryName(path)!;
                     if(Path.GetFileName(path)=="exports")path=Path.GetDirectoryName(path)!;
                     break;
@@ -322,6 +328,11 @@ public partial class MainWindow
             List<string> args=["export",master.Folder,"--verify"];
             if(project.IsBurn)args.AddRange(["--burn",project.Folder]);
             await Run("逐方块复核投影与结构分片",args);
+            if(info.IsDevice)
+            {
+                var mode=info.IsEvents?"events":info.IsHex?"hex":"link";
+                await Run("复核器件、采样与等价证明",[mode,"verify",master.Folder]);
+            }
         }
         else Status("导出文件摘要通过。未找到原始主板，未执行物理重组。");
     }

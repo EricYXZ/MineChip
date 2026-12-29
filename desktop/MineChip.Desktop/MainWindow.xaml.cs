@@ -26,6 +26,7 @@ public partial class MainWindow : Window
     private readonly Button[] _tabs;
     private readonly Button[] _other;
     private CircuitSimulator? _sim;
+    private DeviceBench? _bench;
     private string? _loadedLayout;
     private string? _sourceOwner;
     private bool _editingNew;
@@ -124,7 +125,7 @@ public partial class MainWindow : Window
         if(ticket!=_request||_disposed)return;
         if(selected?.Folder!=Selected?.Folder)
         {
-            _loadedLayout=null;_sim=null;_inventory=null;_inventoryPath=null;
+            _loadedLayout=null;_sim=null;_bench=null;_inventory=null;_inventoryPath=null;
         }
         _data=info;
         _flash.Bind(_all,selected);
@@ -147,7 +148,7 @@ public partial class MainWindow : Window
         TitleProject.Text=name;Title="MineChip   ·   "+name;
     }
     private bool _sidebarExplicit;
-    private static bool HasSources(ProjectItem item)=>!item.IsBurn && new[]{"source.sv","input.sv","desktop-project.json"}
+    private static bool HasSources(ProjectItem item)=>!item.IsBurn && item.BoardFormat is not (ProjectItem.HexFormat or ProjectItem.LinkFormat) && new[]{"source.sv","input.sv","desktop-project.json"}
         .Any(file=>File.Exists(Path.Combine(item.Folder,file)));
 
     private void UpdateActions()
@@ -200,6 +201,15 @@ public partial class MainWindow : Window
                 Status(_rtl.HasFiles?"已读取源文件。选择顶层后可进入编辑或直接综合。":"就绪    ·    将 .sv 或 .v 源文件拖到工作台");
                 break;
             case "Sim":
+                if(_data!.IsEvents||_data.IsHex)
+                {
+                    _bench??=new DeviceBench(this,_data,()=>Navigate("Layout"),()=>Navigate("Wave"),Locate);
+                    ContentPanel.Content=_bench;
+                    await _bench.Initialize();
+                    token.ThrowIfCancellationRequested();
+                    Status(_data.IsHex?"输入信号强度 0 到 15，点击读数可定位比较器。":"拨动独立时钟拉杆测试单域，或同步触发全部时钟。");
+                    break;
+                }
                 _sim??=new CircuitSimulator(this,_data!);
                 ContentPanel.Content=_sim;
                 Status("从已布线的方块提取逻辑，拨动输入拉杆查看灯的稳定值。");
@@ -263,7 +273,7 @@ public partial class MainWindow : Window
             token.ThrowIfCancellationRequested();
             _loadedLayout=file;
         }
-        if(_sim?.HighLevels is byte[] levels)_viewport.ShowHighlights(levels,"电平");
+        if((_bench?.HighLevels??_sim?.HighLevels) is byte[] levels)_viewport.ShowHighlights(levels,"电平");
         Status($"{info.Project.Top}    ·    {info.Count:N0} 个方块    ·    {info.Size}    ·    {info.Project.GroupHint}");
         if(_queuedLocate is string location)
         {

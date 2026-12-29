@@ -25,6 +25,7 @@ internal sealed class RtlOptions : Grid
     private readonly Button _trace;
     private string? _tracePath;
     internal byte[]? TraceContent {get;private set;}
+    internal bool EventMode=>Get("--clock-domains")=="true";
     internal void LoadTrace(string name,byte[]? bytes)
     {
         Set("--trace",name);TraceContent=bytes;
@@ -88,7 +89,7 @@ internal sealed class RtlOptions : Grid
             ("adaptive","自适应"),("classic","经典"),("continuation","连续压缩"));
         Choice(1,"--return-path","垂直回送","侦测器列或墙柱回传。关键路径模式仅适用于折叠寄存器网格。",
             ("auto","自动"),("column","侦测器列"),("wall","墙柱"),("critical","关键路径墙柱"));
-        Choice(1,"--io","输入输出","周边引脚可用于完整验收。本地端子适用于独立模块，动力铁轨通过侦测器和铜灯接入矩阵边缘。",
+        Choice(1,"--io","输入输出","动力铁轨输入接入矩阵边缘。使用板载环振时请选择周边引脚，在约束页单独设置时钟主干。",
             ("pads","周边引脚"),("local","本地端子"),("rail","动力铁轨"));
         Choice(1,"--schedule","层级调度","设置红石逻辑单元在各层的排布顺序。",
             ("auto","自动"),("early","前置"),("late","后置"),("alap","尽量后置"),("balanced","均衡"));
@@ -100,8 +101,28 @@ internal sealed class RtlOptions : Grid
         Check(1,"--bare","省略展示台","导出电路本体，省略附加展示结构。");
         Hint(1,"网格格式  X × Z × 寄存器列数");
 
+        Check(2,"--clock-domains","多时钟域与锁存器","使用独立外部时钟，支持异步复位、带使能的寄存器组及 always_latch。仅接收一个独立 RTL 模块。");
+        Check(2,"--no-clock-gating","关闭寄存器写入门控","将使能保留在数据路径上，让每次上升沿都触发写入。锁存器仍由高电平使能控制。");
+        var eventNote=Column(Rule(9),Text("外部控制",15,strong:true),
+            Text("每个时钟、复位和使能都有独立拉杆。先设置数据，等待电路稳定，再触发时钟。",12,"Sub").Gap(6,4),
+            Text("只编译一个源文件中的单个模块。普通布线选项和 CSV 激励在此模式下停用。",12,"Sub").Gap(4,6));
+        _pages[2].Children.Add(eventNote);
+        int eventRows=_pages[2].Children.Count;
         Choice(2,"--clock-source","时钟源","时序电路可接入板载红石环振或外部时钟。纯组合电路无需时钟。",
             ("auto","自动"),("ring","板载红石环振"),("external","外部时钟"));
+        TextField(2,"--clock-span","时钟距离","从外部拉杆或板载环振根部到时钟分配入口的距离，7 至 256 格。留空保留默认走线。",min:7,max:256);
+        Choice(2,"--clock-line","时钟主干","中继器直接传递电平。动力铁轨逐段传递边沿，在分配前用铜灯和比较器恢复时钟电平。",
+            ("","跟随输入输出"),("pads","中继器"),("rail","动力铁轨"));
+        var clockHint=Text("",12,"Sub").Gap(1,6,3,3);
+        _pages[2].Children.Add(clockHint);
+        void UpdateClockHint()
+        {
+            clockHint.Text=Get("--clock-source")=="ring"
+                ?"板载环振使用周边引脚。时钟主干可以单独选动力铁轨。"
+                :"指定 7 至 256 格距离时，自动模式使用外部时钟和矩阵。";
+        }
+        ((ComboBox)_fields["--clock-source"].Editor).SelectionChanged+=(_,_)=>UpdateClockHint();
+        UpdateClockHint();
         Choice(2,"--cts","时钟分配","选择中继器时钟网络的拓扑。平衡树、埋入式和 H 树需要折叠网格。",
             ("auto","自动"),("htree","H 树"),("buried","埋入式"),("tree","平衡树"),("trunk","主干"));
         Choice(2,"--cycle","周期依据","默认等全片电平稳定。按下一拍捕获适用于控制输入保持不变的自运行网格。",
@@ -129,6 +150,35 @@ internal sealed class RtlOptions : Grid
         TextField(3,"--auto-inputs","恒定输入","按输入端口位序填写 0 和 1，不含时钟。留空由引擎决定。");
         Check(3,"--power-on","从上电初值启动","从工程上电初值启动板载环振，省略预先复位的时钟沿。");
         Hint(3,"板载环振激励不含 CLK。外部时钟电路使用上方的测试向量。");
+
+        // Event synthesis has a small independent command line. Keep one
+        // version picker and move it with the active mode, so there is no
+        // hidden default that can disagree with the visible selection.
+        var mode=(CheckBox)_fields["--clock-domains"].Editor;
+        var version=(UIElement)_fields["--target-version"].Editor.Parent;
+        int versionIndex=_pages[0].Children.IndexOf(version);
+        var ordinary=_pages[2].Children.Cast<UIElement>().Skip(eventRows).ToArray();
+        void UpdateMode()
+        {
+            bool active=EventMode;
+            _fields["--no-clock-gating"].Editor.Visibility=eventNote.Visibility=Visible(active);
+            foreach(var row in ordinary)row.Visibility=Visible(!active);
+            for(int i=0;i<_tabs.Count;i++)_tabs[i].IsEnabled=!active||i==2;
+            if(active)
+            {
+                _pages[0].Children.Remove(version);
+                _pages[2].Children.Insert(1,version);
+                ShowPage(2);
+            }
+            else if(_pages[2].Children.Contains(version))
+            {
+                _pages[2].Children.Remove(version);
+                _pages[0].Children.Insert(versionIndex,version);
+            }
+        }
+        mode.Checked+=(_,_)=>UpdateMode();
+        mode.Unchecked+=(_,_)=>UpdateMode();
+        UpdateMode();
         ShowPage(0);
     }
 
@@ -256,6 +306,7 @@ internal sealed class RtlOptions : Grid
     {
         var physical=recipe.Get("physical");
         var saved=desktop.Get("options");
+        bool events=physical.Text("mapper")=="events";
         foreach(var (key,field) in _fields)
         {
             string value=field.Initial;
@@ -271,22 +322,25 @@ internal sealed class RtlOptions : Grid
             if(key=="-P" && recipe.Get("parameters") is {ValueKind:JsonValueKind.Object} parameters)
                 value=string.Join(" ",parameters.EnumerateObject().Select(p=>p.Name+"="+p.Value));
             if(key=="-D")value=string.Join(" ",recipe.List("defines"));
+            if(!events&&key=="--clock-gating"&&item.ValueKind==JsonValueKind.True)value="true";
             if(LocalOnly(key))value="";
             else value=saved.Text(key,value);
+            if(events&&key=="--clock-domains")value="true";
+            if(events&&key=="--no-clock-gating")value=physical.Get("clock_gating").ValueKind==JsonValueKind.False?"true":"false";
             if(field.Keys!=null&&!field.Keys.Contains(value))value=field.Initial;
             if(field.Editor is CheckBox&&!bool.TryParse(value,out _))value=field.Initial;
             Set(key,value);
         }
         string? trace=folder==null?null:Path.Combine(folder,"trace.csv");
         Set("--trace",File.Exists(trace)?trace!:"");
-        ShowPage(0);
+        ShowPage(EventMode?2:0);
     }
 
     private ArgumentException Error(string key,string message)
     {
         if(_fields.TryGetValue(key,out var field))
         {
-            ShowPage(field.Page);
+            ShowPage(EventMode?2:field.Page);
             field.Editor.BringIntoView();
             field.Editor.Focus();
             if(field.Editor is TextBox input)input.SelectAll();
@@ -295,11 +349,64 @@ internal sealed class RtlOptions : Grid
         return new ArgumentException(message);
     }
 
+    private void ValidateClockLine()
+    {
+        bool ring=Get("--clock-source")=="ring";
+        if(ring&&Get("--io")=="rail")
+            throw Error("--io","板载环振需要周边引脚。要用动力铁轨传送时钟，请在约束页设置时钟距离和时钟主干。");
+        if(Get("--clock-span")=="")
+        {
+            if(Get("--clock-line")!="")
+                throw Error("--clock-span","请填写 7 至 256 格的时钟距离，或将时钟主干改回跟随输入输出。");
+            return;
+        }
+        if(Get("--target-version")=="1.20.4")
+            throw Error("--target-version","寄存器回送需要铜灯，请选择 1.21.1 或更新的导出版本。");
+        if(Get("--macro") is not ("auto" or "logic")||Get("--mapper") is "bulb" or "compound"||
+            Get("--clock-gating")=="true"||Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!="")
+            throw Error("--clock-span","长距离时钟用于普通寄存器。请选择自动或红石逻辑，清空存储宏和固定单元，并关闭单比特门控与铜灯映射。");
+        if(Get("--io")=="local")
+            throw Error("--io","长距离时钟需要外部引脚。请将输入输出改为周边引脚。");
+        if(ring)
+        {
+            if(Get("--topology")=="matrix")
+                throw Error("--topology","长距离板钟使用单列寄存器网格。请选择自动或折叠网格。");
+            if(Get("--cts") is not ("auto" or "tree"))
+                throw Error("--cts","长距离板钟需要平衡树。请将时钟分配改为自动或平衡树。");
+            if(Get("--grid") is {Length:>0} grid)
+            {
+                var axes=grid.Split(new char[]{'x','X','×',','},StringSplitOptions.TrimEntries);
+                if(axes.Length!=3||!int.TryParse(axes[2],NumberStyles.None,CultureInfo.InvariantCulture,out var banks)||banks!=1)
+                    throw Error("--grid","长距离板钟只支持一列寄存器。请留空网格尺寸或使用 16x12x1 一类的尺寸。");
+            }
+        }
+        else
+        {
+            if(Get("--topology")=="grid"||Get("--grid")!="")
+                throw Error("--topology","长距离外部时钟使用矩阵。请清空网格尺寸并选择自动或矩阵布局。");
+            if(Get("--return-path") is not ("auto" or "wall"))
+                throw Error("--return-path","长距离外部时钟需要墙柱回送。请选择自动或墙柱。");
+            if(Get("--cts") is not ("auto" or "trunk"))
+                throw Error("--cts","长距离外部时钟的时钟分配可选自动或主干。");
+            if(Get("--max-period-gt")!=""&&Get("--clock-source")=="auto")
+                throw Error("--clock-source","指定距离后，自动模式使用外部时钟。要限制板钟周期，请选择板载红石环振。");
+        }
+    }
+
     internal void AppendArguments(List<string> args)
     {
+        if(EventMode)
+        {
+            if(Get("--target-version")=="1.20.4")
+                throw Error("--target-version","寄存器回送需要铜灯，请选择 1.21.1 或更新的导出版本。");
+            args.AddRange(["--clock-domains","--target-version",Get("--target-version")]);
+            if(Get("--no-clock-gating")=="true")args.Add("--no-clock-gating");
+            return;
+        }
         var invariant=CultureInfo.InvariantCulture;
         foreach(var (key,field) in _fields)
         {
+            if(key is "--clock-domains" or "--no-clock-gating")continue;
             string value=Get(key);
             if(value==""||key=="-I")continue;
             if(field.Editor is CheckBox){if(value=="true")args.Add(key);continue;}
@@ -343,6 +450,7 @@ internal sealed class RtlOptions : Grid
             if(path!=""&&(!Path.IsPathFullyQualified(path)||!File.Exists(path)||!Path.GetExtension(path).Equals(".json",StringComparison.OrdinalIgnoreCase)))
                 throw Error(key,"请选择本机存在的 JSON 文件。");
         }
+        ValidateClockLine();
         if(Get("--mapper")=="bulb"||Get("--clock-gating")=="true")
         {
             if(Get("--mapper") is not ("auto" or "bulb")||Get("--clock-source")=="ring"||Get("--topology")!="auto"||

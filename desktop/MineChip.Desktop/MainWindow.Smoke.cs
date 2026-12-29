@@ -125,12 +125,18 @@ public partial class MainWindow
             _rtl.SetOption("--pdk",Path.Combine(test,"local-pdk.json"));
             _rtl.SetOption("--cell",Path.Combine(test,"local-cell.json"));
             _rtl.SetOption("--library",Path.Combine(test,"local-library.json"));
+            _rtl.SetOption("--clock-span","69");
+            _rtl.SetOption("--clock-line","rail");
             _rtl.SaveProjectFile(snapshot);
             Check(!File.ReadAllText(snapshot).Contains("--reuse-macros"),"local macro path leaked into project");
             await NewProject();
             await OpenPathAsync(snapshot);
             Check(new[]{"--reuse-macros","--pdk","--cell","--library"}.All(key=>_rtl.GetOption(key)==""),
                 "unexpected local build input after portable reopen");
+            Check(_rtl.GetOption("--clock-span")=="69" && _rtl.GetOption("--clock-line")=="rail",
+                "clock trunk settings lost on project reopen");
+            _rtl.SetOption("--clock-span","");
+            _rtl.SetOption("--clock-line","");
             Check(_rtl.Top=="counter_panel" && _rtl.GetOption("--clock-source")=="ring" &&
                 _rtl.SourceNames.SequenceEqual(["bcd_counter.sv","counter_panel.v"]) && _rtl.ActiveIndex==1 &&
                 _rtl.Code.Source.Replace("\r\n","\n")==wrapper,"incomplete project snapshot");
@@ -211,7 +217,39 @@ public partial class MainWindow
                 await OpenPage("Code");
                 _rtl.SetOption("--target-version","1.21.4");
                 _rtl.SetOption("--objective","compact");
+                var options=Visuals(_rtl).OfType<RtlOptions>().Single();
+                void RejectClock(string expected)
+                {
+                    try{options.AppendArguments([]);}
+                    catch(ArgumentException e) when(e.Message.Contains(expected)){return;}
+                    throw new InvalidOperationException("invalid clock option accepted: "+expected);
+                }
+                options.Set("--io","rail");
+                RejectClock("周边引脚");
+                options.Set("--io","pads");
+                options.Set("--clock-line","rail");
+                RejectClock("时钟距离");
+                options.Set("--clock-span","257");
+                RejectClock("256");
+                options.Set("--clock-span","69");
+                options.Set("--clock-source","external");
+                options.Set("--clock-line","pads");
+                var external=new List<string>();
+                options.AppendArguments(external);
+                Check(external[external.IndexOf("--clock-span")+1]=="69"&&external[external.IndexOf("--clock-line")+1]=="pads",
+                    "external clock trunk arguments lost");
+                options.Set("--clock-source","ring");
+                options.Set("--clock-line","rail");
+                await Capture("clock-options");
+                await Capture("clock-options-small",1000,674);
+                var line=Visuals(options).OfType<ComboBox>().Single(c=>
+                    System.Windows.Automation.AutomationProperties.GetAutomationId(c)=="rtl-clock-line");
+                Check(line.IsVisible&&line.ActualWidth>85&&line.SelectedItem?.ToString()=="动力铁轨","clock selector unreachable");
+                Width=1440;Height=910;
                 await CompileRtl();
+                var trunk=_data!.Timing.Get("clock_check");
+                Check(trunk.Text("status")=="PASS"&&trunk.Text("line")=="rail"&&trunk.Int("span")==69&&
+                    trunk.Int("trunk_gt")==14&&trunk.Get("oscillator").Int("edges")==12,"missing clock timing evidence");
                 var group=RunHistory.Group(design.Project.Folder)!;
                 var previous=RunHistory.List(_env,group);
                 Check(previous.Count>=2&&previous.Any(e=>e.Folder==Selected?.Folder),"build history lost a run");
@@ -227,6 +265,84 @@ public partial class MainWindow
             await Capture("reopened");
             await NewProject();
             Check(Selected==null && !_rtl.HasFiles && _view=="Home","new design inherited the previous project");
+        }
+        if(args.Contains("--extended")&&args.Contains("--self-test"))
+        {
+            await Navigate("Library");await Capture("device-templates");
+            Check(Widget<Button>("hex_hold").IsVisible&&Widget<Button>("link-masters").IsVisible,"missing device templates");
+            var blocks=new[]{"request","polarity"};
+            foreach(string block in blocks)
+            {
+                var component=Path.Combine(_env.Samples,"links",block+".sv");
+                await Run("验证组合硬宏", [component,"--mapper","compound","--effort","fast","--out",_env.NewDirectory(block)],show:false);
+            }
+            await ReloadList();
+            await OpenConnector();FrameGrid.UpdateLayout();
+            for(int i=0;i<blocks.Length;i++)
+            {
+                var select=Widget<ComboBox>("master-"+i);
+                int match=Enumerable.Range(0,select.Items.Count).First(j=>select.Items[j].ToString()!.StartsWith(blocks[i]+" "));
+                select.SelectedIndex=match;
+                var port=Widget<ComboBox>("master-port-"+i);
+                port.SelectedItem="req";
+                Check(port.SelectedIndex>=0,"could not select request pin");
+            }
+            Widget<ComboBox>("macro-interconnect").SelectedIndex=1;
+            await Capture("connect-masters",1050,730);
+            Widget<Button>("master-route").RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            var until=DateTime.UtcNow.AddSeconds(60);
+            while(DateTime.UtcNow<until && _data?.IsLink!=true)await Task.Delay(100);
+            Check(_data?.IsLink==true && _data.Report.Int("blocks")==173,"macro link did not verify");
+            await Navigate("Sim");
+            var linked=_sim??throw new InvalidOperationException("no macro simulator");
+            await linked.InitializeAsync();
+            linked.SetInput("src_a",true);await linked.EvaluateAsync();
+            Check(linked.Outputs["dst_lamp"]==1,"link receiver did not follow transmitter");
+            await Capture("linked");
+            await VerifyOutputs(_data!);ShowLog(false);
+            await NewProject();
+            await OpenPathAsync(Path.Combine(_env.Samples,"hex","hex_hold.json"));
+            var analog=_bench??throw new InvalidOperationException("missing signal-strength simulator");
+            Check(_data!.IsHex&&analog.Outputs["y"]==0,"latch power-up");
+            await analog.Set("a",12);await analog.Set("write",1);await analog.Set("write",0);await analog.Set("a",3);
+            Check(analog.Outputs["y"]==12&&analog.HighLevels?.Any(b=>b!=0)==true,"strength not retained");
+            Check(analog.SessionTrace.Samples[^1].Outputs=="c","wrong Hex wave level");
+            await Capture("strength");await Capture("strength-small",1000,674);
+            await Navigate("Wave");await Capture("strength-wave");
+            Check(analog.TickTrace?.Samples[^1].Outputs=="c"&&analog.TickTrace.Samples[^1].Inputs=="30","wrong analog GT trace");
+            Widget<ComboBox>("trace-picker").SelectedIndex=Widget<ComboBox>("trace-picker").Items.Count-1;
+            await Capture("strength-gt");
+            await Navigate("Pins");await Capture("strength-pins");
+            await Navigate("Proof");await Capture("strength-proof");
+            await VerifyOutputs(_data);ShowLog(false);
+            await NewProject();
+            await LoadRtl([Path.Combine(_env.Samples,"clocked","event_bank.sv")],false);
+            Check(_rtl.EventMode,"independent clocks were not recognized");
+            await Capture("event-home");
+            await Navigate("Code");await Capture("event-source");
+            await CompileRtl();
+            Check(_data!.IsEvents&&_data.Project.State=="LAYOUT_PROVED","event module did not prove");
+            await Navigate("Sim");
+            var bank=_bench??throw new InvalidOperationException("missing independent clocks");
+            await bank.Set("rst_n",1);await bank.Set("en",1);await bank.Set("d[0]",1);await bank.Pulse("clk_a");
+            Check(bank.Outputs["left[0]"]==1&&bank.Outputs["right[0]"]==0,"uncommanded domain capture");
+            await bank.Set("d[0]",0);await bank.Set("d[1]",1);await bank.Pulse(null);
+            Check(bank.Outputs["left[1]"]==1&&bank.Outputs["right[0]"]==1&&bank.Outputs["right[1]"]==0,"wrong common edge");
+            await Capture("domains");await Capture("domains-small",1000,674);
+            Check(bank.TickTrace!=null&&bank.TickTrace.Samples.Count(s=>s.Outputs.StartsWith("11"))==8,"detector width not displayed as 8 GT");
+            await Navigate("Wave");FrameGrid.UpdateLayout();
+            Widget<ComboBox>("trace-picker").SelectedIndex=Widget<ComboBox>("trace-picker").Items.Count-1;
+            await Capture("domains-gt");
+            await Navigate("Layout");await Capture("domains-levels");
+            await bank.Set("rst_n",0);
+            Check(bank.Outputs["left[1]"]==0&&bank.Outputs["right[0]"]==1,"asynchronous reset crossed clock domains");
+            await VerifyOutputs(_data);ShowLog(false);
+            await Navigate("Wave");await Capture("domain-wave");
+            var reload=new DesignData(ProjectItem.TryOpen(Selected!.Folder)!);
+            _rtl.LoadProject(reload);
+            Check(_rtl.EventMode&&_rtl.Code.Source.Contains("posedge clk_a")&&!_rtl.Code.Source.Contains("__mc_event_step"),
+                  "reopen substituted the formal observation step for the source RTL");
+            await NewProject();
         }
         if(args.Contains("--library")){await Navigate("Library");await Capture("templates");}
         var receipt=new {status="PASS",_env.Packaged,runtime=_env.CanCompile,project,screens};

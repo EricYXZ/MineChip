@@ -162,19 +162,35 @@ public partial class MainWindow
             picker.SelectionChanged+=(_,_)=>{if(picker.SelectedIndex>=0)_rtl.SetOption(key,choices[picker.SelectedIndex].value);};
             return picker;
         }
-        var objective=Option("--objective",[("balanced","均衡"),("compact","少占方块"),("quiet","减少方块更新"),("speed","缩短延迟"),("throughput","提高吞吐率")]);
-        var timing=Option("--clock-source",[("auto","自动识别"),("ring","板载红石环振"),("external","外部时钟")]);
-        var effort=Option("--effort",[("fast","快速"),("normal","标准"),("high","精细")]);
-        entries.Children.Add(StoneLabel("优化目标").Gap(13,6));entries.Children.Add(objective);
-        entries.Children.Add(Even(Column(StoneLabel("时钟源").Gap(13,6),timing).Gap(right:5),
-                                  Column(StoneLabel("搜索力度").Gap(13,6),effort).Gap(left:5)));
-        var io=Option("--io",[("pads","拉杆与红石灯"),("local","局部端子"),("rail","动力铁轨")]);
-        var feedback=Option("--return-path",[("auto","自动选择"),("column","侦测器列"),("wall","墙柱传递"),("critical","按关键路径")]);
-        io.ToolTip="周边拉杆与红石灯可直接接线。局部端子适合复用模块，动力铁轨接入矩阵边缘。";
-        feedback.ToolTip="垂直传递可用侦测器列或墙柱。关键路径方式适用于折叠寄存器网格。";
-        var physical=Even(Column(StoneLabel("输入与输出").Gap(13,6),io).Gap(right:5),
-                          Column(StoneLabel("跨层回送").Gap(13,6),feedback).Gap(left:5));
-        entries.Children.Add(physical);
+        if(_rtl.EventMode)
+        {
+            var version=Option("--target-version",[("26.4","Java 26.4"),("1.21.4","Java 1.21.4"),
+                ("1.21.1","Java 1.21.1"),("1.20.4","Java 1.20.4")]);
+            var gating=Option("--no-clock-gating",[("false","使能门控"),("true","数据回送")]);
+            gating.ToolTip="寄存器默认按使能门控。锁存器使用独立的电平使能。";
+            entries.Children.Add(Horizontal(BlockArt.Icon("clock",25).Gap(right:7),
+                StoneLabel("多时钟域与锁存器")).Gap(14,4));
+            entries.Children.Add(Text("时钟和异步复位由独立拉杆控制。",13,"Carved").Gap(2,6));
+            entries.Children.Add(Even(Column(StoneLabel("导出版本").Gap(10,6),version).Gap(right:5),
+                Column(StoneLabel("寄存器写入").Gap(10,6),gating).Gap(left:5)));
+            entries.Children.Add(Text("可在「编辑 RTL → 约束」切回普通综合。",12,"Carved").Gap(12,2));
+        }
+        else
+        {
+            var objective=Option("--objective",[("balanced","均衡"),("compact","少占方块"),("quiet","减少方块更新"),("speed","缩短延迟"),("throughput","提高吞吐率")]);
+            var timing=Option("--clock-source",[("auto","自动识别"),("ring","板载红石环振"),("external","外部时钟")]);
+            var effort=Option("--effort",[("fast","快速"),("normal","标准"),("high","精细")]);
+            entries.Children.Add(StoneLabel("优化目标").Gap(13,6));entries.Children.Add(objective);
+            entries.Children.Add(Even(Column(StoneLabel("时钟源").Gap(13,6),timing).Gap(right:5),
+                                      Column(StoneLabel("搜索力度").Gap(13,6),effort).Gap(left:5)));
+            var io=Option("--io",[("pads","拉杆与红石灯"),("local","局部端子"),("rail","动力铁轨")]);
+            var feedback=Option("--return-path",[("auto","自动选择"),("column","侦测器列"),("wall","墙柱传递"),("critical","按关键路径")]);
+            io.ToolTip="周边拉杆与红石灯可直接接线。局部端子适合复用模块，动力铁轨接入矩阵边缘。";
+            feedback.ToolTip="垂直传递可用侦测器列或墙柱。关键路径方式适用于折叠寄存器网格。";
+            var physical=Even(Column(StoneLabel("输入与输出").Gap(13,6),io).Gap(right:5),
+                              Column(StoneLabel("跨层回送").Gap(13,6),feedback).Gap(left:5));
+            entries.Children.Add(physical);
+        }
         var technology=Horizontal(BlockArt.Icon("repeater",27).Gap(right:7),StoneLabel("红石工艺   ·   Java 26.4",13));
         var explain=Text("采用原版方块，按红石刻与游戏刻计算延迟。",12,"Carved");
         var note=Column(technology,explain.Gap(top:4)).Gap(15,5);
@@ -216,7 +232,6 @@ public partial class MainWindow
         root.SizeChanged+=(_,_)=>{
             bool tight=root.ActualHeight<655 || root.ActualWidth<960;
             note.Visibility=Visible(root.ActualHeight>=660);
-            physical.Visibility=Visibility.Visible;
             if(summary!=null)summary.Visibility=Visible(!tight);
             explain.Visibility=Visible(!tight);
             heading.Margin=new Thickness(19,tight?4:11,19,tight?4:10);
