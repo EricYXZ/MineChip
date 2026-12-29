@@ -14,7 +14,7 @@ from rededa.pnr.voxel import Chip
 from rededa.synth.packing import Span
 
 
-def _board():
+def _board(*, obstruct_cap=False):
     """Two independently clocked heights, one deliberately circuitous route."""
     c = fabric.Circuit({}, {"lo": 2, "hi": 3}, "clk", outputs={"a": 2, "b": 3})
     rows = [dict.fromkeys(c.state.values())]
@@ -33,6 +33,9 @@ def _board():
         (12, 8),
         (8, 4),
     ]
+    if obstruct_cap:
+        # Pass HI through the free opening next to LO's actuator.
+        points[6], points[7] = (18, 0), (4, 17)
     keys = [[0, 2, 0, 2, 0], [0, 3, 4, 10, 0]]
     for d in range(1, 13):
         row = {}
@@ -83,6 +86,27 @@ def test_traceback_reduces_the_actual_voxel_feedback_without_changing_state(wire
             state = {"lo": a, "hi": b}
             assert physical.values({}, state=state) == dict(outputs=dict(a=a, b=b), next=state)
     assert observed[1] < observed[0]
+
+
+def test_cap_repair_bypasses_a_real_obstruction_and_keeps_all_sockets():
+    from rededa.pnr import wallgrid
+
+    first = _board(obstruct_cap=True)
+    fixed = deepcopy((first.coord, first.sites, first.fixed, first.left))
+    after = timing.repair_caps(first, slack_rt=0)
+    assert fixed == (first.coord, first.sites, first.fixed, first.left)
+    assert after.cap_repair["before"] == 1
+    assert after.cap_repair["remaining"] == 0 and after.guard_caps
+    assert (first.sites, first.fixed, first.left) == (after.sites, after.fixed, after.left)
+    assert timing.Paths(after).worst() <= timing.Paths(first).worst()
+    for pack, count in ((first, 1), (after, 2)):
+        chip = Chip(pack, weave.load_process(weave.PDK), base=100, half_rt=300)
+        assert wallgrid.retrofit(chip)["converted"] == count
+        extracted = lvs.extract(vars(chip), chip.blocks)
+        assert extracted.stats["cts"]["skew_rt"] == 0
+        for lo, hi in product(range(2), repeat=2):
+            bits = {"lo": lo, "hi": hi}
+            assert extracted.values({}, state=bits)["next"] == bits
 
 
 def test_wire_floor_matches_exhaustive_interval_network():

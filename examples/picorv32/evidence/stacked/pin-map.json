@@ -1,0 +1,1043 @@
+{
+  "distributed_io": true,
+  "status": "PASS",
+  "contacts": 34,
+  "inputs": 8,
+  "outputs": 24,
+  "clocks": 1,
+  "run": 1,
+  "connected_inputs": 8,
+  "nc": [],
+  "pins": [
+    {
+      "name": "reset",
+      "kind": "input",
+      "contact": [
+        186,
+        18,
+        -12
+      ],
+      "socket": [
+        186,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          186,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          186,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "prog",
+      "kind": "input",
+      "contact": [
+        180,
+        18,
+        -12
+      ],
+      "socket": [
+        180,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          180,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          180,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "boot_ram",
+      "kind": "input",
+      "contact": [
+        170,
+        18,
+        -12
+      ],
+      "socket": [
+        170,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          170,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          170,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "stall",
+      "kind": "input",
+      "contact": [
+        164,
+        18,
+        -12
+      ],
+      "socket": [
+        164,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          164,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          164,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "nibble[0]",
+      "kind": "input",
+      "contact": [
+        148,
+        18,
+        -12
+      ],
+      "socket": [
+        148,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          148,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          148,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "nibble[1]",
+      "kind": "input",
+      "contact": [
+        140,
+        18,
+        -12
+      ],
+      "socket": [
+        140,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          140,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          140,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "nibble[2]",
+      "kind": "input",
+      "contact": [
+        132,
+        18,
+        -12
+      ],
+      "socket": [
+        132,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          132,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          132,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "nibble[3]",
+      "kind": "input",
+      "contact": [
+        124,
+        18,
+        -12
+      ],
+      "socket": [
+        124,
+        18,
+        -11
+      ],
+      "facing": "north",
+      "material": "lime_concrete",
+      "drivers": [
+        [
+          124,
+          18,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          124,
+          18,
+          -10
+        ]
+      ],
+      "reaches": [
+        "next"
+      ],
+      "connection": "connected"
+    },
+    {
+      "name": "clk",
+      "kind": "clock",
+      "contact": [
+        157,
+        52,
+        -12
+      ],
+      "socket": [
+        157,
+        52,
+        -11
+      ],
+      "facing": "north",
+      "material": "red_concrete",
+      "drivers": [
+        [
+          157,
+          52,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          157,
+          52,
+          -10
+        ]
+      ],
+      "connection": "control"
+    },
+    {
+      "name": "RUN",
+      "kind": "run",
+      "contact": [
+        162,
+        52,
+        -12
+      ],
+      "socket": [
+        162,
+        52,
+        -11
+      ],
+      "facing": "north",
+      "material": "red_concrete",
+      "drivers": [
+        [
+          162,
+          52,
+          -12
+        ]
+      ],
+      "loads": [
+        [
+          162,
+          52,
+          -10
+        ]
+      ],
+      "connection": "control"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "cpu.trap",
+      "tap": "q",
+      "name": "panel[0]",
+      "kind": "output",
+      "contact": [
+        202,
+        101,
+        84
+      ],
+      "socket": [
+        202,
+        101,
+        83
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          203,
+          101,
+          83
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "ram_mode",
+      "tap": "branch",
+      "name": "panel[1]",
+      "kind": "output",
+      "contact": [
+        226,
+        101,
+        90
+      ],
+      "socket": [
+        226,
+        101,
+        89
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          226,
+          100,
+          89
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "active",
+      "tap": "q",
+      "name": "panel[2]",
+      "kind": "output",
+      "contact": [
+        266,
+        101,
+        60
+      ],
+      "socket": [
+        266,
+        101,
+        59
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          267,
+          101,
+          59
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "beat",
+      "tap": "q",
+      "name": "panel[3]",
+      "kind": "output",
+      "contact": [
+        258,
+        101,
+        66
+      ],
+      "socket": [
+        258,
+        101,
+        65
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          259,
+          101,
+          65
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "fetch_word[3]",
+      "tap": "q",
+      "name": "panel[4]",
+      "kind": "output",
+      "contact": [
+        250,
+        101,
+        66
+      ],
+      "socket": [
+        250,
+        101,
+        65
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          251,
+          101,
+          65
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "fetch_word[2]",
+      "tap": "q",
+      "name": "panel[5]",
+      "kind": "output",
+      "contact": [
+        250,
+        101,
+        60
+      ],
+      "socket": [
+        250,
+        101,
+        59
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          251,
+          101,
+          59
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "fetch_word[1]",
+      "tap": "q",
+      "name": "panel[6]",
+      "kind": "output",
+      "contact": [
+        250,
+        101,
+        72
+      ],
+      "socket": [
+        250,
+        101,
+        71
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          251,
+          101,
+          71
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "fetch_word[0]",
+      "tap": "q",
+      "name": "panel[7]",
+      "kind": "output",
+      "contact": [
+        258,
+        101,
+        60
+      ],
+      "socket": [
+        258,
+        101,
+        59
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          259,
+          101,
+          59
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[15]",
+      "tap": "q",
+      "name": "panel[8]",
+      "kind": "output",
+      "contact": [
+        266,
+        101,
+        78
+      ],
+      "socket": [
+        266,
+        101,
+        77
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          267,
+          101,
+          77
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[14]",
+      "tap": "q",
+      "name": "panel[9]",
+      "kind": "output",
+      "contact": [
+        266,
+        101,
+        84
+      ],
+      "socket": [
+        266,
+        101,
+        83
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          267,
+          101,
+          83
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[13]",
+      "tap": "q",
+      "name": "panel[10]",
+      "kind": "output",
+      "contact": [
+        266,
+        101,
+        72
+      ],
+      "socket": [
+        266,
+        101,
+        71
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          267,
+          101,
+          71
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[12]",
+      "tap": "q",
+      "name": "panel[11]",
+      "kind": "output",
+      "contact": [
+        258,
+        101,
+        72
+      ],
+      "socket": [
+        258,
+        101,
+        71
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          259,
+          101,
+          71
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[11]",
+      "tap": "q",
+      "name": "panel[12]",
+      "kind": "output",
+      "contact": [
+        258,
+        101,
+        78
+      ],
+      "socket": [
+        258,
+        101,
+        77
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          259,
+          101,
+          77
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[10]",
+      "tap": "q",
+      "name": "panel[13]",
+      "kind": "output",
+      "contact": [
+        266,
+        101,
+        90
+      ],
+      "socket": [
+        266,
+        101,
+        89
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          267,
+          101,
+          89
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[9]",
+      "tap": "q",
+      "name": "panel[14]",
+      "kind": "output",
+      "contact": [
+        266,
+        101,
+        66
+      ],
+      "socket": [
+        266,
+        101,
+        65
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          267,
+          101,
+          65
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[8]",
+      "tap": "q",
+      "name": "panel[15]",
+      "kind": "output",
+      "contact": [
+        258,
+        101,
+        84
+      ],
+      "socket": [
+        258,
+        101,
+        83
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          259,
+          101,
+          83
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[7]",
+      "tap": "q",
+      "name": "panel[16]",
+      "kind": "output",
+      "contact": [
+        234,
+        101,
+        96
+      ],
+      "socket": [
+        234,
+        101,
+        95
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          235,
+          101,
+          95
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[6]",
+      "tap": "q",
+      "name": "panel[17]",
+      "kind": "output",
+      "contact": [
+        242,
+        101,
+        96
+      ],
+      "socket": [
+        242,
+        101,
+        95
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          243,
+          101,
+          95
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[5]",
+      "tap": "q",
+      "name": "panel[18]",
+      "kind": "output",
+      "contact": [
+        266,
+        101,
+        96
+      ],
+      "socket": [
+        266,
+        101,
+        95
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          267,
+          101,
+          95
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[4]",
+      "tap": "q",
+      "name": "panel[19]",
+      "kind": "output",
+      "contact": [
+        250,
+        101,
+        102
+      ],
+      "socket": [
+        250,
+        101,
+        101
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          251,
+          101,
+          101
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[3]",
+      "tap": "q",
+      "name": "panel[20]",
+      "kind": "output",
+      "contact": [
+        250,
+        101,
+        78
+      ],
+      "socket": [
+        250,
+        101,
+        77
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          251,
+          101,
+          77
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[2]",
+      "tap": "q",
+      "name": "panel[21]",
+      "kind": "output",
+      "contact": [
+        258,
+        101,
+        96
+      ],
+      "socket": [
+        258,
+        101,
+        95
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          259,
+          101,
+          95
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[1]",
+      "tap": "q",
+      "name": "panel[22]",
+      "kind": "output",
+      "contact": [
+        242,
+        101,
+        84
+      ],
+      "socket": [
+        242,
+        101,
+        83
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          243,
+          101,
+          83
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    },
+    {
+      "device": "repeater",
+      "delay_rt": 1,
+      "register": "led[0]",
+      "tap": "q",
+      "name": "panel[23]",
+      "kind": "output",
+      "contact": [
+        258,
+        101,
+        102
+      ],
+      "socket": [
+        258,
+        101,
+        101
+      ],
+      "facing": "south",
+      "material": "magenta_concrete",
+      "drivers": [
+        [
+          259,
+          101,
+          101
+        ]
+      ],
+      "loads": [],
+      "connection": "driven"
+    }
+  ]
+}

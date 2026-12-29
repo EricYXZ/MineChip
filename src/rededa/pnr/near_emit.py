@@ -194,12 +194,12 @@ def _clock(p, socket, delay):
 def _toggle(p, name, y):
     from ..synth import storage_cut
     from . import toggle_copy
-    from .near_place import toggle_position
+    from .near_place import toggle_lift, toggle_position
 
-    x, dy, z = toggle_position(p.pack.grid)
-    if getattr(p.pack, "compact_decks", False):
-        dy += 8
-    z = p.pack.toggle_z
+    index = p.plan.c.partition.toggles.index(name)
+    x, dy, z = toggle_position(p.pack.grid,index)
+    dy += toggle_lift(p.pack)
+    z = p.pack.toggle_rows[name]
     tile = near_bank.make_toggle(q_y=40, process=p.pdk)
     region = storage_cut.sense(name)
     bank = _paste(p, tile, region, (x, p.base + dy - 40, z), {"q": name})
@@ -213,9 +213,21 @@ def _toggle(p, name, y):
     p.wall_torch((u, h, v - 1), (0, -1))
     p.solid((u, h + 1, v - 1), "register")
     terminal = _rise(p, (u, h + 1, v - 1), p.pack.switch_level, existing=True)
-    if terminal != (a, p.pack.switch_level, p.pack.toggle_z + 9):
+    if terminal != (a, p.pack.switch_level, p.pack.toggle_rows[name] + 9):
         raise ValueError("copper feedback misses its reserved input")
-    tap_compute(p, tap, p.base - 3, False, side=1)
+    if region in p.plan.c.read_pins:
+        tap_compute(p, tap, p.base - 3, False, side=1)
+    # Taller copper stacks need positive-phase taps above the first
+    # compute fork. Continue the same two-inversion stem, not the clock
+    # arm itself, and include that travel in the insertion budget.
+    root, high = p.clock_stem
+    height = bank["inputs"]["clk"][1]-high[1]
+    if height>0:
+        from .forest import rise
+        if height % 4:
+            raise ValueError("misphased copper clock tap")
+        p.tag, p.role = "CLK.BANK", "clock"
+        p.clock_stem = root, rise(p, high, height//2)
     _clock(p, bank["inputs"]["clk"], p.clock_schedule["insertion_rt"] - tile.clock_delay_rt)
 
 
@@ -234,7 +246,8 @@ def attach(p):
         tile = near_bank.make(b.rows, b.width, len(b.we), q_y=40, process=p.pdk)
         names = {f"mem[{r}][{j}]": name
                  for r, bits in zip(b.rows, b.cells, strict=True) for j, name in enumerate(bits)}
-        lift = 16 if getattr(p.pack, "compact_decks", False) else 0
+        from .near_place import macro_lift
+        lift = macro_lift(p.pack, area)
         bank = _paste(p, tile, b.name, (area.x, p.base + area.y - 40 + lift, area.z), names)
         bank.update(rows=list(b.rows), width=b.width, groups=len(b.we), storage="locked_repeater")
         p.role = "register"

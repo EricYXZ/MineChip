@@ -52,9 +52,13 @@ def plan(project, archive, edges):
             if path.get("storage") == "locked_repeater":
                 require(path["q"] == point, "incorrect locked memory probe")
                 kinds.append("r")
+            elif path.get("storage") == "copper_bulb":
+                # A local TFFE can also have a feedback bulb. A blind sample
+                # must bind the primary even when both settle to the same Q.
+                require(path["q"] == point, "incorrect primary copper probe")
+                kinds.append("b")
             else:
-                require("master" in path or path.get("storage") == "copper_bulb",
-                        "unsupported PicoRV32 probe")
+                require("master" in path, "unsupported PicoRV32 probe")
                 kinds.append("b")
         probes["stateKinds"] = "".join(kinds)
         if cfg.get("distributed"):

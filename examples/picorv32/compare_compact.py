@@ -94,7 +94,8 @@ def clustered_route(out, report, raw):
 
     g = near_rom.open_design(simulate.graph(), firmware.sources(), firmware.TOP, adder="auto")
     require(g is not None, "missing original program socket")
-    part = storage_cut.split(g, toggles=bool(raw.get("toggles")))
+    part = storage_cut.split(g, toggles=bool(raw.get("toggles")),
+                             toggle_count=max(1,len(raw.get("toggles",()))))
     c = storage_cut.map_partition(part, cover=raw.get("cluster_cover", "compact"))
     plan = clustered.schedule(c)
     pack = near_place.route(plan, raw["grid"], padding=raw["padding"], replay=raw)
@@ -433,16 +434,308 @@ def sustained(out, root, stats):
     )
 
 
-def compare(before, after, *, render=None, measurements=None):
+def check_architecture_tracks(route, stats):
+    """Recount depths and track totals from the two signed checkpoint key sets."""
+    compute, ingress = route["keys"], route["ingress"]["keys"]
+    # Each key represents one track. Plane zero is the input plane, so the
+    # greatest plane index is the routed depth, including a folded last plane.
+    require(
+        compute and ingress
+        and all(type(stats.get(k)) is int for k in ("routing_layers", "ingress_layers", "rails"))
+        and stats["routing_layers"] == max(key[0] for key in compute)
+        and stats["ingress_layers"] == max(key[0] for key in ingress)
+        and stats["rails"] == len(compute) + len(ingress),
+        "architecture layer depths or track count differ from the signed route",
+    )
+
+
+def architecture_record(folder, stats, common):
+    """Bind a whole-die comparison to independently signed inputs and clock taps.
+
+    A routed grid, its origin, and the search effort used to find the route
+    may differ. The logical configuration, I/O, timing policy, workload and
+    optimization budgets must be identical. Never apply this exception to a
+    matched DC/fast wiring trial.
+    """
+    receipt = read(folder / "closure.json")
+    signed = read(folder / "signoff.json")
+    formal = read(folder / "formal/equivalence.json")
+    recipe = read(folder / "recipe.json")
+    config = recipe["physical"]
+    route = read(folder / "route.json")
+    fab = read(folder / "fab_status.json")
+    require(
+        receipt["status"] == "CLOSED"
+        and receipt["game"] == "PASS"
+        and sha(folder / "signoff.json") == receipt["signoff_sha256"] == stats["signoff_sha256"]
+        and receipt["loads"] == stats["loads"] == 2
+        and receipt["sampled_vectors"] == stats["sampled_vectors"] == 362
+        and signed["samples_per_load"] == 181
+        and all(receipt[k] == v for k, v in signed.items() if k != "bindings")
+        and all(
+            stats[k] == receipt[k]
+            for k in (
+                "physical_graph_sha256",
+                "size",
+                "area",
+                "volume",
+                "blocks",
+                "snapshot_sha256",
+                "archive_sha256",
+            )
+        )
+        and prod(stats["size"]) == stats["volume"]
+        and stats["size"][0] * stats["size"][2] == stats["area"]
+        and signed["timing"]["rail_check"]["status"] == "PASS"
+        and signed["constraints"]["status"] == "PASS"
+        and signed["constraints"]["rules"]["max_peak_per_gt"]["limit"] == config["max_peak_per_gt"]
+        and signed["drc"] == signed["lvs"] == signed["timing"]["status"] == "PASS"
+        and signed["dust"] == signed["timing"]["static_sink_skew_gt"] == 0
+        and fab["status"] == "PASS"
+        and fab["build_only"]
+        and not fab["errors"]
+        and fab["chunks"] == stats["chunks"]
+        and fab["q_bits"] == 1779
+        and fab["commands_placed"] == fab["inspected_positions"] == stats["blocks"],
+        "architecture comparison needs two undisturbed CLOSED bare dies",
+    )
+    bindings = signed["bindings"]
+    for name in (
+        "input.sv",
+        "constraints.json",
+        "wallclock-model.json",
+        "lab.json",
+        "program-rom.json",
+        "formal/redproof.json",
+        "firmware/socket/redproof.json",
+        "recipe.json",
+        "route.json",
+        "test.txt",
+        "states.json",
+        "vectors.json",
+        "trace.csv",
+        "process.json",
+        "pin-map.json",
+        "physical.json",
+        "formal/equivalence.json",
+        "firmware/program.hex",
+        "firmware/socket/binding.json",
+    ):
+        require(sha(folder / name) == bindings[name], f"changed architecture binding: {name}")
+    proof = read(folder / "formal/redproof.json")
+    require(
+        all(formal[k] == v for k, v in proof.items() if k != "elapsed_ms"),
+        "RedProof record differs from the signed equivalence result",
+    )
+    require(
+        all(
+            bindings[k] == common[k]
+            for k in ("input.sv", "process.json", "states.json", "vectors.json", "trace.csv")
+        )
+        and formal["status"] == signed["formal"]["status"] == "PROVED"
+        and formal["rtl_sha256"] == signed["formal"]["rtl_sha256"] == common["rtl_sha256"]
+        and formal["physical_graph_sha256"] == stats["physical_graph_sha256"]
+        and formal["checked_bits"] == signed["formal"]["checked_bits"] == 1803
+        and formal["state_bits"] == 1779
+        and formal["output_bits"] == 24
+        and formal["proof_engine"] == recipe["proof_engine"] == "redproof-native"
+        and recipe["frontend"] == "native"
+        and recipe["display"] is False,
+        "architecture RTL, physical graph or reference differs",
+    )
+    pins = read(folder / "pin-map.json")
+    require(
+        config["objective"] == "wallclock"
+        and type(config["max_peak_per_gt"]) is int
+        and config["max_peak_per_gt"] > 0
+        and config["schedule"] == stats["schedule"] == route["schedule"] == "clustered"
+        and route["fast_trunk"] is stats["fast_trunk"] is True
+        and stats["rail_blocks"] > 0
+        and signed["distributed_io"]
+        is pins["distributed_io"]
+        is stats["distributed_io"]
+        is route["distributed_io"]
+        is True
+        and pins["status"] == "PASS"
+        and pins["contacts"] == 34
+        and pins["outputs"] == 24
+        and pins["inputs"] == 8
+        and pins["clocks"] == pins["run"] == 1
+        and all(
+            tap["device"] == "repeater" and tap["delay_rt"] == 1
+            for tap in pins["pins"]
+            if tap["kind"] == "output"
+        )
+        and bindings["pin-map.json"] == stats["pin_map_sha256"]
+        and bindings["route.json"] == stats["route_sha256"]
+        and route["grid"][:2] == stats["grid"]
+        and route["binding"] == stats["binding"]
+        and route["ingress"]["binding"] == stats["ingress_binding"]
+        and placement_digest(route) == stats["placement_sha256"],
+        "architecture trial needs signed distributed fast-trunk routes",
+    )
+    check_architecture_tracks(route, stats)
+    socket = read(folder / "firmware/socket/binding.json")
+    open_proof = read(folder / "firmware/socket/redproof.json")
+    saved = receipt["program_readback"]
+    require(
+        saved["status"] == saved["assembly"] == "PASS"
+        and saved["archive_sha256"] == receipt["archive_sha256"]
+        and saved["pin_map_sha256"] == bindings["program-rom.json"]
+        and saved["word_count"] == 64 and saved["width"] == 32
+        and saved["hex_sha256"] == saved["firmware_hex_sha256"] == socket["program_sha256"]
+        and saved["binary_sha256"] == socket["binary_sha256"]
+        and saved["assembly_sha256"] == socket["assembly_sha256"]
+        and signed["program_rom"]["socket"] == socket
+        and open_proof["status"] == "PROVED" and open_proof["checked_bits"] == 1809
+        and open_proof["miter_sha256"] == socket["miter"],
+        "changed saved ROM mask, firmware or free-instruction proof",
+    )
+    clock = receipt["clock"]
+    require(
+        clock == read(folder / "clock-audit.json")
+        and clock["status"] == "PASS"
+        and clock["mode"] == "mixed"
+        and clock["physical_replay"]
+        and clock["register_bits"] == 1779
+        and clock["output_bits"] == 24
+        and clock["edges"] == stats["edges"] == 62
+        and clock["period_gt"] == stats["period_gt"] == signed["timing"]["oscillator_gt"]
+        and clock["pause_gt"] == stats["pause_gt"] >= clock["period_gt"]
+        and clock["skew_gt"]
+        == stats["skew_gt"]
+        == clock["max_pair_skew_gt"]
+        == clock["max_lock_spread_gt"]
+        == clock["max_gate_skew_gt"]
+        == 0
+        and clock["gate_width_gt"] == 8
+        and clock["insertion_gt"] == stats["insertion_gt"]
+        and clock["program_rom"]["samples"] == 62
+        and socket["status"] == "PROVED"
+        and socket == stats["open_rom"]
+        and socket["checked_bits"] == 1809
+        and socket["free_instruction_bits"] == 32
+        and socket["rtl_sha256"] == common["rtl_sha256"]
+        and socket["program_sha256"]
+        == bindings["firmware/program.hex"]
+        == clock["program_rom"]["program_sha256"],
+        "architecture oscillator, skew or open ROM proof differs",
+    )
+    options = dict(recipe)
+    options["bindings"] = {k: bindings[k] for k in ("constraints.json", "wallclock-model.json")}
+    options["physical"] = {
+        k: v
+        for k, v in config.items()
+        if k not in {"base", "grid", "seed", "iters", "floorplan", "repair", "escape", "radius"}
+    }
+    ops = formal["physical_ops"]
+    transport = ops.get("BUF", 0) + ops.get("NOT", 0)
+    return dict(
+        format="minechip/architecture-1",
+        settings_sha256=digest(options),
+        register_columns=route["grid"][2],
+        objective=config["objective"],
+        max_peak_per_gt=config["max_peak_per_gt"],
+        program_sha256=socket["program_sha256"],
+        stacked=route.get("stacked", False),
+        level_banks=route.get("level_banks", False),
+        ram_shift=route.get("ram_shift", 0),
+        cover=route.get("cluster_cover", "compact"),
+        toggles=route.get("toggles", []),
+        max_gate_skew_gt=clock["max_gate_skew_gt"],
+        gate_width_gt=clock["gate_width_gt"],
+        gated_bits=clock["gated_bits"],
+        physical_ops=ops,
+        physical_nodes=formal["physical_nodes"],
+        transport_nodes=transport,
+        transport_fraction=transport / formal["physical_nodes"],
+        setup_slack_rt=signed["timing"]["feedback_setup_slack_rt"],
+        hold_slack_rt=signed["timing"]["min_feedback_hold_rt"],
+    )
+
+
+def check_architecture(data):
+    """Both variants have fast trunks. Only the candidate uses the stacked floorplan."""
+    old, new, pick = (data[k] for k in ("before", "after", "decision"))
+    a, b = (row.get("architecture", {}) for row in (old, new))
+    winner = {"A": old, "B": new}.get(pick["winner"])
+    require(
+        data.get("experiment") == "architecture"
+        and pick.get("matched_architecture") is True
+        and "matched_route" not in pick
+        and pick["winner"] in (None, "A", "B")
+        and all(
+            row.get("distributed_io") is True
+            and row.get("fast_trunk") is True
+            and row["schedule"] == "clustered"
+            and row["rail_blocks"] > 0
+            and row["skew_gt"] == 0
+            and row["loads"] == 2
+            for row in (old, new)
+        )
+        and all(
+            item.get("format") == "minechip/architecture-1"
+            and item["objective"] == "wallclock"
+            and item["max_peak_per_gt"] == pick["max_peak_per_gt"]
+            and item["max_gate_skew_gt"] == 0
+            and item["gate_width_gt"] == 8
+            and item["setup_slack_rt"] >= 0
+            and item["hold_slack_rt"] >= 0
+            for item in (a, b)
+        )
+        and all(
+            len(row["sustained"]["takes"]) == 2
+            and all(
+                "mixed" in run
+                and run["mixed"]["max_gate_skew_gt"] == 0
+                and run["mixed"]["gate_width_gt"] == 8
+                and run["mixed"]["gated_bits"] == item["gated_bits"]
+                and run["mixed"]["program_rom"]["program_sha256"] == item["program_sha256"]
+                and run["mixed"]["program_rom"]["samples"] == run["edges"] == 240
+                and run["chunks"] == row["chunks"]
+                and run["period_gt"] == row["period_gt"]
+                for run in row["sustained"]["takes"]
+            )
+            for row, item in ((old, a), (new, b))
+        )
+        and a["stacked"] is False
+        and b["stacked"] is True
+        and a["settings_sha256"] == b["settings_sha256"]
+        and a["program_sha256"] == b["program_sha256"]
+        and old["placement_sha256"] != new["placement_sha256"]
+        and old["route_sha256"] != new["route_sha256"]
+        and pick["selected_route_sha256"] == (winner and winner["route_sha256"]),
+        "different architecture settings, invalid stack or unmatched winner",
+    )
+
+
+def compare(before, after, *, render=None, measurements=None, architecture=False):
+    require(
+        not architecture or measurements is not None,
+        "architecture comparison requires a complete measured ABBA",
+    )
     a, b = (
         board(out, render / scene if render else None)
         for out, scene in ((before, "before"), (after, "after"))
     )
     require(a[0] == b[0], "different RTL, process, workload or observed values")
     old, new = a[1], b[1]
-    require((old["schedule"], new["schedule"]) in {
-        ("banked", "compact"), ("compact", "clustered"), ("clustered", "clustered"),
-    }, "unexpected variant")
+    require(
+        (old["schedule"], new["schedule"])
+        in {
+            ("banked", "compact"),
+            ("compact", "clustered"),
+            ("clustered", "clustered"),
+        },
+        "unexpected variant",
+    )
+    if architecture:
+        require(
+            old["schedule"] == new["schedule"] == "clustered",
+            "architecture trial needs two clustered boards",
+        )
+        for root, stats in ((before, old), (after, new)):
+            stats["architecture"] = architecture_record(root, stats, a[0])
     ratios = {"nominal_frequency": old["period_gt"] / new["period_gt"]}
     if measurements:
         a[0]["sustained_boot"] = sustained((before, after), measurements, dict(A=old, B=new))
@@ -458,7 +751,14 @@ def compare(before, after, *, render=None, measurements=None):
         result["decision"] = measured_choice(
             old["sustained"], new["sustained"], options["max_peak_per_gt"]
         )
-        if old["schedule"] == "clustered":
+        if architecture:
+            result["experiment"] = "architecture"
+            decision = result["decision"]
+            decision["matched_architecture"] = True
+            winner = {"A": old, "B": new}.get(decision["winner"])
+            decision["selected_route_sha256"] = winner and winner["route_sha256"]
+            check_architecture(result)
+        elif old["schedule"] == "clustered":
             reference = read(before / "recipe.json")["physical"]
             require(reference["objective"] == options["objective"]
                     and reference["max_peak_per_gt"] == options["max_peak_per_gt"]
@@ -482,6 +782,8 @@ if __name__ == "__main__":
     parser.add_argument("after", type=Path)
     parser.add_argument("--render", type=Path)
     parser.add_argument("--measurements", type=Path)
+    parser.add_argument("--architecture", action="store_true",
+                        help="compare two signed fast-trunk dies, planar A against stacked B")
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--select-route", type=Path, help="save the measured winning matched die route")
     args = vars(parser.parse_args())
@@ -490,8 +792,9 @@ if __name__ == "__main__":
     comparison = compare(**args)
     if target is not None:
         decision = comparison.get("decision", {})
-        require(decision.get("matched_route") and decision["winner"] in ("A", "B"),
-                "selection requires an eligible, matched DC/fast ABBA measurement")
+        require((decision.get("matched_route") or decision.get("matched_architecture"))
+                and decision["winner"] in ("A", "B"),
+                "selection requires a qualified measured architecture or matched interconnect")
         selected = args["before" if decision["winner"] == "A" else "after"] / "route.json"
         require(sha(selected) == decision["selected_route_sha256"], "selected route changed")
         with target.open("xb") as stream:

@@ -47,6 +47,8 @@ minechip pdk --cell TFF_BULB --cell TFFE_BULB --cell DFF_BULB --cell DFFE_BULB -
 
 ## 多位寄存器和板载时钟
 
+PicoRV32 的写端口切分、六位铜灯组和独立 264 位门控对照详见[分簇映射与门控寄存器实验](cluster-native-cuts.md)。
+
 ```powershell
 minechip events examples/clocked/bulb_bank.sv --mapper factor --out build/register-reference
 minechip examples/clocked/bulb_bank.sv --mapper bulb --out build/register-bulbs

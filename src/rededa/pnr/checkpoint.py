@@ -44,6 +44,10 @@ def encode(pack,mapper,schedule,padding):
             record['cluster_cover']=cover
         if getattr(pack,'compact_decks',False):
             record['compact_decks']=True
+        if getattr(pack,'stacked',False):
+            record['stacked']=True
+            if getattr(pack,'fold_ingress',False):
+                record['fold_ingress']=True
         if getattr(pack,'branch_names',None):
             record['branched']=True
     return record
@@ -54,12 +58,21 @@ def settings(path):
     raw=json.loads(Path(path).read_text(encoding='utf-8-sig'))
     if raw.get('format')!='weave/channel-1':raise ValueError('invalid routing checkpoint')
     if raw.get('schedule') not in ('balanced','banked','compact','clustered','late','early','all'):raise ValueError('invalid schedule')
+    if ('stacked' in raw or 'fold_ingress' in raw) and raw.get('schedule')!='clustered':
+        raise ValueError('stacked decks require a clustered memory checkpoint')
     if raw.get('schedule')=='clustered':
         from ..synth.storage_cut import CLUSTER_COVERS
         sub=raw.get('ingress')
+        toggles=raw.get('toggles',[])
+        if (not isinstance(toggles,list) or len(toggles)>6
+                or any(not isinstance(name,str) or not name for name in toggles)
+                or len(set(toggles))!=len(toggles)):
+            raise ValueError('invalid clustered memory checkpoint toggles')
         if (type(raw.get('fast_trunk')) is not bool or not isinstance(sub,dict)
                 or any(type(raw.get(k,False)) is not bool
-                       for k in ('ticket_objective','compact_decks','branched','distributed_io'))
+                       for k in ('ticket_objective','compact_decks','branched','distributed_io','stacked','fold_ingress'))
+                or raw.get('fold_ingress') and not raw.get('stacked')
+                or raw.get('stacked') and not (raw.get('compact_decks') and raw.get('distributed_io'))
                 or raw.get('cluster_cover','compact') not in CLUSTER_COVERS
                 or sub.get('format')!='weave/channel-1' or sub.get('grid')!=[*raw['grid'][:2],0]
                 or sub.get('padding')!=0 or sub.get('sites')!={} or raw.get('mapper')!='compact'):

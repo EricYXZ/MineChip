@@ -243,7 +243,10 @@ def test_frozen_oracle_replays_replacement_image_and_original_address_labels(tmp
         assert int(panel[::-1], 2) == (word & 0xFFFFFF) ^ (word >> 24)
 
 
-def test_monitor_gets_probe_coordinates_and_types_but_no_firmware_or_expected_values(tmp_path):
+@pytest.mark.parametrize("copper", [0, 1, 6])
+def test_monitor_gets_probe_coordinates_and_types_but_no_firmware_or_expected_values(
+    tmp_path, copper
+):
     keys = [
         dict(name=n, kind="clock" if n == "clk" else "input", contact=[i, 0, 1])
         for i, n in enumerate(pico_flash.SWITCHES)
@@ -277,6 +280,8 @@ def test_monitor_gets_probe_coordinates_and_types_but_no_firmware_or_expected_va
         else dict(master=[i, 0, 0])
         for i, r in enumerate(regs)
     }
+    for i in range(1248, 1248 + copper):
+        paths[f"Q{i}"] = dict(storage="copper_bulb", q=[i, 1, 2], read=[i, 1, 3])
     flash.write(tmp_path / "report.json", dict(clock_paths=paths))
     pins = dict(
         address_probes=[[i, 2, 2] for i in range(6)], data_probes=[[i, 3, 3] for i in range(32)]
@@ -289,6 +294,13 @@ def test_monitor_gets_probe_coordinates_and_types_but_no_firmware_or_expected_va
     assert cfg["stateKinds"] == "r" * 1248 + "b" * 531
     assert len(cfg["lamps"]) == 24 and len(cfg["switches"]) == 9
     assert not {"expected", "program", "words", "registers"}.intersection(cfg)
+    if copper:
+        point = paths["Q1248"]["q"]
+        paths["Q1248"]["q"] = [1248, 5, 2]
+        flash.write(tmp_path / "report.json", dict(clock_paths=paths))
+        with pytest.raises(ValueError, match="primary copper probe"):
+            flash_trial.plan(tmp_path, "a" * 64, 16)
+        paths["Q1248"]["q"] = point
     paths["Q0"]["q"] = [4, 4, 4]
     flash.write(tmp_path / "report.json", dict(clock_paths=paths))
     with pytest.raises(ValueError, match="locked memory probe"):

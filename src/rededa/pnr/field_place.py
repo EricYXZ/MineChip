@@ -63,7 +63,13 @@ def spread(pack, seed, *, steps=230, target=None, coupled=0.0, pull=0.0):
     """Spread a legal register lattice and guide both X and Z via endpoints."""
     n = len(pack.keys)
     if target is None:
-        target = 4.9 if getattr(pack.plan.c, "cluster_cover", None) in ("shared", "grouped") else 4.6
+        target = getattr(pack.plan.c, "field_target", None)
+    if target is None:
+        target = (
+            4.9
+            if getattr(pack.plan.c, "cluster_cover", None) in ("shared", "grouped", "native")
+            else 4.6
+        )
     layers = np.array([d for d, _ in pack.keys], dtype=int)
     pairs = [(pack.table[t], i) for i, k in enumerate(pack.keys) for t in pack.sources[k]]
     if not pairs:
@@ -72,6 +78,14 @@ def spread(pack, seed, *, steps=230, target=None, coupled=0.0, pull=0.0):
     fanin, fanout = [np.bincount(side, minlength=n) for side in (sink, source)]
     mass = 0.46 + (fanin + fanout) * 0.22
     weights = 1.0 / np.sqrt(np.maximum(fanout[source], fanin[sink]))
+    if getattr(pack.plan.c, "cluster_cover", None) == "native" and (
+        links := getattr(pack.plan.c, "native_links", None)
+    ):
+        # Balance wire pressure on the private trunk of each chosen cut.
+        # A shared external fanout never receives the private-arc bonus.
+        weights *= np.array(
+            [1.45 if (pack.keys[i][1], pack.keys[j][1]) in links else 1.0 for i, j in pairs]
+        )
     degree = np.maximum(1.0, sum(np.bincount(w, weights, minlength=n) for w in (source, sink)))
     initial = np.zeros((n, 2))
     fixed = np.zeros((n, 2), dtype=bool)
@@ -97,10 +111,15 @@ def spread(pack, seed, *, steps=230, target=None, coupled=0.0, pull=0.0):
         force = weights[:, None] * diff / np.sqrt(diff**2 + reach**2)
         if pull:
             force += weights[:, None] * diff * pull / 32.0
-        attraction = np.column_stack([
-            np.bincount(source, v, minlength=n) - np.bincount(sink, v, minlength=n)
-            for v in force.T
-        ]) / degree[:, None]
+        attraction = (
+            np.column_stack(
+                [
+                    np.bincount(source, v, minlength=n) - np.bincount(sink, v, minlength=n)
+                    for v in force.T
+                ]
+            )
+            / degree[:, None]
+        )
         repulsion = fields[pitch](xy, layers, mass, pitch**2 / target)
         # The final anneal reduces the spread radius without allowing a
         # compacted group to collapse onto one junction.

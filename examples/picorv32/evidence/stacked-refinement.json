@@ -1,0 +1,311 @@
+{
+  "format": "minechip/stacked-replay-1",
+  "selected": "folded",
+  "published_route_sha256": "ef30f86846a12c7b3d5684093e0d7043d435036040ce0f8c6c2908c0872d1bc0",
+  "rebuilds": {
+    "cold": {
+      "format": "minechip/stacked-refinement-1",
+      "seed_sha256": "7f7340a13d769d3cd422d8377c77b402a3bb0280e0f927d2757ae39f81afec23",
+      "route_sha256": "f015d94fa161b2adfbcdb57b3c89615f4d249315c57057e6baad8c770f4ac2eb",
+      "grid": [
+        153,
+        149,
+        27
+      ],
+      "cover": "grouped",
+      "copper": 6,
+      "compute_depth": 24,
+      "ingress_depth": 11,
+      "ingress_drop": 90,
+      "clock_root_offset": -52,
+      "stages": [
+        {
+          "stage": "seed",
+          "vertical_reserve": 8,
+          "compute_steps": 124360,
+          "ingress_steps": 13029,
+          "projected_rt": 678,
+          "blocked_caps": 21
+        },
+        {
+          "stage": "shelf_clearance",
+          "vertical_reserve": 8,
+          "compute_steps": 124081,
+          "ingress_steps": 13029,
+          "projected_rt": 674,
+          "blocked_caps": 6
+        },
+        {
+          "stage": "timing",
+          "vertical_reserve": 8,
+          "compute_steps": 123910,
+          "ingress_steps": 13029,
+          "projected_rt": 644,
+          "blocked_caps": 10,
+          "rounds": 43,
+          "accepted": 21
+        },
+        {
+          "stage": "wire",
+          "vertical_reserve": 8,
+          "compute_steps": 123266,
+          "ingress_steps": 13029,
+          "projected_rt": 644,
+          "blocked_caps": 12,
+          "rounds": 620,
+          "accepted": 129
+        },
+        {
+          "stage": "retime",
+          "vertical_reserve": 8,
+          "compute_steps": 123244,
+          "ingress_steps": 13029,
+          "projected_rt": 644,
+          "blocked_caps": 12,
+          "rounds": 26,
+          "accepted": 6
+        },
+        {
+          "stage": "outline",
+          "vertical_reserve": 8,
+          "compute_steps": 123076,
+          "ingress_steps": 12925,
+          "projected_rt": 644,
+          "blocked_caps": 15,
+          "passes": 2
+        },
+        {
+          "stage": "reserve_caps",
+          "vertical_reserve": 4,
+          "compute_steps": 123234,
+          "ingress_steps": 12925,
+          "projected_rt": 640,
+          "blocked_caps": 7
+        },
+        {
+          "stage": "repair_caps",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 12925,
+          "projected_rt": 638,
+          "blocked_caps": 0,
+          "repair": {
+            "before": 7,
+            "after_paths": 4,
+            "remaining": 0
+          }
+        }
+      ]
+    },
+    "folded": {
+      "format": "minechip/stacked-refinement-1",
+      "seed_sha256": "f015d94fa161b2adfbcdb57b3c89615f4d249315c57057e6baad8c770f4ac2eb",
+      "route_sha256": "1392f8a992131115f0af33cb0e821a3332c6b9c27ab7eb87364a033a42e1d7bd",
+      "grid": [
+        153,
+        149,
+        27
+      ],
+      "cover": "grouped",
+      "copper": 6,
+      "compute_depth": 24,
+      "ingress_depth": 9,
+      "ingress_drop": 82,
+      "clock_root_offset": -52,
+      "stages": [
+        {
+          "stage": "refined",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 12925,
+          "projected_rt": 638,
+          "blocked_caps": 0
+        },
+        {
+          "stage": "fold_ingress",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 14031,
+          "projected_rt": 632,
+          "blocked_caps": 0,
+          "seed": 17
+        }
+      ]
+    },
+    "three_cuts": {
+      "format": "minechip/stacked-refinement-1",
+      "seed_sha256": "f015d94fa161b2adfbcdb57b3c89615f4d249315c57057e6baad8c770f4ac2eb",
+      "route_sha256": "a7a40e2b89e2f642653118ba8b1a528df60eedaf14e1e0da365b481bd88abf51",
+      "grid": [
+        153,
+        149,
+        27
+      ],
+      "cover": "grouped",
+      "copper": 6,
+      "compute_depth": 24,
+      "ingress_depth": 9,
+      "ingress_drop": 82,
+      "clock_root_offset": -52,
+      "stages": [
+        {
+          "stage": "refined",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 12925,
+          "projected_rt": 638,
+          "blocked_caps": 0
+        },
+        {
+          "stage": "fold_ingress",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 14031,
+          "projected_rt": 632,
+          "blocked_caps": 0,
+          "seed": 17
+        },
+        {
+          "stage": "ingress_cut",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 13750,
+          "projected_rt": 632,
+          "blocked_caps": 0,
+          "iteration": 1
+        },
+        {
+          "stage": "ingress_cut",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 13695,
+          "projected_rt": 632,
+          "blocked_caps": 0,
+          "iteration": 2
+        },
+        {
+          "stage": "ingress_cut",
+          "vertical_reserve": 0,
+          "compute_steps": 123332,
+          "ingress_steps": 13686,
+          "projected_rt": 632,
+          "blocked_caps": 0,
+          "iteration": 3
+        }
+      ]
+    }
+  },
+  "physical_candidate": {
+    "compute_steps": 123332,
+    "ingress_steps": 14031,
+    "ingress_depth": 9,
+    "stages": 24,
+    "blocks": 716419,
+    "size": [
+      305,
+      201,
+      307
+    ],
+    "volume": 18820635,
+    "period_gt": 1292,
+    "negotiation_overflow": 0,
+    "chunk_fit": {
+      "before": 349,
+      "after": 336,
+      "offset": [
+        0,
+        6
+      ],
+      "phases": 256
+    },
+    "wall_timing": {
+      "source_count": 1779,
+      "legal": 525,
+      "fixed_rt": 382,
+      "before_rt": 784,
+      "best_rt": 646,
+      "target_rt": 646,
+      "needed": 16,
+      "budget": null,
+      "metric": "cycle",
+      "achieved_rt": 646
+    },
+    "wallgrid": {
+      "retained": 509,
+      "converted": 16,
+      "removed_observers": 1934,
+      "braces": 4251,
+      "junctions": 406,
+      "walls": 1966
+    },
+    "socket_timing": {
+      "contacts": 2048,
+      "delay_rt": 829,
+      "min_half_rt": 323,
+      "feedback_rt": 633,
+      "hold_rt": 52,
+      "skew_rt": 0
+    },
+    "htree": {
+      "axes": "XXZZXZZXXZ",
+      "planes": [
+        -18,
+        -16,
+        -14,
+        -12,
+        -8,
+        -6,
+        -4,
+        -2,
+        0,
+        2
+      ],
+      "trunk": -20,
+      "center": [
+        159,
+        113
+      ],
+      "wire_rt": 82,
+      "shaft": [
+        159,
+        117
+      ],
+      "branch_plane": -20,
+      "approach_rt": 2,
+      "tiers": [
+        {
+          "layer": 6,
+          "registers": 55,
+          "balance_rt": 42
+        },
+        {
+          "layer": 12,
+          "registers": 127,
+          "balance_rt": 28
+        },
+        {
+          "layer": 18,
+          "registers": 195,
+          "balance_rt": 14
+        },
+        {
+          "layer": 24,
+          "registers": 148,
+          "balance_rt": 0
+        }
+      ],
+      "floor": 74,
+      "lead_rt": 13,
+      "insertion_rt": 185
+    },
+    "die_shape": {
+      "outline_fill": 0.62236343,
+      "aspect_ratio": 1.00655738,
+      "section_balance": 0.78447819,
+      "max_return_column": 143,
+      "protruding_blocks": 0,
+      "module_rectangularity": 0.63501147,
+      "register_rectangularity": 0.19759127
+    }
+  }
+}

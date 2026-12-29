@@ -72,7 +72,9 @@ def _address(g, codes):
 def _reads(g, cells):
     """Match one read reduction per bit. Identical fanouts collapse in the DAG."""
     count, width = len(cells), len(next(iter(cells.values())))
-    by_q = {g.state_bits[name]: (row, bit) for row, bits in cells.items() for bit, name in bits.items()}
+    by_q = {
+        g.state_bits[name]: (row, bit) for row, bits in cells.items() for bit, name in bits.items()
+    }
     reads, address = {}, None
     for n, (op, fan) in g.nodes.items():
         if op != "OR" or len(fan) != count:
@@ -101,8 +103,11 @@ def _writes(g, cells):
     enables, data = {}, {}
     for row, bits in cells.items():
         for bit, name in bits.items():
-            arms = [(sel, high) for sel, high, low in _mux(g, g.next_bits[name])
-                    if low == g.state_bits[name]]
+            arms = [
+                (sel, high)
+                for sel, high, low in _mux(g, g.next_bits[name])
+                if low == g.state_bits[name]
+            ]
             _check(len(arms) == 1)
             sel, high = arms[0]
             _check(enables.setdefault(row, sel) == sel and data.setdefault(bit, high) == high)
@@ -127,7 +132,8 @@ def _unmerge(g, raddr, waddr, enable, din, dout):
             (override, ext, mask, value)
             for override, ext, merged in _mux(g, d)
             for mask, value, hold in _mux(g, merged)
-            if hold == q and all(
+            if hold == q
+            and all(
                 any(s == override and lo == a for s, _, lo in _mux(g, b))
                 for a, b in zip(raddr, waddr, strict=True)
             )
@@ -139,8 +145,11 @@ def _unmerge(g, raddr, waddr, enable, din, dout):
         data.append(g.make("OR", g.make("AND", override, ext), g.make("AND", -override, value)))
     strobes = tuple(dict.fromkeys(gates))
     group = len(gates) // len(strobes)
-    if (len(strobes) & (len(strobes) - 1) or group < 2
-            or gates != [s for s in strobes for _ in range(group)]):
+    if (
+        len(strobes) & (len(strobes) - 1)
+        or group < 2
+        or gates != [s for s in strobes for _ in range(group)]
+    ):
         return (enable,), din
     return strobes, tuple(data)
 
@@ -182,8 +191,13 @@ def arrays(g):
     for name, table in groups.items():
         rows = tuple(sorted(table))
         width = len(table[rows[0]])
-        if (not 4 <= len(rows) <= 32 or not 2 <= width <= 32 or width & (width - 1)
-                or max(rows) > 31 or any(set(v) != set(range(width)) for v in table.values())):
+        if (
+            not 4 <= len(rows) <= 32
+            or not 2 <= width <= 32
+            or width & (width - 1)
+            or max(rows) > 31
+            or any(set(v) != set(range(width)) for v in table.values())
+        ):
             continue
         cells = tuple(tuple(table[r][i] for i in range(width)) for r in rows)
         if any(getattr(g, "initial_state", {}).get(k) for row in cells for k in row):
@@ -237,7 +251,9 @@ def _slice(g, outputs, ds, states, substitutions, *, all_inputs):
     work.outputs = {k: remap(v) for k, v in outputs.items()}
     work.next_bits = {k: remap(v) for k, v in ds.items()}
     work.net_names = {k: remap(v) for k, v in g.net_names.items() if abs(v) in table}
-    work.initial_state = {k: v for k, v in getattr(g, "initial_state", {}).items() if k in work.state_bits}
+    work.initial_state = {
+        k: v for k, v in getattr(g, "initial_state", {}).items() if k in work.state_bits
+    }
     return work
 
 
@@ -262,8 +278,12 @@ def _toggles(g, removed):
     """D = !Q & run has the exact T excitation Q | run, also during reset."""
     exclude = set(getattr(g, "program_rom", {}).get("address", ()))
     for name, q in g.state_bits.items():
-        if (q in g.outputs.values() or name in exclude or name in removed
-                or getattr(g, "initial_state", {}).get(name)):
+        if (
+            q in g.outputs.values()
+            or name in exclude
+            or name in removed
+            or getattr(g, "initial_state", {}).get(name)
+        ):
             continue
         d = g.next_bits[name]
         op, args = g.nodes[abs(d)]
@@ -273,15 +293,126 @@ def _toggles(g, removed):
         yield name, g.make("OR", q, run)
 
 
-def split(original, *, toggles=True):
+def _toggle_group(g, removed, banks, limit):
+    """Lift a contiguous set of gated increments using only signed DAG evidence.
+
+    If D = run & (Q xor carry), then T = (run & carry) | (!run & Q).
+    Requiring a shared gate and only lower toggle bits as carry inputs keeps
+    all new physical ports on the write deck. No CPU or bus naming convention
+    participates in the match.
+    """
+    program = getattr(g, "program_rom", {})
+    available = {pin for key, pin in g.inputs.items() if key not in program.get("data", ())}
+    eligible = {k for b in banks for k in b.inputs().values()}
+    todo = list(map(abs, eligible))
+    used = set()
+    while todo:
+        node = todo.pop()
+        if node in used:
+            continue
+        used.add(node)
+        op, args = g.nodes[node]
+        if op not in ("IN", "TRUE"):
+            todo.extend(map(abs, args))
+
+    def depends_only_on(root, leaves):
+        pending = [abs(root)]
+        seen = set()
+        while pending:
+            node = pending.pop()
+            if node in leaves or node in seen or node == 1:
+                continue
+            seen.add(node)
+            op, children = g.nodes[node]
+            if op not in ("OR", "XOR"):
+                return False
+            pending.extend(map(abs, children))
+        return True
+
+    best = {}
+    for first, excite in _toggles(g, removed):
+        q0 = g.state_bits[first]
+        d0 = g.next_bits[first]
+        args = g.nodes[-d0][1]
+        run = -args[1 - args.index(q0)]
+        if q0 not in used or not depends_only_on(run, available):
+            continue
+        chosen = {first: excite}
+        previous = {q0}
+        for name, q in g.state_bits.items():
+            if len(chosen) >= limit:
+                break
+            if (
+                name in removed
+                or q in previous
+                or q not in used
+                or q in g.outputs.values()
+                or name in getattr(g, "program_rom", {}).get("address", ())
+                or getattr(g, "initial_state", {}).get(name)
+            ):
+                continue
+            d = g.next_bits[name]
+            op, pins = g.nodes[abs(d)]
+            if d >= 0 or op != "OR" or len(pins) != 2 or -run not in pins:
+                continue
+            x = -pins[1 - pins.index(-run)]
+            op, pair = g.nodes[abs(x)]
+            if x < 0 or op != "XOR" or q not in pair:
+                continue
+            carry = pair[1 - pair.index(q)]
+            if not depends_only_on(carry, previous):
+                continue
+            chosen[name] = g.make("OR", g.make("AND", run, carry), g.make("AND", -run, q))
+            previous.add(q)
+        if len(chosen) > len(best):
+            best = chosen
+        if len(best) == limit:
+            break
+    if len(best) >= limit:
+        return best
+    # A shared write enable with D = enable ? data : Q has the exact
+    # copper excitation enable & (data xor Q). Only charge already
+    # available write-deck sources. Never create a new array read port.
+    accessible = available | {q for k, q in g.state_bits.items() if q in used and k not in removed}
+    groups = defaultdict(dict)
+    visible = set(map(abs, g.outputs.values()))
+    for name, q in g.state_bits.items():
+        if (
+            q not in used
+            or name in removed
+            or q in visible
+            or name in program.get("address", ())
+            or getattr(g, "initial_state", {}).get(name)
+        ):
+            continue
+        arms = [(sel, data) for sel, data, hold in _mux(g, g.next_bits[name]) if hold == q]
+        if len(arms) != 1:
+            continue
+        sel, data = arms[0]
+        if not (depends_only_on(sel, accessible) and depends_only_on(data, accessible)):
+            continue
+        toggle = g.make("AND", sel, g.make("XOR", data, q))
+        if toggle not in groups[sel].values() and abs(toggle) != 1:
+            groups[sel][name] = toggle
+    for group in groups.values():
+        if len(group) > len(best):
+            best = dict(list(group.items())[:limit])
+    return best
+
+
+def split(original, *, toggles=True, toggle_count=1):
     g = copy(original)
     g.nodes, g.cache = original.nodes.copy(), original.cache.copy()
     banks = arrays(g)
     _check(banks)
     removed = {k for bank in banks for row in bank.cells for k in row}
-    # The current pad geometry has one electrically isolated local T port.
-    # Leave any additional candidates in ordinary D logic.
-    selected = dict(list(_toggles(g,removed))[:1]) if toggles else {}
+    if type(toggle_count) is not int or not 1 <= toggle_count <= 6:
+        raise ValueError("expected one to six isolated copper ports")
+    selected = dict(list(_toggles(g, removed))[:1]) if toggles else {}
+    if toggles and toggle_count > 1:
+        bank = _toggle_group(g, removed, banks, toggle_count)
+        if len(bank) > 1:
+            selected = bank
     states = {k: v for k, v in g.state_bits.items() if k not in removed}
     compute = {k: v for k, v in states.items() if k not in selected}
     ds = {k: v for k, v in g.next_bits.items() if k in compute}
@@ -294,7 +425,10 @@ def split(original, *, toggles=True):
     if program := getattr(g, "program_rom", None):
         main.program_rom = program
         _check(not set(program["data"]).intersection(ingress.inputs))
-    _check(set(substitutions.values()) <= main.inputs.keys())
+    # When an entire word is local to the write deck it no longer needs
+    # the upper Q lift. Memory read ports must still have real consumers.
+    _check({k for b in banks for k in b.outputs()} <= main.inputs.keys())
+    _check(set(selected) <= ingress.inputs.keys())
     return Partition(banks, main, ingress, tuple(g.state_bits), tuple(selected))
 
 
@@ -309,7 +443,7 @@ class Compute(program_bus.ProgramCircuit):
         return dict(**super().as_dict(), read_pins=self.read_pins)
 
 
-CLUSTER_COVERS = ("compact", "factored", "arithmetic", "shared", "grouped")
+CLUSTER_COVERS = ("compact", "factored", "arithmetic", "shared", "grouped", "native")
 
 
 def map_partition(partition, fanin=6, *, cover="compact"):
@@ -317,9 +451,13 @@ def map_partition(partition, fanin=6, *, cover="compact"):
         raise ValueError("unknown clustered logic cover")
     if cover != "compact":
         from . import cluster_logic
+
         raw = cluster_logic.cover(
-            partition.main, fanin, share_arithmetic=cover in ("arithmetic", "shared", "grouped"),
-            share_addends=cover in ("shared", "grouped"), share_groups=cover == "grouped",
+            partition.main,
+            fanin,
+            share_arithmetic=cover in ("arithmetic", "shared", "grouped", "native"),
+            share_addends=cover in ("shared", "grouped", "native"),
+            share_groups=cover in ("grouped", "native"),
         )
     else:
         raw = compact_logic.cover(partition.main, fanin)
@@ -328,9 +466,14 @@ def map_partition(partition, fanin=6, *, cover="compact"):
     core.program = c.program
     core.read_pins = {key: c.inputs.pop(key) for bank in partition.banks for key in bank.outputs()}
     for name in partition.toggles:
-        core.read_pins[sense(name)] = c.inputs.pop(sense(name))
+        if sense(name) in c.inputs:
+            core.read_pins[sense(name)] = c.inputs.pop(sense(name))
     core.boundary_nodes = raw.boundary_nodes
     core.partition = partition
     core.cluster_cover = cover
+    if cover == "native" or (cover == "grouped" and len(partition.toggles) > 1):
+        from .native_cells import map_cells
+
+        core.native_cells, core.native_links = map_cells(core)
     core.ingress = compact_logic.cover(partition.ingress, fanin)
     return core

@@ -67,7 +67,7 @@ def _heights(c, earliest):
         if all(b - a >= 4 for a, b in pairwise((*cuts, top)))
     ]
     cuts = min(candidates, key=cost)
-    if getattr(c, "cluster_cover", None) in ("shared", "grouped"):
+    if getattr(c, "cluster_cover", None) in ("shared", "grouped", "native"):
         # Keep a separate capture group for each occupied four-rank
         # interval. A shared arithmetic cone has fewer relay nodes but
         # many simultaneous D sinks. Coalescing those words onto the

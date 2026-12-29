@@ -8,6 +8,8 @@ the actual launch cone after identifying all the storage and clock cuts.
 
 from __future__ import annotations
 
+from collections import ChainMap
+from copy import copy
 from dataclasses import replace
 
 from . import forest, htree
@@ -146,6 +148,29 @@ def port_delay(root, socket, *, rail=True):
     return height // 2 + sum(span_delay(abs(socket[i] - root[i]), rail=rail) for i in (0, 2))
 
 
+def bank_corridor(pack, start, socket, available_rt, *, rail):
+    """Inset distant eastern taps by half a chunk, sharing two parallel rows.
+
+    Split only where both turns have space for real repeaters. The fourth
+    leg ends on the bank's original contact. No level or pulse is shared
+    between clocks on different Y planes. A short budget keeps the direct
+    approach. The caller checks occupancy before publishing the turns.
+    """
+    x, y, z = start
+    a, _, b = socket
+    direct = [start, (a, y, z), socket]
+    if not getattr(pack, "fold_ingress", False) or b - z < 16:
+        return direct
+    turn = x + 2 * ((2 * pack.grid[0] - x) // 6)
+    if turn < x + 2 or turn > a - 2:
+        return direct
+    lengths = (turn - x, 8, a - turn, b - z - 8)
+    minimum = sum(span_delay(n, rail=rail) for n in lengths)
+    if minimum > available_rt:
+        return direct
+    return [start, (turn, y, z), (turn, y, z + 8), (a, y, z + 8), socket]
+
+
 def connect_port(chip, socket, *, delay_rt=None, rail=True):
     """Feed an existing bank clock socket from the shared rising stem.
 
@@ -159,27 +184,54 @@ def connect_port(chip, socket, *, delay_rt=None, rail=True):
         raise ValueError("clock tap above shared stem")
     if delay_rt is None:
         delay_rt = minimum
-    lengths = [abs(socket[i] - root[i]) for i in (0, 2)]
+    if type(delay_rt) is not int or delay_rt < minimum:
+        raise ValueError("bank clock delay outside the available range")
+    start = root[0], socket[1], root[2]
+    available = delay_rt - (socket[1] - root[1]) // 2
+    path = bank_corridor(getattr(chip, "pack", None), start, socket, available, rail=rail)
+    if len(path) > 3:
+        # Test the exact repeater beds, rail supports and observer footprints
+        # without copying or partially editing a full die. An occupied turn
+        # may still have a legal straight approach at the original delay.
+        trial = copy(chip)
+        trial.blocks = ChainMap({}, chip.blocks)
+        trial.tags = ChainMap({}, chip.tags)
+        trial.classes = ChainMap({}, chip.classes)
+        trial.events = []
+        try:
+            _emit_bank(trial, path, rail, available)
+        except ValueError:
+            path = [start, (socket[0], socket[1], root[2]), socket]
+        else:
+            chip.blocks.update(trial.blocks.maps[0])
+            chip.tags.update(trial.tags.maps[0])
+            chip.classes.update(trial.classes.maps[0])
+            chip.events.extend(trial.events)
+            return delay_rt
+    _emit_bank(chip, path, rail, available)
+    return delay_rt
+
+
+def _emit_bank(chip, path, rail, available):
+    socket = path[-1]
+    legs = list(zip(path, path[1:]))
+    lengths = [abs(b[0] - a[0]) + abs(b[2] - a[2]) for a, b in legs]
     budgets = [span_delay(n, rail=rail) for n in lengths]
     maximum = [4 * span_delay(n, rail=False) for n in lengths]
-    if (type(delay_rt) is not int or delay_rt < minimum
-            or delay_rt - minimum > sum(maximum) - sum(budgets)):
+    if available > sum(maximum):
         raise ValueError("bank clock delay outside the available range")
-    extra = delay_rt - minimum
-    for i in range(2):
+    extra = available - sum(budgets)
+    for i in range(len(legs)):
         add = min(maximum[i] - budgets[i], extra)
         budgets[i] += add
         extra -= add
-    start = root[0], socket[1], root[2]
-    corner = socket[0], socket[1], root[2]
     previous = chip.tag, chip.role
     chip.tag, chip.role = "CLK.BANK", "clock"
     try:
-        connect(chip, start, corner, rail=rail, delay_rt=budgets[0], existing_end=corner == socket)
-        connect(chip, corner, socket, rail=rail, delay_rt=budgets[1], existing_end=True)
+        for (a, b), delay in zip(legs, budgets, strict=True):
+            connect(chip, a, b, rail=rail, delay_rt=delay, existing_end=b == socket)
     finally:
         chip.tag, chip.role = previous
-    return delay_rt
 
 
 def _room(node):
@@ -361,8 +413,9 @@ def distribute(chip, *, floor=None, root=None, balance_rt=0):
     if getattr(p.pack, "areas", None):
         # A slower conventional clock must still reach *every* storage
         # element on the same aperture. Balance against the real sockets.
-        lift = 16 if getattr(p.pack, "compact_decks", False) else 0
+        from .near_place import macro_lift
         for area in p.pack.areas.values():
+            lift = macro_lift(p.pack, area)
             x, y, z = area.input("clk")
             socket = (x, p.base + y + lift, z)
             minimum = port_delay(root, socket, rail=rail) + area.spec.clock_delay_rt

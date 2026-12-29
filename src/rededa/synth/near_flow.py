@@ -5,7 +5,7 @@ from __future__ import annotations
 from copy import copy
 from types import SimpleNamespace
 
-from ..pnr import chunk_fit, clustered, compact_route, near_bank, near_place
+from ..pnr import chunk_fit, clustered, compact_route, die_shape, near_bank, near_place
 from ..verify import lvs
 from . import storage_cut
 
@@ -33,7 +33,10 @@ def search(g, pdk, options, rows, replay, return_path, wall_budget):
                     and type(options.max_peak_per_gt) is int and options.max_peak_per_gt > 0)
     if replay and replay["fast_trunk"] and not rail_allowed:
         raise ValueError("internal rail links need wallclock and a positive peak cap")
-    partition = storage_cut.split(g, toggles=not replay or bool(replay.get("toggles")))
+    partition = storage_cut.split(
+        g, toggles=not replay or bool(replay.get("toggles")),
+        toggle_count=max(1, len(replay.get("toggles", ()))) if replay else 1,
+    )
     if replay and list(partition.toggles) != replay.get("toggles", []):
         raise ValueError("copper excitation does not match the source")
     c = storage_cut.map_partition(
@@ -79,10 +82,15 @@ def search(g, pdk, options, rows, replay, return_path, wall_budget):
                 chip, physical = optimize._evaluate(
                     place, pdk, options, False, grid, True, row, selected_policy, wall_budget
                 )
+                if distributed:
+                    row["die_shape"] = die_shape.from_chip(chip)
+                    row["shape_penalty"] = die_shape.penalty(row["die_shape"])
+                    if getattr(placed, "stacked", False):
+                        row["stacked"] = True
                 print(f"clustered | rail={fast} | {row['blocks']} blocks | "
                       f"{row['chunk_fit']['after']} chunks | {row['period_gt']} GT | "
                       f"score {row['score']}", flush=True)
-                if best is None or optimize.rank(row, options.objective) < optimize.rank(
+                if best is None or die_shape.rank(row, options.objective) < die_shape.rank(
                         best[0], options.objective):
                     best = row, chip, physical
                 del chip, physical

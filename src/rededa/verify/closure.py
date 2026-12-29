@@ -595,6 +595,16 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
             "bare die must have verified local contacts and no display",
         )
         contract["distributed_io"] = True
+        if "die_shape" in r["core"] or read(out / "route.json").get("stacked"):
+            from ..pnr import die_shape
+
+            actual_shape = die_shape.from_layout(layout)
+            _check(
+                r["core"].get("die_shape") == actual_shape
+                and r["core"].get("shape_penalty") == die_shape.penalty(actual_shape),
+                "die shape disagrees with physical blocks",
+            )
+            contract["die_shape"] = actual_shape
     if (out / "input.sv").is_file() or (out / "phase").exists():
         from .phase_proof import audit_project
 

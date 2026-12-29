@@ -316,6 +316,7 @@ def _manifests(files):
 FIXTURES = (
     "benchmarks/holdout/data/evidence.zip",
     "benchmarks/wallclock/evidence.zip",
+    "benchmarks/wallclock/section/evidence.zip",
     "benchmarks/wallclock/trials.zip",
     "benchmarks/wallclock/picorv32/*/take-[0-3].zip",
     "benchmarks/mapping/data/evidence.zip",

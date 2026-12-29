@@ -43,11 +43,16 @@ class Chip:
         if hasattr(placement,'lower_pins'):
             from .near_place import DROP
             if getattr(placement,'compact_decks',False):
-                placement.switch_level=base-106
+                from .near_place import ingress_drop
+                placement.switch_level=base-ingress_drop(placement)
                 # RUN/STEP share the walking deck with the data levers.
                 # Pass the ring below the switch support row while keeping
                 # the RUN lever within two blocks of the data contacts.
-                placement.clock_root_y=base-112
+                placement.clock_root_y=placement.switch_level-6
+                if getattr(placement,'stacked',False):
+                    from .near_place import bank_floor
+                    # A full pair of inversions must precede the lowest tap.
+                    placement.clock_root_y=base+bank_floor(placement)-4
             else:
                 placement.switch_level=base-DROP
         self.depth=plan.depth

@@ -9,13 +9,17 @@ from __future__ import annotations
 
 import argparse
 import json
+import mmap
 from pathlib import Path
 import re
 from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from examples.picorv32 import simulate
-from examples.picorv32.compare_compact import digest, placement_digest, read, require, sha, summarize
+from examples.picorv32.compare_compact import (
+    architecture_record, check_architecture, digest, observations, placement_digest,
+    read, require, sha, summarize,
+)
 from minechip.paths import ROOT
 from rededa import clockaudit, qualify
 from rededa.synth.wallclock import _sprint
@@ -34,11 +38,30 @@ RAW = (
 MIXED = ("bank-pulses.csv", "gated-windows.csv", "rom-reads.csv", "program-rom.json")
 BOARD = ("physical.json", "lab.json", "firmware/program.hex", "firmware/socket/binding.json")
 DIE = ("route.json", "pin-map.json")
+ARCHITECTURE = (
+    "signoff.json", "closure.json", "recipe.json", "clock-audit.json", "fab_status.json",
+    "input.sv", "constraints.json", "wallclock-model.json", "formal/redproof.json",
+    "firmware/socket/redproof.json", "formal/equivalence.json",
+    "states.json", "vectors.json", "trace.csv", "process.json",
+    *(name + ext for name in ("placed", "reloaded")
+      for ext in (".csv", "_states.csv", "_timing.csv")),
+)
 
 
 def _write(z, name, data):
     item = ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
     z.writestr(item, data, compress_type=ZIP_DEFLATED, compresslevel=6)
+
+
+def _contacts(path):
+    """Read the layout header without materializing the final block array."""
+    with path.open("rb") as source, mmap.mmap(source.fileno(), 0, access=mmap.ACCESS_READ) as buf:
+        offset = buf.find(b'\n  "blocks": [')
+        # Each supported signed weave layout writes blocks last. Accept older
+        # layouts with other whitespace by falling back to the JSON reader.
+        if offset >= 0:
+            return json.loads(buf[:offset] + b'"blocks":[]}', object_pairs_hook=clockaudit._unique)
+    return read(path)
 
 
 def _archive(lab, target, report, project=None):
@@ -49,7 +72,7 @@ def _archive(lab, target, report, project=None):
         if mixed:
             # Retain the physical proof target and just the contacts required
             # by the clock replay. Never include the decoration or world.
-            layout = read(project / "layout.json")
+            layout = _contacts(project / "layout.json")
             probes = {k: layout[k] for k in (
                 "clock", "top", "inputs", "outputs", "registers", "oscillator",
                 "near_banks", "bank_clock", "events", "idle_state", "distributed_io",
@@ -57,9 +80,13 @@ def _archive(lab, target, report, project=None):
             _write(z, "contacts.json", json.dumps(probes, separators=(",", ":")).encode())
             lines = (project / "test.txt").read_bytes().splitlines(keepends=True)
             _write(z, "probes.txt", b"".join(
-                line for line in lines if line.startswith((b"state ", b"in ", b"out ", b"clock "))
+                line for line in lines if report.get("architecture") or
+                line.startswith((b"state ", b"in ", b"out ", b"clock "))
             ))
         files = BOARD + (DIE if mixed and probes.get("distributed_io") else ())
+        if report.get("architecture"):
+            require(mixed and probes.get("distributed_io"), "expected two mixed, bare dies")
+            files += ARCHITECTURE
         for name in RAW + (MIXED + files if mixed else ()):
             root = project if name in files else lab
             with (root / name).open("rb") as f:
@@ -91,6 +118,10 @@ def _unpack(archive, dest):
             (dest / "report.json").write_text(json.dumps(report), encoding="utf8")
         die = mixed and read(dest / "layout.json").get("distributed_io")
         files = BOARD + (DIE if die else ())
+        if report.get("architecture"):
+            require(die, "architecture replay needs physical probes")
+            (dest / "formal").mkdir()
+            files += ARCHITECTURE
         for name in RAW + (MIXED + files if mixed else ()):
             with (dest / name).open("xb") as f:
                 part = 0
@@ -133,6 +164,9 @@ def _takes(data):
 def pack(out, comparison, before, after):
     data = read(comparison)
     runs = _takes(data)
+    architecture = data.get("experiment") == "architecture"
+    if architecture:
+        check_architecture(data)
     reports = {}
     for name, path, key in (("A", before, "before"), ("B", after, "after")):
         report = read(path / "report.json")
@@ -144,6 +178,15 @@ def pack(out, comparison, before, after):
         )
         if report["cts"].get("bank_pulses"):
             reports[name] = {k: report[k] for k in ("cts", "clock", "top", "formal", "clock_paths")}
+            if architecture:
+                bindings = read(path / "signoff.json")["bindings"]
+                require(
+                    architecture_record(path, data[key], data["common"]) == data[key]["architecture"]
+                    and sha(path / "pico_board.zip") == data[key]["archive_sha256"]
+                    and sha(path / "layout.json") == bindings["layout.json"],
+                    "unmatched architecture evidence",
+                )
+                reports[name]["architecture"] = True
             continue
         reports[name] = dict(
             cts={k: report["cts"][k] for k in ("insertion_rt", "skew_rt")},
@@ -217,6 +260,15 @@ def _check(source, run, report, expected, names):
 def replay(out, *, selected_route=None):
     data = read(out / "comparison.json")
     candidate = None
+    architecture = data.get("experiment") == "architecture"
+    if architecture:
+        check_architecture(data)
+    elif data["before"]["schedule"] == "clustered":
+        require(
+            data["after"]["schedule"] == "clustered" and "decision" in data
+            and not data["decision"].get("matched_architecture"),
+            "clustered comparison requires an explicit decision",
+        )
     graph = simulate.graph()
     expected = [dict(q=r.state, out=r.lamps) for r in simulate.run([0] * 240, graph)]
     require(digest(expected) == data["common"]["sustained_boot"]["expected_sha256"], "RTL drift")
@@ -225,6 +277,20 @@ def replay(out, *, selected_route=None):
         require(sha(out / key) == data["telemetry"][key], f"{key} checksum mismatch")
         with TemporaryDirectory(prefix="pico-replay-") as tmp:
             report = _unpack(out / key, Path(tmp))
+            require(report.get("architecture", False) is architecture,
+                    "architecture marker differs from the archived test")
+            if architecture:
+                board = data["before" if run["board"] == "A" else "after"]
+                require(
+                    report["formal"] == read(Path(tmp) / "formal/equivalence.json")
+                    and architecture_record(Path(tmp), board, data["common"]) == board["architecture"],
+                    "architecture proof, configuration, or gate contract changed",
+                )
+                require(
+                    observations(Path(tmp), ("placed", "reloaded"))
+                    == data["common"]["manual_observations"],
+                    "different manual program or observations",
+                )
             if "mixed" in run:
                 board = data["before" if run["board"] == "A" else "after"]
                 require(report["formal"]["physical_graph_sha256"] == board["physical_graph_sha256"]
@@ -251,12 +317,12 @@ def replay(out, *, selected_route=None):
                                    data["decision"]["max_peak_per_gt"])
         require(all(data["decision"][k] == v for k, v in observed.items()),
                 "wallclock selection differs from measured traces")
-        if data["before"]["schedule"] == "clustered":
+        if data["before"]["schedule"] == "clustered" and not architecture:
             check_selection(data)
     if selected_route is not None:
-        require(candidate and data["decision"].get("matched_route")
+        require(candidate and (data["decision"].get("matched_route") or architecture)
                 and data["before"]["schedule"] == data["after"]["schedule"] == "clustered",
-                "a matched interconnect comparison with an eligible route is required")
+                "a measured architecture or matched interconnect with an eligible route is required")
         selected_route.parent.mkdir(parents=True, exist_ok=True)
         with selected_route.open("xb") as f:
             f.write(candidate)

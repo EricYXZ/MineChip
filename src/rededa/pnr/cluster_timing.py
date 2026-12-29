@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from array import array
 from copy import copy
+from math import isfinite
 
 from . import clustered, near_place, program_bus, terrace
 from .path_balance import _ABSENT, _Paths, _bits, _window
@@ -54,9 +55,9 @@ def _banks(pack, q_rt, drop):
     """
     h, exits = _ingress(pack, q_rt, drop)
     c = pack.plan.c
-    lift = 16 if getattr(pack, "compact_decks", False) else 0
     for bank in c.partition.banks:
         area = pack.areas[bank.name]
+        lift = near_place.macro_lift(pack, area)
         addr = _ABSENT
         for i in range(area.spec.addr_bits):
             pin = f"raddr[{i}]" if area.spec.addr_bits > 1 else "raddr"
@@ -97,12 +98,25 @@ def _rom(pack, q_rt, drop):
         yield (0, node), worst + 80 + pack.coord[0, node]
 
 
+def reserve_vertical(pack, blocks):
+    """Budget whole inverter pairs for ingress while refining a route.
+
+    This margin changes only the estimated arrivals used by the router.
+    Physical coordinates come from the bank sockets. The margin is cleared
+    before publishing and never becomes a checkpoint or voxel parameter.
+    """
+    if type(blocks) is not int or blocks < 0 or blocks % 4:
+        raise ValueError("vertical reserve must be whole four-block inverter pairs")
+    result = copy(pack)
+    result.vertical_reserve = blocks
+    return result
+
+
 def launches(pack, *, q_rt=None):
     """Arrival of each state-derived launch, optionally with measured Q delays."""
     c = pack.plan.c
     q_rt = {name: (q_rt or {}).get(name, 4) for name in c.state}
-    compact = getattr(pack, "compact_decks", False)
-    drop = 106 if compact else near_place.DROP
+    drop = near_place.ingress_drop(pack) + getattr(pack, "vertical_reserve", 0)
     extra = {}
     if program := getattr(c, "program", None):
         depth = program_bus.DIRECT_DROP if program.get("direct") else program_bus.ADDRESS_DROP
@@ -113,12 +127,13 @@ def launches(pack, *, q_rt=None):
         for name, node in c.state.items()
     }
     if getattr(c, "read_pins", None):
-        for name in getattr(c.partition, "toggles", ()):
-            _, y, _ = near_place.toggle_position(pack.grid)
+        for index, name in enumerate(getattr(c.partition, "toggles", ())):
+            _, y, _ = near_place.toggle_position(pack.grid, index)
             # The real copper readout, two turns, descending copy shaft
             # and copy reader end at the same contact as a register Q.
-            q_rt[name] = 14 + y + 8 * compact + drop
-            starts[0, c.read_pins[storage_cut.sense(name)]] = q_rt[name] + 4 + drop // 2
+            q_rt[name] = 14 + y + near_place.toggle_lift(pack) + drop
+            if storage_cut.sense(name) in c.read_pins:
+                starts[0, c.read_pins[storage_cut.sense(name)]] = q_rt[name] + 4 + drop // 2
         starts.update(_banks(pack, q_rt, drop))
     starts.update(_rom(pack, q_rt, drop))
     return starts
@@ -666,6 +681,70 @@ class _Router(Paths):
         p.validate()
         terrace.clear(p, replay=True)
         return p
+
+
+def repair_caps(pack, *, slack_rt=4, budget_s=10):
+    """Free folded return actuators without changing fixed grid contacts.
+
+    Extend each shelf keepout to the side torch beside its trapdoor. First
+    reroute the two crossing nets together, then expand their path by one
+    neighbor or back to its driving launch. Jointly solve the remaining
+    coupled crossings in small windows. An infeasible cap simply keeps its
+    observer return. The ordinary register keepouts are never relaxed.
+    """
+    from . import negotiated, sat_route
+
+    if (
+        type(slack_rt) is not int or slack_rt < 0 or type(budget_s) not in (int, float)
+        or not isfinite(budget_s) or budget_s <= 0
+    ):
+        raise ValueError("expected nonnegative timing slack and positive routing budget")
+    worker = _Router(pack)
+    p = worker.p
+    p.guard_caps = True
+    worker.keepouts = terrace.keepouts(p)
+    vias = terrace.crossings(p)
+    p.guard_caps = False
+
+    def blocked(candidate):
+        return [
+            (a, b) for (a, b), mask in vias.items()
+            if (candidate.coord[b], candidate.coord[a]) in mask
+        ]
+
+    before = blocked(p)
+    limit = worker.worst() + slack_rt
+    for a, b in before:
+        prefixes = [[a], *([u, a] for u in p.sources[a]), worker.trace(a)]
+        suffixes = [[b], *([b, v] for v in p.sinks[b])]
+        for route in (left + right for left in prefixes for right in suffixes):
+            changes = worker.reroute(route, worker.worst() + 3)
+            if not changes:
+                continue
+            undo = worker.edit(changes)
+            if worker.worst() <= limit:
+                break
+            worker.edit(undo)
+    result = worker.finish()
+    residual = len(blocked(result))
+    if residual:
+        for radius, reach, depth in ((1, 2, 0), (2, 4, 1), (3, 6, 2), (5, 8, 3), (8, 14, 4)):
+            trial = copy(result)
+            trial.guard_caps = True
+            try:
+                sat_route.legalize(
+                    trial, radius, budget_s=budget_s, window=(reach, depth), blocked_vias=vias,
+                )
+            except (negotiated.Congested, TimeoutError):
+                continue
+            if Paths(trial).worst() <= limit:
+                result = trial
+                break
+    remaining = len(blocked(result))
+    result.guard_caps = not remaining
+    terrace.clear(result, replay=True)
+    result.cap_repair = dict(before=len(before), after_paths=residual, remaining=remaining)
+    return result
 
 
 def _cost(lengths, threshold, wire):

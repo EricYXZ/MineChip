@@ -1,0 +1,593 @@
+{
+  "format": "rededa/abstract-1",
+  "kind": "chip",
+  "name": "pico_board",
+  "low": [
+    0,
+    17,
+    -12
+  ],
+  "high": [
+    304,
+    217,
+    294
+  ],
+  "size": [
+    305,
+    201,
+    307
+  ],
+  "die": {
+    "low": [
+      0,
+      17,
+      -12
+    ],
+    "high": [
+      304,
+      217,
+      294
+    ]
+  },
+  "core": {
+    "low": [
+      0,
+      18,
+      4
+    ],
+    "high": [
+      304,
+      217,
+      294
+    ]
+  },
+  "pins": [
+    {
+      "name": "reset",
+      "position": [
+        186,
+        18,
+        -12
+      ],
+      "socket": [
+        186,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "control"
+    },
+    {
+      "name": "prog",
+      "position": [
+        180,
+        18,
+        -12
+      ],
+      "socket": [
+        180,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "data"
+    },
+    {
+      "name": "boot_ram",
+      "position": [
+        170,
+        18,
+        -12
+      ],
+      "socket": [
+        170,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "data"
+    },
+    {
+      "name": "stall",
+      "position": [
+        164,
+        18,
+        -12
+      ],
+      "socket": [
+        164,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "data"
+    },
+    {
+      "name": "nibble[0]",
+      "position": [
+        148,
+        18,
+        -12
+      ],
+      "socket": [
+        148,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "data"
+    },
+    {
+      "name": "nibble[1]",
+      "position": [
+        140,
+        18,
+        -12
+      ],
+      "socket": [
+        140,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "data"
+    },
+    {
+      "name": "nibble[2]",
+      "position": [
+        132,
+        18,
+        -12
+      ],
+      "socket": [
+        132,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "data"
+    },
+    {
+      "name": "nibble[3]",
+      "position": [
+        124,
+        18,
+        -12
+      ],
+      "socket": [
+        124,
+        18,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "data"
+    },
+    {
+      "name": "clk",
+      "position": [
+        157,
+        52,
+        -12
+      ],
+      "socket": [
+        157,
+        52,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "clock"
+    },
+    {
+      "name": "RUN",
+      "position": [
+        162,
+        52,
+        -12
+      ],
+      "socket": [
+        162,
+        52,
+        -11
+      ],
+      "face": "north",
+      "direction": "input",
+      "use": "control"
+    },
+    {
+      "name": "panel[0]",
+      "position": [
+        202,
+        101,
+        84
+      ],
+      "socket": [
+        202,
+        101,
+        83
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[1]",
+      "position": [
+        226,
+        101,
+        90
+      ],
+      "socket": [
+        226,
+        101,
+        89
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[2]",
+      "position": [
+        266,
+        101,
+        60
+      ],
+      "socket": [
+        266,
+        101,
+        59
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[3]",
+      "position": [
+        258,
+        101,
+        66
+      ],
+      "socket": [
+        258,
+        101,
+        65
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[4]",
+      "position": [
+        250,
+        101,
+        66
+      ],
+      "socket": [
+        250,
+        101,
+        65
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[5]",
+      "position": [
+        250,
+        101,
+        60
+      ],
+      "socket": [
+        250,
+        101,
+        59
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[6]",
+      "position": [
+        250,
+        101,
+        72
+      ],
+      "socket": [
+        250,
+        101,
+        71
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[7]",
+      "position": [
+        258,
+        101,
+        60
+      ],
+      "socket": [
+        258,
+        101,
+        59
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[8]",
+      "position": [
+        266,
+        101,
+        78
+      ],
+      "socket": [
+        266,
+        101,
+        77
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[9]",
+      "position": [
+        266,
+        101,
+        84
+      ],
+      "socket": [
+        266,
+        101,
+        83
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[10]",
+      "position": [
+        266,
+        101,
+        72
+      ],
+      "socket": [
+        266,
+        101,
+        71
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[11]",
+      "position": [
+        258,
+        101,
+        72
+      ],
+      "socket": [
+        258,
+        101,
+        71
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[12]",
+      "position": [
+        258,
+        101,
+        78
+      ],
+      "socket": [
+        258,
+        101,
+        77
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[13]",
+      "position": [
+        266,
+        101,
+        90
+      ],
+      "socket": [
+        266,
+        101,
+        89
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[14]",
+      "position": [
+        266,
+        101,
+        66
+      ],
+      "socket": [
+        266,
+        101,
+        65
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[15]",
+      "position": [
+        258,
+        101,
+        84
+      ],
+      "socket": [
+        258,
+        101,
+        83
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[16]",
+      "position": [
+        234,
+        101,
+        96
+      ],
+      "socket": [
+        234,
+        101,
+        95
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[17]",
+      "position": [
+        242,
+        101,
+        96
+      ],
+      "socket": [
+        242,
+        101,
+        95
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[18]",
+      "position": [
+        266,
+        101,
+        96
+      ],
+      "socket": [
+        266,
+        101,
+        95
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[19]",
+      "position": [
+        250,
+        101,
+        102
+      ],
+      "socket": [
+        250,
+        101,
+        101
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[20]",
+      "position": [
+        250,
+        101,
+        78
+      ],
+      "socket": [
+        250,
+        101,
+        77
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[21]",
+      "position": [
+        258,
+        101,
+        96
+      ],
+      "socket": [
+        258,
+        101,
+        95
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[22]",
+      "position": [
+        242,
+        101,
+        84
+      ],
+      "socket": [
+        242,
+        101,
+        83
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    },
+    {
+      "name": "panel[23]",
+      "position": [
+        258,
+        101,
+        102
+      ],
+      "socket": [
+        258,
+        101,
+        101
+      ],
+      "face": "south",
+      "direction": "output",
+      "use": "data"
+    }
+  ],
+  "obstructions": [],
+  "instances": [],
+  "nets": []
+}

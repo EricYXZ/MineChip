@@ -108,6 +108,29 @@ def test_fold_with_a_shelf_two_track_bend_and_independent_proof(tmp_path):
         lvs.extract(layout, bad)
 
 
+def test_preallocated_native_turn_rechecks_adjacent_taps_and_physical_polarity():
+    chip = _fixture(width=2, third=True, shelf=True)
+    c = chip.pack.plan.c
+    c.native_cells = []
+    c.native_links = {(2,8)}
+    chip.pack.native_turns = compact_compound.reserve(chip.pack)
+    assert (2,8) in chip.pack.native_turns
+    summary = compact_compound.apply(chip)
+    assert summary["proposed_turns"] >= 1 and summary["comparators"] == 1
+    graph = lvs.extract(_layout(chip))
+    for a,b,c in product((0,1),repeat=3):
+        assert graph.values(dict(a=a,b=b,c=c))["outputs"]=={"o":a&b&c}
+
+    changed = _fixture()
+    changed.plan.c.native_cells=[]
+    changed.pack.native_turns = compact_compound.reserve(changed.pack)
+    assert changed.pack.native_turns
+    changed.pack.left[1,3] = 9
+    original = dict(changed.blocks)
+    assert compact_compound.apply(changed)["comparators"] == 0
+    assert changed.blocks==original
+
+
 def test_never_steal_another_tap_or_use_an_occupied_side_lane():
     chip = _fixture()
     chip.pack.left[1, 3] = 9

@@ -103,6 +103,19 @@ def verify_firmware():
             raise ValueError(f"unexpected test firmware behavior: {writes}")
 
 
+def stacked_route():
+    """Select the archived dual-grid route without changing historical presets."""
+    import hashlib
+
+    path = HERE / "evidence" / "stacked"
+    route = path / "route.json"
+    signed = json.loads((path / "signoff.json").read_bytes())
+    digest = hashlib.sha256(route.read_bytes()).hexdigest()
+    if digest != signed["bindings"]["route.json"]:
+        raise ValueError("stacked floorplan differs from its signed coordinates")
+    return route
+
+
 def build(out, *, floorplan=None, world=False, runs=2, compact=False, clustered=False):
     out = Path(out).resolve()
     out.mkdir(parents=True, exist_ok=True)
@@ -160,9 +173,17 @@ if __name__ == "__main__":
         "--clustered", action="store_true",
         help="extract near-memory decks and optimize the registered logic by cluster",
     )
+    version.add_argument(
+        "--stacked", action="store_true",
+        help="rebuild the nine-layer write deck and copper control die from the signed route",
+    )
     parser.add_argument("--world", action="store_true", help="run isolated Java 26.4 acceptance")
     parser.add_argument("--runs", type=int, default=2, choices=range(1, 21))
     options = vars(parser.parse_args())
+    if options.pop("stacked"):
+        if options["floorplan"] or options["write_project"]:
+            parser.error("--stacked selects a published floorplan and requires --out")
+        options.update(clustered=True, floorplan=stacked_route())
     if options.pop("write_project"):
         suffix = "_clustered" if options["clustered"] else "_compact" if options["compact"] else ""
         name = f"pico_board{suffix}.minechip"

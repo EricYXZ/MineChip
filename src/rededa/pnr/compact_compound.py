@@ -83,7 +83,8 @@ def _isolated(blocks, region, contacts):
                     return False
             elif kind in lvs.TORCH:
                 mount = (
-                    lvs.shift(q, lvs.DOWN) if kind == TORCH
+                    lvs.shift(q, lvs.DOWN)
+                    if kind == TORCH
                     else lvs.shift(q, lvs.SIDE[attrs.get("facing", "north")], -1)
                 )
                 if p == mount or p == lvs.shift(q, lvs.UP):
@@ -108,7 +109,7 @@ def _rewrite(p, fold, t, vias):
     wire = "z" if d % 2 else "x"
     lower = "x" if d % 2 else "z"
     parent = f"L{d}.{n}"
-    lower_tag = {u: f"L{d-1}.{a[1]}", outer: f"L{d-1}.{b[1]}"}
+    lower_tag = {u: f"L{d - 1}.{a[1]}", outer: f"L{d - 1}.{b[1]}"}
     palette, blocks = p.palette, p.blocks
     dx, dz = getattr(p, "chunk_fit", {}).get("offset", (0, 0))
 
@@ -130,7 +131,9 @@ def _rewrite(p, fold, t, vias):
             return None
         for j in range(row, v + fold.sign, fold.sign):
             q = at(i, j)
-            if p.tags.get(q) != lower_tag[i] or blocks.get(q) != (forward if j % 2 else palette[lower]):
+            if p.tags.get(q) != lower_tag[i] or blocks.get(q) != (
+                forward if j % 2 else palette[lower]
+            ):
                 return None
             active.add(q)
             if i == outer:
@@ -179,7 +182,10 @@ def _rewrite(p, fold, t, vias):
                 return None
             add[support] = palette["support_" + wire]
     contacts = {
-        at(u, anchor), at(outer, anchor), at(u, v, bottom + 1), at(u, v, top - 2),
+        at(u, anchor),
+        at(outer, anchor),
+        at(u, v, bottom + 1),
+        at(u, v, top - 2),
     }
     if not _isolated(blocks, active, contacts):
         return None
@@ -194,6 +200,38 @@ def _rewrite(p, fold, t, vias):
     return via, saved
 
 
+def reserve(pack, *, min_shared=1, max_width=8):
+    """Offer L turns and shared vertical spans before allocating any blocks.
+
+    Preserve both legal choices of the inverted collector. Preference goes to
+    the largest removable conductor and then to private primitive contacts.
+    The final device checks still reject occupied or electrically unsafe bends.
+    """
+    links = getattr(pack.plan.c, "native_links", ())
+    turns = {}
+    for stage, row in enumerate(pack.plan.rows):
+        if stage < 2:
+            continue
+        for node, gate in row.items():
+            key = stage, node
+            if not gate or len(pack.sources.get(key, ())) < 2:
+                continue
+            eligible = _options(pack, key, {}, 1, min_shared, max_width)
+            if eligible:
+                turns[key] = tuple(
+                    sorted(
+                        eligible,
+                        key=lambda f: (
+                            -f.common,
+                            (f.a[1], node) not in links,
+                            f.width,
+                            f.b,
+                        ),
+                    )
+                )
+    return turns
+
+
 def apply(chip, *, min_shared=3, max_width=8, max_extra_rt=1):
     """Compact the routed main logic deck in place. Return exact physical deltas.
 
@@ -206,10 +244,16 @@ def apply(chip, *, min_shared=3, max_width=8, max_extra_rt=1):
     p, pack = chip, chip.pack
     vias = {
         tuple(v["start"]): (v["stage"], v["src"], v["dst"], tuple(v["end"]))
-        for v in p.vias if v.get("kind") == "vertical_inverter" and not v.get("deck")
+        for v in p.vias
+        if v.get("kind") == "vertical_inverter" and not v.get("deck")
     }
     dropped = set()
     delays = {}
+    prepared = getattr(pack, "native_turns", None)
+    if prepared is not None:
+        # A retained candidate may have undergone a later critical-path
+        # move. Never replay a proposed tap at stale lane coordinates.
+        prepared = reserve(pack, min_shared=min_shared, max_width=max_width)
     saved = steps = 0
     for d, row in enumerate(p.plan.rows):
         for n, gate in row.items():
@@ -218,7 +262,14 @@ def apply(chip, *, min_shared=3, max_width=8, max_extra_rt=1):
                 continue
             penalty = max((delays.get(src, 0) for src in pack.sources[key]), default=0)
             if d >= 2 and gate and len(pack.sources[key]) > 1:
-                for fold in _options(pack, key, delays, max_extra_rt, min_shared, max_width):
+                proposals = (
+                    prepared.get(key, ())
+                    if prepared is not None
+                    else _options(pack, key, delays, max_extra_rt, min_shared, max_width)
+                )
+                for fold in proposals:
+                    if delays.get(fold.b, 0) >= max_extra_rt:
+                        continue
                     for t in range(fold.common, min_shared - 1, -1):
                         applied = _rewrite(p, fold, t, vias)
                         if applied is not None:
@@ -236,7 +287,18 @@ def apply(chip, *, min_shared=3, max_width=8, max_extra_rt=1):
         p.vias = [v for v in p.vias if tuple(v["start"]) not in dropped]
         if getattr(p, "die", None) and "blocks" in p.die:
             p.die["blocks"] -= saved
+    summary = {}
+    if prepared is not None:
+        from ..synth.native_cells import stats
+
+        summary["mapped_primitives"] = stats(pack.plan.c.native_cells)
+        summary["proposed_turns"] = sum(len(f) for f in prepared.values())
     return dict(
-        model="shared-tail-subtract-1", comparators=len(dropped), saved_blocks=saved,
-        removed_vias=len(dropped), shared_steps=steps, added_rt_bound=max(delays.values(), default=0),
+        **summary,
+        model="shared-tail-subtract-1",
+        comparators=len(dropped),
+        saved_blocks=saved,
+        removed_vias=len(dropped),
+        shared_steps=steps,
+        added_rt_bound=max(delays.values(), default=0),
     )

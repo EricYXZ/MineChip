@@ -1,0 +1,86 @@
+{
+  "scope": "compute_cut_with_extracted_word_tiles",
+  "state_bits": 525,
+  "shared_enables": 5,
+  "tiles": {
+    "2": {
+      "instances": 4,
+      "blocks": 136,
+      "size": [
+        9,
+        22,
+        11
+      ],
+      "clock_rt": 15,
+      "skew_rt": 0,
+      "width_rt": 4,
+      "setup_rt": 26
+    },
+    "4": {
+      "instances": 4,
+      "blocks": 228,
+      "size": [
+        13,
+        26,
+        11
+      ],
+      "clock_rt": 19,
+      "skew_rt": 0,
+      "width_rt": 4,
+      "setup_rt": 30
+    },
+    "8": {
+      "instances": 4,
+      "blocks": 420,
+      "size": [
+        29,
+        26,
+        11
+      ],
+      "clock_rt": 23,
+      "skew_rt": 0,
+      "width_rt": 4,
+      "setup_rt": 34
+    },
+    "16": {
+      "instances": 1,
+      "blocks": 828,
+      "size": [
+        61,
+        30,
+        11
+      ],
+      "clock_rt": 33,
+      "skew_rt": 0,
+      "width_rt": 4,
+      "setup_rt": 44
+    },
+    "32": {
+      "instances": 6,
+      "blocks": 1692,
+      "size": [
+        125,
+        30,
+        11
+      ],
+      "clock_rt": 49,
+      "skew_rt": 0,
+      "width_rt": 4,
+      "setup_rt": 60
+    }
+  },
+  "groups": 19,
+  "groups_sha256": "efba6289ce6b4d6a14fe8b9bb988db205c0f84b01174e4eb0749c1b6934a1f2b",
+  "proof": {
+    "reference_sha256": "f668364539563b5eddbd575deaa54ffcaffaf481f75f9e389c1fc36844b847e2",
+    "miter_sha256": "7931dcb76cc54ca8c4a5f7ab61ba5ee6a1150091a9c7eab16bd0f85b1d7c61b1",
+    "physical_graph_sha256": "c01040bb3ed24e1b56b3538671a8d1be33bc05c8e900c82765006ff31723fd07",
+    "evidence_sha256": "bd97c3b587b94c5a41e6f5720d018b60ac182f57e4df25b229d727461a63b85e",
+    "resolution_steps": 61023
+  },
+  "gated_bits": 264,
+  "before_gates": 4467,
+  "after_gates": 4335,
+  "checked_bits": 549,
+  "status": "PROVED"
+}
