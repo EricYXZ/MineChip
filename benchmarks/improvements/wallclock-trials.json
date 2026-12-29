@@ -1,0 +1,123 @@
+{
+  "model": "5ceaa1a639aadfae9c9e4b4949682978c385db06f31e22238d6e422eaf3e6370",
+  "pairs": [
+    {
+      "boards": {
+        "cc/vector_parityauto": {
+          "block_entities": 8,
+          "chunks": 1,
+          "elapsed_ns": 1123936900,
+          "estimated_hz": 186.29884907111392,
+          "graph_sha256": "bd64f8cca048c82c8dea7c40516605c6dd6f03c358e3508046a67758457dd2cf",
+          "measured_hz": 110.02063372062969,
+          "measured_tps": 7041.3205581203,
+          "mode": "vectors",
+          "nominal_hz": 0.3125,
+          "peak_per_gt": 16,
+          "period_gt": 64,
+          "preview": {
+            "block_entity_updates": 1.5,
+            "dust_neighbor_calls": 0,
+            "dust_updates": 0,
+            "neighbor_calls": 358.5,
+            "rail_updates": 0.0,
+            "state_changes": 27.75
+          },
+          "relative_cost": 2810.2503288205126,
+          "rtl_sha256": "d8bb018f9ecd5ae066c687eb9d37e125625fe29ff3d20417d3c68ade58ac811b",
+          "segments": 257,
+          "sha256": "de7620c6dbf94e113fefec082c304d9fab3f31abef025354cdcde7eeb9ae51bb",
+          "ticks": 7914,
+          "vectors": 257
+        },
+        "cc/vector_paritybase": {
+          "block_entities": 0,
+          "chunks": 3,
+          "elapsed_ns": 1846763900,
+          "estimated_hz": 144.6721974297996,
+          "graph_sha256": "b44c8e6c51326ab1de355a4ef7616c60b4438210f7f7f0ae5779d1646c788850",
+          "measured_hz": 98.5800372500535,
+          "measured_tps": 7294.922756503958,
+          "mode": "vectors",
+          "nominal_hz": 0.2702702702702703,
+          "peak_per_gt": 14,
+          "period_gt": 74,
+          "preview": {
+            "block_entity_updates": 0.0,
+            "dust_neighbor_calls": 0,
+            "dust_updates": 0,
+            "neighbor_calls": 3216.0,
+            "rail_updates": 0.0,
+            "state_changes": 131.75
+          },
+          "relative_cost": 13523.120723285134,
+          "rtl_sha256": "d8bb018f9ecd5ae066c687eb9d37e125625fe29ff3d20417d3c68ade58ac811b",
+          "segments": 257,
+          "sha256": "700ee5e26d0e4501c4484c6325d0f7698163a6f02f8f7dfad75f61d708c989aa",
+          "ticks": 13472,
+          "vectors": 257
+        }
+      },
+      "same_order": true
+    },
+    {
+      "boards": {
+        "ppa/pads1": {
+          "block_entities": 4,
+          "chunks": 9,
+          "elapsed_ns": 1027974800,
+          "estimated_hz": 37.08355926086685,
+          "graph_sha256": "3fa84b79e7c30aebb51086b6d199d8d7172e0655eae7b09e47a147fae0458da3",
+          "measured_hz": 23.56466383905026,
+          "measured_tps": 6315.32990886547,
+          "mode": "oscillator",
+          "nominal_hz": 0.07462686567164178,
+          "peak_per_gt": 133,
+          "period_gt": 268,
+          "preview": {
+            "block_entity_updates": 1.875,
+            "dust_neighbor_calls": 0,
+            "dust_updates": 0,
+            "neighbor_calls": 6251.25,
+            "rail_updates": 0.0,
+            "state_changes": 422.5
+          },
+          "relative_cost": 39655.44649166334,
+          "rtl_sha256": "4b75377e97ffc92273f9028d95d80d4ac2ad9d512a497dd13cc3c1f07af60784",
+          "segments": 2,
+          "sha256": "33f93e9c847bfacad914cc22940d38e9e5acb7673747301704d134da3cec5d58",
+          "ticks": 6492,
+          "vectors": 262
+        },
+        "ppa/trunk1": {
+          "block_entities": 5,
+          "chunks": 9,
+          "elapsed_ns": 1181985500,
+          "estimated_hz": 50.51620828416762,
+          "graph_sha256": "3fa84b79e7c30aebb51086b6d199d8d7172e0655eae7b09e47a147fae0458da3",
+          "measured_hz": 20.622080389311037,
+          "measured_tps": 3299.532862289766,
+          "mode": "oscillator",
+          "nominal_hz": 0.125,
+          "peak_per_gt": 133,
+          "period_gt": 160,
+          "preview": {
+            "block_entity_updates": 3.875,
+            "dust_neighbor_calls": 0,
+            "dust_updates": 0,
+            "neighbor_calls": 10714.0,
+            "rail_updates": 198.0,
+            "state_changes": 570.375
+          },
+          "relative_cost": 101626.93595163737,
+          "rtl_sha256": "4b75377e97ffc92273f9028d95d80d4ac2ad9d512a497dd13cc3c1f07af60784",
+          "segments": 2,
+          "sha256": "3c935076e0fe4189cc8e4d26d80c5b0534fb2267a2ec8bf82824397e42f3ce45",
+          "ticks": 3900,
+          "vectors": 262
+        }
+      },
+      "same_order": false
+    }
+  ]
+}

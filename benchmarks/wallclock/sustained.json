@@ -1,0 +1,58 @@
+[
+  {
+    "board": "A",
+    "edges": 240,
+    "elapsed_ns": 5922793700,
+    "measured_hz": 40.559217957737566,
+    "measured_tps": 10869.870412673668,
+    "mode": "oscillator",
+    "order": 0,
+    "period_gt": 268,
+    "segments": 2,
+    "sha256": "e59da72a73586ba2240b142fb0b90175f27ab846e8b55bef9ad79ec84c05afe5",
+    "take": "sustained_0_A_f7eb39c7",
+    "ticks": 64380
+  },
+  {
+    "board": "B",
+    "edges": 240,
+    "elapsed_ns": 4465448200,
+    "measured_hz": 53.829982844723176,
+    "measured_tps": 8612.797255155709,
+    "mode": "oscillator",
+    "order": 1,
+    "period_gt": 160,
+    "segments": 2,
+    "sha256": "3cf47f6d84cb404f4edcb51ecd9a6afce16eb668d6395fe85dc17d8287e3eeab",
+    "take": "sustained_1_B_0d303031",
+    "ticks": 38460
+  },
+  {
+    "board": "B",
+    "edges": 240,
+    "elapsed_ns": 4912247100,
+    "measured_hz": 48.933816867640886,
+    "measured_tps": 7829.410698822541,
+    "mode": "oscillator",
+    "order": 2,
+    "period_gt": 160,
+    "segments": 2,
+    "sha256": "3066293e33efb7794b294b1499c0637570a55d2d83ba8ccd93507176435aa4bc",
+    "take": "sustained_2_B_9b0781c8",
+    "ticks": 38460
+  },
+  {
+    "board": "A",
+    "edges": 240,
+    "elapsed_ns": 5588332600,
+    "measured_hz": 42.9866827534594,
+    "measured_tps": 11520.430977927119,
+    "mode": "oscillator",
+    "order": 3,
+    "period_gt": 268,
+    "segments": 2,
+    "sha256": "b422008144361c9f2499acbe6817c19a3b6da38068ff9f608f62a5c3d11d735c",
+    "take": "sustained_3_A_ebe58b16",
+    "ticks": 64380
+  }
+]

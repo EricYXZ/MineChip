@@ -65,3 +65,21 @@ minechip compare build/clock-pads build/clock-best --matched --html build/clock-
 | 4 个原生 XOR2 | 148 | 64 | 0.3125 | 186.30 | 7,041.32 | 110.02 |
 
 两种布局中，原生 XOR2 的服务器每秒推进刻数略低，较短的采样间隔让其等效吞吐提高约 11.6%。本机实测与估算排序一致，绝对值存在差距。旧工程没有离线轨迹时，`source=java_activity` 表示使用实测事件数回算工作量，仍与实测耗时分栏。
+
+### 69 格主干的短测与持续负载
+
+两块 BCD 计数器采用同一 RTL、69 格距离、输入、回送路径和搜索预算。在短测后保持原版图、复位和使能不变，用独立 RTL 参考生成 240 个期望状态。每次从干净存档加载，运行 120 拍、停钟、再运行 120 拍。四个独立 JVM 按中继器、铁轨、铁轨、中继器的顺序启动。表中频率单位为 Hz。
+
+| 时钟线 | 周期 GT | 标称 20 GT/s | 模型估算 | 原验收 24 拍 | 240 拍首测 | 240 拍复测 | 合并长测 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 中继器 | 268 | 0.0746 | 37.08 | 23.56 | 40.56 | 42.99 | 41.74 |
+| 铁轨 | 160 | 0.1250 | 50.52 | 20.62 | 53.83 | 48.93 | 51.27 |
+
+合并时用两次运行的总 GT 除以总墙钟秒数，再除以物理周期。持续负载下铁轨提升约 22.8%，两轮独立对照的排序均与模型一致。原验收的 24 拍短测出现反向排序，因此不应拿短时冲刺的单次读数推断长期吞吐。服务器 JIT、调度、探针和其他宿主负载均可能影响结果，此次实验未单独分离各自影响。以上短测、长测都没有参与三档拟合。
+
+[短测汇总](../benchmarks/improvements/wallclock-trials.json)、[长测汇总](../benchmarks/wallclock/sustained.json)及[原始时间戳](../benchmarks/wallclock/trials.zip)可独立核对。第一条命令直接从仓库归档复算。第二条仅供保留了本地 Java 试验目录的用户追加长测，要求两个已签核且带复位的同源板钟工程。也可以在全新编译时使用 `--auto-edges 240` 延长实机测试。
+
+```powershell
+python -m tools.check_wallclock_trials
+python -m tools.measure_wallclock build/clock-pads build/clock-best --edges 240 --out build/clock-sustained
+```
