@@ -37,12 +37,8 @@ def switch(p,name,kind,loc):
     return s
 
 
-def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False,step_lane=None):
-    """Install the horizontal ring around a single driver T.
-    T is reached by a root repeater from B = manual OR NOT A.
-    A = NOT RUN OR delay(B). Both inhibit and release are physical.
-    """
-    p.tag='OSC';p.role='oscillator'
+def ring_path(xt, zt, half, max_span=None):
+    """Plan the feedback bends in X/Z for both the keepout and the emitter."""
     k=zt+2
     ctrl=xt+3
     lanes=1
@@ -52,12 +48,6 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False,st
             lanes+=2
             width=max(6,ceil((half+10)/(4*(lanes+1))))
     edge=xt+width
-    a=(ctrl,yt,k)
-    b=(xt,yt,k)
-    p.solid(a,'clock')
-    p.solid(b,'clock')
-    p.wall_torch((xt+2,yt,k),WEST)
-    p.diode((xt+1,yt,k),WEST,'support_clock')
     # Leave an empty column between the outbound hairpins and the return.
     # Only the last run extends to the return column. Corner conductors
     # restore a straight, directed edge at every 90 degree bend.
@@ -67,6 +57,23 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False,st
         path.append((path[-1][0],z))
         path.append((edge if row==lanes-1 else edge-2 if row%2==0 else xt,z))
     path.extend([(edge,k),(ctrl,k)])
+    return path
+
+
+def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False,step_lane=None):
+    """Install the horizontal ring around a single driver T.
+    T is reached by a root repeater from B = manual OR NOT A.
+    A = NOT RUN OR delay(B). Both inhibit and release are physical.
+    """
+    p.tag='OSC';p.role='oscillator'
+    path=ring_path(xt,zt,half,max_span)
+    ctrl,k=path[-1]
+    a=(ctrl,yt,k)
+    b=(xt,yt,k)
+    p.solid(a,'clock')
+    p.solid(b,'clock')
+    p.wall_torch((xt+2,yt,k),WEST)
+    p.diode((xt+1,yt,k),WEST,'support_clock')
     for x,z in path[1:-1]:p.solid((x,yt,z),'clock')
     devices=[]
     for (x,z),(ex,ez) in zip(path,path[1:]):

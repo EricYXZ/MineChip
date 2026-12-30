@@ -195,7 +195,7 @@ endmodule
 
 
 @pytest.mark.parametrize("split_data", [False, True])
-def test_two_rams_and_direct_socket_share_a_physical_projection(tmp_path, split_data):
+def test_two_rams_and_direct_socket_share_a_physical_projection(tmp_path, split_data, monkeypatch):
     rtl, out = tmp_path / "source.sv", tmp_path / "board"
     source = _SOURCE
     if split_data:
@@ -263,9 +263,22 @@ def test_two_rams_and_direct_socket_share_a_physical_projection(tmp_path, split_
         elevated = {k for k in keys - sinks if k[0] > 0}
         assert elevated and len({k[0] for k in keys - sources}) > 1
         replay = tmp_path / "replay"
+        decode = checkpoint._decode_mesh
+        checked = []
+
+        def guarded(pack, data):
+            if getattr(pack.plan.c, "partition", None):
+                # Copy shafts restrict the central clock inlet. Deferring
+                # attachment until after this check can reject a legal wire.
+                assert pack.lower_pins and pack.areas and pack.read_lanes
+                checked.append(len(pack.lower_pins))
+            return decode(pack, data)
+
+        monkeypatch.setattr(checkpoint, "_decode_mesh", guarded)
         weave.compile_chip([rtl], "memory_pair", replay,
                            optimize.Options(floorplan=str(out / "route.json")),
                            display=False, proof_engine="redproof-native")
+        assert checked
         for artifact in ("physical.json", "place.mcfunction", "osc.json"):
             assert (out / artifact).read_bytes() == (replay / artifact).read_bytes()
         # Neither movement of an elevated driver nor an unknown mesh

@@ -330,6 +330,12 @@ def restore(pack,raw):
         pack.planar_clock = "clock_planes" in raw
         if pack.planar_clock and (raw["clock_planes"] != "weave/planes-1" or not enabled(pack)):
             raise ValueError("clock plane checkpoint differs from physical binding")
+        if getattr(c, "partition", None) and "ingress" in raw:
+            # The central clock shaft avoids the lower copy of each Q.
+            # Recreate those read/write pin constraints before the first
+            # obstacle check, in the same order as the original cold run.
+            from .near_place import read_contacts
+            read_contacts(pack, replay=True)
         _decode_mesh(pack, raw["mesh"])
     if 'jogs' in raw:
         from .local_jog import restore as restore_jogs

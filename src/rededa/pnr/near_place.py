@@ -1285,7 +1285,7 @@ def route(plan, grid, *, seed=17, iters=600, padding=1, escape=3, replay=None, p
         diagnose=True, escape=escape, lamp_panel=None if distributed else panel, checkpoint=replay,
         pinout=contacts if not replay else None,
     )
-    if replay:
+    if replay and not hasattr(pack, "read_lanes"):
         read_contacts(pack, replay=True)
     if progress:
         progress("compute", pack)

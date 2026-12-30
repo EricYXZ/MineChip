@@ -109,6 +109,40 @@ def test_interior_step_avoids_the_copy_and_preserves_north_controls(monkeypatch)
         lvs.extract(layout, blocks)
 
 
+def test_long_ring_folds_inside_a_narrow_frame_without_changing_the_period(monkeypatch):
+    source = trunk._source
+
+    def narrow(p, ax, north, **kwargs):
+        p.pack.sparse = p.pack.console = p.pack.distributed_io = True
+        p.pack.grid = (11, 40)
+        return source(p, ax, north, **kwargs)
+
+    monkeypatch.setattr(trunk, "_source", narrow)
+    chip = _chip(fast=False)
+    path = [v for v in chip.blocks if chip.tags[v] == "OSC"]
+    assert max(v[0] for v in path) < 22
+    assert chip.oscillator["period_gt"] == 4 * 180
+    actual = lvs.extract(_layout(chip))
+    assert actual.stats["cts"]["source"]["period_gt"] == 4 * 180
+    assert actual.stats["cts"]["skew_rt"] == 0
+
+
+def test_inboard_position_checks_the_second_bend_of_a_folded_ring():
+    pack = SimpleNamespace(
+        sparse=True, console=True, distributed_io=True, grid=(40, 39),
+        sites={"source": (60, 18)}, lower_pins={"source": (64, 18)},
+        branch_names={"source"}, areas={"bank": SimpleNamespace(z=20)},
+    )
+    planning = SimpleNamespace(pack=pack, clock_shift=2, plan=SimpleNamespace(c=SimpleNamespace()),
+                               half_rt=372)
+    # The second bend at x=63 crosses the copy shaft at (63, 19) if
+    # the north edge is shifted all the way to z=14.
+    front, _ = trunk._inboard(planning, 41, -6, 80, 40, 50)
+    assert front < 14
+    pack.branch_names = set()
+    assert trunk._inboard(planning, 41, -6, 80, 40, 50)[0] == 14
+
+
 @pytest.mark.parametrize("idle", [0, 1])
 @pytest.mark.parametrize("ring", [False, True])
 def test_frozen_tiers_timing_and_arbitrary_q_equivalence(idle, ring, tmp_path):

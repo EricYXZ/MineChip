@@ -13,7 +13,7 @@ from copy import copy
 from dataclasses import replace
 
 from . import forest, htree
-from .clocktree import SOUTH, ring
+from .clocktree import SOUTH, ring, ring_path
 from .fastline import tracks
 from .layout import TORCH
 from .voxel import FACE
@@ -378,13 +378,23 @@ def _inlet(p, ax):
     return forest.plan(ax.leaves).location if shared else ax.location
 
 
+def _ring_room(pack, inlet):
+    if getattr(pack, "sparse", False) and getattr(pack, "distributed_io", False):
+        return 2 * pack.grid[0] - 1 - inlet
+    return None
+
+
 def _source(p, ax, north, *, height=None, step_lane=None):
     inlet = _inlet(p, ax)
     y = getattr(p.pack, "clock_root_y", p.base - 88) if height is None else height
     if p.pack.ring:
         p.pad_x = min(-3, inlet - 5)
+        # Keep the east hairpin inside the same rectangle as the data
+        # mesh. A long half-period on a narrow bank can need several
+        # parallel runs. Their actual placements are checked by Chip/LVS.
         ring(
             p, inlet, y, north, p.pad_x, p.half_rt, north=p.pack.console,
+            max_span=_ring_room(p.pack, inlet),
             direct_enable=getattr(p.pack, "console_depth", 10) == 6,
             step_lane=step_lane,
         )
@@ -457,6 +467,12 @@ def _inboard(p, inlet, north, shaft_z, source, slack):
         # short crossing must clear *every* possible column on this row.
         if any(z == front + 3 for _, z in shafts):
             continue
+        room = _ring_room(pack, inlet)
+        if room is not None:
+            bends = ring_path(inlet, front, p.half_rt, room)
+            if any(min(x, u) <= a <= max(x, u) and min(z, v) <= b <= max(z, v)
+                   for (x, z), (u, v) in zip(bends, bends[1:]) for a, b in shafts):
+                continue
         blocked = {x for x, z in shafts if z <= front + 3}
         if inlet in blocked or inlet + 3 in blocked:
             continue
