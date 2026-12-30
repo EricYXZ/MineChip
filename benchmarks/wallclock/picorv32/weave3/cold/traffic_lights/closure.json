@@ -1,0 +1,121 @@
+{
+  "format": "rededa/closure-1",
+  "status": "CLOSED",
+  "top": "traffic_lights",
+  "die": {
+    "low": [
+      -12,
+      63,
+      0
+    ],
+    "high": [
+      12,
+      100,
+      48
+    ]
+  },
+  "core": {
+    "low": [
+      0,
+      68,
+      0
+    ],
+    "high": [
+      12,
+      100,
+      33
+    ]
+  },
+  "size": [
+    25,
+    38,
+    49
+  ],
+  "area": 1225,
+  "volume": 46550,
+  "blocks": 1906,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 9,
+    "inputs": 1,
+    "outputs": 6,
+    "clocks": 1,
+    "run": 1,
+    "connected_inputs": 1,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 288,
+    "settle_gt": 264,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 18,
+    "clock_model": "master_slave",
+    "min_feedback_hold_rt": 60,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 63,
+    "oscillator_gt": 292,
+    "minimum_oscillator_gt": 192,
+    "period_slack_gt": 100
+  },
+  "physical_graph_sha256": "d5f70079428f0b70709cb200a6577afa6edaa249bcf88fcf2b01a807dee90be3",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 15,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "46fa00d506f5e1739863e447b3157fa39325faf2d90f7176759d570b7c5de4a4",
+    "miter_sha256": "9fc217af7e1a0a64f1ae995dd50cbcac38259170c8caddc776a0b70c17ac3320"
+  },
+  "samples_per_load": 193,
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "signoff_sha256": "dbd1627b21281cb1851637224621633ed00788df3f9649bb7ec8ecf8122cd79e",
+  "game": "PASS",
+  "archive_sha256": "ffafe2b18653d360196915c37057bf410d320e5617383f7c62b8c29a4d77ce46",
+  "snapshot_sha256": "b51e6c0a6ee38b37c8ddc1a151dc3fc5a407a9cd69e2c9e887fe503f97600bc4",
+  "loads": 2,
+  "sampled_vectors": 386,
+  "clock": {
+    "status": "PASS",
+    "edges": 24,
+    "run_edges": 12,
+    "resumed_edges": 12,
+    "register_bits": 9,
+    "output_bits": 6,
+    "period_gt": 292,
+    "period_samples": 22,
+    "high_gt": 146,
+    "low_gt": 146,
+    "sample_delay_gt": 284,
+    "skew_gt": 0,
+    "max_pair_skew_gt": 0,
+    "max_lock_spread_gt": 0,
+    "insertion_gt": 82,
+    "min_insertion_gt": 82,
+    "lock_waves": 48,
+    "lock_pairs": 432,
+    "pause_gt": 292,
+    "hold_samples": 293,
+    "resume_latency_gt": 22,
+    "physical_replay": true,
+    "evidence_sha256": "0a17feb9db7afc6c0b66a5c0826089cec6ec1ad15dfb2728f264408576bc2635"
+  },
+  "cold_reload": null,
+  "retention": null
+}

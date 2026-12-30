@@ -1,0 +1,141 @@
+{
+  "top": "serv_falling_compact",
+  "die": {
+    "low": [
+      0,
+      65,
+      0
+    ],
+    "high": [
+      123,
+      186,
+      141
+    ]
+  },
+  "core": {
+    "low": [
+      23,
+      70,
+      10
+    ],
+    "high": [
+      120,
+      178,
+      140
+    ]
+  },
+  "size": [
+    124,
+    122,
+    142
+  ],
+  "area": 17608,
+  "volume": 2148176,
+  "blocks": 151403,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 34,
+    "inputs": 8,
+    "outputs": 24,
+    "clocks": 1,
+    "run": 1,
+    "connected_inputs": 8,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 1236,
+    "settle_gt": 1212,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 416,
+    "clock_model": "mixed",
+    "min_feedback_hold_rt": 159,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 221,
+    "oscillator_gt": 1240,
+    "minimum_oscillator_gt": 824,
+    "period_slack_gt": 416
+  },
+  "physical_graph_sha256": "7b9ec8ccaea8efdfeb2d333e7d0f1bd428bc4f06b10b3e001000b16fef5f6ddd",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 284,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "1bc2a29b3d38764919a665a3ba0336ee5861f7007d521fc60c91e316923d5bec",
+    "miter_sha256": "0be4fe1266d99fa4effda4285736153087f70409490adbf32b850f407ea2829b"
+  },
+  "samples_per_load": 193,
+  "bindings": {
+    "input.sv": "6de677578e8e56639e63f2923f027ef87a7e7e2b8d288cdb69de225fdaac1505",
+    "recipe.json": "93439c145acd2cac02cd6e03e2ad524ef80d3fb145194e57a7725defdc8fb9e1",
+    "constraints.json": "3127186f23cbf3338d43e3d35c819b13f371e02f6a1e9fc90e51d44cf72ef1d1",
+    "process.json": "d73e8c79139fcc6963ae58c8006d1fe6b429be2a713c6c638844134349d1a48d",
+    "netlist.json": "2d93f33002debf31b6f0db74f0cf9f983bebaaaacf47a19bdb8c515aeb4a1f40",
+    "layout.json": "a69520df01282ce759e940ff5bc383dc9585c814ad6c97250e83cad70033f56d",
+    "floorplan.json": "a297fe9f1e716b7212374856b7e30ea642f765e88e760cd0cb3a02819934eab4",
+    "physical.json": "2878e198c26c404fcd8a9c8e7b07f3d594f28ab141b042939f1e853fcaf4cdd8",
+    "pin-map.json": "0eec3bc9029c1bcc8a015b219d282ebe2f58fe941131c4e0f6089816e396ca5c",
+    "osc.json": "2faea23ed93aa219866d8db3d42fb8f88ab671fe276454e55d3151a3d32b9247",
+    "lab.json": "bf5487e11f9951922157f3aafbcbaf03a07f58df088fe9bf4716e99776144365",
+    "vectors.json": "50726916dba9299bca8309a05f5bcc605befb26665926fb15b471e0bfeaef75f",
+    "states.json": "682f5e61d6d1f859bf2bdf0a0c07fdac7b970dbc06869b5564392411ea5dd3cb",
+    "test.txt": "54c43faf8c02e1b36d9d2322f7a0f640a01d00014d85e4c61d85a3de8b9fa356",
+    "place.mcfunction": "c26f05e3d2d3c4d66f6cf9d9b9ad13345dde9d791296bc617eac1c84f873a70b",
+    "route.json": "a36d4ff8552f3662079bbf78fadfdd2a0ee2c282bc7073446af49104510a840e",
+    "formal/equivalence.json": "79461d5bfcfa03dca91f51539870a677f59fc79367bff9326c0c2c7e209097c6",
+    "formal/gold.assets.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "formal/gold.json": "234d04c3e3c618ad11eba3e4ee3e1f5b47d22e205d0ad362e80c44f9ccc41f12",
+    "formal/gold.recipe.json": "0bc14121c0af3ef7e69e2ff7bea07de64bdfd7c917ec523b68e25246508fdf4c",
+    "formal/gold.sv": "c992638d7f4110cc37fd721d8e2b164ae7222c306ae6f4ec69364523c0c53fe3",
+    "formal/gold_1.sv": "d2e7be0ac4df69015278a57b65315719fc0805a4bc2ddd7a2825aa03a6ee9a2d",
+    "formal/gold_10.sv": "9ef0c3655f140a31aae2f08237625c27534237d3b14eca765a026f38e7013059",
+    "formal/gold_11.sv": "786fe8f82048d7750252c08f5276b394847fecd107f8a1a8909ab2201f4e2995",
+    "formal/gold_12.sv": "ae5d4c0bd879c090db8bb062328b2d4fe173f7465b9e430679e4dcff002c6432",
+    "formal/gold_13.sv": "8fca5efe1004ef496dc67619ade20850b8c92a435d56a1db5b6986016c7a0597",
+    "formal/gold_14.sv": "e8d1fde055898ed062966d7027f70aa558b228d650387ede84da60d9426ca508",
+    "formal/gold_2.sv": "aae9981557751661a5b06cfd0e75aa61e3f687b1e0ddb21368c3e980cc2bff16",
+    "formal/gold_3.sv": "e8d4603628e15f3c8520a8dd0fae535e9ec62195af6766a100e07ffda88dab40",
+    "formal/gold_4.sv": "67f3cf031b76e79e6f42b6feb87fd8442bb45992a8cde370c76bfeb3aeda868f",
+    "formal/gold_5.sv": "2e930978bb65c16ae57741cf96c9e26a862663ac19195b3149111ca86b7e6549",
+    "formal/gold_6.sv": "6ca9153721d24761b5524cb91095bd6c6574791c852fcc971695c346c8b85d0c",
+    "formal/gold_7.sv": "ba9873575853d4ca7b6c1477721d1613b1c9e681b09bbf972e11d76713840436",
+    "formal/gold_8.sv": "5c85de52958cf1f9aec7bb69ff844458447d6a72d5e277742642dc5329a68d24",
+    "formal/gold_9.sv": "ccd267cb91d656b6c911c1d974f376e864b8b912c5dfa70f525ad67dc6a49ddf",
+    "formal/redproof.json": "96848dd18ad42da1e09ce4d148ded9efa2a3d49edd192fc6599f83d027fa381f",
+    "formal/redproof.trace": "0bdfa096796f0c652f2d09598f6021d52c23a0b3cc9e6db7626cddfb89c70368",
+    "formal/rtl/gold.sv": "c992638d7f4110cc37fd721d8e2b164ae7222c306ae6f4ec69364523c0c53fe3",
+    "formal/rtl/gold_1.sv": "d2e7be0ac4df69015278a57b65315719fc0805a4bc2ddd7a2825aa03a6ee9a2d",
+    "formal/rtl/gold_10.sv": "9ef0c3655f140a31aae2f08237625c27534237d3b14eca765a026f38e7013059",
+    "formal/rtl/gold_11.sv": "786fe8f82048d7750252c08f5276b394847fecd107f8a1a8909ab2201f4e2995",
+    "formal/rtl/gold_12.sv": "ae5d4c0bd879c090db8bb062328b2d4fe173f7465b9e430679e4dcff002c6432",
+    "formal/rtl/gold_13.sv": "8fca5efe1004ef496dc67619ade20850b8c92a435d56a1db5b6986016c7a0597",
+    "formal/rtl/gold_14.sv": "e8d1fde055898ed062966d7027f70aa558b228d650387ede84da60d9426ca508",
+    "formal/rtl/gold_2.sv": "aae9981557751661a5b06cfd0e75aa61e3f687b1e0ddb21368c3e980cc2bff16",
+    "formal/rtl/gold_3.sv": "e8d4603628e15f3c8520a8dd0fae535e9ec62195af6766a100e07ffda88dab40",
+    "formal/rtl/gold_4.sv": "67f3cf031b76e79e6f42b6feb87fd8442bb45992a8cde370c76bfeb3aeda868f",
+    "formal/rtl/gold_5.sv": "2e930978bb65c16ae57741cf96c9e26a862663ac19195b3149111ca86b7e6549",
+    "formal/rtl/gold_6.sv": "6ca9153721d24761b5524cb91095bd6c6574791c852fcc971695c346c8b85d0c",
+    "formal/rtl/gold_7.sv": "ba9873575853d4ca7b6c1477721d1613b1c9e681b09bbf972e11d76713840436",
+    "formal/rtl/gold_8.sv": "5c85de52958cf1f9aec7bb69ff844458447d6a72d5e277742642dc5329a68d24",
+    "formal/rtl/gold_9.sv": "ccd267cb91d656b6c911c1d974f376e864b8b912c5dfa70f525ad67dc6a49ddf",
+    "formal/rtl/manifest.json": "932ad83da6ef92c52640a3f2a031e26eb4a9daedc3bdc13f2fb02676bc025580"
+  },
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  }
+}

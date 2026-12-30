@@ -1,0 +1,215 @@
+{
+  "format": "rededa/closure-1",
+  "status": "CLOSED",
+  "top": "vex_well8",
+  "die": {
+    "low": [
+      7,
+      65,
+      2
+    ],
+    "high": [
+      159,
+      214,
+      175
+    ]
+  },
+  "core": {
+    "low": [
+      42,
+      70,
+      12
+    ],
+    "high": [
+      156,
+      202,
+      174
+    ]
+  },
+  "size": [
+    153,
+    150,
+    174
+  ],
+  "area": 26622,
+  "volume": 3993300,
+  "blocks": 251828,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 138,
+    "inputs": 8,
+    "outputs": 128,
+    "clocks": 1,
+    "run": 1,
+    "connected_inputs": 8,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 1500,
+    "settle_gt": 1476,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 734,
+    "clock_model": "mixed",
+    "min_feedback_hold_rt": 197,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 256,
+    "oscillator_gt": 1504,
+    "minimum_oscillator_gt": 1016,
+    "period_slack_gt": 488
+  },
+  "physical_graph_sha256": "4dc0541540948f5aa6d96636488be4bb60de8eb803ac82a81b1f2586f9101bfb",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 511,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "285add73d38cb7f9333cc9a056b9c04a79058cb84369546a3789d4b28af3182a",
+    "miter_sha256": "7781517848d1a2019dbb9521ea8f23019912c20d5b9c392b55db176cf54ad209"
+  },
+  "samples_per_load": 193,
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "phase": {
+    "format": "minechip/phase-binding-1",
+    "status": "PROVED",
+    "start": "all-zero Q",
+    "top": "vex_well8",
+    "defines": [],
+    "adder": "prefix",
+    "reset_partition": "reset",
+    "phases": 176,
+    "loop": 82,
+    "sources": [
+      {
+        "name": "vex_well8.sv",
+        "sha256": "4768eb6d065365c41f08489309bb753a2d5e706bc1ef8a99dae432966caa0795"
+      },
+      {
+        "name": "VexRiscv_redstone.v",
+        "sha256": "76dbe0569aa3b1745a2eb25356714a33bab9351f0aac7779b4e1a868d3c5ece0"
+      }
+    ],
+    "projected_sha256": "82b37bae12fbbc0c6e5d39f196358952a7bcb5f411400d88760986b6410b2e68",
+    "state_map_sha256": "b88acdc0f91b393709270d55e08807bb4467a3629dbaa9fc7a47087ce5ddad3c",
+    "cover_sha256": "632d7396afbcccd78b37b8cfade3873df6280633211085ef55901a979e6226e2",
+    "full_q": 2053,
+    "projected_q": 383,
+    "inputs": 8,
+    "outputs": 128,
+    "constants": 10218,
+    "aliases": 171,
+    "original_proof": {
+      "status": "PROVED",
+      "bits": 2181,
+      "miter": "bcaf9443978dcf074d142b40ff97d3549b3c533c33f2df8611204d0b2bb1db02"
+    },
+    "projection_proof": {
+      "status": "PROVED",
+      "bits": 511,
+      "miter": "e8b3b47a83ec1b4026f4053e45b0a571210743fd157d92090839918c27623c0b"
+    }
+  },
+  "signoff_sha256": "6e70591159dd5c57899098407f36fa0744e2710fd121f5ef576e27fe1a95a409",
+  "game": "PASS",
+  "archive_sha256": "f38548360ec7e4de05239e66e6531818be07cf6dc17a4571b8a98f21d540ea93",
+  "snapshot_sha256": "af85d491686d1e2b34fac8549ec1e9540e52cfa2f9a34795937997d4692d7d76",
+  "loads": 2,
+  "sampled_vectors": 386,
+  "clock": {
+    "status": "PASS",
+    "edges": 24,
+    "run_edges": 12,
+    "resumed_edges": 12,
+    "register_bits": 383,
+    "output_bits": 128,
+    "period_gt": 1504,
+    "period_samples": 22,
+    "high_gt": 752,
+    "low_gt": 752,
+    "sample_delay_gt": 1496,
+    "skew_gt": 0,
+    "max_pair_skew_gt": 0,
+    "max_lock_spread_gt": 0,
+    "insertion_gt": 386,
+    "min_insertion_gt": 386,
+    "lock_waves": 48,
+    "lock_pairs": 16848,
+    "mode": "mixed",
+    "gated_bits": 32,
+    "gated_waves": 24,
+    "gated_openings": 144,
+    "gated_changes": 15,
+    "max_gate_skew_gt": 0,
+    "pulse_sources": 4,
+    "pulse_waves": 24,
+    "qualified_pulses": 96,
+    "gated_observations": 768,
+    "gate_width_gt": 8,
+    "source_spread_gt": 0,
+    "pulses": [
+      {
+        "name": "@bank[0]",
+        "position": [
+          72,
+          196,
+          14
+        ],
+        "delay_gt": 352,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[1]",
+        "position": [
+          72,
+          196,
+          20
+        ],
+        "delay_gt": 352,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[2]",
+        "position": [
+          120,
+          196,
+          14
+        ],
+        "delay_gt": 352,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[3]",
+        "position": [
+          120,
+          196,
+          20
+        ],
+        "delay_gt": 352,
+        "width_gt": 8
+      }
+    ],
+    "pause_gt": 1504,
+    "hold_samples": 1505,
+    "resume_latency_gt": 102,
+    "physical_replay": true,
+    "evidence_sha256": "ee4d891a6d4e72a562c970bc6700f9a06d335db8aca8279ce2c6ec494588117e"
+  },
+  "cold_reload": null,
+  "retention": null
+}

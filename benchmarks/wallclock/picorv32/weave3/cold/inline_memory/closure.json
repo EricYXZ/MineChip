@@ -1,0 +1,137 @@
+{
+  "format": "rededa/closure-1",
+  "status": "CLOSED",
+  "top": "inline_memory",
+  "die": {
+    "low": [
+      0,
+      67,
+      -17
+    ],
+    "high": [
+      34,
+      136,
+      37
+    ]
+  },
+  "core": {
+    "low": [
+      0,
+      67,
+      -14
+    ],
+    "high": [
+      34,
+      136,
+      34
+    ]
+  },
+  "size": [
+    35,
+    70,
+    55
+  ],
+  "area": 1925,
+  "volume": 134750,
+  "blocks": 4518,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 11,
+    "inputs": 6,
+    "outputs": 4,
+    "clocks": 1,
+    "run": 0,
+    "connected_inputs": 6,
+    "nc": []
+  },
+  "macros": {
+    "status": "PASS",
+    "instances": 3,
+    "masters": 3,
+    "blocks_checked": 1665,
+    "pins": 23,
+    "inputs": 13,
+    "outputs": 10,
+    "state_bits": 16,
+    "mirrored": 1,
+    "master_sha256": {
+      "mc_rom_3x2_b3d4dc5729": "6626e88468107cf1e6cc280fd1155f18da2b281303ebdd1a2cfcfe9a1d67afc5",
+      "mc_rom_5x4_bb2bfbbf45": "fa9ae6379b91468e8eab16ff0819f2f0ec8cd894e90f97eda779e0054808dc5b",
+      "mc_sram_4x4": "d782bcf9ea9188c0ff1947cca269da9f3ea2d226accb1ed5334a806d50744190"
+    }
+  },
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 310,
+    "settle_gt": 286,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 16,
+    "clock_model": "aperture",
+    "min_feedback_hold_rt": null,
+    "static_sink_skew_gt": 24,
+    "source_count": 1,
+    "static_source_skew_gt": 0,
+    "write_width_gt": 16,
+    "interbank_hold_rt": null
+  },
+  "physical_graph_sha256": "03364a6c461c0f0c85a4c311010f6dfc5d469a9c0b54204341afaeaad992a239",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 20,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "47637c26ac0238aa9f00c377a10c04978a6c66a90d791d29e56e5dc097e44230",
+    "miter_sha256": "937d2ccd90924714f590d43b8eafb78de2372fe93bf7389ab53412335abfa9a3"
+  },
+  "samples_per_load": 198,
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "signoff_sha256": "9369a2937bd64344ed6228ff995bf01dfff267bb32c8c046e376cc880fb9723f",
+  "game": "PASS",
+  "archive_sha256": "9f2176d854b5b14239c087adc76864d9125c5dfd8d5ecf4cb44f0dfed66a2b78",
+  "snapshot_sha256": "8f5eee9da6ab09c43bc917c5e812cf834b345e3c644926d8a929244280023a2c",
+  "loads": 2,
+  "sampled_vectors": 396,
+  "clock": null,
+  "cold_reload": {
+    "vectors": 34,
+    "set_bits": 7,
+    "state_bits": 16,
+    "writes": 0,
+    "clock_edges": 0
+  },
+  "retention": null,
+  "memory_coverage": {
+    "mode": "game",
+    "rows": 4,
+    "storage_bits": 16,
+    "changed_rows": 4,
+    "unchanged_rows": 0,
+    "read_sensitive_rows": 4,
+    "changed_word_edges": 44,
+    "requested_word_edges": 53,
+    "unchanged_requests": 9,
+    "invalid_write_addresses": 0,
+    "bits_01": 16,
+    "bits_10": 16,
+    "bits_both": 16,
+    "changes_01": 47,
+    "changes_10": 40,
+    "read_sensitive_bits": 16,
+    "post_reload_ones": 7
+  }
+}

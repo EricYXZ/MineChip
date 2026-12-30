@@ -1,0 +1,479 @@
+{
+  "format": "rededa/closure-1",
+  "status": "CLOSED",
+  "top": "micro8s",
+  "die": {
+    "low": [
+      0,
+      -57,
+      -16
+    ],
+    "high": [
+      78,
+      230,
+      78
+    ]
+  },
+  "core": {
+    "low": [
+      0,
+      -56,
+      2
+    ],
+    "high": [
+      78,
+      230,
+      78
+    ]
+  },
+  "size": [
+    79,
+    288,
+    95
+  ],
+  "area": 7505,
+  "volume": 2161440,
+  "blocks": 129142,
+  "dust": 0,
+  "pads": {
+    "distributed_io": true,
+    "status": "PASS",
+    "contacts": 11,
+    "inputs": 1,
+    "outputs": 8,
+    "clocks": 1,
+    "run": 1,
+    "connected_inputs": 1,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 1598,
+    "settle_gt": 1574,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 152,
+    "clock_model": "mixed",
+    "min_feedback_hold_rt": 85,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 12,
+    "oscillator_gt": 1204,
+    "minimum_oscillator_gt": 1204,
+    "period_slack_gt": 0
+  },
+  "physical_graph_sha256": "cf4ac8743adee99ae0084afc6d6f9e7de657e902c5294e6474049bc1b3a9fdbf",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 148,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "47f9f0bbebcab105d790337ab4bb4cc955e58dc22802c7dc72790d098363e5b3",
+    "miter_sha256": "d3a76878c721f33f54bc549d7e1ee5105876eae53c3594e4ec23929e188e323f"
+  },
+  "samples_per_load": 193,
+  "wallclock": {
+    "format": "minechip/wallclock-1",
+    "model": "java26.4-lab-v1",
+    "source": "gt_preview",
+    "period_gt": 1204,
+    "nominal_hz": 0.016611295681063124,
+    "peak_per_gt": 49,
+    "chunks": 28,
+    "block_entities": 145,
+    "updates_per_cycle": 23200.0,
+    "relative_cost": 139201.91096786858,
+    "baseline_mspt": 0.12166366504500001,
+    "work_ms": 6.600883207516,
+    "cycle_ms": 153.083935921696,
+    "estimated_hz": 6.532364052303373,
+    "estimated_tps": 7864.966318973261,
+    "bottleneck": "static",
+    "measured_hz": null,
+    "measured_tps": null,
+    "events": {
+      "neighbor_calls": 23200.0,
+      "state_changes": 1478.0,
+      "rail_updates": 0.0,
+      "dust_updates": 0,
+      "dust_neighbor_calls": 0,
+      "block_entity_updates": 2.0
+    },
+    "sample_count": 8,
+    "window_gt": 1204
+  },
+  "constraints": {
+    "status": "PASS",
+    "rules": {
+      "max_peak_per_gt": {
+        "limit": 768,
+        "actual": 49,
+        "slack": 719,
+        "unit": "changes/GT"
+      }
+    },
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "distributed_io": true,
+  "die_shape": {
+    "format": "minechip/die-shape-1",
+    "blocks": 129142,
+    "size": [
+      79,
+      288,
+      95
+    ],
+    "volume": 2161440,
+    "occupied_ratio": 0.05974813,
+    "outline_fill": 0.71898734,
+    "aspect_ratio": 1.20253165,
+    "protruding_blocks": 0,
+    "protruding_cells": 0,
+    "protruding_area": 0,
+    "protrusion_ratio": 0.0,
+    "section_balance": 0.67780643,
+    "max_return_column": 236,
+    "module_rectangularity": 0.53228121,
+    "register_rectangularity": 1.0,
+    "boundary_planes": {
+      "clock.north": [
+        -16
+      ],
+      "input.north": [
+        -16
+      ],
+      "output.south": [
+        10
+      ],
+      "run.north": [
+        -16
+      ]
+    },
+    "layers": [
+      {
+        "low": -57,
+        "high": -42,
+        "occupied": 1319,
+        "area": 5115,
+        "cover": 0.1757495
+      },
+      {
+        "low": -41,
+        "high": -26,
+        "occupied": 2839,
+        "area": 6390,
+        "cover": 0.37828115
+      },
+      {
+        "low": -25,
+        "high": -10,
+        "occupied": 1398,
+        "area": 4845,
+        "cover": 0.18627582
+      },
+      {
+        "low": -9,
+        "high": 6,
+        "occupied": 1543,
+        "area": 5355,
+        "cover": 0.20559627
+      },
+      {
+        "low": 7,
+        "high": 22,
+        "occupied": 551,
+        "area": 4930,
+        "cover": 0.07341772
+      },
+      {
+        "low": 23,
+        "high": 38,
+        "occupied": 1437,
+        "area": 5220,
+        "cover": 0.19147235
+      },
+      {
+        "low": 39,
+        "high": 54,
+        "occupied": 233,
+        "area": 3740,
+        "cover": 0.03104597
+      },
+      {
+        "low": 55,
+        "high": 70,
+        "occupied": 352,
+        "area": 3995,
+        "cover": 0.04690207
+      },
+      {
+        "low": 71,
+        "high": 86,
+        "occupied": 2841,
+        "area": 5621,
+        "cover": 0.37854763
+      },
+      {
+        "low": 87,
+        "high": 102,
+        "occupied": 4165,
+        "area": 6083,
+        "cover": 0.55496336
+      },
+      {
+        "low": 103,
+        "high": 118,
+        "occupied": 3637,
+        "area": 6083,
+        "cover": 0.48461026
+      },
+      {
+        "low": 119,
+        "high": 134,
+        "occupied": 3250,
+        "area": 5775,
+        "cover": 0.43304464
+      },
+      {
+        "low": 135,
+        "high": 150,
+        "occupied": 2334,
+        "area": 5467,
+        "cover": 0.31099267
+      },
+      {
+        "low": 151,
+        "high": 166,
+        "occupied": 1353,
+        "area": 4288,
+        "cover": 0.18027981
+      },
+      {
+        "low": 167,
+        "high": 182,
+        "occupied": 883,
+        "area": 2928,
+        "cover": 0.1176549
+      },
+      {
+        "low": 183,
+        "high": 198,
+        "occupied": 163,
+        "area": 2714,
+        "cover": 0.02171885
+      },
+      {
+        "low": 199,
+        "high": 214,
+        "occupied": 125,
+        "area": 2254,
+        "cover": 0.01665556
+      },
+      {
+        "low": 215,
+        "high": 230,
+        "occupied": 662,
+        "area": 1150,
+        "cover": 0.08820786
+      }
+    ],
+    "modules": [
+      {
+        "name": "dmem.mem",
+        "footprint": 1113,
+        "box": [
+          6,
+          38,
+          56,
+          78
+        ],
+        "box_area": 2091,
+        "rectangularity": 0.53228121
+      }
+    ],
+    "register_groups": [
+      {
+        "name": "led@207",
+        "footprint": 6,
+        "box": [
+          0,
+          0,
+          5,
+          0
+        ],
+        "box_area": 6,
+        "rectangularity": 1.0
+      },
+      {
+        "name": "pc@235",
+        "footprint": 1,
+        "box": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "box_area": 1,
+        "rectangularity": 1.0
+      },
+      {
+        "name": "pc@239",
+        "footprint": 3,
+        "box": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "box_area": 3,
+        "rectangularity": 1.0
+      }
+    ]
+  },
+  "signoff_sha256": "5219c7440b5def9c781e07d1714ccc0818434094f8542cf8604ec9812e240ada",
+  "game": "PASS",
+  "archive_sha256": "fe330e4deef7e447540a29343a5214dae661865dd4fb57cb8df836c62a710d31",
+  "snapshot_sha256": "5377d673aa1c33922f18ef12a0d58e8588654ba07a9a23d9e2cddc2a6687467f",
+  "loads": 2,
+  "sampled_vectors": 386,
+  "clock": {
+    "status": "PASS",
+    "edges": 24,
+    "run_edges": 12,
+    "resumed_edges": 12,
+    "register_bits": 140,
+    "output_bits": 8,
+    "period_gt": 1204,
+    "period_samples": 22,
+    "high_gt": 602,
+    "low_gt": 602,
+    "sample_delay_gt": 1196,
+    "skew_gt": 0,
+    "max_pair_skew_gt": 0,
+    "max_lock_spread_gt": 0,
+    "insertion_gt": 350,
+    "min_insertion_gt": 350,
+    "lock_waves": 48,
+    "lock_pairs": 576,
+    "mode": "mixed",
+    "gated_bits": 128,
+    "gated_waves": 24,
+    "gated_openings": 136,
+    "gated_changes": 28,
+    "max_gate_skew_gt": 0,
+    "pulse_sources": 9,
+    "pulse_waves": 24,
+    "qualified_pulses": 216,
+    "gated_observations": 3072,
+    "gate_width_gt": 8,
+    "source_spread_gt": 42,
+    "pulses": [
+      {
+        "name": "@bank[0]",
+        "position": [
+          44,
+          11,
+          25
+        ],
+        "delay_gt": 274,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[1]",
+        "position": [
+          44,
+          176,
+          42
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[2]",
+        "position": [
+          44,
+          176,
+          50
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[3]",
+        "position": [
+          44,
+          176,
+          58
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[4]",
+        "position": [
+          44,
+          176,
+          66
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[5]",
+        "position": [
+          44,
+          224,
+          16
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[6]",
+        "position": [
+          44,
+          224,
+          22
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[7]",
+        "position": [
+          44,
+          224,
+          28
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[8]",
+        "position": [
+          44,
+          224,
+          34
+        ],
+        "delay_gt": 316,
+        "width_gt": 8
+      }
+    ],
+    "pause_gt": 1204,
+    "hold_samples": 1205,
+    "resume_latency_gt": 40,
+    "physical_replay": true,
+    "evidence_sha256": "ddf235c09dbefc08bdcc8d914f6e0d93aaed6f1fd2467830b6b23b60474794b4"
+  },
+  "cold_reload": null,
+  "retention": null
+}

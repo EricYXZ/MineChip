@@ -1,0 +1,149 @@
+{
+  "top": "generated_banks",
+  "die": {
+    "low": [
+      0,
+      67,
+      -33
+    ],
+    "high": [
+      68,
+      164,
+      41
+    ]
+  },
+  "core": {
+    "low": [
+      0,
+      67,
+      -30
+    ],
+    "high": [
+      68,
+      164,
+      38
+    ]
+  },
+  "size": [
+    69,
+    98,
+    75
+  ],
+  "area": 5175,
+  "volume": 507150,
+  "blocks": 13152,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 13,
+    "inputs": 9,
+    "outputs": 3,
+    "clocks": 1,
+    "run": 0,
+    "connected_inputs": 9,
+    "nc": []
+  },
+  "macros": {
+    "status": "PASS",
+    "instances": 4,
+    "masters": 1,
+    "blocks_checked": 5356,
+    "pins": 44,
+    "inputs": 32,
+    "outputs": 12,
+    "state_bits": 60,
+    "mirrored": 0,
+    "master_sha256": {
+      "mc_sram_5x3": "3641af4d46e5ff355675af5e6fa8648a8fffdb351b3e725ea602d26f9c163ace"
+    }
+  },
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 588,
+    "settle_gt": 564,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 60,
+    "clock_model": "aperture",
+    "min_feedback_hold_rt": null,
+    "static_sink_skew_gt": 24,
+    "source_count": 4,
+    "static_source_skew_gt": 0,
+    "write_width_gt": 16,
+    "interbank_hold_rt": null
+  },
+  "physical_graph_sha256": "e6f502264dbe7858eb1d426446234d9fe239acdf4e2d0a94d7382b95541f839f",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 63,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "a7d9e272575529c2eea2b5aeb602f4fc388e51420b6766c4aa889edb0aabc047",
+    "miter_sha256": "c3f9f390f9d049e512937e2c2e9fc3f7bbf2293a8834f88f5c6546b939e847de"
+  },
+  "samples_per_load": 214,
+  "bindings": {
+    "input.sv": "d7fe6f266610cd792cc0864d253e2ca0c4bec1fc6c2e2b79f7decea93dfd6ec3",
+    "recipe.json": "e312ec1d8328f19c4ca3dac76e575a464aaa0770f526311c0c2b29c01eb63022",
+    "constraints.json": "1d15db99304126f29c9d9d48128a18a89036523dadb603b99b206e61cd493661",
+    "process.json": "d73e8c79139fcc6963ae58c8006d1fe6b429be2a713c6c638844134349d1a48d",
+    "netlist.json": "501ea3b28c6a02a2e883b06b13ef46fed0886b6323ee6ecf0aceaeef8feaeb3d",
+    "layout.json": "8ebc9e5d86323aeea93fc2ba6a7ce429bcf9a751af9c4ba5742ecc2247541038",
+    "floorplan.json": "0effd6495c55e62fb8d736e459b38f0a98ee8db3cd5858ae20732cbaa646c734",
+    "physical.json": "9ab639f1195cd91f6cbb7e7b01e3ddeb62161de95d4a4760b595b4c5f2ad64b8",
+    "library.json": "409d602703a0e76d6c28d49d20bb2f5602cdb067bb64e51118355c4036b36cd6",
+    "pin-map.json": "43771bc1db59d8a3fbeef945e10fa5fc860eeb69ffc5fa61e0c64fe68a406eed",
+    "cold-program.json": "e45bd507d83445712f2f189a001901da48d470b65e5c039d9a7570d843787fb9",
+    "lab.json": "908a34186d4fa175b2b15d4b821d1f5a1a8e75e73b02cd442e8cc4025fdccb82",
+    "vectors.json": "12d5b6fb5add32eb0609453ba9c0e6e2074128d7aa5c0de2a55dd6db1500555f",
+    "states.json": "062ee7543ec799f158e4532ee08a15de0198bc8f43a649b47db04fdcf188f7ba",
+    "test.txt": "d5d574b913b6f066f118aa6355a8c97b3c9364988a019f052f8fb290beca3b03",
+    "place.mcfunction": "b2cbeef60163bd0930f1a84436b487f56f6e707eee286bff762867ebec18b25f",
+    "memory-models.v": "f1a1b977f7234a61c3e7808098a54f6193d119bfac51794a91a651c735f18957",
+    "formal/equivalence.json": "dc7d814e1ef7e483fcf86c91e6601e203e2e698df881a87839c193a8c905844a",
+    "formal/gold.assets.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "formal/gold.json": "42c1aae2632e7ab9bb9127a40572373980be2ac1729b8ffa7bba203cc281d4ce",
+    "formal/gold.recipe.json": "cce0290c67d9954779acbc7aacceb8f9ac018651ae6c4dffa8f3d02bffb43130",
+    "formal/gold.sv": "9d2488c6b023cbc7a98d73169a9b13d7f21128849b41e44c68cce69031badacd",
+    "formal/gold_1.sv": "f1a1b977f7234a61c3e7808098a54f6193d119bfac51794a91a651c735f18957",
+    "formal/redproof.json": "735d8e3696c207be9b4b75f83b3ecd433de5263d2a363d6c34e3fccd54c4e53b",
+    "formal/redproof.trace": "102d2df107a6057484498999c53ea4f8f095b3609d5241dc0487b9486ee45977",
+    "formal/rtl/gold.sv": "9d2488c6b023cbc7a98d73169a9b13d7f21128849b41e44c68cce69031badacd",
+    "formal/rtl/gold_1.sv": "f1a1b977f7234a61c3e7808098a54f6193d119bfac51794a91a651c735f18957",
+    "formal/rtl/manifest.json": "4c76264dfd483762db2d79bf8f5e920d3c5a37f573e6d9f03e0f9940dfe05cf2",
+    "masters/mc_sram_5x3/abstract.json": "0ff0749ed24e222af65bd697f73285c8ed6de9c5e44814ac52d40e00cee08eca",
+    "masters/mc_sram_5x3/bom.csv": "ff1d3ff0979e70c447b8a6abf121443e850010a68b05efbe0901ea234b0fef1b",
+    "masters/mc_sram_5x3/fixture.json": "abda740d7b7dc7c5f65aaef6397045316400d1c6adad982de6b54a919a3cd5ef",
+    "masters/mc_sram_5x3/formal/equivalence.json": "99a8e7931397feb93be74186877bfbeda76fe0d7295eed627f9360b138d90cd9",
+    "masters/mc_sram_5x3/formal/gold.assets.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "masters/mc_sram_5x3/formal/gold.json": "2beda564d35ffb4f000a2c7b444b45c636050af9ec6479f3d275b3a27ec5b2ec",
+    "masters/mc_sram_5x3/formal/gold.recipe.json": "33a46e969397d8b4e2ad131222d1b209dbed4b52e622df9b3520917a0a61b99c",
+    "masters/mc_sram_5x3/formal/gold.sv": "49670d1d37a222a00253a2fca04c8c6f08925319344fb67ea726bc0758d503c1",
+    "masters/mc_sram_5x3/formal/redproof.json": "9bdacd4076851510dc35a2ba46d848605b1f7649a152b3da8bc8c1f88a54e688",
+    "masters/mc_sram_5x3/formal/redproof.trace": "9de4b7a643a6dfe564b69527ce5e8f724e5c96ac46e57c01f8ff26de7d00d6ed",
+    "masters/mc_sram_5x3/formal/rtl/gold.sv": "49670d1d37a222a00253a2fca04c8c6f08925319344fb67ea726bc0758d503c1",
+    "masters/mc_sram_5x3/formal/rtl/manifest.json": "fb1e8db31195d333fc98bf5fe51e3e98c1643492be6415ba5b698d88b8097e9e",
+    "masters/mc_sram_5x3/layout.json": "8ffb88792090cc0ddf9b7b398460b65e791eef05b0404cf93c0e1f6b0275edc8",
+    "masters/mc_sram_5x3/manifest.json": "3641af4d46e5ff355675af5e6fa8648a8fffdb351b3e725ea602d26f9c163ace",
+    "masters/mc_sram_5x3/mc_sram_5x3.blackbox.v": "fa8914f164907419cc35fb6cb1497e26da940b85a82d685b9dc797c6a352f51b",
+    "masters/mc_sram_5x3/mc_sram_5x3.lef": "2cc1b0f1f9c6748a85d59efa4b496dfa7f542d213fd0b7794ecc71dcbc1f093e",
+    "masters/mc_sram_5x3/mc_sram_5x3.lib": "852e59ab0327c6ec2febfa4c55a7ba8cf1b439ba68a6b955a628c45b4968dcc8",
+    "masters/mc_sram_5x3/mc_sram_5x3.sv": "49670d1d37a222a00253a2fca04c8c6f08925319344fb67ea726bc0758d503c1",
+    "masters/mc_sram_5x3/mc_sram_5x3.svg": "ec1586dad50aad650e4016060e70bc7f08707f2b88ca2a6394cac9b9fdd17a58",
+    "masters/mc_sram_5x3/physical.json": "caa9975a74e2d3e06ae08691b16806d813a79c9936d6284d26c85c7f824d9941"
+  },
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  }
+}

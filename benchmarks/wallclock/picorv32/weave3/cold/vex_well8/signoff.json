@@ -1,0 +1,163 @@
+{
+  "top": "vex_well8",
+  "die": {
+    "low": [
+      7,
+      65,
+      2
+    ],
+    "high": [
+      159,
+      214,
+      175
+    ]
+  },
+  "core": {
+    "low": [
+      42,
+      70,
+      12
+    ],
+    "high": [
+      156,
+      202,
+      174
+    ]
+  },
+  "size": [
+    153,
+    150,
+    174
+  ],
+  "area": 26622,
+  "volume": 3993300,
+  "blocks": 251828,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 138,
+    "inputs": 8,
+    "outputs": 128,
+    "clocks": 1,
+    "run": 1,
+    "connected_inputs": 8,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 1500,
+    "settle_gt": 1476,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 734,
+    "clock_model": "mixed",
+    "min_feedback_hold_rt": 197,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 256,
+    "oscillator_gt": 1504,
+    "minimum_oscillator_gt": 1016,
+    "period_slack_gt": 488
+  },
+  "physical_graph_sha256": "4dc0541540948f5aa6d96636488be4bb60de8eb803ac82a81b1f2586f9101bfb",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 511,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "285add73d38cb7f9333cc9a056b9c04a79058cb84369546a3789d4b28af3182a",
+    "miter_sha256": "7781517848d1a2019dbb9521ea8f23019912c20d5b9c392b55db176cf54ad209"
+  },
+  "samples_per_load": 193,
+  "bindings": {
+    "input.sv": "82b37bae12fbbc0c6e5d39f196358952a7bcb5f411400d88760986b6410b2e68",
+    "recipe.json": "71f11b15af1bc76e82848fc260d25ff32b39836604f140c3659b9a50bbe822f2",
+    "constraints.json": "7f7f692117c212b8141f50bd72e91f53c23e1fbd16845d5b01f6ad6a6e417b51",
+    "process.json": "d73e8c79139fcc6963ae58c8006d1fe6b429be2a713c6c638844134349d1a48d",
+    "netlist.json": "fd129592969a210c9878577786b6d7509cb347c9f0435fe5386441f43bf3be0b",
+    "layout.json": "4b10bef22b95e5cf123a8384a0fc909ca0001eace4274c55c45083b18a63ea34",
+    "floorplan.json": "b59ff97c1fc5c205d23af1b05dbfce93d56d80528086a5e419570aa923c3e5e3",
+    "physical.json": "51b6b7251f513fbc726f9728b10da662ed1a5b998fc0f4f340ecbdf807fe8a0a",
+    "pin-map.json": "ac15f3651b51a45508916ebdd3b2f7050002bc823df8845e77e82dd11171f278",
+    "osc.json": "0970023bfbb1208772b44d4b40de1d6b9296381be3bd203260b6cf506d279bb8",
+    "lab.json": "f900cce0438f9b6be6ffd22e7e6a803c8c0a7ef6330bdc5ea0531d3aff01eb50",
+    "vectors.json": "7c54c12265cfd56fdc72a83461e2ab05f139a7da660c8749d0e776d14d6c3186",
+    "states.json": "2f9d931f3589a95e8c9a69dd7713a772fa4353ae234d22276e53346fb49aa0d2",
+    "test.txt": "8d434b990d974fb647c5e3b7a5e4a60c6e7a30e71f0c6cd9601440100b47c545",
+    "place.mcfunction": "5c4bd51933329923edf690b20ee6b95cfbcd0664881c7029aba0d3a4ec711f75",
+    "route.json": "a2af31919c346068d1f48937d489e4e68804ec66d5a6b12f4e4d11ee74c92711",
+    "formal/equivalence.json": "0862df5eb3efb73b3696797a89c5e04cd6a44cf42c36d0251040cf6e361c3499",
+    "formal/gold.assets.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "formal/gold.json": "2def42561d359dfac1441117d9431995d09aed9cccb902138c0d131ad0ff8fd0",
+    "formal/gold.recipe.json": "2006585a066293ac94900e05f4a9b8913ead71688d52014b70c99fa0a0a3e67b",
+    "formal/gold.sv": "82b37bae12fbbc0c6e5d39f196358952a7bcb5f411400d88760986b6410b2e68",
+    "formal/redproof.json": "90acc75e104878108be8ec34da625c7d665bcc7add786a526fc7988f95e438f7",
+    "formal/redproof.trace": "953c1ea3dcdeb73a61e484c662b215c94999b84c505f0fb0666d509783162896",
+    "formal/rtl/gold.sv": "82b37bae12fbbc0c6e5d39f196358952a7bcb5f411400d88760986b6410b2e68",
+    "formal/rtl/manifest.json": "8ce4471cbbfe71e84b1df7f2964652c46cefe4bf84ca2a20b079c78027a18579",
+    "phase/binding.json": "b152c2e037fabce648ee06d27ab9ce89f55ab989431e25a64c62f4bc92cabc2c",
+    "phase/cover.json": "632d7396afbcccd78b37b8cfade3873df6280633211085ef55901a979e6226e2",
+    "phase/original/redproof.json": "8399ad5a4dd399dcc082300f935f6a1491b6c4edb551de8f474a9b100cc416a9",
+    "phase/original/redproof.trace": "322756f29f380e3458a11a3d5c837d85809dca69f16e1cc96f2df10f8d399ce4",
+    "phase/projected.sv": "82b37bae12fbbc0c6e5d39f196358952a7bcb5f411400d88760986b6410b2e68",
+    "phase/projection/redproof.json": "b6810035cc5a601e1d73078dcdcafa498da7ab880f49ad82653c125ec0832c80",
+    "phase/projection/redproof.trace": "9804993ab4a9daf27ed7caf7a4985327edcfecf7e92a693c76885c8d25fb5cf2",
+    "phase/rtl/vex_well8.sv": "4768eb6d065365c41f08489309bb753a2d5e706bc1ef8a99dae432966caa0795",
+    "phase/rtl/VexRiscv_redstone.v": "76dbe0569aa3b1745a2eb25356714a33bab9351f0aac7779b4e1a868d3c5ece0",
+    "phase/state-map.json": "b88acdc0f91b393709270d55e08807bb4467a3629dbaa9fc7a47087ce5ddad3c"
+  },
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "phase": {
+    "format": "minechip/phase-binding-1",
+    "status": "PROVED",
+    "start": "all-zero Q",
+    "top": "vex_well8",
+    "defines": [],
+    "adder": "prefix",
+    "reset_partition": "reset",
+    "phases": 176,
+    "loop": 82,
+    "sources": [
+      {
+        "name": "vex_well8.sv",
+        "sha256": "4768eb6d065365c41f08489309bb753a2d5e706bc1ef8a99dae432966caa0795"
+      },
+      {
+        "name": "VexRiscv_redstone.v",
+        "sha256": "76dbe0569aa3b1745a2eb25356714a33bab9351f0aac7779b4e1a868d3c5ece0"
+      }
+    ],
+    "projected_sha256": "82b37bae12fbbc0c6e5d39f196358952a7bcb5f411400d88760986b6410b2e68",
+    "state_map_sha256": "b88acdc0f91b393709270d55e08807bb4467a3629dbaa9fc7a47087ce5ddad3c",
+    "cover_sha256": "632d7396afbcccd78b37b8cfade3873df6280633211085ef55901a979e6226e2",
+    "full_q": 2053,
+    "projected_q": 383,
+    "inputs": 8,
+    "outputs": 128,
+    "constants": 10218,
+    "aliases": 171,
+    "original_proof": {
+      "status": "PROVED",
+      "bits": 2181,
+      "miter": "bcaf9443978dcf074d142b40ff97d3549b3c533c33f2df8611204d0b2bb1db02"
+    },
+    "projection_proof": {
+      "status": "PROVED",
+      "bits": 511,
+      "miter": "e8b3b47a83ec1b4026f4053e45b0a571210743fd157d92090839918c27623c0b"
+    }
+  }
+}

@@ -3,6 +3,10 @@
 from __future__ import annotations
 
 from argparse import ArgumentParser
+import csv
+from datetime import datetime
+from fractions import Fraction
+import hashlib
 import json
 from pathlib import Path
 from types import SimpleNamespace
@@ -13,6 +17,7 @@ from minechip.paths import ROOT
 from rededa import patterns, qualify, weave
 from rededa.synth.wallclock import _sprint
 from rededa.export import dump
+from .quiet_host import QuietHost, clean_record
 from .verify_improvements import read, require
 
 
@@ -55,24 +60,110 @@ def setup(folder, dest, edges):
     return clean, longer
 
 
-def main():
-    p = ArgumentParser(description=__doc__)
-    p.add_argument("a", type=Path)
-    p.add_argument("b", type=Path)
-    p.add_argument("--out", required=True, type=Path)
-    p.add_argument("--edges", default=240, type=int)
-    args = p.parse_args()
-    args.out.mkdir(parents=True, exist_ok=False)
-    boards = {
-        name: setup(folder, args.out / name, args.edges)
-        for name, folder in (("A", args.a), ("B", args.b))
-    }
-    require(boards["A"][1]["expected"] == boards["B"][1]["expected"], "different stimuli")
+def stability(results, folder):
+    """Keep a complete interleaved set or reject it in its entirety.
+
+    Ratios use the raw tick/time pairs. Comparing the exact fractions keeps
+    the inclusive ten-percent boundary independent of rounding displayed Hz.
+    """
+    require([r["board"] for r in results] == list("ABBA")
+            and [r["order"] for r in results] == list(range(4))
+            and len({r["take"] for r in results}) == 4, "missing independent ABBA takes")
+    quiet = True
+    previous = None
+    for i, row in enumerate(results):
+        path = folder / f"host-{i}-{row['board']}.json"
+        require(hashlib.sha256(path.read_bytes()).hexdigest() == row["host_sha256"],
+                "host record changed")
+        record = read(folder, path.name)
+        require(record["take"] == row["take"], "host record belongs to another take")
+        clean = clean_record(record)
+        if clean:
+            start, end = (datetime.fromisoformat(record[k]) for k in ("start_utc", "end_utc"))
+            clean = ((previous is None or start > previous)
+                     and (end - start).total_seconds() * 1e9 >= row["elapsed_ns"])
+            previous = end
+        quiet &= clean
+    jitter = {}
+    for key in "AB":
+        takes = [r for r in results if r["board"] == key]
+        require(takes[0]["period_gt"] == takes[1]["period_gt"]
+                and all(type(r[k]) is int and r[k] > 0
+                        for r in takes for k in ("period_gt", "elapsed_ns", "ticks")),
+                "invalid timing counters")
+        rates = [Fraction(r["ticks"], r["elapsed_ns"] * r["period_gt"]) for r in takes]
+        jitter[key] = max(rates) / min(rates) - 1
+    valid = quiet and max(jitter.values()) <= Fraction(1, 10)
+    return dict(valid=valid, quiet=quiet, jitter={k: float(v) for k, v in jitter.items()})
+
+
+def check_activity(folder, run):
+    """Recover the two RUN intervals directly from the hashed per-GT trace.
+
+    The server also writes a small per-segment table. It cannot replace
+    counters from the original wall-clock recording or move the pause.
+    """
+    trace = folder / "wallclock.csv"
+    summary = folder / "activity.csv"
+    require(hashlib.sha256(trace.read_bytes()).hexdigest() == run["sha256"],
+            "changed per-GT trace")
+    fields = ("changes", "neighbor_calls", "rail_changes", "dust_changes", "dust_neighbor_calls")
+    segments = []
+    ticks = 0
+    with trace.open(encoding="utf-8-sig", newline="") as stream:
+        rows = csv.DictReader(stream, strict=True)
+        require(len(set(rows.fieldnames)) == len(rows.fieldnames), "ambiguous per-GT counters")
+        for row in rows:
+            index, gt = int(row["segment"]), int(row["gt"])
+            if index == len(segments):
+                require(index < 2, "extra RUN interval")
+                start = gt
+                totals = dict.fromkeys(fields, 0)
+                totals.update(max_changes_per_gt=0, until_last_change_gt=-1)
+                segments.append(totals)
+            require(index == len(segments) - 1 and index >= 0
+                    and row["mode"] == "oscillator" and int(row["chunks"]) == run["chunks"],
+                    "wrong RUN segment or loaded chunks")
+            for key in fields:
+                value = int(row[key])
+                require(value >= 0, "negative per-GT activity")
+                totals[key] += value
+            changes = int(row["changes"])
+            if changes:
+                totals["until_last_change_gt"] = gt - start
+            totals["max_changes_per_gt"] = max(totals["max_changes_per_gt"], changes)
+            ticks += 1
+    require(len(segments) == 2 and ticks == run["ticks"] + 2, "incomplete RUN activity")
+    with summary.open(encoding="utf-8-sig", newline="") as stream:
+        rows = csv.DictReader(stream, strict=True)
+        require(len(set(rows.fieldnames)) == len(rows.fieldnames), "ambiguous activity summary")
+        for i, (record, totals) in enumerate(zip(rows, segments, strict=True)):
+            require(int(record["vector"]) == i
+                    and all(int(v) >= 0 for k, v in record.items() if k != "until_last_change_gt")
+                    and all(int(record[k]) == v for k, v in totals.items()),
+                    "activity summary differs from per-GT counters")
+    counts = dict(changes=sum(r["changes"] for r in segments),
+                  neighbor_calls=sum(r["neighbor_calls"] for r in segments),
+                  peak=max(r["max_changes_per_gt"] for r in segments),
+                  activity_sha256=hashlib.sha256(summary.read_bytes()).hexdigest())
+    require(all(run.get(k, v) == v for k, v in counts.items()), "changed RUN activity")
+    return counts
+
+
+def _attempt(args, boards, folder):
+    folder.mkdir(parents=True)
     results = []
     for i, name in enumerate("ABBA"):
         clean, spec = boards[name]
         key = f"sustained_{i}_{name}_" + uuid.uuid4().hex[:8]
-        place = qualify.run_lab(args.out / name, key, reload=clean, osc=True)
+        host = QuietHost()
+        log = folder / f"host-{i}-{name}.json"
+        try:
+            with host:
+                place = qualify.run_lab(args.out / name, key, reload=clean, osc=True)
+                host.record["take"] = place.name
+        finally:
+            dump(log, host.record)
         status = read(place, "status.json")
         period = spec["period_gt"]
         require(
@@ -100,8 +191,10 @@ def main():
             period_gt=period,
             edges=args.edges,
             measured_hz=measured["measured_tps"] / period,
+            host_sha256=hashlib.sha256(log.read_bytes()).hexdigest(),
             **measured,
         )
+        result.update(check_activity(place, result))
         if spec.get("mode") == "mixed" or (place / "program-rom.json").exists():
             from rededa.verify.mixed_clock import sustained
 
@@ -109,11 +202,42 @@ def main():
             audit = sustained(source, place, expected=spec)
             require(audit["skew_gt"] == 0 and audit["pause_gt"] >= period,
                     "sustained clock audit failed")
-            dump(args.out / f"clock-{i}-{name}.json", audit)
+            dump(folder / f"clock-{i}-{name}.json", audit)
             result["clock_evidence_sha256"] = audit["evidence_sha256"]
         results.append(result)
         print(json.dumps(result), flush=True)
-        dump(args.out / "measurements.json", results)
+        dump(folder / "measurements.json", results)
+    return stability(results, folder)
+
+
+def main(argv=None):
+    p = ArgumentParser(description=__doc__)
+    p.add_argument("a", type=Path)
+    p.add_argument("b", type=Path)
+    p.add_argument("--out", required=True, type=Path)
+    p.add_argument("--edges", default=240, type=int)
+    p.add_argument("--attempts", default=8, type=int, help="maximum number of complete ABBA sets")
+    args = p.parse_args(argv)
+    if args.attempts < 1:
+        p.error("--attempts must be positive")
+    args.out.mkdir(parents=True, exist_ok=False)
+    boards = {
+        name: setup(folder, args.out / name, args.edges)
+        for name, folder in (("A", args.a), ("B", args.b))
+    }
+    require(boards["A"][1]["expected"] == boards["B"][1]["expected"], "different stimuli")
+    attempts = []
+    for serial in range(1, args.attempts + 1):
+        folder = args.out / "attempts" / str(serial)
+        outcome = _attempt(args, boards, folder)
+        attempts.append(outcome)
+        dump(args.out / "attempts.json", attempts)
+        print(f"ABBA {serial} | {outcome}", flush=True)
+        if outcome["valid"]:
+            for path in sorted(folder.glob("*.json")):
+                shutil.copyfile(path, args.out / path.name)
+            return
+    p.exit(1, "no clean, stable ABBA set; all attempts preserved\n")
 
 
 if __name__ == "__main__":

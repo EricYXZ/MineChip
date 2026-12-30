@@ -1,0 +1,385 @@
+{
+  "top": "micro8s",
+  "die": {
+    "low": [
+      0,
+      -57,
+      -16
+    ],
+    "high": [
+      78,
+      230,
+      78
+    ]
+  },
+  "core": {
+    "low": [
+      0,
+      -56,
+      2
+    ],
+    "high": [
+      78,
+      230,
+      78
+    ]
+  },
+  "size": [
+    79,
+    288,
+    95
+  ],
+  "area": 7505,
+  "volume": 2161440,
+  "blocks": 129142,
+  "dust": 0,
+  "pads": {
+    "distributed_io": true,
+    "status": "PASS",
+    "contacts": 11,
+    "inputs": 1,
+    "outputs": 8,
+    "clocks": 1,
+    "run": 1,
+    "connected_inputs": 1,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 1598,
+    "settle_gt": 1574,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 152,
+    "clock_model": "mixed",
+    "min_feedback_hold_rt": 85,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 12,
+    "oscillator_gt": 1204,
+    "minimum_oscillator_gt": 1204,
+    "period_slack_gt": 0
+  },
+  "physical_graph_sha256": "cf4ac8743adee99ae0084afc6d6f9e7de657e902c5294e6474049bc1b3a9fdbf",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 148,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "47f9f0bbebcab105d790337ab4bb4cc955e58dc22802c7dc72790d098363e5b3",
+    "miter_sha256": "d3a76878c721f33f54bc549d7e1ee5105876eae53c3594e4ec23929e188e323f"
+  },
+  "samples_per_load": 193,
+  "bindings": {
+    "input.sv": "5e2c7130915809a415e5b7cdb5c539344599bb8e5078a523e52dd151a04b6f14",
+    "recipe.json": "0cdaf2bf2306f994fc3896f0a0a5ec3298400942917361785c465275b255f259",
+    "constraints.json": "9cbe5b6fbbc30c59c3c0a8af7bfaf9b0bb4b785e0aac3dfba8bd644c5afedbde",
+    "wallclock-model.json": "8f1bf98d6efb730d9c1de3a1a13a46ac0523cfe50b3c28cb63227b3755adc9a0",
+    "process.json": "d73e8c79139fcc6963ae58c8006d1fe6b429be2a713c6c638844134349d1a48d",
+    "netlist.json": "08d735a445e2896ec58f605ecfdb414ba4694abc557afe97c459aaab37d6df37",
+    "layout.json": "7bbcd256bede8b50e8cfd3e7d4d2f1eb75b2a1d0e308af3e6bfbba33b4dc6a93",
+    "floorplan.json": "9256fae6dfd0bde8e7493c71cfed660274e2ffc14bb3f1203259bf9dc62cd412",
+    "physical.json": "06a42a4399d69a52c2af5879d625adc4f7c3cd5b86c08c4686a2b006e2da3739",
+    "pin-map.json": "2fba60bf33f0c91c4f0cb0d8fc92aba9050612366df9afa4f8a579ab7e7bcc51",
+    "osc.json": "1e5f35585d797052d71a43a094114f1690725bc7ac7ba3428cb1a87015d7cf9e",
+    "lab.json": "9116496fc88b8fc943323e9ce8cb1eeb4bc2bac23e7a52d62e3be550c7a9b0cd",
+    "vectors.json": "9f47fafc5848c8805dcc6c015f23e99975d092384a534304e2ff4a5b508a34b3",
+    "states.json": "76fea93552f02a0f958baed00d4a2720b235200522b3827e04564f20711d6ef1",
+    "test.txt": "97a110f25240c89b0129bb1eb90f325e86f5e14c3c1825ea7ee4f552a814ce9e",
+    "place.mcfunction": "fcb865c653000a16710b2289e5a9c50b98981cc3c0c0b746f3429b34c5e102cd",
+    "route.json": "6af8f9409b2663c0cc9a66448db3279381bc9a7b54a4506da414a5dcba3f09eb",
+    "formal/equivalence.json": "05b58c9c6dd45cc64e0bdfa6b517be70789ad7f51c4cb8f64bab5b304dd10d29",
+    "formal/gold.assets.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "formal/gold.json": "4d07f8f4cc939c30aa9225c6baf6586cce9f6b7ece21508bae0d7a479c4ec9f9",
+    "formal/gold.recipe.json": "9289a83285eb1b05ae21a1c4caec1e600faec0492d81bbe6b5686639474687ac",
+    "formal/gold.sv": "6024504e2ca07e92339650b6f505b4a35f52aabb95bc47501af25b974a1b450f",
+    "formal/gold_1.sv": "c24f40c71c5610e37e84a50cf1a4cc6a597184d95019464c396da28c19deebf5",
+    "formal/gold_2.sv": "c56232602b73fa132c19a1d2e6c0d49c468320fc4f5927728bcc87f46684c579",
+    "formal/redproof.json": "18c10d170303910f02ebf2c464e9ce0f0d0ea661e6620174dcf708cdf6682784",
+    "formal/redproof.trace": "d881fd5ed94b58a7d40689142fdd2cfff850b9153552c4ee8a0e0690dac48a21",
+    "formal/rtl/gold.sv": "6024504e2ca07e92339650b6f505b4a35f52aabb95bc47501af25b974a1b450f",
+    "formal/rtl/gold_1.sv": "c24f40c71c5610e37e84a50cf1a4cc6a597184d95019464c396da28c19deebf5",
+    "formal/rtl/gold_2.sv": "c56232602b73fa132c19a1d2e6c0d49c468320fc4f5927728bcc87f46684c579",
+    "formal/rtl/manifest.json": "8f15be2c194a9bd826a3f6a7e856b465d9278c88e26f90ae54555e9f9b5189cf",
+    "banks/0/bare.json": "1e451244788060db2a265046b4b512d30ac40847739816679fc537f4a702fdef",
+    "banks/0/boundary.json": "7e1d96e6182ab46a210c73688d027e957a70d437c95291974a154ee05f9ac51a",
+    "banks/0/boundary.sv": "233ed6895bc07d17d217974d4394fa7c4d47bc8feee5c37c3c84746ca91784a9",
+    "banks/0/formal/equivalence.json": "ac7a07da8d11d4bf103f3f12dec495a860a5709e3df43682d1123515bc98cd21",
+    "banks/0/formal/gold.assets.json": "a5338d955b09046ec0b16f3a9625b7955c763aae07dc722e474e6078745f932f",
+    "banks/0/formal/gold.json": "e99c6db9a10a19ab0bf74ffa2418279c5738cb18779d12f199de4df947be21bd",
+    "banks/0/formal/gold.recipe.json": "6640aee08276781270e222bf577eb9638f93ffb800a7ebc25429d4bf473fdc1e",
+    "banks/0/formal/gold.sv": "233ed6895bc07d17d217974d4394fa7c4d47bc8feee5c37c3c84746ca91784a9",
+    "banks/0/formal/redproof.json": "71418f5e2bedb936e52fc1d638d48f98cf2e0b984d471e82b4741468ec398ae6",
+    "banks/0/formal/redproof.trace": "fc87f38c0b5c85e3b5cde5338539bffbdddfd0d67b629978a3c47ee7be7edca0",
+    "banks/0/formal/rtl/gold.sv": "233ed6895bc07d17d217974d4394fa7c4d47bc8feee5c37c3c84746ca91784a9",
+    "banks/0/formal/rtl/manifest.json": "660c467dd4a9b6a283ccd9b61bb89a8598fb4dbc48ccd1000f2e8cadd08e14a9",
+    "banks/0/physical.json": "5038efc33f32f96fecbd750ff410cc9095051880208b6b9123d6c202d49045cd"
+  },
+  "wallclock": {
+    "format": "minechip/wallclock-1",
+    "model": "java26.4-lab-v1",
+    "source": "gt_preview",
+    "period_gt": 1204,
+    "nominal_hz": 0.016611295681063124,
+    "peak_per_gt": 49,
+    "chunks": 28,
+    "block_entities": 145,
+    "updates_per_cycle": 23200.0,
+    "relative_cost": 139201.91096786858,
+    "baseline_mspt": 0.12166366504500001,
+    "work_ms": 6.600883207516,
+    "cycle_ms": 153.083935921696,
+    "estimated_hz": 6.532364052303373,
+    "estimated_tps": 7864.966318973261,
+    "bottleneck": "static",
+    "measured_hz": null,
+    "measured_tps": null,
+    "events": {
+      "neighbor_calls": 23200.0,
+      "state_changes": 1478.0,
+      "rail_updates": 0.0,
+      "dust_updates": 0,
+      "dust_neighbor_calls": 0,
+      "block_entity_updates": 2.0
+    },
+    "sample_count": 8,
+    "window_gt": 1204
+  },
+  "constraints": {
+    "status": "PASS",
+    "rules": {
+      "max_peak_per_gt": {
+        "limit": 768,
+        "actual": 49,
+        "slack": 719,
+        "unit": "changes/GT"
+      }
+    },
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "distributed_io": true,
+  "die_shape": {
+    "format": "minechip/die-shape-1",
+    "blocks": 129142,
+    "size": [
+      79,
+      288,
+      95
+    ],
+    "volume": 2161440,
+    "occupied_ratio": 0.05974813,
+    "outline_fill": 0.71898734,
+    "aspect_ratio": 1.20253165,
+    "protruding_blocks": 0,
+    "protruding_cells": 0,
+    "protruding_area": 0,
+    "protrusion_ratio": 0.0,
+    "section_balance": 0.67780643,
+    "max_return_column": 236,
+    "module_rectangularity": 0.53228121,
+    "register_rectangularity": 1.0,
+    "boundary_planes": {
+      "clock.north": [
+        -16
+      ],
+      "input.north": [
+        -16
+      ],
+      "output.south": [
+        10
+      ],
+      "run.north": [
+        -16
+      ]
+    },
+    "layers": [
+      {
+        "low": -57,
+        "high": -42,
+        "occupied": 1319,
+        "area": 5115,
+        "cover": 0.1757495
+      },
+      {
+        "low": -41,
+        "high": -26,
+        "occupied": 2839,
+        "area": 6390,
+        "cover": 0.37828115
+      },
+      {
+        "low": -25,
+        "high": -10,
+        "occupied": 1398,
+        "area": 4845,
+        "cover": 0.18627582
+      },
+      {
+        "low": -9,
+        "high": 6,
+        "occupied": 1543,
+        "area": 5355,
+        "cover": 0.20559627
+      },
+      {
+        "low": 7,
+        "high": 22,
+        "occupied": 551,
+        "area": 4930,
+        "cover": 0.07341772
+      },
+      {
+        "low": 23,
+        "high": 38,
+        "occupied": 1437,
+        "area": 5220,
+        "cover": 0.19147235
+      },
+      {
+        "low": 39,
+        "high": 54,
+        "occupied": 233,
+        "area": 3740,
+        "cover": 0.03104597
+      },
+      {
+        "low": 55,
+        "high": 70,
+        "occupied": 352,
+        "area": 3995,
+        "cover": 0.04690207
+      },
+      {
+        "low": 71,
+        "high": 86,
+        "occupied": 2841,
+        "area": 5621,
+        "cover": 0.37854763
+      },
+      {
+        "low": 87,
+        "high": 102,
+        "occupied": 4165,
+        "area": 6083,
+        "cover": 0.55496336
+      },
+      {
+        "low": 103,
+        "high": 118,
+        "occupied": 3637,
+        "area": 6083,
+        "cover": 0.48461026
+      },
+      {
+        "low": 119,
+        "high": 134,
+        "occupied": 3250,
+        "area": 5775,
+        "cover": 0.43304464
+      },
+      {
+        "low": 135,
+        "high": 150,
+        "occupied": 2334,
+        "area": 5467,
+        "cover": 0.31099267
+      },
+      {
+        "low": 151,
+        "high": 166,
+        "occupied": 1353,
+        "area": 4288,
+        "cover": 0.18027981
+      },
+      {
+        "low": 167,
+        "high": 182,
+        "occupied": 883,
+        "area": 2928,
+        "cover": 0.1176549
+      },
+      {
+        "low": 183,
+        "high": 198,
+        "occupied": 163,
+        "area": 2714,
+        "cover": 0.02171885
+      },
+      {
+        "low": 199,
+        "high": 214,
+        "occupied": 125,
+        "area": 2254,
+        "cover": 0.01665556
+      },
+      {
+        "low": 215,
+        "high": 230,
+        "occupied": 662,
+        "area": 1150,
+        "cover": 0.08820786
+      }
+    ],
+    "modules": [
+      {
+        "name": "dmem.mem",
+        "footprint": 1113,
+        "box": [
+          6,
+          38,
+          56,
+          78
+        ],
+        "box_area": 2091,
+        "rectangularity": 0.53228121
+      }
+    ],
+    "register_groups": [
+      {
+        "name": "led@207",
+        "footprint": 6,
+        "box": [
+          0,
+          0,
+          5,
+          0
+        ],
+        "box_area": 6,
+        "rectangularity": 1.0
+      },
+      {
+        "name": "pc@235",
+        "footprint": 1,
+        "box": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "box_area": 1,
+        "rectangularity": 1.0
+      },
+      {
+        "name": "pc@239",
+        "footprint": 3,
+        "box": [
+          0,
+          0,
+          2,
+          0
+        ],
+        "box_area": 3,
+        "rectangularity": 1.0
+      }
+    ]
+  }
+}

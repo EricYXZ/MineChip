@@ -107,6 +107,7 @@ uv run minechip verify build/bcd --rtl
 | [行为级处理器](examples/processor/behavioral_cpu.sv) | [自动推断存储与逐指令复核](docs/behavioral-check.md) |
 | [ROM 对照实验](docs/vex-well.md#堆肥桶是否更紧凑) | 以同一套指令比较火把与堆肥桶存储的占地、时延和更新量 |
 | [SERV 板卡](examples/board/serv_board.sv) | [32 位位串行 RISC-V 核与片上固件](docs/board-rtl.md) |
+| [PicoRV32 默认入口](examples/picorv32/pico_board.sv) | [Weave 3 冷编译、Java 26.4 实测与三视图](docs/weave3-physical-results.md) · [三维布线与存储层](docs/weave3-mesh.md) · [原语筛选](docs/weave3-microbench.md) |
 | [PicoRV32 裸 die](examples/picorv32/pico_board_clustered.minechip) | [立体布线与同机位实板对照](docs/stacked-results.md) · [原始基线](docs/next-eda-results.md) · [墙钟与峰值裁决](docs/wallclock.md) |
 | [PicoRV32 紧凑版](examples/picorv32/pico_board_compact.minechip) · [原版](examples/picorv32/pico_board.minechip) | [32 位处理器、RAM 与启动 ROM](examples/picorv32/README.md) · [分层布线与 240 拍 ABBA 对照](docs/compact-picorv32.md) |
 | [VexRiscv 系统级演示板](examples/snake/board.sv) | 模板库末尾的 [CPU 贪吃蛇参考工程](examples/snake/README.md)，可追踪取指总线、64 × 32 位火把 ROM 和 256 盏红石灯的连线 |

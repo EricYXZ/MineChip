@@ -1,0 +1,239 @@
+[
+  {
+    "family": "combinational",
+    "top": "alu",
+    "inputs": [
+      "examples/alu.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 753,
+    "size": [
+      18,
+      38,
+      13
+    ],
+    "volume": 8892,
+    "checked_bits": 2,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK"
+    ],
+    "rtl_sha256": "2c1eb7405e641aac878a0d6871ca477753aa9b04991f6359df75bede8fdbcb58",
+    "physical_graph_sha256": "747b3133ddb8fd157b56cc1ab60f96e7a0e629282db8e295bae01ce2e45eca5d",
+    "layout_sha256": "8fa9651ca6f653a6f102b307a05cd3f7714da233627c27191611b777ec394159",
+    "recipe_sha256": "d18c736bb7345f7fc4d6704a2dafbe3998d64e792ff667e96fab50e66c95fcf4",
+    "proof_sha256": "54e22ae908a3447732cf54f49b984ae7261d82622e202fe7ec38fc62cb196b03",
+    "seconds": 5.441
+  },
+  {
+    "family": "controller",
+    "top": "traffic_lights",
+    "inputs": [
+      "examples/clocked/traffic_lights.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 1906,
+    "size": [
+      25,
+      38,
+      49
+    ],
+    "volume": 46550,
+    "checked_bits": 15,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "46fa00d506f5e1739863e447b3157fa39325faf2d90f7176759d570b7c5de4a4",
+    "physical_graph_sha256": "d5f70079428f0b70709cb200a6577afa6edaa249bcf88fcf2b01a807dee90be3",
+    "layout_sha256": "679476cf0fdb693cf2c7e494f3f4dce322d76acab09cf250e6958d9b8e8e4382",
+    "recipe_sha256": "46461403673a98b7df1e2a53d7919b46b8f6d5b22b6251b94b01c42ec0ac9983",
+    "proof_sha256": "3da94ea67ef7d862298208d37e110615834b748c90bfdfb6fcc0910d3fb87bd5",
+    "seconds": 15.108
+  },
+  {
+    "family": "array",
+    "top": "inline_memory",
+    "inputs": [
+      "examples/macros/rtl/inline_memory.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 4518,
+    "size": [
+      35,
+      70,
+      55
+    ],
+    "volume": 134750,
+    "checked_bits": 20,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "47637c26ac0238aa9f00c377a10c04978a6c66a90d791d29e56e5dc097e44230",
+    "physical_graph_sha256": "03364a6c461c0f0c85a4c311010f6dfc5d469a9c0b54204341afaeaad992a239",
+    "layout_sha256": "2c406750622a9e6662706f9d9a557a51d69a9617cc8a3da07622a589d6ea4b0d",
+    "recipe_sha256": "e5e8ec1846c5b3658cbaf327b75b000bc0e102b9d23dd17ac70f6946175ff530",
+    "proof_sha256": "bd18302a0b0c0c89e9114e667690f1c226e9fdc99d9f9e2b6aa2eb2f5bad4544",
+    "seconds": 3.379
+  },
+  {
+    "family": "generated-banks",
+    "top": "generated_banks",
+    "inputs": [
+      "examples/macros/rtl/generated_banks.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 13152,
+    "size": [
+      69,
+      98,
+      75
+    ],
+    "volume": 507150,
+    "checked_bits": 63,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "a7d9e272575529c2eea2b5aeb602f4fc388e51420b6766c4aa889edb0aabc047",
+    "physical_graph_sha256": "e6f502264dbe7858eb1d426446234d9fe239acdf4e2d0a94d7382b95541f839f",
+    "layout_sha256": "8ebc9e5d86323aeea93fc2ba6a7ce429bcf9a751af9c4ba5742ecc2247541038",
+    "recipe_sha256": "e312ec1d8328f19c4ca3dac76e575a464aaa0770f526311c0c2b29c01eb63022",
+    "proof_sha256": "dc7d814e1ef7e483fcf86c91e6601e203e2e698df881a87839c193a8c905844a",
+    "seconds": 9.021
+  },
+  {
+    "family": "microcontroller",
+    "top": "micro8s",
+    "inputs": [
+      "examples/processor/micro8s.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 129142,
+    "size": [
+      79,
+      288,
+      95
+    ],
+    "volume": 2161440,
+    "checked_bits": 148,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "47f9f0bbebcab105d790337ab4bb4cc955e58dc22802c7dc72790d098363e5b3",
+    "physical_graph_sha256": "cf4ac8743adee99ae0084afc6d6f9e7de657e902c5294e6474049bc1b3a9fdbf",
+    "layout_sha256": "7bbcd256bede8b50e8cfd3e7d4d2f1eb75b2a1d0e308af3e6bfbba33b4dc6a93",
+    "recipe_sha256": "0cdaf2bf2306f994fc3896f0a0a5ec3298400942917361785c465275b255f259",
+    "proof_sha256": "05b58c9c6dd45cc64e0bdfa6b517be70789ad7f51c4cb8f64bab5b304dd10d29",
+    "seconds": 59.489
+  },
+  {
+    "family": "bit-serial",
+    "top": "serv_falling_compact",
+    "inputs": [
+      "examples/serv/rtl/serv_bufreg.v",
+      "examples/serv/rtl/serv_bufreg2.v",
+      "examples/serv/rtl/serv_alu.v",
+      "examples/serv/rtl/serv_csr.v",
+      "examples/serv/rtl/serv_ctrl.v",
+      "examples/serv/rtl/serv_decode.v",
+      "examples/serv/rtl/serv_immdec.v",
+      "examples/serv/rtl/serv_mem_if.v",
+      "examples/serv/rtl/serv_rf_if.v",
+      "examples/serv/rtl/serv_state.v",
+      "examples/serv/rtl/serv_debug.v",
+      "examples/serv/rtl/serv_top.v",
+      "examples/serv/rtl/serv_aligner.v",
+      "examples/serv/rtl/serv_compdec.v",
+      "examples/falling/serv_falling_compact.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 151403,
+    "size": [
+      124,
+      122,
+      142
+    ],
+    "volume": 2148176,
+    "checked_bits": 284,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "1bc2a29b3d38764919a665a3ba0336ee5861f7007d521fc60c91e316923d5bec",
+    "physical_graph_sha256": "7b9ec8ccaea8efdfeb2d333e7d0f1bd428bc4f06b10b3e001000b16fef5f6ddd",
+    "layout_sha256": "a69520df01282ce759e940ff5bc383dc9585c814ad6c97250e83cad70033f56d",
+    "recipe_sha256": "93439c145acd2cac02cd6e03e2ad524ef80d3fb145194e57a7725defdc8fb9e1",
+    "proof_sha256": "79461d5bfcfa03dca91f51539870a677f59fc79367bff9326c0c2c7e209097c6",
+    "seconds": 49.665
+  },
+  {
+    "family": "pipelined",
+    "top": "vex_well8",
+    "inputs": [
+      "examples/vexriscv/vex_well8.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 251828,
+    "size": [
+      153,
+      150,
+      174
+    ],
+    "volume": 3993300,
+    "checked_bits": 511,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "285add73d38cb7f9333cc9a056b9c04a79058cb84369546a3789d4b28af3182a",
+    "physical_graph_sha256": "4dc0541540948f5aa6d96636488be4bb60de8eb803ac82a81b1f2586f9101bfb",
+    "layout_sha256": "4b10bef22b95e5cf123a8384a0fc909ca0001eace4274c55c45083b18a63ea34",
+    "recipe_sha256": "71f11b15af1bc76e82848fc260d25ff32b39836604f140c3659b9a50bbe822f2",
+    "proof_sha256": "0862df5eb3efb73b3696797a89c5e04cd6a44cf42c36d0251040cf6e361c3499",
+    "seconds": 140.303
+  },
+  {
+    "family": "rv32",
+    "top": "pico_board",
+    "inputs": [
+      "examples/picorv32/pico_board.sv"
+    ],
+    "status": "LAYOUT_PROVED",
+    "blocks": 545726,
+    "size": [
+      191,
+      284,
+      207
+    ],
+    "volume": 11228508,
+    "checked_bits": 1803,
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step",
+      "parked registers match explicit RTL initial values"
+    ],
+    "rtl_sha256": "8898c149a5d74e85f6927643e735f4e4cf76875ec484c749bbb17a1e0cef058e",
+    "physical_graph_sha256": "6c0bb208265403a0375168d0ed41ceafec0b854a255eb7d655779eb62b965be4",
+    "layout_sha256": "3ee408b05b3bf7847b51aea25adb7022c508babd9f78e25c61bfa7d9fd8745d9",
+    "recipe_sha256": "1c966abc67571fa587abaae4173976e829ddba5daab52c94404fd44a74e2cda2",
+    "proof_sha256": "7baa3f3603f1c558a5e7e7607d157e56ef9f359877fa988db5df0dfc82a82ff2",
+    "seconds": 252.551
+  }
+]

@@ -1,0 +1,62 @@
+{
+  "status": "PROVED",
+  "top": "pico_board",
+  "method": "minechip_redproof_v1",
+  "timeout_ms": 600000,
+  "partition_bits": 8,
+  "proof_engine": "redproof-native",
+  "reference_engine": "minechip-native",
+  "physical_graph_sha256": "6c0bb208265403a0375168d0ed41ceafec0b854a255eb7d655779eb62b965be4",
+  "physical_nodes": 201880,
+  "physical_ops": {
+    "STATE": 1779,
+    "IN": 8,
+    "FALSE": 34,
+    "BUF": 102652,
+    "NOT": 82518,
+    "OR": 14848,
+    "TRUE": 41
+  },
+  "data_bits": 8,
+  "output_bits": 24,
+  "state_bits": 1779,
+  "clock": "clk",
+  "solver": "MineChip RedProof 1",
+  "scope": "single_clock_induction",
+  "assumptions": [
+    "settled binary levels",
+    "extraction valid under the target PDK",
+    "matching starting state",
+    "one synchronous rising edge per step",
+    "parked registers match explicit RTL initial values"
+  ],
+  "reference": "MineChip ReferenceRTL Native 1",
+  "state_aliases": {},
+  "rtl_sha256": "8898c149a5d74e85f6927643e735f4e4cf76875ec484c749bbb17a1e0cef058e",
+  "source_manifest_sha256": "d4a6acd704986acb2c7b24c01827fe6d0f017bc040c4a29cad63277db474fe4c",
+  "reference_gates": 9160,
+  "reference_json_sha256": "11561af64fe1b585e97fb0407ac45d21f5e7bd131034d7a9dc890448f68b1304",
+  "format": "minechip/redproof-1",
+  "initial_state": {
+    "started": 0
+  },
+  "reference_sha256": "69a20d73aeeb0a5339e80b552ea44e38059f70fd6fe94453c428e56c3dbd7ae7",
+  "miter_sha256": "a27d5c7a0bd67fafbc074834a95faf009f313bf48ad0d8792257dc29e4b1aafc",
+  "symbolic_variables": 1787,
+  "checked_bits": 1803,
+  "undef_sources": 32,
+  "equations": 24053,
+  "distinct_goals": 1741,
+  "partitions": [
+    {
+      "first": 0,
+      "count": 1803,
+      "result": "unsat"
+    }
+  ],
+  "resolution_steps": 144624,
+  "evidence_sha256": "eea35ec68cd77f0aea44e8a287d97e7d0ae09ba290c243e41a4a2bbaf820a471",
+  "elapsed_ms": 26539.982,
+  "solver_ms": 25861.541,
+  "reference_recipe_sha256": "a450d114153f3bcc064053f6e01237e9643a16702a044fc0b9bcd992ba53c4d8"
+}

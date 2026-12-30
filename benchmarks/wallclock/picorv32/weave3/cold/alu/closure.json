@@ -1,0 +1,91 @@
+{
+  "format": "rededa/closure-1",
+  "status": "CLOSED",
+  "top": "alu",
+  "die": {
+    "low": [
+      3,
+      61,
+      16
+    ],
+    "high": [
+      20,
+      98,
+      28
+    ]
+  },
+  "core": {
+    "low": [
+      6,
+      69,
+      16
+    ],
+    "high": [
+      17,
+      93,
+      28
+    ]
+  },
+  "size": [
+    18,
+    38,
+    13
+  ],
+  "area": 234,
+  "volume": 8892,
+  "blocks": 753,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 8,
+    "inputs": 6,
+    "outputs": 2,
+    "clocks": 0,
+    "run": 0,
+    "connected_inputs": 6,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 112,
+    "settle_gt": 88,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 0,
+    "clock_model": "combinational",
+    "min_feedback_hold_rt": null,
+    "static_sink_skew_gt": 0
+  },
+  "physical_graph_sha256": "747b3133ddb8fd157b56cc1ab60f96e7a0e629282db8e295bae01ce2e45eca5d",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 2,
+    "scope": "combinational",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK"
+    ],
+    "rtl_sha256": "2c1eb7405e641aac878a0d6871ca477753aa9b04991f6359df75bede8fdbcb58",
+    "miter_sha256": "090e674af4f2647eab45ffae9214f19fc125aeae676fcfe32e19f3be000b2233"
+  },
+  "samples_per_load": 65,
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "signoff_sha256": "03bf9ae4656dec9d441ae6e1955c04cf5d0f9593ba1aba44753d1c3a35dd249e",
+  "game": "PASS",
+  "archive_sha256": "14fb11f8a28f142ce74dd8e5e4fb0e2118f63856bf5ea38b028d5ad56bbb0b45",
+  "snapshot_sha256": "8b28358f84acfad7c254260db8060728f41368a7ef341c441c5ddd140e517e4d",
+  "loads": 2,
+  "sampled_vectors": 130,
+  "clock": null,
+  "cold_reload": null,
+  "retention": null
+}

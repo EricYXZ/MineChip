@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from contextlib import AbstractContextManager
 from datetime import datetime, timezone
+import math
 import os
 import threading
 import time
@@ -90,6 +91,13 @@ def _snapshot():
             argv = psutil.Process(pid).cmdline() if name.lower().startswith(("python", "dotnet")) else []
         except (psutil.Error, OSError):
             argv = []
+        # A Windows virtual environment can launch a second interpreter,
+        # leaving the original python.exe waiting for this exact command.
+        # Exempt only that direct launcher, never another worker or JVM.
+        if (sys.platform == "win32" and pid == os.getppid()
+                and name.lower() in ("python.exe", "pythonw.exe")
+                and argv and argv[1:] == sys.orig_argv[1:]):
+            continue
         tool = _tools(name, argv)
         if tool:
             tasks[tool] += 1
@@ -102,6 +110,43 @@ def _load(before, after):
     busy = [max(0, seconds - before[1].get(pid, seconds)) / duration
             for pid, seconds in after[1].items()]
     return max(busy, default=0), sum(busy)
+
+
+def clean_record(record):
+    """Replay the external-load policy from a complete standard take."""
+    if not isinstance(record, dict) or record.get("valid") is not True or "error" in record:
+        return False
+    samples = record.get("samples")
+    if (record.get("interval_s") != 3 or not isinstance(samples, list) or not samples
+            or not isinstance(record.get("preflight"), list) or len(record["preflight"]) != 3):
+        return False
+    try:
+        start, end = (datetime.fromisoformat(record[k]) for k in ("start_utc", "end_utc"))
+    except (KeyError, TypeError, ValueError):
+        return False
+    if (start.tzinfo is None or end.tzinfo is None or end <= start
+            or (end - start).total_seconds() < len(samples) * record["interval_s"] - 0.1
+            or (end - start).total_seconds() > (len(samples) + 2) * record["interval_s"] * 1.05):
+        return False
+
+    def valid(peak, total, free):
+        return (all(type(v) in (int, float) and math.isfinite(v) for v in (peak, total))
+                and 0 <= peak <= total and type(free) is int and free >= 0)
+
+    peak, total, free = record["preflight"]
+    if not valid(peak, total, free) or peak >= 0.8 or total >= 4 or free < 2304:
+        return False
+    busy = False
+    for sample in samples:
+        if not isinstance(sample, list) or len(sample) != 4:
+            return False
+        peak, total, free, jobs = sample
+        if not valid(peak, total, free) or jobs != {}:
+            return False
+        was_busy, busy = busy, peak >= 0.8 or total >= 4
+        if was_busy and busy:
+            return False
+    return True
 
 
 class QuietHost(AbstractContextManager):
@@ -172,3 +217,38 @@ class QuietHost(AbstractContextManager):
             self.record["valid"] = False
         self.record["end_utc"] = datetime.now(timezone.utc).isoformat()
         return False
+
+
+def main(argv=None):
+    """Run a single publication or blind flash and save its external-load trace."""
+    import argparse
+    import json
+    from pathlib import Path
+    import subprocess
+    import sys
+
+    parser = argparse.ArgumentParser(description=main.__doc__)
+    parser.add_argument("output", type=Path)
+    parser.add_argument("action", choices=("release", "flash"))
+    parser.add_argument("arguments", nargs=argparse.REMAINDER)
+    args = parser.parse_args(argv)
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    command = ["minechip", args.action, *args.arguments]
+    host = QuietHost()
+    with args.output.open("x", encoding="utf8") as stream:
+        try:
+            with host:
+                rc = subprocess.run([sys.executable, "-X", "utf8", "-u", "-m", *command]).returncode
+        finally:
+            host.record["command"] = command
+            json.dump(host.record, stream, indent=2)
+            stream.write("\n")
+    if rc:
+        parser.exit(rc, "MineChip command failed\n")
+    if not clean_record(host.record):
+        parser.exit(1, "Competing load or incomplete host record\n")
+    print(f"PASS | idle host | {len(host.record['samples'])} samples")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,34 @@
+{
+  "top": "inline_memory",
+  "files": [
+    "inline_memory.sv",
+    "memory-models.v"
+  ],
+  "parameters": {},
+  "defines": [],
+  "display": true,
+  "proof_engine": "redproof-native",
+  "frontend": "native",
+  "physical": {
+    "macro": "chip",
+    "base": 68,
+    "bank_limit": null,
+    "mapper": "auto",
+    "effort": "normal",
+    "objective": "balanced",
+    "clock_source": "auto",
+    "half_rt": 0,
+    "return_path": "auto",
+    "max_area": null,
+    "max_volume": null,
+    "max_delay": null,
+    "max_blocks": null,
+    "max_period_gt": null
+  },
+  "trace": null,
+  "limit": 512,
+  "cycles": null,
+  "auto_edges": 24,
+  "auto_inputs": null,
+  "constraints_sha256": "1c9c36bd6039f3e3eeb1010e8596f4177ae906f3bfa2a2823da25fde50e20b66"
+}

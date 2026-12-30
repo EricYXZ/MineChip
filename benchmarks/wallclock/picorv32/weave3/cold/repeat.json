@@ -1,0 +1,1366 @@
+{
+  "format": "minechip/cold-repeat-1",
+  "host": {
+    "samples": [
+      [
+        0.168,
+        0.988,
+        2690,
+        {}
+      ],
+      [
+        0.564,
+        1.754,
+        1375,
+        {}
+      ],
+      [
+        0.369,
+        1.82,
+        1776,
+        {}
+      ],
+      [
+        0.471,
+        1.228,
+        1770,
+        {}
+      ],
+      [
+        0.606,
+        1.478,
+        1696,
+        {}
+      ],
+      [
+        0.553,
+        1.658,
+        1715,
+        {}
+      ],
+      [
+        0.595,
+        1.61,
+        1665,
+        {}
+      ],
+      [
+        0.6,
+        1.694,
+        1710,
+        {}
+      ],
+      [
+        0.195,
+        0.656,
+        1718,
+        {}
+      ],
+      [
+        0.236,
+        0.806,
+        1644,
+        {}
+      ],
+      [
+        0.062,
+        0.354,
+        1633,
+        {}
+      ],
+      [
+        0.087,
+        0.449,
+        1706,
+        {}
+      ],
+      [
+        0.21,
+        0.782,
+        1703,
+        {}
+      ],
+      [
+        0.689,
+        2.191,
+        1133,
+        {}
+      ],
+      [
+        0.6,
+        1.492,
+        1512,
+        {}
+      ],
+      [
+        0.528,
+        1.082,
+        1774,
+        {}
+      ],
+      [
+        0.534,
+        0.918,
+        1775,
+        {}
+      ],
+      [
+        0.333,
+        0.835,
+        1785,
+        {}
+      ],
+      [
+        0.542,
+        1.068,
+        1763,
+        {}
+      ],
+      [
+        0.369,
+        0.686,
+        1752,
+        {}
+      ],
+      [
+        0.123,
+        0.538,
+        1769,
+        {}
+      ],
+      [
+        0.098,
+        0.56,
+        1709,
+        {}
+      ],
+      [
+        0.277,
+        0.784,
+        1743,
+        {}
+      ],
+      [
+        0.082,
+        0.353,
+        1741,
+        {}
+      ],
+      [
+        0.154,
+        0.447,
+        1850,
+        {}
+      ],
+      [
+        0.164,
+        0.626,
+        2431,
+        {}
+      ],
+      [
+        0.318,
+        0.917,
+        2656,
+        {}
+      ],
+      [
+        0.428,
+        1.065,
+        2909,
+        {}
+      ],
+      [
+        0.231,
+        0.816,
+        2913,
+        {}
+      ],
+      [
+        0.118,
+        0.829,
+        3017,
+        {}
+      ],
+      [
+        0.184,
+        0.584,
+        3384,
+        {}
+      ],
+      [
+        0.149,
+        0.63,
+        3476,
+        {}
+      ],
+      [
+        0.143,
+        0.789,
+        3059,
+        {}
+      ],
+      [
+        0.539,
+        1.535,
+        1674,
+        {}
+      ],
+      [
+        0.63,
+        1.044,
+        1684,
+        {}
+      ],
+      [
+        0.712,
+        1.474,
+        1655,
+        {}
+      ],
+      [
+        0.497,
+        1.121,
+        1503,
+        {}
+      ],
+      [
+        0.526,
+        1.262,
+        1561,
+        {}
+      ],
+      [
+        0.649,
+        1.104,
+        1581,
+        {}
+      ],
+      [
+        0.677,
+        1.056,
+        1636,
+        {}
+      ],
+      [
+        0.696,
+        1.494,
+        1626,
+        {}
+      ],
+      [
+        0.568,
+        0.926,
+        1625,
+        {}
+      ],
+      [
+        0.428,
+        0.607,
+        1640,
+        {}
+      ],
+      [
+        0.41,
+        1.091,
+        1539,
+        {}
+      ],
+      [
+        0.046,
+        0.323,
+        1513,
+        {}
+      ],
+      [
+        0.082,
+        0.302,
+        1399,
+        {}
+      ],
+      [
+        0.154,
+        0.6,
+        1584,
+        {}
+      ],
+      [
+        0.302,
+        0.901,
+        1806,
+        {}
+      ],
+      [
+        0.206,
+        0.858,
+        2329,
+        {}
+      ],
+      [
+        0.359,
+        1.046,
+        3253,
+        {}
+      ],
+      [
+        0.041,
+        0.255,
+        3306,
+        {}
+      ],
+      [
+        0.062,
+        0.359,
+        3313,
+        {}
+      ],
+      [
+        0.026,
+        0.205,
+        3309,
+        {}
+      ],
+      [
+        0.123,
+        0.436,
+        3300,
+        {}
+      ],
+      [
+        0.046,
+        0.277,
+        3302,
+        {}
+      ],
+      [
+        0.092,
+        0.333,
+        3298,
+        {}
+      ],
+      [
+        0.149,
+        0.528,
+        3293,
+        {}
+      ],
+      [
+        0.208,
+        0.897,
+        3293,
+        {}
+      ],
+      [
+        0.128,
+        0.641,
+        3225,
+        {}
+      ],
+      [
+        0.128,
+        0.379,
+        3318,
+        {}
+      ],
+      [
+        0.031,
+        0.308,
+        3337,
+        {}
+      ],
+      [
+        0.113,
+        0.471,
+        3305,
+        {}
+      ],
+      [
+        0.185,
+        0.816,
+        3279,
+        {}
+      ],
+      [
+        0.688,
+        1.779,
+        1511,
+        {}
+      ],
+      [
+        0.696,
+        1.361,
+        1538,
+        {}
+      ],
+      [
+        0.625,
+        0.917,
+        1538,
+        {}
+      ],
+      [
+        0.553,
+        0.876,
+        1450,
+        {}
+      ],
+      [
+        0.523,
+        0.815,
+        1455,
+        {}
+      ],
+      [
+        0.46,
+        1.192,
+        1360,
+        {}
+      ],
+      [
+        0.627,
+        1.095,
+        1418,
+        {}
+      ],
+      [
+        0.476,
+        0.732,
+        1400,
+        {}
+      ],
+      [
+        0.625,
+        1.102,
+        1451,
+        {}
+      ],
+      [
+        0.563,
+        0.978,
+        1457,
+        {}
+      ],
+      [
+        0.559,
+        1.386,
+        1432,
+        {}
+      ],
+      [
+        0.578,
+        1.125,
+        1397,
+        {}
+      ],
+      [
+        0.605,
+        0.83,
+        1393,
+        {}
+      ],
+      [
+        0.62,
+        0.881,
+        1408,
+        {}
+      ],
+      [
+        0.673,
+        1.104,
+        1443,
+        {}
+      ],
+      [
+        0.657,
+        1.186,
+        1417,
+        {}
+      ],
+      [
+        0.231,
+        0.554,
+        1494,
+        {}
+      ],
+      [
+        0.332,
+        0.956,
+        1567,
+        {}
+      ],
+      [
+        0.056,
+        0.323,
+        1492,
+        {}
+      ],
+      [
+        0.113,
+        0.442,
+        1504,
+        {}
+      ],
+      [
+        0.082,
+        0.404,
+        1506,
+        {}
+      ],
+      [
+        0.108,
+        0.773,
+        1654,
+        {}
+      ],
+      [
+        0.304,
+        1.382,
+        2218,
+        {}
+      ],
+      [
+        0.38,
+        1.062,
+        2402,
+        {}
+      ],
+      [
+        0.318,
+        0.779,
+        2395,
+        {}
+      ],
+      [
+        0.179,
+        0.81,
+        2625,
+        {}
+      ],
+      [
+        0.144,
+        0.55,
+        3003,
+        {}
+      ],
+      [
+        0.062,
+        0.374,
+        3158,
+        {}
+      ],
+      [
+        0.036,
+        0.283,
+        3190,
+        {}
+      ],
+      [
+        0.087,
+        0.584,
+        3184,
+        {}
+      ],
+      [
+        0.133,
+        0.528,
+        3354,
+        {}
+      ],
+      [
+        0.041,
+        0.23,
+        3313,
+        {}
+      ],
+      [
+        0.302,
+        0.64,
+        3280,
+        {}
+      ],
+      [
+        0.194,
+        0.491,
+        3290,
+        {}
+      ],
+      [
+        0.247,
+        0.848,
+        2430,
+        {}
+      ],
+      [
+        0.411,
+        1.341,
+        1385,
+        {}
+      ],
+      [
+        0.472,
+        1.032,
+        1394,
+        {}
+      ],
+      [
+        0.404,
+        0.634,
+        1393,
+        {}
+      ],
+      [
+        0.554,
+        1.015,
+        1408,
+        {}
+      ],
+      [
+        0.594,
+        1.111,
+        1420,
+        {}
+      ],
+      [
+        0.638,
+        0.849,
+        1418,
+        {}
+      ],
+      [
+        0.425,
+        0.779,
+        1414,
+        {}
+      ],
+      [
+        0.528,
+        0.994,
+        1369,
+        {}
+      ],
+      [
+        0.682,
+        1.595,
+        1274,
+        {}
+      ],
+      [
+        0.501,
+        1.614,
+        1294,
+        {}
+      ],
+      [
+        0.436,
+        1.287,
+        1365,
+        {}
+      ],
+      [
+        0.495,
+        1.338,
+        1413,
+        {}
+      ],
+      [
+        0.569,
+        0.815,
+        1450,
+        {}
+      ],
+      [
+        0.682,
+        1.865,
+        1398,
+        {}
+      ],
+      [
+        0.768,
+        1.644,
+        1410,
+        {}
+      ],
+      [
+        0.584,
+        1.096,
+        1430,
+        {}
+      ],
+      [
+        0.637,
+        1.048,
+        1435,
+        {}
+      ],
+      [
+        0.619,
+        0.926,
+        1435,
+        {}
+      ],
+      [
+        0.666,
+        1.07,
+        1414,
+        {}
+      ],
+      [
+        0.63,
+        1.27,
+        1413,
+        {}
+      ],
+      [
+        0.751,
+        1.798,
+        1435,
+        {}
+      ],
+      [
+        0.671,
+        0.886,
+        1438,
+        {}
+      ],
+      [
+        0.676,
+        0.881,
+        1444,
+        {}
+      ],
+      [
+        0.626,
+        1.236,
+        1444,
+        {}
+      ],
+      [
+        0.699,
+        1.367,
+        1429,
+        {}
+      ],
+      [
+        0.629,
+        1.202,
+        1406,
+        {}
+      ],
+      [
+        0.066,
+        0.424,
+        1488,
+        {}
+      ],
+      [
+        0.566,
+        1.062,
+        1469,
+        {}
+      ],
+      [
+        0.082,
+        0.451,
+        1467,
+        {}
+      ],
+      [
+        0.087,
+        0.549,
+        1441,
+        {}
+      ],
+      [
+        0.231,
+        1.25,
+        1139,
+        {}
+      ],
+      [
+        0.282,
+        0.871,
+        1341,
+        {}
+      ],
+      [
+        0.331,
+        1.018,
+        2034,
+        {}
+      ],
+      [
+        0.103,
+        0.667,
+        2338,
+        {}
+      ],
+      [
+        0.338,
+        0.912,
+        2299,
+        {}
+      ],
+      [
+        0.369,
+        0.898,
+        2791,
+        {}
+      ],
+      [
+        0.457,
+        1.49,
+        2709,
+        {}
+      ],
+      [
+        0.072,
+        0.568,
+        2783,
+        {}
+      ],
+      [
+        0.093,
+        0.468,
+        2695,
+        {}
+      ],
+      [
+        0.067,
+        0.365,
+        2697,
+        {}
+      ],
+      [
+        0.174,
+        0.512,
+        3072,
+        {}
+      ],
+      [
+        0.102,
+        0.44,
+        3111,
+        {}
+      ],
+      [
+        0.056,
+        0.297,
+        3101,
+        {}
+      ],
+      [
+        0.041,
+        0.226,
+        3108,
+        {}
+      ],
+      [
+        0.139,
+        0.452,
+        3098,
+        {}
+      ],
+      [
+        0.062,
+        0.554,
+        3063,
+        {}
+      ],
+      [
+        0.031,
+        0.205,
+        3067,
+        {}
+      ],
+      [
+        0.041,
+        0.246,
+        3095,
+        {}
+      ],
+      [
+        0.81,
+        1.435,
+        3079,
+        {}
+      ],
+      [
+        0.051,
+        0.226,
+        3099,
+        {}
+      ],
+      [
+        0.077,
+        0.43,
+        3075,
+        {}
+      ],
+      [
+        0.123,
+        0.573,
+        2945,
+        {}
+      ],
+      [
+        0.066,
+        0.585,
+        3026,
+        {}
+      ],
+      [
+        0.092,
+        0.541,
+        4053,
+        {}
+      ],
+      [
+        0.134,
+        0.319,
+        4024,
+        {}
+      ],
+      [
+        0.082,
+        0.323,
+        4044,
+        {}
+      ],
+      [
+        0.057,
+        0.277,
+        4052,
+        {}
+      ],
+      [
+        0.041,
+        0.288,
+        4054,
+        {}
+      ],
+      [
+        0.113,
+        0.446,
+        4043,
+        {}
+      ],
+      [
+        0.046,
+        0.328,
+        4044,
+        {}
+      ],
+      [
+        0.077,
+        0.389,
+        4012,
+        {}
+      ],
+      [
+        0.072,
+        0.298,
+        4010,
+        {}
+      ],
+      [
+        0.149,
+        0.41,
+        4183,
+        {}
+      ],
+      [
+        0.164,
+        0.513,
+        3985,
+        {}
+      ],
+      [
+        0.174,
+        0.636,
+        3956,
+        {}
+      ],
+      [
+        0.103,
+        0.528,
+        3641,
+        {}
+      ],
+      [
+        0.077,
+        0.461,
+        3419,
+        {}
+      ],
+      [
+        0.931,
+        1.75,
+        3501,
+        {}
+      ],
+      [
+        0.133,
+        0.41,
+        3638,
+        {}
+      ],
+      [
+        0.149,
+        0.574,
+        3609,
+        {}
+      ],
+      [
+        0.087,
+        0.508,
+        3609,
+        {}
+      ],
+      [
+        0.103,
+        0.411,
+        3909,
+        {}
+      ],
+      [
+        0.056,
+        0.297,
+        3935,
+        {}
+      ],
+      [
+        0.082,
+        0.318,
+        4015,
+        {}
+      ],
+      [
+        0.046,
+        0.246,
+        3966,
+        {}
+      ],
+      [
+        0.061,
+        0.306,
+        4011,
+        {}
+      ],
+      [
+        0.082,
+        0.689,
+        4008,
+        {}
+      ]
+    ],
+    "valid": true,
+    "interval_s": 3,
+    "start_utc": "2026-12-30T11:30:46.623318+00:00",
+    "preflight": [
+      0.067,
+      0.318,
+      3634
+    ],
+    "end_utc": "2026-12-30T11:39:42.847697+00:00"
+  },
+  "runs": [
+    {
+      "family": "combinational",
+      "top": "alu",
+      "inputs": [
+        "examples/alu.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 753,
+      "size": [
+        18,
+        38,
+        13
+      ],
+      "volume": 8892,
+      "checked_bits": 2,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK"
+      ],
+      "rtl_sha256": "2c1eb7405e641aac878a0d6871ca477753aa9b04991f6359df75bede8fdbcb58",
+      "physical_graph_sha256": "747b3133ddb8fd157b56cc1ab60f96e7a0e629282db8e295bae01ce2e45eca5d",
+      "layout_sha256": "8fa9651ca6f653a6f102b307a05cd3f7714da233627c27191611b777ec394159",
+      "recipe_sha256": "d18c736bb7345f7fc4d6704a2dafbe3998d64e792ff667e96fab50e66c95fcf4",
+      "proof_sha256": "dfda01c191936c23ed3f0b2e92f641be117e0b1be8a549b8cae2eed3db116a57",
+      "seconds": 9.165,
+      "artifacts": {
+        "layout.json": "8fa9651ca6f653a6f102b307a05cd3f7714da233627c27191611b777ec394159",
+        "physical.json": "9a09e7e302e030c3f37511f557429cc45378b764545cad330e797177de056298",
+        "place.mcfunction": "7a6327ff711763ea3cec8848c9b99dd5ca42eceeaa197d90f39b4c7b7260eb7f",
+        "pin-map.json": "8e4595a5a667b04a340b42c935ddcfa2b0cd0b04cedb711f1a91a843b66238d7",
+        "route.json": "b6152646f1d575b767925c11de9ea7e564df13710d4c991d6a1681ce81a0db95"
+      }
+    },
+    {
+      "family": "controller",
+      "top": "traffic_lights",
+      "inputs": [
+        "examples/clocked/traffic_lights.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 1906,
+      "size": [
+        25,
+        38,
+        49
+      ],
+      "volume": 46550,
+      "checked_bits": 15,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK",
+        "matching starting state",
+        "one synchronous rising edge per step"
+      ],
+      "rtl_sha256": "46fa00d506f5e1739863e447b3157fa39325faf2d90f7176759d570b7c5de4a4",
+      "physical_graph_sha256": "d5f70079428f0b70709cb200a6577afa6edaa249bcf88fcf2b01a807dee90be3",
+      "layout_sha256": "679476cf0fdb693cf2c7e494f3f4dce322d76acab09cf250e6958d9b8e8e4382",
+      "recipe_sha256": "46461403673a98b7df1e2a53d7919b46b8f6d5b22b6251b94b01c42ec0ac9983",
+      "proof_sha256": "a9224e3ba55862498cee09b68bde46260a8f99fde050ef9aee02d8df938b0821",
+      "seconds": 14.876,
+      "artifacts": {
+        "layout.json": "679476cf0fdb693cf2c7e494f3f4dce322d76acab09cf250e6958d9b8e8e4382",
+        "physical.json": "af3d346a74bfab494352ccc154d4468c1958967db6493705c10414c5b0cf884a",
+        "place.mcfunction": "cb9861311c81ae1d646523849f548d6abe04e8f50d66b79dcb922c1ff9b20857",
+        "pin-map.json": "b9a2d46bd6ac98381b1c239e7faa077aab090b1f808087bd0dc56bb00a661535",
+        "route.json": "d7e60e0779a95b391777285d715eea5606efc09dd7dd48a73c1752fc45d916fc",
+        "osc.json": "f9c33ea8b80829e1443b06b8df5ba712531493b940b9d7cf4fbc0cb4fdf1ca73"
+      }
+    },
+    {
+      "family": "array",
+      "top": "inline_memory",
+      "inputs": [
+        "examples/macros/rtl/inline_memory.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 4518,
+      "size": [
+        35,
+        70,
+        55
+      ],
+      "volume": 134750,
+      "checked_bits": 20,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK",
+        "matching starting state",
+        "one synchronous rising edge per step"
+      ],
+      "rtl_sha256": "47637c26ac0238aa9f00c377a10c04978a6c66a90d791d29e56e5dc097e44230",
+      "physical_graph_sha256": "03364a6c461c0f0c85a4c311010f6dfc5d469a9c0b54204341afaeaad992a239",
+      "layout_sha256": "2c406750622a9e6662706f9d9a557a51d69a9617cc8a3da07622a589d6ea4b0d",
+      "recipe_sha256": "e5e8ec1846c5b3658cbaf327b75b000bc0e102b9d23dd17ac70f6946175ff530",
+      "proof_sha256": "9be8f2b2ca1c2463431861f73774802712ae9fb3bba93e797ce769656a6eb77a",
+      "seconds": 3.295,
+      "artifacts": {
+        "layout.json": "2c406750622a9e6662706f9d9a557a51d69a9617cc8a3da07622a589d6ea4b0d",
+        "physical.json": "deff4e6be2043538fea8a838269b3d6622cf462c952b7f5e32d252346a256ab2",
+        "place.mcfunction": "85923468425fe4b831eeeb2c225fc2e538e5b721c4b11cae94beb7116dfa60cd",
+        "pin-map.json": "3562950d6d7815b33c2c0bf33c6733b8fb1ff0e8f98b36af8cf6ed6a458167e5"
+      }
+    },
+    {
+      "family": "generated-banks",
+      "top": "generated_banks",
+      "inputs": [
+        "examples/macros/rtl/generated_banks.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 13152,
+      "size": [
+        69,
+        98,
+        75
+      ],
+      "volume": 507150,
+      "checked_bits": 63,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK",
+        "matching starting state",
+        "one synchronous rising edge per step"
+      ],
+      "rtl_sha256": "a7d9e272575529c2eea2b5aeb602f4fc388e51420b6766c4aa889edb0aabc047",
+      "physical_graph_sha256": "e6f502264dbe7858eb1d426446234d9fe239acdf4e2d0a94d7382b95541f839f",
+      "layout_sha256": "8ebc9e5d86323aeea93fc2ba6a7ce429bcf9a751af9c4ba5742ecc2247541038",
+      "recipe_sha256": "e312ec1d8328f19c4ca3dac76e575a464aaa0770f526311c0c2b29c01eb63022",
+      "proof_sha256": "d6b3d0429f062a5755d427d12b5a25cc2f13751a208c477ce9d5b6cd37d92e2c",
+      "seconds": 9.212,
+      "artifacts": {
+        "layout.json": "8ebc9e5d86323aeea93fc2ba6a7ce429bcf9a751af9c4ba5742ecc2247541038",
+        "physical.json": "9ab639f1195cd91f6cbb7e7b01e3ddeb62161de95d4a4760b595b4c5f2ad64b8",
+        "place.mcfunction": "b2cbeef60163bd0930f1a84436b487f56f6e707eee286bff762867ebec18b25f",
+        "pin-map.json": "43771bc1db59d8a3fbeef945e10fa5fc860eeb69ffc5fa61e0c64fe68a406eed"
+      }
+    },
+    {
+      "family": "microcontroller",
+      "top": "micro8s",
+      "inputs": [
+        "examples/processor/micro8s.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 129142,
+      "size": [
+        79,
+        288,
+        95
+      ],
+      "volume": 2161440,
+      "checked_bits": 148,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK",
+        "matching starting state",
+        "one synchronous rising edge per step"
+      ],
+      "rtl_sha256": "47f9f0bbebcab105d790337ab4bb4cc955e58dc22802c7dc72790d098363e5b3",
+      "physical_graph_sha256": "cf4ac8743adee99ae0084afc6d6f9e7de657e902c5294e6474049bc1b3a9fdbf",
+      "layout_sha256": "7bbcd256bede8b50e8cfd3e7d4d2f1eb75b2a1d0e308af3e6bfbba33b4dc6a93",
+      "recipe_sha256": "0cdaf2bf2306f994fc3896f0a0a5ec3298400942917361785c465275b255f259",
+      "proof_sha256": "23d7f51caac56c50c4cc61d90853778198f59db27ff5adeb282d2b3c7e5ae30d",
+      "seconds": 58.094,
+      "artifacts": {
+        "layout.json": "7bbcd256bede8b50e8cfd3e7d4d2f1eb75b2a1d0e308af3e6bfbba33b4dc6a93",
+        "physical.json": "06a42a4399d69a52c2af5879d625adc4f7c3cd5b86c08c4686a2b006e2da3739",
+        "place.mcfunction": "fcb865c653000a16710b2289e5a9c50b98981cc3c0c0b746f3429b34c5e102cd",
+        "pin-map.json": "2fba60bf33f0c91c4f0cb0d8fc92aba9050612366df9afa4f8a579ab7e7bcc51",
+        "route.json": "6af8f9409b2663c0cc9a66448db3279381bc9a7b54a4506da414a5dcba3f09eb",
+        "osc.json": "1e5f35585d797052d71a43a094114f1690725bc7ac7ba3428cb1a87015d7cf9e"
+      }
+    },
+    {
+      "family": "bit-serial",
+      "top": "serv_falling_compact",
+      "inputs": [
+        "examples/serv/rtl/serv_bufreg.v",
+        "examples/serv/rtl/serv_bufreg2.v",
+        "examples/serv/rtl/serv_alu.v",
+        "examples/serv/rtl/serv_csr.v",
+        "examples/serv/rtl/serv_ctrl.v",
+        "examples/serv/rtl/serv_decode.v",
+        "examples/serv/rtl/serv_immdec.v",
+        "examples/serv/rtl/serv_mem_if.v",
+        "examples/serv/rtl/serv_rf_if.v",
+        "examples/serv/rtl/serv_state.v",
+        "examples/serv/rtl/serv_debug.v",
+        "examples/serv/rtl/serv_top.v",
+        "examples/serv/rtl/serv_aligner.v",
+        "examples/serv/rtl/serv_compdec.v",
+        "examples/falling/serv_falling_compact.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 151403,
+      "size": [
+        124,
+        122,
+        142
+      ],
+      "volume": 2148176,
+      "checked_bits": 284,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK",
+        "matching starting state",
+        "one synchronous rising edge per step"
+      ],
+      "rtl_sha256": "1bc2a29b3d38764919a665a3ba0336ee5861f7007d521fc60c91e316923d5bec",
+      "physical_graph_sha256": "7b9ec8ccaea8efdfeb2d333e7d0f1bd428bc4f06b10b3e001000b16fef5f6ddd",
+      "layout_sha256": "a69520df01282ce759e940ff5bc383dc9585c814ad6c97250e83cad70033f56d",
+      "recipe_sha256": "93439c145acd2cac02cd6e03e2ad524ef80d3fb145194e57a7725defdc8fb9e1",
+      "proof_sha256": "63a444127d449fd5dd4efedd5d8ced81ada3f8e764486d14fdb34d5049ba9e3d",
+      "seconds": 50.716,
+      "artifacts": {
+        "layout.json": "a69520df01282ce759e940ff5bc383dc9585c814ad6c97250e83cad70033f56d",
+        "physical.json": "2878e198c26c404fcd8a9c8e7b07f3d594f28ab141b042939f1e853fcaf4cdd8",
+        "place.mcfunction": "c26f05e3d2d3c4d66f6cf9d9b9ad13345dde9d791296bc617eac1c84f873a70b",
+        "pin-map.json": "0eec3bc9029c1bcc8a015b219d282ebe2f58fe941131c4e0f6089816e396ca5c",
+        "route.json": "a36d4ff8552f3662079bbf78fadfdd2a0ee2c282bc7073446af49104510a840e",
+        "osc.json": "2faea23ed93aa219866d8db3d42fb8f88ab671fe276454e55d3151a3d32b9247"
+      }
+    },
+    {
+      "family": "pipelined",
+      "top": "vex_well8",
+      "inputs": [
+        "examples/vexriscv/vex_well8.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 251828,
+      "size": [
+        153,
+        150,
+        174
+      ],
+      "volume": 3993300,
+      "checked_bits": 511,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK",
+        "matching starting state",
+        "one synchronous rising edge per step"
+      ],
+      "rtl_sha256": "285add73d38cb7f9333cc9a056b9c04a79058cb84369546a3789d4b28af3182a",
+      "physical_graph_sha256": "4dc0541540948f5aa6d96636488be4bb60de8eb803ac82a81b1f2586f9101bfb",
+      "layout_sha256": "4b10bef22b95e5cf123a8384a0fc909ca0001eace4274c55c45083b18a63ea34",
+      "recipe_sha256": "71f11b15af1bc76e82848fc260d25ff32b39836604f140c3659b9a50bbe822f2",
+      "proof_sha256": "86445e52b7797d9e06726c07349876e0cf9f68d56c8e38e90ca93257ed73d227",
+      "seconds": 140.493,
+      "artifacts": {
+        "layout.json": "4b10bef22b95e5cf123a8384a0fc909ca0001eace4274c55c45083b18a63ea34",
+        "physical.json": "51b6b7251f513fbc726f9728b10da662ed1a5b998fc0f4f340ecbdf807fe8a0a",
+        "place.mcfunction": "5c4bd51933329923edf690b20ee6b95cfbcd0664881c7029aba0d3a4ec711f75",
+        "pin-map.json": "ac15f3651b51a45508916ebdd3b2f7050002bc823df8845e77e82dd11171f278",
+        "route.json": "a2af31919c346068d1f48937d489e4e68804ec66d5a6b12f4e4d11ee74c92711",
+        "osc.json": "0970023bfbb1208772b44d4b40de1d6b9296381be3bd203260b6cf506d279bb8"
+      }
+    },
+    {
+      "family": "rv32",
+      "top": "pico_board",
+      "inputs": [
+        "examples/picorv32/pico_board.sv"
+      ],
+      "status": "LAYOUT_PROVED",
+      "blocks": 545726,
+      "size": [
+        191,
+        284,
+        207
+      ],
+      "volume": 11228508,
+      "checked_bits": 1803,
+      "assumptions": [
+        "settled binary levels",
+        "extraction valid under the target PDK",
+        "matching starting state",
+        "one synchronous rising edge per step",
+        "parked registers match explicit RTL initial values"
+      ],
+      "rtl_sha256": "8898c149a5d74e85f6927643e735f4e4cf76875ec484c749bbb17a1e0cef058e",
+      "physical_graph_sha256": "6c0bb208265403a0375168d0ed41ceafec0b854a255eb7d655779eb62b965be4",
+      "layout_sha256": "3ee408b05b3bf7847b51aea25adb7022c508babd9f78e25c61bfa7d9fd8745d9",
+      "recipe_sha256": "1c966abc67571fa587abaae4173976e829ddba5daab52c94404fd44a74e2cda2",
+      "proof_sha256": "e2f63d95f243f0d09546b68028d079b382d4a9d93a874015aa2424984fca7863",
+      "seconds": 250.17,
+      "artifacts": {
+        "layout.json": "3ee408b05b3bf7847b51aea25adb7022c508babd9f78e25c61bfa7d9fd8745d9",
+        "physical.json": "376a5a689485d67131e5a4e7d521a11ff8e54dc8cde8c6eaa420ba692c8e83a0",
+        "place.mcfunction": "3d1f9013ab28fe35dc41e34a29128b74af1ec5cacbf8362654861889249dbc2c",
+        "pin-map.json": "bfdea4afaa28009886d7a9d3343b133d58b6e24906951af4066fa703ac693116",
+        "route.json": "84135ecf543a144a75e4969de9ad8e4181b23aa8d6a502824c399bffac890c63",
+        "osc.json": "90003aa1b78600aebb125a0b5816bd045addd0b84fed4e1b24778db02d606931",
+        "program-rom.json": "6ea1adce3d6a591b528f27090716163f6a82aa2170178e6a1fb241712062be4d"
+      }
+    }
+  ],
+  "hash_seed": "2026"
+}

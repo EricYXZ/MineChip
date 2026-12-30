@@ -1,0 +1,4311 @@
+{
+  "format": "minechip/program-patch-1",
+  "status": "PASS",
+  "runtime": "NOT_RUN",
+  "scope": "Offline Java 26.4 mask edit. Wait for vanilla propagation before starting the clock.",
+  "source_sha256": "b7aab1035c71a4fc8df61f6e98ec54681206f75b44bfb34f1f6613bcf7a4d02c",
+  "archive_sha256": "faaccdfd772ea595709a098ab1b9eeb70b1ecc7a68cc5fb2576f21eb27a3c775",
+  "before_hex_sha256": "794be89fc4767835b41afb041920a72ed876c48723c8fb4764917f6d1aaad037",
+  "hex_sha256": "36f746e0db16c291cc908f901b6a50d89bd8efebfa0b1184e18aaab6735c3fb5",
+  "binary_sha256": "3e147b0e0342bd529ba44741cf5be2e0ba588b72a050c4d36d93cd5fd3d908a9",
+  "selected_address": 0,
+  "changed_words": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54,
+    55,
+    56,
+    57,
+    58,
+    59,
+    60,
+    61,
+    62,
+    63
+  ],
+  "changed_bits": 378,
+  "changes": [
+    {
+      "row": 0,
+      "bit": 8,
+      "position": [
+        152,
+        58,
+        50
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 0,
+      "bit": 9,
+      "position": [
+        152,
+        58,
+        52
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 0,
+      "bit": 10,
+      "position": [
+        152,
+        58,
+        54
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 0,
+      "bit": 22,
+      "position": [
+        152,
+        58,
+        78
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 0,
+      "bit": 27,
+      "position": [
+        152,
+        58,
+        88
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 0,
+      "bit": 28,
+      "position": [
+        152,
+        58,
+        90
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 0,
+      "bit": 29,
+      "position": [
+        152,
+        58,
+        92
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 1,
+      "bit": 21,
+      "position": [
+        150,
+        58,
+        76
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 1,
+      "bit": 22,
+      "position": [
+        150,
+        58,
+        78
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 1,
+      "bit": 23,
+      "position": [
+        150,
+        58,
+        80
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 2,
+      "bit": 7,
+      "position": [
+        148,
+        58,
+        48
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 2,
+      "bit": 8,
+      "position": [
+        148,
+        58,
+        50
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 2,
+      "bit": 9,
+      "position": [
+        148,
+        58,
+        52
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 2,
+      "bit": 10,
+      "position": [
+        148,
+        58,
+        54
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 2,
+      "bit": 15,
+      "position": [
+        148,
+        58,
+        64
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 2,
+      "bit": 19,
+      "position": [
+        148,
+        58,
+        72
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 2,
+      "bit": 20,
+      "position": [
+        148,
+        58,
+        74
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 2,
+      "bit": 21,
+      "position": [
+        148,
+        58,
+        76
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 2,
+      "bit": 23,
+      "position": [
+        148,
+        58,
+        80
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 2,
+      "bit": 24,
+      "position": [
+        148,
+        58,
+        82
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 2,
+      "bit": 26,
+      "position": [
+        148,
+        58,
+        86
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 3,
+      "bit": 2,
+      "position": [
+        146,
+        58,
+        38
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 3,
+      "position": [
+        146,
+        58,
+        40
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 6,
+      "position": [
+        146,
+        58,
+        46
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 12,
+      "position": [
+        146,
+        58,
+        58
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 14,
+      "position": [
+        146,
+        58,
+        62
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 15,
+      "position": [
+        146,
+        58,
+        64
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 16,
+      "position": [
+        146,
+        58,
+        66
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 17,
+      "position": [
+        146,
+        58,
+        68
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 18,
+      "position": [
+        146,
+        58,
+        70
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 19,
+      "position": [
+        146,
+        58,
+        72
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 20,
+      "position": [
+        146,
+        58,
+        74
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 21,
+      "position": [
+        146,
+        58,
+        76
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 3,
+      "bit": 22,
+      "position": [
+        146,
+        58,
+        78
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 3,
+      "bit": 25,
+      "position": [
+        146,
+        58,
+        84
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 26,
+      "position": [
+        146,
+        58,
+        86
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 27,
+      "position": [
+        146,
+        58,
+        88
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 28,
+      "position": [
+        146,
+        58,
+        90
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 30,
+      "position": [
+        146,
+        58,
+        94
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 3,
+      "bit": 31,
+      "position": [
+        146,
+        58,
+        96
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 4,
+      "bit": 4,
+      "position": [
+        144,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 4,
+      "bit": 7,
+      "position": [
+        144,
+        58,
+        48
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 4,
+      "bit": 8,
+      "position": [
+        144,
+        58,
+        50
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 4,
+      "bit": 13,
+      "position": [
+        144,
+        58,
+        60
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 4,
+      "bit": 22,
+      "position": [
+        144,
+        58,
+        78
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 4,
+      "bit": 29,
+      "position": [
+        144,
+        58,
+        92
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 5,
+      "position": [
+        142,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 7,
+      "position": [
+        142,
+        58,
+        48
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 9,
+      "position": [
+        142,
+        58,
+        52
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 10,
+      "position": [
+        142,
+        58,
+        54
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 11,
+      "position": [
+        142,
+        58,
+        56
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 15,
+      "position": [
+        142,
+        58,
+        64
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 16,
+      "position": [
+        142,
+        58,
+        66
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 17,
+      "position": [
+        142,
+        58,
+        68
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 18,
+      "position": [
+        142,
+        58,
+        70
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 19,
+      "position": [
+        142,
+        58,
+        72
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 21,
+      "position": [
+        142,
+        58,
+        76
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 22,
+      "position": [
+        142,
+        58,
+        78
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 23,
+      "position": [
+        142,
+        58,
+        80
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 5,
+      "bit": 24,
+      "position": [
+        142,
+        58,
+        82
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 5,
+      "position": [
+        140,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 7,
+      "position": [
+        140,
+        58,
+        48
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 9,
+      "position": [
+        140,
+        58,
+        52
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 10,
+      "position": [
+        140,
+        58,
+        54
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 11,
+      "position": [
+        140,
+        58,
+        56
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 15,
+      "position": [
+        140,
+        58,
+        64
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 17,
+      "position": [
+        140,
+        58,
+        68
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 18,
+      "position": [
+        140,
+        58,
+        70
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 19,
+      "position": [
+        140,
+        58,
+        72
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 20,
+      "position": [
+        140,
+        58,
+        74
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 6,
+      "bit": 21,
+      "position": [
+        140,
+        58,
+        76
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 7,
+      "bit": 4,
+      "position": [
+        138,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 7,
+      "bit": 5,
+      "position": [
+        138,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 7,
+      "bit": 13,
+      "position": [
+        138,
+        58,
+        60
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 7,
+      "bit": 20,
+      "position": [
+        138,
+        58,
+        74
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 7,
+      "bit": 22,
+      "position": [
+        138,
+        58,
+        78
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 7,
+      "bit": 23,
+      "position": [
+        138,
+        58,
+        80
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 7,
+      "bit": 24,
+      "position": [
+        138,
+        58,
+        82
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 7,
+      "bit": 28,
+      "position": [
+        138,
+        58,
+        90
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 8,
+      "bit": 4,
+      "position": [
+        136,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 8,
+      "bit": 9,
+      "position": [
+        136,
+        58,
+        52
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 8,
+      "bit": 13,
+      "position": [
+        136,
+        58,
+        60
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 8,
+      "bit": 28,
+      "position": [
+        136,
+        58,
+        90
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 7,
+      "position": [
+        134,
+        58,
+        48
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 8,
+      "position": [
+        134,
+        58,
+        50
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 9,
+      "position": [
+        134,
+        58,
+        52
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 10,
+      "position": [
+        134,
+        58,
+        54
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 11,
+      "position": [
+        134,
+        58,
+        56
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 16,
+      "position": [
+        134,
+        58,
+        66
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 17,
+      "position": [
+        134,
+        58,
+        68
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 18,
+      "position": [
+        134,
+        58,
+        70
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 9,
+      "bit": 19,
+      "position": [
+        134,
+        58,
+        72
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 10,
+      "bit": 8,
+      "position": [
+        132,
+        58,
+        50
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 10,
+      "bit": 9,
+      "position": [
+        132,
+        58,
+        52
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 10,
+      "bit": 10,
+      "position": [
+        132,
+        58,
+        54
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 10,
+      "bit": 11,
+      "position": [
+        132,
+        58,
+        56
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 10,
+      "bit": 17,
+      "position": [
+        132,
+        58,
+        68
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 2,
+      "position": [
+        130,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 3,
+      "position": [
+        130,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 4,
+      "position": [
+        130,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 11,
+      "bit": 5,
+      "position": [
+        130,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 6,
+      "position": [
+        130,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 12,
+      "position": [
+        130,
+        58,
+        58
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 13,
+      "position": [
+        130,
+        58,
+        60
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 14,
+      "position": [
+        130,
+        58,
+        62
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 15,
+      "position": [
+        130,
+        58,
+        64
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 16,
+      "position": [
+        130,
+        58,
+        66
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 17,
+      "position": [
+        130,
+        58,
+        68
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 18,
+      "position": [
+        130,
+        58,
+        70
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 19,
+      "position": [
+        130,
+        58,
+        72
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 20,
+      "position": [
+        130,
+        58,
+        74
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 25,
+      "position": [
+        130,
+        58,
+        84
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 26,
+      "position": [
+        130,
+        58,
+        86
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 27,
+      "position": [
+        130,
+        58,
+        88
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 28,
+      "position": [
+        130,
+        58,
+        90
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 29,
+      "position": [
+        130,
+        58,
+        92
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 30,
+      "position": [
+        130,
+        58,
+        94
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 11,
+      "bit": 31,
+      "position": [
+        130,
+        58,
+        96
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 12,
+      "bit": 2,
+      "position": [
+        128,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 12,
+      "bit": 3,
+      "position": [
+        128,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 12,
+      "bit": 4,
+      "position": [
+        128,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 12,
+      "bit": 5,
+      "position": [
+        128,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 12,
+      "bit": 6,
+      "position": [
+        128,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 13,
+      "bit": 2,
+      "position": [
+        126,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 13,
+      "bit": 3,
+      "position": [
+        126,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 13,
+      "bit": 4,
+      "position": [
+        126,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 13,
+      "bit": 5,
+      "position": [
+        126,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 13,
+      "bit": 6,
+      "position": [
+        126,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 14,
+      "bit": 2,
+      "position": [
+        124,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 14,
+      "bit": 3,
+      "position": [
+        124,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 14,
+      "bit": 4,
+      "position": [
+        124,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 14,
+      "bit": 5,
+      "position": [
+        124,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 14,
+      "bit": 6,
+      "position": [
+        124,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 15,
+      "bit": 2,
+      "position": [
+        122,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 15,
+      "bit": 3,
+      "position": [
+        122,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 15,
+      "bit": 4,
+      "position": [
+        122,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 15,
+      "bit": 5,
+      "position": [
+        122,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 15,
+      "bit": 6,
+      "position": [
+        122,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 16,
+      "bit": 2,
+      "position": [
+        120,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 16,
+      "bit": 3,
+      "position": [
+        120,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 16,
+      "bit": 4,
+      "position": [
+        120,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 16,
+      "bit": 5,
+      "position": [
+        120,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 16,
+      "bit": 6,
+      "position": [
+        120,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 17,
+      "bit": 2,
+      "position": [
+        118,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 17,
+      "bit": 3,
+      "position": [
+        118,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 17,
+      "bit": 4,
+      "position": [
+        118,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 17,
+      "bit": 5,
+      "position": [
+        118,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 17,
+      "bit": 6,
+      "position": [
+        118,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 18,
+      "bit": 2,
+      "position": [
+        116,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 18,
+      "bit": 3,
+      "position": [
+        116,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 18,
+      "bit": 4,
+      "position": [
+        116,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 18,
+      "bit": 5,
+      "position": [
+        116,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 18,
+      "bit": 6,
+      "position": [
+        116,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 19,
+      "bit": 2,
+      "position": [
+        114,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 19,
+      "bit": 3,
+      "position": [
+        114,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 19,
+      "bit": 4,
+      "position": [
+        114,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 19,
+      "bit": 5,
+      "position": [
+        114,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 19,
+      "bit": 6,
+      "position": [
+        114,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 20,
+      "bit": 2,
+      "position": [
+        112,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 20,
+      "bit": 3,
+      "position": [
+        112,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 20,
+      "bit": 4,
+      "position": [
+        112,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 20,
+      "bit": 5,
+      "position": [
+        112,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 20,
+      "bit": 6,
+      "position": [
+        112,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 21,
+      "bit": 2,
+      "position": [
+        110,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 21,
+      "bit": 3,
+      "position": [
+        110,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 21,
+      "bit": 4,
+      "position": [
+        110,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 21,
+      "bit": 5,
+      "position": [
+        110,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 21,
+      "bit": 6,
+      "position": [
+        110,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 22,
+      "bit": 2,
+      "position": [
+        108,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 22,
+      "bit": 3,
+      "position": [
+        108,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 22,
+      "bit": 4,
+      "position": [
+        108,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 22,
+      "bit": 5,
+      "position": [
+        108,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 22,
+      "bit": 6,
+      "position": [
+        108,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 23,
+      "bit": 2,
+      "position": [
+        106,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 23,
+      "bit": 3,
+      "position": [
+        106,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 23,
+      "bit": 4,
+      "position": [
+        106,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 23,
+      "bit": 5,
+      "position": [
+        106,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 23,
+      "bit": 6,
+      "position": [
+        106,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 24,
+      "bit": 2,
+      "position": [
+        104,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 24,
+      "bit": 3,
+      "position": [
+        104,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 24,
+      "bit": 4,
+      "position": [
+        104,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 24,
+      "bit": 5,
+      "position": [
+        104,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 24,
+      "bit": 6,
+      "position": [
+        104,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 25,
+      "bit": 2,
+      "position": [
+        102,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 25,
+      "bit": 3,
+      "position": [
+        102,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 25,
+      "bit": 4,
+      "position": [
+        102,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 25,
+      "bit": 5,
+      "position": [
+        102,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 25,
+      "bit": 6,
+      "position": [
+        102,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 26,
+      "bit": 2,
+      "position": [
+        100,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 26,
+      "bit": 3,
+      "position": [
+        100,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 26,
+      "bit": 4,
+      "position": [
+        100,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 26,
+      "bit": 5,
+      "position": [
+        100,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 26,
+      "bit": 6,
+      "position": [
+        100,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 27,
+      "bit": 2,
+      "position": [
+        98,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 27,
+      "bit": 3,
+      "position": [
+        98,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 27,
+      "bit": 4,
+      "position": [
+        98,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 27,
+      "bit": 5,
+      "position": [
+        98,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 27,
+      "bit": 6,
+      "position": [
+        98,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 28,
+      "bit": 2,
+      "position": [
+        96,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 28,
+      "bit": 3,
+      "position": [
+        96,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 28,
+      "bit": 4,
+      "position": [
+        96,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 28,
+      "bit": 5,
+      "position": [
+        96,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 28,
+      "bit": 6,
+      "position": [
+        96,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 29,
+      "bit": 2,
+      "position": [
+        94,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 29,
+      "bit": 3,
+      "position": [
+        94,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 29,
+      "bit": 4,
+      "position": [
+        94,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 29,
+      "bit": 5,
+      "position": [
+        94,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 29,
+      "bit": 6,
+      "position": [
+        94,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 30,
+      "bit": 2,
+      "position": [
+        92,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 30,
+      "bit": 3,
+      "position": [
+        92,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 30,
+      "bit": 4,
+      "position": [
+        92,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 30,
+      "bit": 5,
+      "position": [
+        92,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 30,
+      "bit": 6,
+      "position": [
+        92,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 31,
+      "bit": 2,
+      "position": [
+        90,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 31,
+      "bit": 3,
+      "position": [
+        90,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 31,
+      "bit": 4,
+      "position": [
+        90,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 31,
+      "bit": 5,
+      "position": [
+        90,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 31,
+      "bit": 6,
+      "position": [
+        90,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 32,
+      "bit": 2,
+      "position": [
+        88,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 32,
+      "bit": 3,
+      "position": [
+        88,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 32,
+      "bit": 4,
+      "position": [
+        88,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 32,
+      "bit": 5,
+      "position": [
+        88,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 32,
+      "bit": 6,
+      "position": [
+        88,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 33,
+      "bit": 2,
+      "position": [
+        86,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 33,
+      "bit": 3,
+      "position": [
+        86,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 33,
+      "bit": 4,
+      "position": [
+        86,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 33,
+      "bit": 5,
+      "position": [
+        86,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 33,
+      "bit": 6,
+      "position": [
+        86,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 34,
+      "bit": 2,
+      "position": [
+        84,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 34,
+      "bit": 3,
+      "position": [
+        84,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 34,
+      "bit": 4,
+      "position": [
+        84,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 34,
+      "bit": 5,
+      "position": [
+        84,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 34,
+      "bit": 6,
+      "position": [
+        84,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 35,
+      "bit": 2,
+      "position": [
+        82,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 35,
+      "bit": 3,
+      "position": [
+        82,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 35,
+      "bit": 4,
+      "position": [
+        82,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 35,
+      "bit": 5,
+      "position": [
+        82,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 35,
+      "bit": 6,
+      "position": [
+        82,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 36,
+      "bit": 2,
+      "position": [
+        80,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 36,
+      "bit": 3,
+      "position": [
+        80,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 36,
+      "bit": 4,
+      "position": [
+        80,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 36,
+      "bit": 5,
+      "position": [
+        80,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 36,
+      "bit": 6,
+      "position": [
+        80,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 37,
+      "bit": 2,
+      "position": [
+        78,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 37,
+      "bit": 3,
+      "position": [
+        78,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 37,
+      "bit": 4,
+      "position": [
+        78,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 37,
+      "bit": 5,
+      "position": [
+        78,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 37,
+      "bit": 6,
+      "position": [
+        78,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 38,
+      "bit": 2,
+      "position": [
+        76,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 38,
+      "bit": 3,
+      "position": [
+        76,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 38,
+      "bit": 4,
+      "position": [
+        76,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 38,
+      "bit": 5,
+      "position": [
+        76,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 38,
+      "bit": 6,
+      "position": [
+        76,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 39,
+      "bit": 2,
+      "position": [
+        74,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 39,
+      "bit": 3,
+      "position": [
+        74,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 39,
+      "bit": 4,
+      "position": [
+        74,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 39,
+      "bit": 5,
+      "position": [
+        74,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 39,
+      "bit": 6,
+      "position": [
+        74,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 40,
+      "bit": 2,
+      "position": [
+        72,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 40,
+      "bit": 3,
+      "position": [
+        72,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 40,
+      "bit": 4,
+      "position": [
+        72,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 40,
+      "bit": 5,
+      "position": [
+        72,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 40,
+      "bit": 6,
+      "position": [
+        72,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 41,
+      "bit": 2,
+      "position": [
+        70,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 41,
+      "bit": 3,
+      "position": [
+        70,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 41,
+      "bit": 4,
+      "position": [
+        70,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 41,
+      "bit": 5,
+      "position": [
+        70,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 41,
+      "bit": 6,
+      "position": [
+        70,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 42,
+      "bit": 2,
+      "position": [
+        68,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 42,
+      "bit": 3,
+      "position": [
+        68,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 42,
+      "bit": 4,
+      "position": [
+        68,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 42,
+      "bit": 5,
+      "position": [
+        68,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 42,
+      "bit": 6,
+      "position": [
+        68,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 43,
+      "bit": 2,
+      "position": [
+        66,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 43,
+      "bit": 3,
+      "position": [
+        66,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 43,
+      "bit": 4,
+      "position": [
+        66,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 43,
+      "bit": 5,
+      "position": [
+        66,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 43,
+      "bit": 6,
+      "position": [
+        66,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 44,
+      "bit": 2,
+      "position": [
+        64,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 44,
+      "bit": 3,
+      "position": [
+        64,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 44,
+      "bit": 4,
+      "position": [
+        64,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 44,
+      "bit": 5,
+      "position": [
+        64,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 44,
+      "bit": 6,
+      "position": [
+        64,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 45,
+      "bit": 2,
+      "position": [
+        62,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 45,
+      "bit": 3,
+      "position": [
+        62,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 45,
+      "bit": 4,
+      "position": [
+        62,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 45,
+      "bit": 5,
+      "position": [
+        62,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 45,
+      "bit": 6,
+      "position": [
+        62,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 46,
+      "bit": 2,
+      "position": [
+        60,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 46,
+      "bit": 3,
+      "position": [
+        60,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 46,
+      "bit": 4,
+      "position": [
+        60,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 46,
+      "bit": 5,
+      "position": [
+        60,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 46,
+      "bit": 6,
+      "position": [
+        60,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 47,
+      "bit": 2,
+      "position": [
+        58,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 47,
+      "bit": 3,
+      "position": [
+        58,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 47,
+      "bit": 4,
+      "position": [
+        58,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 47,
+      "bit": 5,
+      "position": [
+        58,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 47,
+      "bit": 6,
+      "position": [
+        58,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 48,
+      "bit": 2,
+      "position": [
+        56,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 48,
+      "bit": 3,
+      "position": [
+        56,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 48,
+      "bit": 4,
+      "position": [
+        56,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 48,
+      "bit": 5,
+      "position": [
+        56,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 48,
+      "bit": 6,
+      "position": [
+        56,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 49,
+      "bit": 2,
+      "position": [
+        54,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 49,
+      "bit": 3,
+      "position": [
+        54,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 49,
+      "bit": 4,
+      "position": [
+        54,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 49,
+      "bit": 5,
+      "position": [
+        54,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 49,
+      "bit": 6,
+      "position": [
+        54,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 50,
+      "bit": 2,
+      "position": [
+        52,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 50,
+      "bit": 3,
+      "position": [
+        52,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 50,
+      "bit": 4,
+      "position": [
+        52,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 50,
+      "bit": 5,
+      "position": [
+        52,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 50,
+      "bit": 6,
+      "position": [
+        52,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 51,
+      "bit": 2,
+      "position": [
+        50,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 51,
+      "bit": 3,
+      "position": [
+        50,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 51,
+      "bit": 4,
+      "position": [
+        50,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 51,
+      "bit": 5,
+      "position": [
+        50,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 51,
+      "bit": 6,
+      "position": [
+        50,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 52,
+      "bit": 2,
+      "position": [
+        48,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 52,
+      "bit": 3,
+      "position": [
+        48,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 52,
+      "bit": 4,
+      "position": [
+        48,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 52,
+      "bit": 5,
+      "position": [
+        48,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 52,
+      "bit": 6,
+      "position": [
+        48,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 53,
+      "bit": 2,
+      "position": [
+        46,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 53,
+      "bit": 3,
+      "position": [
+        46,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 53,
+      "bit": 4,
+      "position": [
+        46,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 53,
+      "bit": 5,
+      "position": [
+        46,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 53,
+      "bit": 6,
+      "position": [
+        46,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 54,
+      "bit": 2,
+      "position": [
+        44,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 54,
+      "bit": 3,
+      "position": [
+        44,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 54,
+      "bit": 4,
+      "position": [
+        44,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 54,
+      "bit": 5,
+      "position": [
+        44,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 54,
+      "bit": 6,
+      "position": [
+        44,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 55,
+      "bit": 2,
+      "position": [
+        42,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 55,
+      "bit": 3,
+      "position": [
+        42,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 55,
+      "bit": 4,
+      "position": [
+        42,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 55,
+      "bit": 5,
+      "position": [
+        42,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 55,
+      "bit": 6,
+      "position": [
+        42,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 56,
+      "bit": 2,
+      "position": [
+        40,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 56,
+      "bit": 3,
+      "position": [
+        40,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 56,
+      "bit": 4,
+      "position": [
+        40,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 56,
+      "bit": 5,
+      "position": [
+        40,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 56,
+      "bit": 6,
+      "position": [
+        40,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 57,
+      "bit": 2,
+      "position": [
+        38,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 57,
+      "bit": 3,
+      "position": [
+        38,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 57,
+      "bit": 4,
+      "position": [
+        38,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 57,
+      "bit": 5,
+      "position": [
+        38,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 57,
+      "bit": 6,
+      "position": [
+        38,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 58,
+      "bit": 2,
+      "position": [
+        36,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 58,
+      "bit": 3,
+      "position": [
+        36,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 58,
+      "bit": 4,
+      "position": [
+        36,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 58,
+      "bit": 5,
+      "position": [
+        36,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 58,
+      "bit": 6,
+      "position": [
+        36,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 59,
+      "bit": 2,
+      "position": [
+        34,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 59,
+      "bit": 3,
+      "position": [
+        34,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 59,
+      "bit": 4,
+      "position": [
+        34,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 59,
+      "bit": 5,
+      "position": [
+        34,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 59,
+      "bit": 6,
+      "position": [
+        34,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 60,
+      "bit": 2,
+      "position": [
+        32,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 60,
+      "bit": 3,
+      "position": [
+        32,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 60,
+      "bit": 4,
+      "position": [
+        32,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 60,
+      "bit": 5,
+      "position": [
+        32,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 60,
+      "bit": 6,
+      "position": [
+        32,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 61,
+      "bit": 2,
+      "position": [
+        30,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 61,
+      "bit": 3,
+      "position": [
+        30,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 61,
+      "bit": 4,
+      "position": [
+        30,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 61,
+      "bit": 5,
+      "position": [
+        30,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 61,
+      "bit": 6,
+      "position": [
+        30,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 62,
+      "bit": 2,
+      "position": [
+        28,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 62,
+      "bit": 3,
+      "position": [
+        28,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 62,
+      "bit": 4,
+      "position": [
+        28,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 62,
+      "bit": 5,
+      "position": [
+        28,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 62,
+      "bit": 6,
+      "position": [
+        28,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 63,
+      "bit": 2,
+      "position": [
+        26,
+        58,
+        38
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 63,
+      "bit": 3,
+      "position": [
+        26,
+        58,
+        40
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 63,
+      "bit": 4,
+      "position": [
+        26,
+        58,
+        42
+      ],
+      "before": 0,
+      "after": 1
+    },
+    {
+      "row": 63,
+      "bit": 5,
+      "position": [
+        26,
+        58,
+        44
+      ],
+      "before": 1,
+      "after": 0
+    },
+    {
+      "row": 63,
+      "bit": 6,
+      "position": [
+        26,
+        58,
+        46
+      ],
+      "before": 1,
+      "after": 0
+    }
+  ],
+  "added": 79,
+  "removed": 299,
+  "scheduled_ticks": [
+    {
+      "i": "minecraft:repeater",
+      "x": 151,
+      "y": 59,
+      "z": 50,
+      "t": 2,
+      "p": -2
+    },
+    {
+      "i": "minecraft:repeater",
+      "x": 151,
+      "y": 59,
+      "z": 52,
+      "t": 2,
+      "p": -2
+    },
+    {
+      "i": "minecraft:repeater",
+      "x": 151,
+      "y": 59,
+      "z": 54,
+      "t": 2,
+      "p": -2
+    },
+    {
+      "i": "minecraft:repeater",
+      "x": 151,
+      "y": 59,
+      "z": 78,
+      "t": 2,
+      "p": -2
+    },
+    {
+      "i": "minecraft:repeater",
+      "x": 151,
+      "y": 59,
+      "z": 88,
+      "t": 2,
+      "p": -2
+    },
+    {
+      "i": "minecraft:redstone_torch",
+      "x": 152,
+      "y": 58,
+      "z": 90,
+      "t": 2,
+      "p": 0
+    },
+    {
+      "i": "minecraft:redstone_torch",
+      "x": 152,
+      "y": 58,
+      "z": 92,
+      "t": 2,
+      "p": 0
+    }
+  ],
+  "scheduled_tick_count": 7,
+  "mask_torches": 228,
+  "before_mask_torches": 448,
+  "changed_regions": 1,
+  "changed_chunks": 17,
+  "preserved_members": 24,
+  "enabled_datapacks": [
+    "vanilla"
+  ],
+  "data_version": 5136,
+  "level_dat_sha256": "9555566971ebadda104916d06281ce3e0e9285d0aab262f8a42f2a5a4943390d",
+  "command_blocks_in_scanned_box": 0
+}

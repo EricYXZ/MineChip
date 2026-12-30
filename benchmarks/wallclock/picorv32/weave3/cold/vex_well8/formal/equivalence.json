@@ -1,0 +1,58 @@
+{
+  "status": "PROVED",
+  "top": "vex_well8",
+  "method": "minechip_redproof_v1",
+  "timeout_ms": 600000,
+  "partition_bits": 8,
+  "proof_engine": "redproof-native",
+  "reference_engine": "minechip-native",
+  "physical_graph_sha256": "4dc0541540948f5aa6d96636488be4bb60de8eb803ac82a81b1f2586f9101bfb",
+  "physical_nodes": 83069,
+  "physical_ops": {
+    "IN": 8,
+    "STATE": 383,
+    "FALSE": 1,
+    "BUF": 36337,
+    "NOT": 42671,
+    "OR": 3665,
+    "TRUE": 4
+  },
+  "data_bits": 8,
+  "output_bits": 128,
+  "state_bits": 383,
+  "clock": "clk",
+  "solver": "MineChip RedProof 1",
+  "scope": "single_clock_induction",
+  "assumptions": [
+    "settled binary levels",
+    "extraction valid under the target PDK",
+    "matching starting state",
+    "one synchronous rising edge per step"
+  ],
+  "reference": "MineChip ReferenceRTL Native 1",
+  "state_aliases": {},
+  "rtl_sha256": "285add73d38cb7f9333cc9a056b9c04a79058cb84369546a3789d4b28af3182a",
+  "source_manifest_sha256": "8ce4471cbbfe71e84b1df7f2964652c46cefe4bf84ca2a20b079c78027a18579",
+  "reference_gates": 3812,
+  "reference_json_sha256": "2def42561d359dfac1441117d9431995d09aed9cccb902138c0d131ad0ff8fd0",
+  "format": "minechip/redproof-1",
+  "reference_sha256": "72e0cf41c7c7350e98290b2daeb449bc82de26aa7fe9f97f273484654856808b",
+  "miter_sha256": "7781517848d1a2019dbb9521ea8f23019912c20d5b9c392b55db176cf54ad209",
+  "symbolic_variables": 391,
+  "checked_bits": 511,
+  "undef_sources": 0,
+  "equations": 5448,
+  "distinct_goals": 334,
+  "partitions": [
+    {
+      "first": 0,
+      "count": 511,
+      "result": "unsat"
+    }
+  ],
+  "resolution_steps": 79914,
+  "evidence_sha256": "953c1ea3dcdeb73a61e484c662b215c94999b84c505f0fb0666d509783162896",
+  "elapsed_ms": 12670.455,
+  "solver_ms": 12378.208,
+  "reference_recipe_sha256": "2006585a066293ac94900e05f4a9b8913ead71688d52014b70c99fa0a0a3e67b"
+}

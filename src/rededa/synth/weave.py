@@ -114,7 +114,8 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
                 if 0 < len(reduced.nodes) * 2 < len(original.nodes):
                     timeout_ms = max(timeout_ms, 600_000)
                     print(f"Inductive state cut | {len(original.state_bits)} → "
-                          f"{len(reduced.state_bits)} Q | {hint['loop']} phases", flush=True)
+                          f"{len(reduced.state_bits)} Q | {hint['phases']} phases | "
+                          f"loop {hint['loop']}", flush=True)
                     with tempfile.TemporaryDirectory(dir=out) as work:
                         phase_proof.certify(files, top, work, defines=defines, **hint,
                                             timeout_ms=timeout_ms)

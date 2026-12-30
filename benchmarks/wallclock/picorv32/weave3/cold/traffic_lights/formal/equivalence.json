@@ -1,0 +1,56 @@
+{
+  "status": "PROVED",
+  "top": "traffic_lights",
+  "method": "minechip_redproof_v1",
+  "timeout_ms": 60000,
+  "partition_bits": 8,
+  "proof_engine": "redproof-native",
+  "reference_engine": "minechip-native",
+  "physical_graph_sha256": "d5f70079428f0b70709cb200a6577afa6edaa249bcf88fcf2b01a807dee90be3",
+  "physical_nodes": 503,
+  "physical_ops": {
+    "IN": 1,
+    "STATE": 9,
+    "BUF": 268,
+    "NOT": 197,
+    "OR": 28
+  },
+  "data_bits": 1,
+  "output_bits": 6,
+  "state_bits": 9,
+  "clock": "clk",
+  "solver": "MineChip RedProof 1",
+  "scope": "single_clock_induction",
+  "assumptions": [
+    "settled binary levels",
+    "extraction valid under the target PDK",
+    "matching starting state",
+    "one synchronous rising edge per step"
+  ],
+  "reference": "MineChip ReferenceRTL Native 1",
+  "state_aliases": {},
+  "rtl_sha256": "46fa00d506f5e1739863e447b3157fa39325faf2d90f7176759d570b7c5de4a4",
+  "source_manifest_sha256": "47fc8463f17b97547af1ae352261c1a810eb1f1573460b01fe2e181291610daa",
+  "reference_gates": 43,
+  "reference_json_sha256": "28815ddb188953a2f5d5616fb27dfc1c36a4415a5f06df0c5804006a1b1e2530",
+  "format": "minechip/redproof-1",
+  "reference_sha256": "16966edda33ff85a81d12aa677999ddc311a9df4877196c864067e71c03f2438",
+  "miter_sha256": "9fc217af7e1a0a64f1ae995dd50cbcac38259170c8caddc776a0b70c17ac3320",
+  "symbolic_variables": 10,
+  "checked_bits": 15,
+  "undef_sources": 0,
+  "equations": 67,
+  "distinct_goals": 9,
+  "partitions": [
+    {
+      "first": 0,
+      "count": 15,
+      "result": "unsat"
+    }
+  ],
+  "resolution_steps": 41,
+  "evidence_sha256": "1de220b8f520aa877deb2198ca3d91fe914b3969a98532b7aa73f8518ab2fb3a",
+  "elapsed_ms": 34.692,
+  "solver_ms": 5.264,
+  "reference_recipe_sha256": "b1a329756467a30b6ec916d19432cc1d9982451af0bca3d9ff5cc4c2566b16fa"
+}

@@ -1,0 +1,99 @@
+{
+  "format": "minechip/die-pair-1",
+  "scale": 3.125,
+  "samples": 16,
+  "boards": [
+    {
+      "snapshot_sha256": "b797cf5d4701a97c48ed1b26a3ca5fb6d2d94366c7fa57b2c1891b328524e030",
+      "size": [
+        305,
+        201,
+        307
+      ],
+      "blocks": 716419
+    },
+    {
+      "snapshot_sha256": "69e2e316dccaf145eb5e8c17e256263a9a83ef6073d254eb28c7a259896f9558",
+      "size": [
+        191,
+        284,
+        207
+      ],
+      "blocks": 545726
+    }
+  ],
+  "views": {
+    "oblique": {
+      "camera": [
+        [
+          20,
+          15,
+          0
+        ],
+        [
+          9,
+          -12,
+          -20
+        ],
+        [
+          12,
+          -16,
+          15
+        ]
+      ],
+      "resolution": [
+        2832,
+        1376
+      ],
+      "sha256": "87c639e5859f4419ac808f1f1a9266f6d2c4f838eebaea1d0616e411ad56e394"
+    },
+    "elevation": {
+      "camera": [
+        [
+          25,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -25
+        ],
+        [
+          0,
+          -25,
+          0
+        ]
+      ],
+      "resolution": [
+        2064,
+        960
+      ],
+      "sha256": "88818e00dab5b43d450f91f5ed3c06195f58beb8aa4b7bd6cbaa4d93d08b78c5"
+    },
+    "plan": {
+      "camera": [
+        [
+          25,
+          0,
+          0
+        ],
+        [
+          0,
+          -25,
+          0
+        ],
+        [
+          0,
+          0,
+          25
+        ]
+      ],
+      "resolution": [
+        2064,
+        1024
+      ],
+      "sha256": "f061418d153ef94b297ee101554ea37dd2fa4ccb17158d2f1aa57fc32ae34a78"
+    }
+  }
+}

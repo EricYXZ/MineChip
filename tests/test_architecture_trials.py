@@ -154,11 +154,14 @@ def test_architecture_rejects_policy_or_proof_drift(pair, tmp_path, monkeypatch)
         compare.compare(*pair, architecture=True, measurements=tmp_path)
 
 
-def test_signed_architecture_keeps_manual_samples_and_every_probe_byte(tmp_path):
+@pytest.mark.parametrize("schema", ["architecture", "weave3"])
+def test_signed_architecture_keeps_manual_samples_and_every_probe_byte(tmp_path, schema):
     lab, project, restored = (tmp_path / k for k in ("lab", "signed", "restored"))
     for folder in (lab, project, restored):
         folder.mkdir()
-    files = trials.BOARD + trials.DIE + trials.ARCHITECTURE
+    evidence = trials.ARCHITECTURE if schema == "architecture" else trials.WEAVE3
+    assert ("trace.csv" in evidence) == (schema == "architecture")
+    files = trials.BOARD + trials.DIE + evidence
     for root, members in ((lab, trials.RAW + trials.MIXED), (project, files)):
         for name in members:
             path = root / name
@@ -170,13 +173,15 @@ def test_signed_architecture_keeps_manual_samples_and_every_probe_byte(tmp_path)
     assert trials._contacts(project / "layout.json") == {"distributed_io": True, "blocks": []}
     probes = b"state x\r\nclock c\r\ntest retained for signoff\r\n"
     (project / "test.txt").write_bytes(probes)
-    report = {"cts": {"bank_pulses": []}, "architecture": True}
+    report = {"cts": {"bank_pulses": []}, schema: True}
     archive = tmp_path / "take-0.zip"
     trials._archive(lab, archive, report, project)
     assert trials._unpack(archive, restored) == report
     assert (restored / "test.txt").read_bytes() == probes
     for name in files:
         assert (restored / name).read_bytes() == (project / name).read_bytes()
+    with pytest.raises(ValueError, match="incompatible"):
+        trials._evidence({"weave3": True, "architecture": True})
 
 
 @pytest.mark.parametrize("folded,depth", [(False, 11), (True, 9)])

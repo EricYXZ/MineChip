@@ -1,0 +1,265 @@
+{
+  "format": "rededa/closure-1",
+  "status": "CLOSED",
+  "top": "serv_falling_compact",
+  "die": {
+    "low": [
+      0,
+      65,
+      0
+    ],
+    "high": [
+      123,
+      186,
+      141
+    ]
+  },
+  "core": {
+    "low": [
+      23,
+      70,
+      10
+    ],
+    "high": [
+      120,
+      178,
+      140
+    ]
+  },
+  "size": [
+    124,
+    122,
+    142
+  ],
+  "area": 17608,
+  "volume": 2148176,
+  "blocks": 151403,
+  "dust": 0,
+  "pads": {
+    "status": "PASS",
+    "contacts": 34,
+    "inputs": 8,
+    "outputs": 24,
+    "clocks": 1,
+    "run": 1,
+    "connected_inputs": 8,
+    "nc": []
+  },
+  "macros": null,
+  "drc": "PASS",
+  "lvs": "PASS",
+  "timing": {
+    "status": "PASS",
+    "sample_gt": 1236,
+    "settle_gt": 1212,
+    "sample_slack_gt": 24,
+    "sample_guard_gt": 24,
+    "clock_sinks": 416,
+    "clock_model": "mixed",
+    "min_feedback_hold_rt": 159,
+    "static_sink_skew_gt": 0,
+    "feedback_setup_slack_rt": 221,
+    "oscillator_gt": 1240,
+    "minimum_oscillator_gt": 824,
+    "period_slack_gt": 416
+  },
+  "physical_graph_sha256": "7b9ec8ccaea8efdfeb2d333e7d0f1bd428bc4f06b10b3e001000b16fef5f6ddd",
+  "formal": {
+    "status": "PROVED",
+    "checked_bits": 284,
+    "scope": "single_clock_induction",
+    "assumptions": [
+      "settled binary levels",
+      "extraction valid under the target PDK",
+      "matching starting state",
+      "one synchronous rising edge per step"
+    ],
+    "rtl_sha256": "1bc2a29b3d38764919a665a3ba0336ee5861f7007d521fc60c91e316923d5bec",
+    "miter_sha256": "0be4fe1266d99fa4effda4285736153087f70409490adbf32b850f407ea2829b"
+  },
+  "samples_per_load": 193,
+  "constraints": {
+    "status": "PASS",
+    "rules": {},
+    "sample_guard_gt": 24,
+    "requested_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f",
+    "effective_process_sha256": "95823db0261ae616ee9d3409b9c5b575d32a03aae98cb4e590a3b989a865233f"
+  },
+  "signoff_sha256": "7540ecd8c69d314157c0270d52b67164c73822465c279dcbabc679e158da898e",
+  "game": "PASS",
+  "archive_sha256": "c10b8d3e26aac4e58e91f7fecee32eb90c1026a8cbd0dcbf642794e6b851784c",
+  "snapshot_sha256": "02d64292fb4f06e2512cfd1e1a8fc54f49387c1658cfa5e272df80da9c86d9ae",
+  "loads": 2,
+  "sampled_vectors": 386,
+  "clock": {
+    "status": "PASS",
+    "edges": 24,
+    "run_edges": 12,
+    "resumed_edges": 12,
+    "register_bits": 260,
+    "output_bits": 24,
+    "period_gt": 1240,
+    "period_samples": 22,
+    "high_gt": 620,
+    "low_gt": 620,
+    "sample_delay_gt": 1232,
+    "skew_gt": 0,
+    "max_pair_skew_gt": 0,
+    "max_lock_spread_gt": 0,
+    "insertion_gt": 332,
+    "min_insertion_gt": 332,
+    "lock_waves": 48,
+    "lock_pairs": 7488,
+    "mode": "mixed",
+    "gated_bits": 104,
+    "gated_waves": 24,
+    "gated_openings": 736,
+    "gated_changes": 86,
+    "max_gate_skew_gt": 0,
+    "pulse_sources": 13,
+    "pulse_waves": 24,
+    "qualified_pulses": 312,
+    "gated_observations": 2496,
+    "gate_width_gt": 8,
+    "source_spread_gt": 0,
+    "pulses": [
+      {
+        "name": "@bank[0]",
+        "position": [
+          49,
+          172,
+          12
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[1]",
+        "position": [
+          49,
+          172,
+          20
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[2]",
+        "position": [
+          49,
+          172,
+          28
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[3]",
+        "position": [
+          49,
+          172,
+          36
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[4]",
+        "position": [
+          49,
+          172,
+          44
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[5]",
+        "position": [
+          49,
+          172,
+          52
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[6]",
+        "position": [
+          49,
+          172,
+          60
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[7]",
+        "position": [
+          97,
+          172,
+          12
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[8]",
+        "position": [
+          97,
+          172,
+          20
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[9]",
+        "position": [
+          97,
+          172,
+          28
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[10]",
+        "position": [
+          97,
+          172,
+          36
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[11]",
+        "position": [
+          97,
+          172,
+          44
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      },
+      {
+        "name": "@bank[12]",
+        "position": [
+          97,
+          172,
+          52
+        ],
+        "delay_gt": 298,
+        "width_gt": 8
+      }
+    ],
+    "pause_gt": 1240,
+    "hold_samples": 1241,
+    "resume_latency_gt": 86,
+    "physical_replay": true,
+    "evidence_sha256": "886edbd0c006180b51ccd441f8684bbecf2c9ea40cf095ff1a4484d98986a415"
+  },
+  "cold_reload": null,
+  "retention": null
+}

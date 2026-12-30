@@ -46,6 +46,18 @@ ARCHITECTURE = (
     *(name + ext for name in ("placed", "reloaded")
       for ext in (".csv", "_states.csv", "_timing.csv")),
 )
+# A default cold compile generates vectors from the RTL. Its stimulus
+# contract has no user-specified trace.csv. Keep the rest of the physical
+# evidence, including both independent manual reloads and the raw masks.
+WEAVE3 = tuple(name for name in ARCHITECTURE if name != "trace.csv")
+
+
+def _evidence(report):
+    require(not (report.get("architecture") and report.get("weave3")),
+            "incompatible trial archive schemas")
+    if report.get("weave3"):
+        return WEAVE3
+    return ARCHITECTURE if report.get("architecture") else ()
 
 
 def _write(z, name, data):
@@ -80,13 +92,13 @@ def _archive(lab, target, report, project=None):
             _write(z, "contacts.json", json.dumps(probes, separators=(",", ":")).encode())
             lines = (project / "test.txt").read_bytes().splitlines(keepends=True)
             _write(z, "probes.txt", b"".join(
-                line for line in lines if report.get("architecture") or
+                line for line in lines if _evidence(report) or
                 line.startswith((b"state ", b"in ", b"out ", b"clock "))
             ))
         files = BOARD + (DIE if mixed and probes.get("distributed_io") else ())
-        if report.get("architecture"):
+        if extra := _evidence(report):
             require(mixed and probes.get("distributed_io"), "expected two mixed, bare dies")
-            files += ARCHITECTURE
+            files += extra
         for name in RAW + (MIXED + files if mixed else ()):
             root = project if name in files else lab
             with (root / name).open("rb") as f:
@@ -118,10 +130,10 @@ def _unpack(archive, dest):
             (dest / "report.json").write_text(json.dumps(report), encoding="utf8")
         die = mixed and read(dest / "layout.json").get("distributed_io")
         files = BOARD + (DIE if die else ())
-        if report.get("architecture"):
+        if extra := _evidence(report):
             require(die, "architecture replay needs physical probes")
             (dest / "formal").mkdir()
-            files += ARCHITECTURE
+            files += extra
         for name in RAW + (MIXED + files if mixed else ()):
             with (dest / name).open("xb") as f:
                 part = 0
@@ -255,6 +267,7 @@ def _check(source, run, report, expected, names):
         and all(activity[k] == run[k] for k in ("changes", "neighbor_calls", "peak")),
         "activity mismatch",
     )
+    return wave
 
 
 def replay(out, *, selected_route=None):

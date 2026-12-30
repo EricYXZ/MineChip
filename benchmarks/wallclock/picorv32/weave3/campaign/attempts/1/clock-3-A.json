@@ -1,0 +1,136 @@
+{
+  "status": "PASS",
+  "edges": 240,
+  "register_bits": 1779,
+  "output_bits": 24,
+  "physical_replay": true,
+  "evidence_sha256": "985510a3fe10fd5f2029d508c680a8bea5e9b31d2c4df07ca217e00575a64ef6",
+  "period_gt": 1292,
+  "period_samples": 238,
+  "high_gt": 646,
+  "low_gt": 646,
+  "sample_delay_gt": 1284,
+  "skew_gt": 0,
+  "max_pair_skew_gt": 0,
+  "max_lock_spread_gt": 0,
+  "insertion_gt": 370,
+  "min_insertion_gt": 370,
+  "lock_waves": 480,
+  "lock_pairs": 252000,
+  "mode": "mixed",
+  "gated_bits": 1254,
+  "gated_waves": 240,
+  "gated_openings": 1312,
+  "gated_changes": 160,
+  "max_gate_skew_gt": 0,
+  "pulse_sources": 8,
+  "pulse_waves": 240,
+  "qualified_pulses": 1920,
+  "gated_observations": 300960,
+  "gate_width_gt": 8,
+  "source_spread_gt": 214,
+  "pulses": [
+    {
+      "name": "@bank[0]",
+      "position": [
+        96,
+        57,
+        167
+      ],
+      "delay_gt": 150,
+      "width_gt": 8
+    },
+    {
+      "name": "@bank[1]",
+      "position": [
+        242,
+        85,
+        34
+      ],
+      "delay_gt": 364,
+      "width_gt": 8
+    },
+    {
+      "name": "@bank[2]",
+      "position": [
+        244,
+        57,
+        251
+      ],
+      "delay_gt": 242,
+      "width_gt": 8
+    },
+    {
+      "name": "@bank[3]",
+      "position": [
+        250,
+        81,
+        30
+      ],
+      "delay_gt": 364,
+      "width_gt": 8
+    },
+    {
+      "name": "@bank[4]",
+      "position": [
+        258,
+        77,
+        26
+      ],
+      "delay_gt": 364,
+      "width_gt": 8
+    },
+    {
+      "name": "@bank[5]",
+      "position": [
+        266,
+        73,
+        22
+      ],
+      "delay_gt": 364,
+      "width_gt": 8
+    },
+    {
+      "name": "@bank[6]",
+      "position": [
+        274,
+        69,
+        18
+      ],
+      "delay_gt": 364,
+      "width_gt": 8
+    },
+    {
+      "name": "@bank[7]",
+      "position": [
+        282,
+        65,
+        14
+      ],
+      "delay_gt": 364,
+      "width_gt": 8
+    }
+  ],
+  "pause_gt": 1292,
+  "hold_samples": 1293,
+  "resume_latency_gt": 20,
+  "program_rom": {
+    "status": "PASS",
+    "samples": 240,
+    "addresses": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11
+    ],
+    "program_sha256": "794be89fc4767835b41afb041920a72ed876c48723c8fb4764917f6d1aaad037"
+  }
+}
