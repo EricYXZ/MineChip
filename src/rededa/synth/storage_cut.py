@@ -293,7 +293,7 @@ def _toggles(g, removed):
         yield name, g.make("OR", q, run)
 
 
-def _toggle_group(g, removed, banks, limit):
+def _toggle_group(g, removed, banks, limit, *, direct_holds=True):
     """Lift a contiguous set of gated increments using only signed DAG evidence.
 
     If D = run & (Q xor carry), then T = (run & carry) | (!run & Q).
@@ -368,7 +368,7 @@ def _toggle_group(g, removed, banks, limit):
             best = chosen
         if len(best) == limit:
             break
-    if len(best) >= limit:
+    if len(best) >= limit or not direct_holds:
         return best
     # A shared write enable with D = enable ? data : Q has the exact
     # copper excitation enable & (data xor Q). Only charge already
@@ -400,19 +400,46 @@ def _toggle_group(g, removed, banks, limit):
     return best
 
 
+def toggle_capacity(banks):
+    """Maximum positive-phase taps between the bank trunk and compute Q.
+
+    The active bank plan fixes the lowest clock socket. Every independent
+    toggle requires another four-block rise, leaving one clear inverter
+    pair above its highest device. Actual X/Z reservations are checked by
+    the floorplanner against the routed ingress contacts.
+    """
+    from ..pnr import near_bank
+
+    low = min(
+        near_bank.plan(b.rows, b.width, len(b.we), q_y=-16).inputs["clk"][1]
+        for b in banks
+    )
+    cell = near_bank.make_toggle()
+    headroom = cell.high[1] - cell.base
+    first = low + 10
+    return max(0, 1 + (-4 - headroom - first) // 4)
+
+
 def split(original, *, toggles=True, toggle_count=1):
     g = copy(original)
     g.nodes, g.cache = original.nodes.copy(), original.cache.copy()
     banks = arrays(g)
     _check(banks)
     removed = {k for bank in banks for row in bank.cells for k in row}
-    if type(toggle_count) is not int or not 1 <= toggle_count <= 6:
-        raise ValueError("expected one to six isolated copper ports")
-    selected = dict(list(_toggles(g, removed))[:1]) if toggles else {}
-    if toggles and toggle_count > 1:
-        bank = _toggle_group(g, removed, banks, toggle_count)
-        if len(bank) > 1:
-            selected = bank
+    if toggle_count is not None and (type(toggle_count) is not int or toggle_count < 1):
+        raise ValueError("expected a positive number of isolated copper ports")
+    selected = {}
+    if toggles:
+        capacity = toggle_capacity(banks)
+        limit = min(capacity, toggle_count) if toggle_count is not None else capacity
+        if toggle_count == 1:
+            selected = dict(list(_toggles(g, removed))[:1])
+        elif limit:
+            # A close-by DFFE uses DIN directly. Only an actual toggle
+            # excitation warrants the additional copper read/copy shaft.
+            selected = _toggle_group(g, removed, banks, limit, direct_holds=toggle_count is not None)
+            if toggle_count is not None and len(selected) <= 1:
+                selected = dict(list(_toggles(g, removed))[:1])
     states = {k: v for k, v in g.state_bits.items() if k not in removed}
     compute = {k: v for k, v in states.items() if k not in selected}
     ds = {k: v for k, v in g.next_bits.items() if k in compute}
@@ -436,34 +463,73 @@ class Compute(program_bus.ProgramCircuit):
     """All sockets are internal. Only real levers are visible as primary inputs."""
 
     @property
+    def program_pins(self):
+        return self.program["data"] if self.program else {}
+
+    @property
     def sources(self):
         return [*super().sources, *self.read_pins.values()]
 
     def as_dict(self):
-        return dict(**super().as_dict(), read_pins=self.read_pins)
+        from .fabric import Circuit
+
+        base = super().as_dict() if self.program else Circuit.as_dict(self)
+        return dict(**base, read_pins=self.read_pins)
 
 
 CLUSTER_COVERS = ("compact", "factored", "arithmetic", "shared", "grouped", "native")
 
 
+def independent_contacts(c):
+    """Give each aliased storage contact a separate, physical exit buffer.
+
+    A single read/write address may drive many socket pins. Sharing the
+    logical cone is desirable, but one fixed landing cannot occupy several
+    coordinates. Isolate all aliases, including the first, so moving a pin
+    never shortens the route of an upstream consumer or another memory.
+    """
+    from collections import Counter
+
+    from .fabric import Gate
+
+    refs = Counter(c.outputs.values())
+    if len(refs) == len(c.outputs):
+        return c
+    c = copy(c)
+    c.gates = c.gates.copy()
+    c.outputs = c.outputs.copy()
+    index = max([*c.gates, *c.sources], default=1) + 1
+    for name, v in c.outputs.items():
+        if refs[v] > 1:
+            c.gates[index] = Gate((v,))
+            c.outputs[name] = index
+            index += 1
+    return c
+
+
 def map_partition(partition, fanin=6, *, cover="compact"):
+    from . import word_gate
+    from .native_cells import bind
+
     if cover not in CLUSTER_COVERS:
         raise ValueError("unknown clustered logic cover")
+    projected, ports = word_gate.project(partition.main)
     if cover != "compact":
         from . import cluster_logic
 
         raw = cluster_logic.cover(
-            partition.main,
+            projected,
             fanin,
             share_arithmetic=cover in ("arithmetic", "shared", "grouped", "native"),
             share_addends=cover in ("shared", "grouped", "native"),
             share_groups=cover in ("grouped", "native"),
         )
     else:
-        raw = compact_logic.cover(partition.main, fanin)
-    c = program_bus.bind(raw, partition.main.program_rom)
+        raw = compact_logic.cover(projected, fanin)
+    rom = getattr(partition.main, "program_rom", None)
+    c = program_bus.bind(raw, rom) if rom else raw
     core = Compute(c.inputs, c.state, c.clock, c.gates, c.outputs, c.next, c.ties)
-    core.program = c.program
+    core.program = getattr(c, "program", None) or {}
     core.read_pins = {key: c.inputs.pop(key) for bank in partition.banks for key in bank.outputs()}
     for name in partition.toggles:
         if sense(name) in c.inputs:
@@ -471,9 +537,5 @@ def map_partition(partition, fanin=6, *, cover="compact"):
     core.boundary_nodes = raw.boundary_nodes
     core.partition = partition
     core.cluster_cover = cover
-    if cover == "native" or (cover == "grouped" and len(partition.toggles) > 1):
-        from .native_cells import map_cells
-
-        core.native_cells, core.native_links = map_cells(core)
-    core.ingress = compact_logic.cover(partition.ingress, fanin)
-    return core
+    core.ingress = bind(independent_contacts(compact_logic.cover(partition.ingress, fanin)))
+    return bind(core, ports=ports)

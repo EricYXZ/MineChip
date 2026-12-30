@@ -118,7 +118,7 @@ def array_process(kind, process=None):
         if tech[key] != stock[key]:
             raise ValueError(f"the {kind.upper()} matrix does not support a custom {key}")
     if kind == "rom":
-        return dict(tech, process="Weave 2 / mask ROM / Java 26.4", layer_height=2)
+        return dict(tech, process="Weave 3 / mask ROM / Java 26.4", layer_height=2)
     if kind == "sram":
         return dict(tech)
     raise ValueError("unknown array process")

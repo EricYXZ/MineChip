@@ -27,7 +27,7 @@ def inspect(project):
     """Read-only signoff and export checks. Never trust commands from a ZIP."""
     layout = qualify.read(project / "layout.json")
     require(
-        layout.get("format") == "weave/2"
+        layout.get("format") in ("weave/2", "weave/3")
         and not any(
             layout.get(k) for k in ("sram", "memories", "instances", "macro", "program_rom")
         )

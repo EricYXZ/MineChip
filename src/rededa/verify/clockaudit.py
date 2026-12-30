@@ -231,7 +231,7 @@ def _reference(out, spec, report, names, width, *, aperture=False, activation=No
         pins = (
             [k for k, p in layout["inputs"].items() if p == spec["reset"]]
             if layout
-            else [k for k in graph.inputs if k.lower() in {"rst", "reset", "i_rst"}]
+            else [k for k in graph.inputs if k == spec.get("reset_input")]
         )
         _require(len(pins) == 1 and data[pins[0]] == 0, "bad reset binding")
         data[pins[0]] = 1
@@ -340,7 +340,10 @@ def _program_reads(ev, names, spec, cycles):
     """Bind reads to the post-edge PC already checked against observed Q."""
     import io
 
+    from ..pnr.program_rom import Shape
+
     pins = ev.json("program-rom.json")
+    shape = Shape.pins(pins)
     if pins.get("direct"):
         binding = ev.json("firmware/socket/binding.json")
         image = ev.read("firmware/program.hex")
@@ -348,8 +351,8 @@ def _program_reads(ev, names, spec, cycles):
             pins.get("socket") is True
             and binding.get("format") == "minechip/direct-socket-1"
             and binding["status"] == "PROVED"
-            and binding["free_instruction_bits"] == 32
-            and binding["address_bits"] == 6,
+            and binding["free_instruction_bits"] == shape.width
+            and binding["address_bits"] == shape.address_bits,
             "missing direct instruction proof",
         )
         binding = dict(binding, words=[int(w, 16) for w in image.splitlines()])
@@ -365,10 +368,10 @@ def _program_reads(ev, names, spec, cycles):
     _require(
         pins["format"] == "minechip/program-rom-1"
         and pins["address_q"] == binding["projected_address"]
-        and len(set(pins["address_q"])) == 6
-        and len(binding["words"]) == 64
-        and all(type(word) is int and 0 <= word < 2**32 for word in binding["words"])
-        and image == "".join(f"{w:08x}\n" for w in binding["words"])
+        and len(pins["address_q"]) == len(set(pins["address_q"])) == shape.address_bits
+        and len(binding["words"]) == shape.depth
+        and all(type(word) is int and 0 <= word < 1 << shape.width for word in binding["words"])
+        and image.encode() == shape.hex(binding["words"])
         and hashlib.sha256(image.encode()).hexdigest() == binding["program_sha256"],
         "oscillator trial has a different program",
     )
@@ -380,7 +383,7 @@ def _program_reads(ev, names, spec, cycles):
         state = spec["expected"][i]["q"]
         address = sum(int(state[b]) << j for j, b in enumerate(bits))
         value = binding["words"][address]
-        _require(next(rows, None) == [str(i), str(at), str(address), f"{value:08x}"],
+        _require(next(rows, None) == [str(i), str(at), str(address), f"{value:0{shape.digits}x}"],
                  f"settled instruction ROM mismatch on edge {i}")
         seen.add(address)
     _require(next(rows, None) is None, "extra ROM readings")
@@ -657,7 +660,7 @@ def _verify(out):
         total_vectors=count,
         root_rises=count,
         qualified_edges=count,
-        lock_waves=count * 2,
+        lock_waves=count * 2 if any("master" in r for r in registers) else 0,
         q_bits=n,
         commands_placed=0,
     )

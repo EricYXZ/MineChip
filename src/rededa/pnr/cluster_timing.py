@@ -76,12 +76,13 @@ def _banks(pack, q_rt, drop):
 
 
 def _rom(pack, q_rt, drop):
-    """Bound all 64 factory and replacement words at each physical bit pin."""
+    """Bound all factory and replacement words at each physical bit pin."""
     c = pack.plan.c
-    if not getattr(c, "program", {}).get("direct"):
+    if not (getattr(c, "program", None) or {}).get("direct"):
         return
     values = tuple(c.program_pins.values())
-    x = 2 * pack.spans[0, values[0]].launch + 136
+    shape = program_bus.program_rom.Shape.circuit(c.program)
+    x = 2 * pack.spans[0, values[0]].launch + shape.lift_span
     worst = _ABSENT
     for i, name in enumerate(c.program["address"]):
         px, pz = pack.sites[name]
@@ -91,11 +92,11 @@ def _rom(pack, q_rt, drop):
             tap += (drop - program_bus.DIRECT_DROP) // 2 + 1
         inlet = tap + (px + 4 - x) // 2 + (pz + 2 - z) // 2
         worst = max(worst, inlet - z // 2)
-    # Westward travel on the two sides of a selected ROM row totals 65
+    # Westward travel on both sides of a selected row totals depth + 1
     # RT, independently of the programmed address. Add the decoder, mask
     # and the actual three-turn output lift.
     for node in values:
-        yield (0, node), worst + 80 + pack.coord[0, node]
+        yield (0, node), worst + shape.depth + 16 + pack.coord[0, node]
 
 
 def reserve_vertical(pack, blocks):
@@ -115,8 +116,11 @@ def reserve_vertical(pack, blocks):
 def launches(pack, *, q_rt=None):
     """Arrival of each state-derived launch, optionally with measured Q delays."""
     c = pack.plan.c
-    q_rt = {name: (q_rt or {}).get(name, 4) for name in c.state}
-    drop = near_place.ingress_drop(pack) + getattr(pack, "vertical_reserve", 0)
+    enabled = getattr(c, "write_enable", {})
+    q_rt = {name: (q_rt or {}).get(name, 8 if name in enabled else 4) for name in c.state}
+    # A compute-only capture tree has no write deck or translated bank.
+    drop = near_place.ingress_drop(pack) if hasattr(pack, "ingress") else 0
+    drop += getattr(pack, "vertical_reserve", 0)
     extra = {}
     if program := getattr(c, "program", None):
         depth = program_bus.DIRECT_DROP if program.get("direct") else program_bus.ADDRESS_DROP
@@ -128,7 +132,7 @@ def launches(pack, *, q_rt=None):
     }
     if getattr(c, "read_pins", None):
         for index, name in enumerate(getattr(c.partition, "toggles", ())):
-            _, y, _ = near_place.toggle_position(pack.grid, index)
+            _, y, _ = near_place.toggle_position(pack, index)
             # The real copper readout, two turns, descending copy shaft
             # and copy reader end at the same contact as a register Q.
             q_rt[name] = 14 + y + near_place.toggle_lift(pack) + drop
@@ -155,28 +159,46 @@ class Paths(_Paths):
         )
         self.delay = {k: 2 + gaps.get(k[0] - 1, 0) // 2 for k in pack.keys}
         self.starts = launches(pack) if starts is None else starts
-        self.endpoints = {}
+        self.endpoints, self.capture = {}, {}
+        enables = getattr(pack.plan.c, "write_enable", {})
         for name, node in pack.plan.c.next.items():
             key = pack.plan.end(name), node
             self.endpoints[key] = pack.left[key]
+            self.capture[key] = 4
+            if name in enables:
+                we = key[0], enables[name]
+                self.endpoints[we] = pack.left[we]
+                self.capture[key] = self.capture[we] = 5
         self.arr, self.tail = {}, {}
         self.parameters()
 
     def arc(self, u, v):
         # The extra NAND wall torch replaces exactly one unit of travel:
         # all legitimate collector pins lie strictly behind its launch.
-        return abs(self.seam[u] - self.pos[v]) + abs(self.pos[u] - self.seam[v]) + self.delay[v]
+        delay = abs(self.seam[u] - self.pos[v]) + abs(self.pos[u] - self.seam[v]) + self.delay[v]
+        if getattr(self.p, "jogs", None):
+            from .local_jog import penalty
+            delay += penalty(self.p, u, 1, self.pos[v]) + penalty(self.p, v, 0, self.pos[u])
+        return delay
+
+    def egress(self, k, end):
+        delay = abs(self.seam[k] - end) + self.capture[k]
+        if getattr(self.p, "jogs", None):
+            from .local_jog import penalty
+            delay += penalty(self.p, k, 1, end)
+        return delay
 
     def suffix(self, k):
         end = self.endpoints.get(k)
-        fixed = abs(self.seam[k] - end) + 4 if end is not None else _ABSENT
+        fixed = self.egress(k, end) if end is not None else _ABSENT
         return max(
             fixed, max((self.arc(k, v) + self.tail[v] for v in self.p.sinks[k]), default=_ABSENT)
         )
 
     def lengths(self):
         return {
-            k: self.arr[k] + abs(self.seam[k] - target) + 4 for k, target in self.endpoints.items()
+            k: self.arr[k] + self.egress(k, target)
+            for k, target in self.endpoints.items()
         }
 
     def worst(self):
@@ -198,7 +220,8 @@ class Paths(_Paths):
                 else:
                     arrival[k] = max(arrival[u] for u in self.p.sources[k]) + self.delay[k]
                 if k in self.endpoints:
-                    best = max(best, arrival[k] + dx * self.endpoints[k] + dz * self.pos[k] + 4)
+                    best = max(best, arrival[k] + dx * self.endpoints[k] + dz * self.pos[k]
+                               + self.capture[k])
         return best
 
 
@@ -408,7 +431,8 @@ class _Router(Paths):
                     out_down = max(out_down, cost + self.pos[v])
                 if key in self.endpoints:
                     target = self.endpoints[key]
-                    out_up, out_down = max(out_up, 4 - target), max(out_down, 4 + target)
+                    delay = self.capture[key]
+                    out_up, out_down = max(out_up, delay - target), max(out_down, delay + target)
                 launches_at = {}
                 for t, (val, prior) in incoming.items():
                     if not drive & (1 << t):
@@ -615,7 +639,8 @@ class _Router(Paths):
                 out_down = max(out_down, cost + self.pos[v])
             if key in self.endpoints:
                 end = self.endpoints[key]
-                out_up, out_down = max(out_up, 4 - end), max(out_down, 4 + end)
+                delay = self.capture[key]
+                out_up, out_down = max(out_up, delay - end), max(out_down, delay + end)
             if max(up + out_down, down + out_up) > limit:
                 continue
             lo = max(lo, (down + out_down - limit + 1) // 2)

@@ -8,8 +8,47 @@ tile has no address arm and no read selector along the Q path.
 from __future__ import annotations
 
 from . import forest, near_bank
-from .clocktree import EAST, SOUTH, WEST
+from .clocktree import EAST, NORTH, SOUTH, WEST
 from .layout import TORCH
+
+
+def control(p, site, t):
+    """One-shot side lock in the same eight-by-six bank pitch as a DFF.
+
+    A negative H-tree leaf at (1, -2, 2) takes two RT to the collector.
+    Its true arm passes a wall inverter and four repeaters, arriving at
+    six RT. Two more inversions and a side diode put the opening at five
+    RT, coincident with the ordinary master/slave capture. The last passive
+    OR is dominated by the closed clock between apertures.
+    """
+    x, z = site
+
+    def point(i, j, h=-2):
+        return x + i, t + h, z + j
+
+    p.tag, p.role = "CLK.WRITE", "clock"
+    p.diode(point(2, 2), EAST, "support_clock")
+    p.solid(point(3, 2), "clock")
+    p.diode(point(4, 2), EAST, "support_clock")
+    p.solid(point(5, 2), "clock")
+    p.wall_torch(point(3, 1), NORTH)
+    p.diode(point(3, 0), NORTH, "support_clock")
+    p.solid(point(3, -1), "clock")
+    p.diode(point(4, -1), EAST, "support_clock")
+    p.solid(point(5, -1), "clock")
+    p.diode(point(5, 0), SOUTH, "support_clock")
+    p.diode(point(5, 1), SOUTH, "support_clock")
+    p.wall_torch(point(6, 2), EAST)
+    p.solid(point(6, 2, -1), "clock")
+    p.wall_torch(point(5, 2, -1), WEST)
+    p.solid(point(5, 2, 0), "clock")
+    p.diode(point(5, 1, 0), NORTH, "support_clock")
+    p.role = "register"
+    for y in range(p.stages[p.plan.end(p.write_sites[site])]["y"], t, 2):
+        p.put((x + 4, y + 1, z + 4), TORCH)
+        p.solid((x + 4, y + 2, z + 4), "register")
+    p.wall_torch(point(5, 4, 0), EAST)
+    p.diode(point(5, 3, 0), NORTH, "support_register")
 
 
 class _WordSpec(near_bank.Plan):

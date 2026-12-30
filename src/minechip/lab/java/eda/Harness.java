@@ -699,8 +699,8 @@ final class Harness {
                 var rom=com.google.gson.JsonParser.parseString(Files.readString(pins)).getAsJsonObject();
                 if(!rom.get("format").getAsString().equals("minechip/program-rom-1"))
                     throw new IOException("unsupported instruction tap manifest");
-                loadBus(rom,"address_probes",6,addressBus);
-                loadBus(rom,"data_probes",32,dataBus);
+                loadBus(rom,"address_probes",rom.getAsJsonArray("address_z").size(),addressBus);
+                loadBus(rom,"data_probes",rom.getAsJsonArray("data_z").size(),dataBus);
                 reads=csv("rom-reads.csv","edge,sample_gt,address,word");
             } else reads=null;
             trace=csv("run-trace.csv","edge,segment,rise_gt,fall_gt,period_gt,high_gt,low_gt,sample_gt,run,clock,root,inputs,expected_q,observed_q,expected,observed,status");
@@ -743,11 +743,11 @@ final class Harness {
                 if(xyz.size()!=3)throw new IOException("invalid ROM probe coordinate");
                 bus.add(new BlockPos(xyz.get(0).getAsInt(),xyz.get(1).getAsInt(),xyz.get(2).getAsInt()));
             }
-            if(new HashSet<>(bus).size()!=width||bus.size()!=width)throw new IOException("invalid "+key);
+            if(width<1 || new HashSet<>(bus).size()!=width || bus.size()!=width)throw new IOException("invalid "+key);
         }
-        int busValue(List<BlockPos> bus) {
-            int value=0;
-            for(int i=0;i<bus.size();i++)if(repeater(bus.get(i),false))value|=1<<i;
+        java.math.BigInteger busValue(List<BlockPos> bus) {
+            var value=java.math.BigInteger.ZERO;
+            for(int i=0;i<bus.size();i++)if(repeater(bus.get(i),false))value=value.setBit(i);
             return value;
         }
         String number(int value) {return value<0?"":Integer.toString(value);}
@@ -759,8 +759,8 @@ final class Harness {
         }
         boolean torch(BlockPos p) {
             var st=level.getBlockState(p);
-            if(!st.is(Blocks.REDSTONE_TORCH))
-                throw new IllegalStateException("expected a standing redstone torch at "+p.toShortString()+" got "+st);
+            if(!st.is(Blocks.REDSTONE_TORCH)&&!st.is(Blocks.REDSTONE_WALL_TORCH))
+                throw new IllegalStateException("expected a redstone torch at "+p.toShortString()+" got "+st);
             return st.getValue(BlockStateProperties.LIT);
         }
         boolean lever(BlockPos p) {
@@ -785,7 +785,9 @@ final class Harness {
                 return;
             }
             boolean sensePulse=channel>taps.size();
-            if(!st.is(sensePulse?Blocks.REDSTONE_TORCH:Blocks.REPEATER)){glitch="clock element removed at "+p;return;}
+            if(sensePulse?(!st.is(Blocks.REDSTONE_TORCH)&&!st.is(Blocks.REDSTONE_WALL_TORCH)):!st.is(Blocks.REPEATER)){
+                glitch="clock element removed at "+p;return;
+            }
             boolean next=st.getValue(channel==0?BlockStateProperties.POWERED:
                 sensePulse?BlockStateProperties.LIT:BlockStateProperties.LOCKED);
             if(raw[channel]!=next) {
@@ -901,7 +903,7 @@ final class Harness {
                     throw new IllegalStateException("edge "+index+" period="+cycle.period+" low="+cycle.low+" GT outside bounds");
             }
             if(!spec.pulses.isEmpty())pulse=new PulseWave(cycle);
-            if(!spec.aperture)waves.add(new Wave(cycle,true));
+            if(!taps.isEmpty())waves.add(new Wave(cycle,true));
             for(var gate:gates)gate.begin();
             event(t,"ROOT_RISE",segment);
         }
@@ -909,7 +911,7 @@ final class Harness {
             if(stage!=Stage.RUN||cycle==null||cycle.fall>=0)
                 throw new IllegalStateException("unexpected clock fall");
             cycle.fall=t;
-            if(!spec.aperture)waves.add(new Wave(cycle,false));
+            if(!taps.isEmpty())waves.add(new Wave(cycle,false));
             event(t,"ROOT_FALL",segment);
             if(t-cycle.rise<spec.minHigh)throw new IllegalStateException("high pulse too short at edge "+index);
             if(launched==spec.pauseAfter || launched==spec.edges.size()) {
@@ -968,7 +970,7 @@ final class Harness {
             cycle.sample=t;
             if(reads!=null) {
                 // Read physical repeaters. Neither program words nor expected data are loaded.
-                reads.printf(Locale.ROOT,"%d,%d,%d,%08x%n",cycle.id,t,busValue(addressBus),busValue(dataBus));
+                reads.printf(Locale.ROOT,"%d,%d,%d,%0"+((dataBus.size()+3)/4)+"x%n",cycle.id,t,busValue(addressBus),busValue(dataBus));
                 reads.flush();
             }
             cycle.row=t+","+bit(lever(spec.run))+","+manual+","+bit(previousRoot)+","+data+","+expected.q()+","+q+

@@ -605,7 +605,7 @@ def _cpp():
     from ..synth.toolchain import compiler_command, bundled_helper
 
     try:
-        if bundled_helper("channel") and bundled_helper("compact"):
+        if bundled_helper("compact"):
             return {"compiler": ["MineChip Desktop"], "standard": "C++17", "via_wsl": False}
         args = compiler_command()
     except OSError as exc:

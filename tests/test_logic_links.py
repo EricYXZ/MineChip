@@ -263,7 +263,7 @@ def test_matrix_bus_contacts_keep_ascending_and_offset_ranges(masters, tmp_path)
         rtl,
         out=base,
         display=False,
-        physical={"effort": "fast", "mapper": "factor", "topology": "matrix"},
+        physical={"effort": "fast", "mapper": "factor", "topology": "grid"},
     )
     packed = tmp_path / "packed"
     pack(base, packed)

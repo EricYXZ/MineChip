@@ -255,7 +255,7 @@ def build_rtl(paths,top,out,*,parameters=None,defines=(),include_dirs=(),base=76
     dump(out/'layout.json',data)
     row=dict(mapper='word-array',topology='sram',gates=len(chip.cells),blocks=len(chip.blocks),
              size=chip.size,area=chip.area,volume=chip.volume,delay_rt=stats['delay_rt'],stages=7,selected=True)
-    report=dict(**stats,top=top,engine='native',format='weave/2',stages=7,area=chip.area,volume=chip.volume,
+    report=dict(**stats,top=top,engine='native',format='weave/3',stages=7,area=chip.area,volume=chip.volume,
         size=chip.size,vias=len(chip.vias),registers=len(chip.registers),core=row,
         objective='static word array',period_gt=period,formal=proof,drc_errors=0,macro=chip.sram,
         timing_scope='stable inputs before clock, held through physical aperture until word-line closure',

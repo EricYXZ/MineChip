@@ -109,6 +109,10 @@ def test_rejects_a_tied_bit_and_an_image_supplied_as_a_hardware_source(tmp_path)
         open_program.certify([source], TOP, tmp_path / "proof", address=PC)
     program = tmp_path / "program.sv"
     program.write_text(SOURCE)
+    # A filename alone cannot change whether this circuit has an open bus.
+    _, report = open_program.certify([program], TOP, tmp_path / "renamed", address=PC)
+    assert report["socket"]["address"] == PC
+    program.write_text(SOURCE.replace("endmodule", 'initial $readmemh("mask.hex", pc); endmodule'))
     with pytest.raises(ValueError, match="free of ROM"):
         open_program.certify([program], TOP, tmp_path / "bad", address=PC)
 

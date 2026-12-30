@@ -14,7 +14,7 @@ minechip pdk --cell TFF_BULB --cell TFFE_BULB --cell DFF_BULB --cell DFFE_BULB -
 
 ## 物理开销
 
-下表按「主从墙柱 → 铜灯」列出同一位 RTL、相同采样序列、相同预算下的离线结果。两侧均以 `--clock-source external --effort fast --objective compact` 编译。对照组使用 `--mapper factor --topology matrix --return-path wall`。包括真实拉杆、接线、支撑和输出灯。
+下表为旧版存档，按「主从墙柱 → 铜灯」列出同一位 RTL、相同采样序列、相同预算下的离线结果。两侧均以 `--clock-source external --effort fast --objective compact` 编译。在 Weave 3 上重做带周边端口的墙柱对照时，可用 `--mapper factor --clock-span 7 --return-path wall`。新布局的实测值会有变化。包括真实拉杆、接线、支撑和输出灯。
 
 | 图鉴名 | 捕获条件 | 方块 | 体积 | 最长延迟 RT | 等待 GT | 写窗用例 |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |

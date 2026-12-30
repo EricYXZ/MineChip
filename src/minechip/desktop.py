@@ -184,10 +184,10 @@ def preview(source, out):
     return meta
 
 
-def assemble(source, top="vex_snake"):
+def assemble(source, profile="raw"):
     from .flash import load_image
 
-    image, text, count = load_image(source, top=top)
+    image, text, count = load_image(source, target=profile)
     return dict(
         source=text,
         words=[f"{w:08x}" for w in image.words],
@@ -219,13 +219,13 @@ def main(argv=None):
         if action == "preview":
             p.add_argument("--out", type=Path, required=True)
         else:
-            p.add_argument("--top", choices=("vex_snake", "vex_flash8"), default="vex_snake")
+            p.add_argument("--profile", choices=("raw", "rv32-store", "rv32-load-store"), default="raw")
     args = parser.parse_args(argv)
     try:
         result = (
             preview(args.file, args.out)
             if args.action == "preview"
-            else assemble(args.file, args.top)
+            else assemble(args.file, args.profile)
         )
         print(json.dumps(result, ensure_ascii=False))
         return 0

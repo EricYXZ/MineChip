@@ -42,10 +42,9 @@ def _function(c, n, cut):
     return walk(n), data
 
 
-def candidates(c):
-    """Build exact truth tables using the signed phase of every physical gate."""
+def truth_cuts(c, roots=None):
+    """Yield bounded cuts in topological order, optionally pricing roots only."""
     options = {node: [(node,)] for node in c.sources}
-    paired = defaultdict(dict)
     for n, gate in c.gates.items():
         cuts = {()}
         for node in gate.args:
@@ -58,6 +57,8 @@ def candidates(c):
             if len(cuts) > 24:
                 cuts = set(sorted(cuts, key=lambda x: (len(x), -sum(x), x))[:24])
         options[n] = [(n,), *sorted(cuts)]
+        if roots is not None and n not in roots:
+            continue
         for cut in sorted(cuts):
             if len(cut) not in (2, 3) or any(u in c.ties for u in cut):
                 continue
@@ -67,18 +68,25 @@ def candidates(c):
                 continue
             if not (1 <= len(tree) <= 18):
                 continue
-            paired[cut].setdefault(tt, (n, tree))
-            single = _library(len(cut))[0].get(tt)
-            if single and single[0] in ("MUX2", "XOR2", "XNOR2", "GT1", "AOI21", "OAI21"):
-                kind, order = single
-                yield Primitive(
-                    kind,
-                    tuple(cut[i] for i in order),
-                    (n,),
-                    tuple(tree),
-                    tree[n],
-                    sum(len(c.gates[v].args) for v in tree),
-                )
+            yield n, cut, tt, tree
+
+
+def candidates(c):
+    """Build exact truth tables using the signed phase of every physical gate."""
+    paired = defaultdict(dict)
+    for n, cut, tt, tree in truth_cuts(c):
+        paired[cut].setdefault(tt, (n, tree))
+        single = _library(len(cut))[0].get(tt)
+        if single and single[0] in ("MUX2", "XOR2", "XNOR2", "GT1", "AOI21", "OAI21"):
+            kind, order = single
+            yield Primitive(
+                kind,
+                tuple(cut[i] for i in order),
+                (n,),
+                tuple(tree),
+                tree[n],
+                sum(len(c.gates[v].args) for v in tree),
+            )
     for cut, funcs in paired.items():
         for (s, co), (kind, order) in _library(len(cut))[1].items():
             if s in funcs and co in funcs:
@@ -163,3 +171,18 @@ def stats(cells):
         collectors=sum(len(cell.members) for cell in cells),
         depth=max((cell.depth for cell in cells), default=0),
     )
+
+
+def bind(c, *, write_gating=True, ports=None):
+    """Select the physical cut cover before placement, on every logic deck.
+
+    The links are actual arcs of the mapped graph. A shared inversion outside
+    the cut remains independently placeable. Rebinding after a logic rewrite
+    deliberately discards all stale member IDs and turn preferences.
+    """
+    if write_gating and c.next:
+        from .word_gate import apply
+
+        apply(c, ports=ports)
+    c.native_cells, c.native_links = map_cells(c)
+    return c

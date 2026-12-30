@@ -87,7 +87,6 @@ def build(
         seed=seed,
         objective="quiet",
         repair="split",
-        shrink_passes=0,
         iters=iters,
         effort="fast",
         escape=2,

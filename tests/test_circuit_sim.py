@@ -18,7 +18,7 @@ def _compile(source, out):
         frontend="native",
         proof_engine="redproof-native",
         macro="logic",
-        physical={"topology": "matrix", "effort": "fast", "mapper": "factor"},
+        physical={"topology": "grid", "effort": "fast", "mapper": "factor"},
         limit=16,
     )
     return Circuit.load(out)

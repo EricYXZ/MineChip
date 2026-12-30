@@ -32,7 +32,7 @@ def test_default_studio_and_new_projects_are_native(tmp_path):
             "--out",
             str(tmp_path),
             "--topology",
-            "matrix",
+            "grid",
             "--effort",
             "fast",
         ]

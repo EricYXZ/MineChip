@@ -55,6 +55,7 @@ def _pins(raw):
         raise ValueError("expected the four instruction ROM pin coordinates")
     pins = {k: meta[k] for k in names}
     address, data = program_rom._geometry(**pins, translated=True)
+    shape = program_rom.Shape.pins(pins)
     x, y = pins["x"], pins["y"]
     if meta.get("direct"):
         mask = meta.get("mask") or {}
@@ -66,33 +67,43 @@ def _pins(raw):
             or mask.get("word_step_x") != -2
             or mask.get("mask_y") != y + 5
             or mask.get("bit_z") != list(data)
-            or mask.get("width") != 32 or mask.get("depth") != 64
+            or mask.get("width") != shape.width or mask.get("depth") != shape.depth
             or mask.get("zero") != "air" or mask.get("one") != "redstone_torch"
-            or mask.get("byte_order") != "little" or mask.get("word_bytes") != 4
+            or mask.get("byte_order") != "little" or mask.get("word_bytes") != shape.word_bytes
             or mask.get("data_direction") != "west"
         ):
             raise ValueError("program mask map differs from the socket")
-    low, high = (x - 130, y, address[0]), (x, y + 6, data[-1])
+    low, high = (x - shape.span, y, address[0]), (x, y + 6, data[-1])
     for name, expected in (
         ("inputs", [[x, y, z] for z in address]),
-        ("outputs", [[x - 130, y + 6, z] for z in data]),
+        ("outputs", [[x - shape.span, y + 6, z] for z in data]),
     ):
         if name in meta and meta[name] != expected:
             raise ValueError(f"program ROM {name} and socket coordinates disagree")
     return pins, low, high
 
 
-def _world(project, archive):
+def _world(project, archive, meta=None):
     if archive is not None:
         return Path(archive)
-    # qualify.publish names the archive after the top, and the enclosed
-    # world MineChip-<top>. A downloaded copy may use the latter for both.
-    candidates = [
-        project / f"{prefix}{name}.zip"
-        for name in ("vex_flash8", "vex_rom8", "vex_snake", "pico_board")
-        for prefix in ("", "MineChip-")
-    ]
-    found = [path for path in candidates if path.is_file()]
+    # Prefer the published ROM/closure identity. Legacy standalone pin maps
+    # can omit it, in which case only an unambiguous local ZIP is acceptable.
+    top = (meta or {}).get("top")
+    for receipt in ("flash.json", "closure.json"):
+        path = project / receipt
+        if path.exists() or path.is_symlink():
+            identity = json.loads(_bytes(path, 16 * 1024**2), object_pairs_hook=_unique)
+            other = identity.get("top")
+            if top is not None and top != other:
+                raise ValueError("conflicting board identities for ROM readback")
+            top = other
+    if top is None:
+        candidates = project.glob("*.zip")
+    else:
+        if not isinstance(top, str) or not re.fullmatch(r"[\w$-][\w$.-]*", top):
+            raise ValueError("invalid board identity for ROM readback")
+        candidates = [project / f"{prefix}{top}.zip" for prefix in ("", "MineChip-")]
+    found = [path for path in candidates if path.is_file() and not path.is_symlink()]
     if len(found) != 1:
         raise ValueError("expected one instruction board ZIP, or specify archive explicitly")
     return found[0]
@@ -182,31 +193,29 @@ def _enabled(level):
 
 
 def _compare(words, reference, source):
-    if len(reference) != 64:
-        raise ValueError(f"{source} must contain exactly 64 words")
+    if len(reference) != len(words):
+        raise ValueError(f"{source} must contain exactly {len(words)} words")
     for index, (got, want) in enumerate(zip(words, reference, strict=True)):
         if got != want:
             raise ValueError(
-                f"saved ROM word {index} (PC 0x{4 * index:04x}) is {got:08x}, "
-                f"{source} expects {want:08x}"
+                f"saved ROM word {index} is 0x{got:x}, "
+                f"{source} expects 0x{want:x}"
             )
 
 
 def _firmware(project):
     """The reusable CPU phase omits the image. Never mix two software records."""
+    from ..synth.rv32_assembler import source_name
+
     available = []
     for tag in ("firmware", "phase"):
         folder = project / tag
         if folder.is_symlink():
             raise ValueError(f"redirected program {tag} directory")
-        candidates = [folder / name for name in ("snake.S", "well.S", "boot.S")]
-        sources = [p for p in candidates if p.exists() or p.is_symlink()]
-        if len(sources) > 1:
-            raise ValueError(f"conflicting assembly files in {tag}")
-        src, image = (sources or candidates)[0], folder / "program.hex"
+        src, image = folder / source_name(folder), folder / "program.hex"
         if not any(p.exists() or p.is_symlink() for p in (src, image)):
             continue
-        content = _bytes(image, 1024)
+        content = _bytes(image, 4 * 1024**2)
         text = _bytes(src, 1024**2) if src.exists() or src.is_symlink() else None
         available.append((tag, content, text, src.name))
     if not available:
@@ -223,7 +232,9 @@ def readback(project, *, archive=None, out=None):
     a new directory, outside the save, only after all comparisons succeed.
     """
     project = Path(project)
-    world = _world(project, archive)
+    raw_pins = _bytes(project / "program-rom.json", 1024**2)
+    pins, low, high = _pins(raw_pins)
+    world = _world(project, archive, json.loads(raw_pins))
     target = None if out is None else Path(out)
     if target is not None and (
         target.exists()
@@ -231,8 +242,6 @@ def readback(project, *, archive=None, out=None):
         or (world.is_dir() and target.resolve().is_relative_to(world.resolve()))
     ):
         raise ValueError("choose a new readback output directory outside the world")
-    raw_pins = _bytes(project / "program-rom.json", 1024**2)
-    pins, low, high = _pins(raw_pins)
     directory = world.is_dir()
     if not directory and not world.is_file():
         raise ValueError("expected a world directory or world ZIP")
@@ -246,12 +255,13 @@ def readback(project, *, archive=None, out=None):
         if state.removeprefix("minecraft:").partition("[")[0] in _COMMAND_BLOCKS:
             raise ValueError(f"command block within the scanned ROM box at {pos}")
     words = program_rom.decode(blocks, **pins)
-    hex_data = "".join(f"{word:08x}\n" for word in words).encode("ascii")
-    binary = b"".join(word.to_bytes(4, "little") for word in words)
+    shape = program_rom.Shape.pins(pins)
+    hex_data = shape.hex(words)
+    binary = shape.binary(words)
     tag, expected, text, src_name = _firmware(project)
     lines = expected.splitlines()
-    if any(not re.fullmatch(rb"[a-fA-F0-9]{8}", row) for row in lines):
-        raise ValueError(f"{tag}/program.hex must use eight hexadecimal digits per word")
+    if any(len(row) != shape.digits or not re.fullmatch(rb"[a-fA-F0-9]+", row) for row in lines):
+        raise ValueError(f"{tag}/program.hex must use {shape.digits} hexadecimal digits per word")
     _compare(words, [int(row, 16) for row in lines], f"{tag}/program.hex")
 
     assembly_sha = None
@@ -280,8 +290,8 @@ def readback(project, *, archive=None, out=None):
         world_datapack_files=0,
         enabled_datapacks=enabled,
         level_dat_checked=level is not None,
-        word_count=64,
-        width=32,
+        word_count=shape.depth,
+        width=shape.width,
         mask_torches=sum(w.bit_count() for w in words),
         words=list(words),
         hex_sha256=hashlib.sha256(hex_data).hexdigest(),

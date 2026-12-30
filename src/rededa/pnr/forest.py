@@ -185,6 +185,10 @@ def phases(p,taps,*,top=None,sites=None):
     for x,z in (p.pack.sites.values() if sites is None else sites):
         k=z+2
         if taps[x+1,k]!=(x+1,yt,k):raise ValueError('misplaced clock terminal')
+        if (x,z) in getattr(p,'write_sites',{}):
+            from .gated_word import control
+            control(p,(x,z),t)
+            continue
         p.tag='CLK.PHASE'
         p.wall_torch((x+2,yt,k),EAST)
         p.diode((x+3,yt,k),EAST,'support_clock')

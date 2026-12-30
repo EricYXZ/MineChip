@@ -27,6 +27,7 @@ def camera(tmp_path, request):
     top = "serv_well8" if bits == 128 else cpu.TOP
     (tmp_path / f"{top}.zip").write_bytes(archive)
     scene = {"views": {key: [0, 0, 0, 0, 0] for key in ["outputs", "console", "pins"]}}
+    scene["capture_size"] = [960, 1080] if bits == 128 else [1280, 800]
     (tmp_path / "showcase.json").write_text(json.dumps(scene))
     obs, expected, trace = {}, [], []
     final = 1 << (bits - 1)

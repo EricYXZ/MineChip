@@ -105,7 +105,10 @@ def _anchors(pack, axis, order, variables):
     # One row variable for every group of fixed contacts sharing Z.
     # One column variable for every D in a stack, with Q exactly X+2.
     columns = sorted({site[axis] // 2 for site in pack.sites.values()})
-    anchors = {x: order.var(x, tail=1 if axis else 3) for x in columns}
+    enables = getattr(pack.plan.c, "write_enable", {})
+    gated_rows = {pack.sites[name][1] // 2 for name in enables}
+    anchors = {x: order.var(x, tail=(2 if x in gated_rows else 1) if axis else 3)
+               for x in columns}
     for a, b in zip(columns, columns[1:]):
         order.gap(anchors[a], anchors[b], 3 if axis else 4)
     left = {}
@@ -115,6 +118,13 @@ def _anchors(pack, axis, order, variables):
         b = (pack.plan.end(name), pack.plan.c.next[name])
         state.update((a, b))
         u = anchors[site[axis] // 2]
+        if name in enables:
+            we = (pack.plan.end(name), enables[name])
+            state.add(we)
+            if axis:
+                variables[we] = (u, 2)
+            else:
+                left[we] = (u, 2)
         if axis:
             variables[a] = variables[b] = (u, 0)
         else:
@@ -154,7 +164,7 @@ def _lanes(pack, keys, axis, order, variables):
     # occupying lane implies all earlier constraints by transitivity.
     skyline = [[None] * pack.grid[1 - axis] for _ in range(2)]
     for key in sorted(keys, key=pack.coord.__getitem__):
-        i, _ = variables[key]
+        i, offset = variables[key]
         predecessors = set()
         for part, neighbors in enumerate((pack.sources[key], pack.sinks[key])):
             if part == 0 and key[0] == 0:
@@ -165,10 +175,10 @@ def _lanes(pack, keys, axis, order, variables):
             lo, end = min(pts), max(pts) + 1
             row = skyline[part]
             predecessors.update(row[lo:end])
-            row[lo:end] = [i] * (end - lo)
+            row[lo:end] = [(i, offset)] * (end - lo)
         predecessors.discard(None)
-        for j in predecessors:
-            order.gap(j, i, soft=True)
+        for j, previous in sorted(predecessors):
+            order.gap(j, i, previous - offset + 1, soft=True)
 
 
 def _taps(pack, keys, order, variables, left):
@@ -289,6 +299,13 @@ def _tighten(pack, directory, polish_rounds):
 def squeeze(pack, *, directory=None, polish_rounds=3):
     """Compact a legal layout without mutating the input or moving clock boundaries."""
     pack.validate()
+    if hasattr(pack.plan.c, "physical_groups") or getattr(pack.plan.c, "write_enable", None):
+        # The frame, register contacts and their enable offsets are fixed.
+        # Only improve the legal routes inside the selected rectangle.
+        return (
+            polish(pack, directory=directory, rounds=polish_rounds)
+            if polish_rounds else copy(pack)
+        )
     if not pack.sites or pack.front or getattr(pack.plan.c, "program", None):
         return copy(pack)
     if pack.lamp_panel not in (None, "4x6"):
@@ -320,7 +337,8 @@ def _target(pack, remove, directory):
 
 def _steps(pack):
     """Count actual collector and drive distances separately in track units."""
-    total = 0
+    total = sum(len(path) - 1 - (path[-1][0] - path[0][0])
+                for path in getattr(pack, "jogs", {}).values())
     for k, span in pack.spans.items():
         for part, pins in enumerate((pack.sources[k], pack.sinks[k])):
             if part == 0 and k[0] == 0:
@@ -520,10 +538,16 @@ def route(pack, iters, *, directory=None):
     if type(iters) is not int or not 1 <= iters <= 50000:
         raise ValueError("compact routing requires 1..50000 iterations")
     directory = directory or refine.ROOT / "build/bin"
+    from .weave3 import channel_window, guides
+
     pack.coord = banked.seed(pack)
-    if getattr(pack.plan.c, "partition", None):
+    placed = hasattr(pack.plan.c, "physical_groups")
+    if placed:
+        pack.coord = guides(pack, pack.coord)
+    if placed or getattr(pack.plan.c, "partition", None):
         from .field_place import spread
-        pack.coord = spread(pack, pack.coord)
+        steps = min(230, 24 + len(pack.keys) // 40)
+        pack.coord = spread(pack, pack.coord, steps=steps, coupled=0.22)
     pack.history = []
     anchors = getattr(pack, "word_anchors", ())
     dense_array = bool(anchors) and len(pack.keys) > 4000
@@ -537,7 +561,7 @@ def route(pack, iters, *, directory=None):
     )
     index = 0
     for radius, rounds, swap, quiet, history, band, local in passes:
-        if band and len(pack.keys) > 4000 and not getattr(pack.plan.c, "program", None):
+        if band and not placed and len(pack.keys) > 4000 and not getattr(pack.plan.c, "program", None):
             _open_channels(pack, band)
             index += 1
         nx, nz = pack.grid
@@ -546,7 +570,7 @@ def route(pack, iters, *, directory=None):
             if k in pack.fixed or any(t in pack.left for t in pack.neighbors(k)):
                 continue
             reach = local if k in anchors else radius
-            limits[k] = max(0, x - reach), min((nx if k[0] % 2 else nz) - 1, x + reach)
+            limits[k] = channel_window(pack, k, reach, initial=not index)
         step = refine.Pass(
             nx,
             nz,

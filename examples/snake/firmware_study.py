@@ -16,8 +16,10 @@ import json
 from pathlib import Path
 
 from examples.snake import cpu, machine, victory
-from minechip.snake_play import sequence
-from rededa import rv32_assembler, snake_profile
+from examples.snake.console import sequence
+from rededa import rv32_assembler, rv32_profile
+
+snake_profile = rv32_profile.load("rv32-load-store")
 
 EVIDENCE = machine.HERE / "evidence" / "firmware.json"
 CACHED = machine.HERE / "cached.S"

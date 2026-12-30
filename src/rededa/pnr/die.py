@@ -17,15 +17,14 @@ def bounds(points):
 
 def use(name,kind='',clock='clk'):
     if name==clock or kind=='clock':return 'clock'
-    stem=name.split('[')[0].lower()
-    if kind=='run' or stem in ('we','en','rst','reset','load','write','ce','rst_n'):return 'control'
-    if stem in ('addr','address','index','row','location','pc','raddr','waddr','raddr0','raddr1'):return 'address'
+    if kind=='run':return 'control'
     return 'data'
 
 
 def contacts(pads,clock=None):
     return [dict(name=d['name'],position=d['contact'],socket=d['socket'],face=d['facing'],
-                 direction='output' if d['kind']=='output' else 'input',use=use(d['name'],d['kind'],clock))
+                 direction='output' if d['kind']=='output' else 'input',
+                 use=d.get('use',use(d['name'],d['kind'],clock)))
             for d in pads]
 
 
@@ -41,6 +40,7 @@ def manifest(data):
                   for k in ('master','slave','q','d') if k in v)
     inner=data.get('core') or (bounds(points) if points else outer)
     return dict(format='rededa/abstract-1',kind='chip',name=data['top'],**outer,
+                **({'routing_frame':data['routing_frame']} if 'routing_frame' in data else {}),
                 size=data['size'],die=outer,core=inner,pins=contacts(data.get('pads',[]),data.get('clock')),
                 obstructions=data.get('keepouts',[]),instances=data.get('instances',[]),nets=data.get('nets',[]))
 
@@ -65,7 +65,7 @@ class Geometry(Chip):
     def layout(self,name):
         self.refresh()
         keys=['clock','inputs','outputs','registers','stages','events','cells','vias','low','high','size','pads']
-        data=dict(top=name,format='weave/2',**{k:getattr(self,k) for k in keys})
+        data=dict(top=name,format='weave/3',**{k:getattr(self,k) for k in keys})
         data['blocks']=[[*q,b,self.tags[q],self.classes[q]] for q,b in self.blocks.items()]
         if getattr(self,'sram',None):data['sram']=self.sram
         return data

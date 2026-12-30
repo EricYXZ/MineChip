@@ -95,7 +95,7 @@ def route(
     )
     require(
         options.mapper in ("auto", "factor", "bulb")
-        and options.topology in ("auto", "matrix")
+        and options.topology in ("auto", "grid")
         and options.io == "pads"
         and not any(
             (
@@ -110,7 +110,7 @@ def route(
             )
         )
         and options.cts == "auto",
-        "event banks require matrix-local pins, detector clocks and automatic, factor or bulb mapping",
+        "event banks require perimeter pins, detector clocks and automatic, factor or bulb mapping",
     )
     require(not no_gating or not options.clock_gating, "contradictory clock gating options")
     bounds = {

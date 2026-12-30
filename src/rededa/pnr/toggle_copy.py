@@ -26,7 +26,9 @@ def attach(p, source, y, *, paired=None):
     ]
     if paired is not None:
         r = p.registers[paired]
-        names = [paired] if "master" in r and tuple(r["q"]) == source else []
+        names = [paired] if ("master" in r or "feedback" in r) and tuple(
+            r.get("feedback", r["q"])
+        ) == source else []
     if len(names) != 1 or source not in p.blocks:
         raise ValueError("no unique primary copper readout below the launch socket")
     name = names[0]
@@ -131,8 +133,11 @@ def decode(e, reader, observer, relay):
         "wrong hinge, side injection or additional observer",
     )
     if e.facing(door) == SIDE["west"]:
-        expect(shift(door, SIDE["east"]) in e.qpins, "COPY.ACTUATOR", door,
-               "west-facing copy requires an adjacent registered launch")
+        # The upper physical slave may be the only supplied Q pin.
+        # _paired validates the receiver and qualify binds its decoded owner.
+        expect(shift(door, SIDE["east"]) in e.qpins
+               or e.kind(shift(door, SIDE["east"], 2)) == "repeater",
+               "COPY.ACTUATOR", door, "west-facing copy requires an adjacent registered launch")
         return _paired(e, door, copy, reader, relay, tap, len(shaft))
     output = shift(door, SIDE["west"])
     hi, mid, lo, base = (shift(output, DOWN, i) for i in range(1, 5))
@@ -198,7 +203,7 @@ def _paired(e, door, copy, reader, relay, tap, height):
     e.require(primary_read, "comparator")
     e.require(primary, lvs.BULB)
     expect(
-        output in e.qpins and lvs.conductor(e.kind(output))
+        lvs.conductor(e.kind(output))
         and e.dirs[driver] == e.dirs[primary_read] == SIDE["east"]
         and e.delay[driver] == 1 and driver not in e.locks
         and e.driven[driver] == [primary_read]
@@ -206,7 +211,10 @@ def _paired(e, door, copy, reader, relay, tap, height):
         and not e.driven[door],
         "COPY.LAUNCH", door, "only an isolated registered level can drive a second deck",
     )
-    name = e.qpins[output]
+    # A single-lock word's correspondence is at the upper slave. The
+    # comparator may be visited later, so defer that binding until every
+    # physical return has been independently decoded.
+    name = e.qpins.get(output, primary_read)
     expect(name not in e.toggle_copies, "COPY.ALIAS", copy, "duplicate auxiliary copy")
     e.toggle_copies[name] = dict(
         primary=primary, primary_read=primary_read, output=output, source=door,
@@ -223,12 +231,18 @@ def _paired(e, door, copy, reader, relay, tap, height):
 
 def qualify(e):
     """Bind the observed shaft to the independently recognized pulsed cell."""
+    owners = {r["receiver"]: k for k, r in e.reg.items() if "receiver" in r}
+    for site in [k for k in e.toggle_copies if isinstance(k, tuple)]:
+        owner = owners.get(site)
+        expect(owner is not None and owner not in e.toggle_copies, "COPY.PRIMARY", site,
+               "missing or duplicated gated feedback owner")
+        e.toggle_copies[owner] = e.toggle_copies.pop(site)
     for name, link in e.toggle_copies.items():
         primary, copy = link["primary"], link["receiver"]
         r = e.reg[name]
         if link.get("paired"):
             read = link["primary_read"]
-            expect("master" in r and "slave" in r and read in e.rec
+            expect(("master" in r or "column_height" in r) and "slave" in r and read in e.rec
                    and r.get("receiver", r["q"]) == read and e.rec[read][0] == primary,
                    "COPY.PRIMARY", primary, "the source is not a recognized paired Q")
         else:

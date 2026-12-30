@@ -1165,12 +1165,10 @@ def generate(out: Path, oracle, *, limit=512, cycles=None, trace=None, seed=2604
     total = sum(m["depth"] * m["width"] for m in instances if m["kind"] in ("sram","sram_1r1w","sram_2r1w"))
     if not total or total != oracle.m:
         return None
-    if any(
-        k.lower() in {"rst", "reset", "i_rst", "reset_n", "rst_n"}
-        for k in oracle.c.inputs
-    ):
+    physical = _read(out / "physical.json")
+    if set(oracle.c.inputs) != set(physical["inputs"]):
         return None
-    taps = _Taps(_read(out / "physical.json"), instances, oracle)
+    taps = _Taps(physical, instances, oracle)
     if len(taps.owned) != oracle.m:
         return None
     _require(

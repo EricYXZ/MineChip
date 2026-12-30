@@ -12,7 +12,7 @@ from zipfile import ZipFile
 import pytest
 
 from examples.snake import archive, cpu, firmware_study, machine, victory
-from minechip import snake_play
+from examples.snake import console as snake_play
 from rededa import rv32_assembler
 from tools import audit_native, check_repository, package_desktop
 
@@ -97,13 +97,13 @@ def test_extra_files_cannot_enter_published_observations(tmp_path):
 
 
 def test_native_audit_permits_only_the_exact_portable_router(tmp_path):
-    router = tmp_path / "channel.exe"
+    router = tmp_path / "compact.exe"
     router.write_bytes(b"router used only as test data")
     events = Counter()
-    watch = audit_native.watch(events, {"channel": (router, audit_native.sha(router))})
+    watch = audit_native.watch(events, {"compact": (router, audit_native.sha(router))})
     watch("subprocess.Popen", (None, [str(router)], None, None))
-    assert events == {"channel": 1}
-    for argv in ([str(router), "run"], ["channel.exe"], [str(tmp_path / "compact.exe")], ["yosys"]):
+    assert events == {"compact": 1}
+    for argv in ([str(router), "run"], ["compact.exe"], [str(tmp_path / "unexpected.exe")], ["yosys"]):
         with pytest.raises(ValueError, match="unexpected"):
             watch("subprocess.Popen", (None, argv, None, None))
     with pytest.raises(ValueError, match="unexpected"):

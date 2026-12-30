@@ -1,35 +1,110 @@
-"""A socketed 64 x 32 program mask made of vanilla redstone components.
+"""Dimensioned, editable masks built from vanilla redstone components.
 
-Address and data travel west, and word lines travel south. A word's six
-decoder torches combine mismatches. Each programmed standing torch inverts
-that mismatch line onto one of the 32 independent horizontal data tracks.
-All intersections remain wired, including for a completely empty program.
+Address and data travel west. Word lines travel south. Each address code
+has a physical row and each data bit has an independent horizontal track.
+All intersections remain wired, even for a completely empty program.
 """
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from functools import lru_cache
+
+
+@dataclass(frozen=True)
+class Shape:
+    """Electrical footprint and exact byte encoding of a single mask socket."""
+
+    address_bits: int
+    width: int
+
+    def __post_init__(self):
+        if (type(self.address_bits) is not int or type(self.width) is not int
+                or not 1 <= self.address_bits <= 16 or not 1 <= self.width
+                or self.depth * self.width > 1 << 20):
+            raise ValueError("mask size exceeds the physical socket resource limit")
+
+    @classmethod
+    def pins(cls, info):
+        return cls(len(info["address_z"]), len(info["data_z"]))
+
+    @classmethod
+    def circuit(cls, program):
+        address = program["address"] if "address" in program else program["projected_address"]
+        return cls(len(address), len(program["data"]))
+
+    @property
+    def depth(self):
+        return 1 << self.address_bits
+
+    @property
+    def span(self):
+        return 2 * (self.depth + 1)
+
+    @property
+    def lift_span(self):
+        return self.span + 6
+
+    @property
+    def turns(self):
+        return 2 * (self.address_bits + 1)
+
+    @property
+    def contacts(self):
+        return self.depth * self.width
+
+    @property
+    def digits(self):
+        return (self.width + 3) // 4
+
+    @property
+    def word_bytes(self):
+        return (self.width + 7) // 8
+
+    @property
+    def data_rows(self):
+        # The first data track is four blocks south of the last decoder lane.
+        start = 3 * self.address_bits - 2
+        return range(start, start + self.width)
+
+    def validate(self, words):
+        message = f"expected {self.depth} unsigned {self.width}-bit program words"
+        try:
+            image = tuple(words)
+        except TypeError as exc:
+            raise ValueError(message) from exc
+        if len(image) != self.depth or any(type(w) is not int or not 0 <= w < 1 << self.width
+                                           for w in image):
+            raise ValueError(message)
+        return image
+
+    def hex(self, words):
+        return "".join(f"{w:0{self.digits}x}\n" for w in self.validate(words)).encode("ascii")
+
+    def binary(self, words):
+        return b"".join(w.to_bytes(self.word_bytes, "little") for w in self.validate(words))
 
 
 def _geometry(x, y, address_z, data_z, *, translated=False):
     if type(x) is not int or type(y) is not int or not -64 <= y <= 313:
         raise ValueError("program ROM requires integer origins and seven buildable levels")
 
-    def tracks(raw, count, pitch):
+    def tracks(raw, pitch):
         try:
             values = tuple(raw)
         except TypeError as exc:
             raise ValueError("program ROM requires two sequences of Z coordinates") from exc
         if (
-            len(values) != count
+            not values
             or any(type(v) is not int for v in values)
             or any(b - a < pitch or (b - a) % 2 for a, b in zip(values, values[1:]))
         ):
-            raise ValueError(f"expected {count} increasing Z coordinates at even pitch >= {pitch}")
+            raise ValueError(f"expected increasing Z coordinates at even pitch >= {pitch}")
         return values
 
-    address = tracks(address_z, 6, 6)
-    data = tracks(data_z, 32, 2)
+    address = tracks(address_z, 6)
+    data = tracks(data_z, 2)
+    Shape(len(address), len(data))
     if (address[0] - data[0]) % 2 or (not translated and address[0] % 2):
         raise ValueError("program ROM pins must lie on the same even Z grid before translation")
     if data[0] < address[-1] + 4:
@@ -38,7 +113,8 @@ def _geometry(x, y, address_z, data_z, *, translated=False):
 
 
 def decoder(address, row_end, put, west, inputs):
-    """Shared 64-row mismatch decoder, independent of mask and data encoding."""
+    """Emit both polarities of each tapped address wire."""
+    depth = 1 << len(address)
     for bit, base in enumerate(address):
         tag = f"ROM.addr[{bit}]"
         inputs.append(put(0, 0, base, "lime_concrete", tag, "input"))
@@ -49,14 +125,13 @@ def decoder(address, row_end, put, west, inputs):
         for polarity in (0, 1):
             z = base + 2 * polarity
             material = "light_blue_concrete" if polarity else "cyan_concrete"
-            # Last decoded row with this address bit low is 63 - 2**bit.
-            final = 128 if polarity else 128 - (2 << bit)
+            final = 2 * depth if polarity else 2 * depth - (2 << bit)
             put(0, 2, z, material, tag, "x")
             for u in range(2, final + 1, 2):
                 west(u - 1, 2, z, tag)
                 put(u, 2, z, material, tag, "x")
 
-    for row in range(64):
+    for row in range(depth):
         u = 2 * (row + 1)
         tag = f"ROM.row[{row}]"
         taps = {z + 2 * ((row >> bit) & 1) for bit, z in enumerate(address)}
@@ -74,12 +149,9 @@ def decoder(address, row_end, put, west, inputs):
 def make(words, *, x, y, address_z, data_z):
     """Build a bare tile. Socket lists are ordered by bit, with LSB first."""
     address, data = _geometry(x, y, address_z, data_z)
-    try:
-        image = tuple(words)
-    except TypeError as exc:
-        raise ValueError("expected 64 program words") from exc
-    if len(image) != 64 or any(type(w) is not int or not 0 <= w < 2**32 for w in image):
-        raise ValueError("expected 64 unsigned 32-bit program words")
+    shape = Shape(len(address), len(data))
+    image = shape.validate(words)
+    span = shape.span
     blocks, inputs, outputs = [], [], []
 
     def put(u, h, z, block, tag, role):
@@ -107,16 +179,16 @@ def make(words, *, x, y, address_z, data_z):
             else:
                 material = "cyan_concrete" if bit % 8 else "light_blue_concrete"
             put(u, 6, z, material, tag, "x")
-        west(129, 6, z, tag, "output")
-        outputs.append(put(130, 6, z, "yellow_concrete", tag, "output"))
+        west(span - 1, 6, z, tag, "output")
+        outputs.append(put(span, 6, z, "yellow_concrete", tag, "output"))
 
     return dict(
         blocks=blocks,
         inputs=inputs,
         outputs=outputs,
-        low=[x - 130, y, address[0]],
+        low=[x - span, y, address[0]],
         high=[x, y + 6, data[-1]],
-        size=[131, 7, data[-1] - address[0] + 1],
+        size=[span + 1, 7, data[-1] - address[0] + 1],
     )
 
 
@@ -182,7 +254,7 @@ def _incoming(raw, side):
 def _isolation(blocks, local, low, high):
     """Support bare sockets, external fixtures and the integrated CPU routes.
 
-    Only the six lime sockets may receive power across a tile face. Adjacent
+    Only the lime sockets may receive power across a tile face. Adjacent
     diodes pointing away from the tile are unrelated to this check.
     """
     for (a, b, c), name in local.items():
@@ -207,7 +279,7 @@ def _isolation(blocks, local, low, high):
 
 
 def decode(blocks, *, x, y, address_z, data_z):
-    """Recover 64 words from coordinates and vanilla states alone.
+    """Recover the words from coordinates and vanilla states alone.
 
     This reader does not call make() or consult cell tags, bit counts or a
     program image. It checks all contacts and insulating supports, evaluates
@@ -215,6 +287,8 @@ def decode(blocks, *, x, y, address_z, data_z):
     torches. A valid torch edit changes the result regardless of block color.
     """
     address, data = _geometry(x, y, address_z, data_z, translated=True)
+    shape = Shape(len(address), len(data))
+    depth, span = shape.depth, shape.span
     if not hasattr(blocks, "items") or not hasattr(blocks, "get"):
         raise ValueError("program ROM readback requires a coordinate-to-state mapping")
     local = {}
@@ -224,13 +298,13 @@ def decode(blocks, *, x, y, address_z, data_z):
         a, b, c = pos
         if type(a) is not int or type(b) is not int or type(c) is not int:
             raise ValueError("expected integer block coordinates")
-        if x - 130 <= a <= x and y <= b <= y + 6 and address[0] <= c <= data[-1]:
+        if x - span <= a <= x and y <= b <= y + 6 and address[0] <= c <= data[-1]:
             if not isinstance(state, str):
                 raise ValueError("invalid program ROM coordinate or block state")
             kind = _component(state)
             if kind not in ("air", "cave_air", "void_air"):
                 local[pos] = kind
-    _isolation(blocks, local, (x - 130, y, address[0]), (x, y + 6, data[-1]))
+    _isolation(blocks, local, (x - span, y, address[0]), (x, y + 6, data[-1]))
 
     def require(a, height, z, *allowed):
         pos = a, y + height, z
@@ -243,7 +317,7 @@ def decode(blocks, *, x, y, address_z, data_z):
         require(a, height - 1, z, "cyan_stained_glass")
 
     # Lane i in this truth table is the settled response to input address i.
-    full = (1 << 64) - 1
+    full = (1 << depth) - 1
     signals = {}
     for bit, z in enumerate(address):
         require(x, 0, z, "lime_concrete")
@@ -251,17 +325,17 @@ def decode(blocks, *, x, y, address_z, data_z):
         require(x, 0, z + 1, "redstone_wall_torch/south")
         require(x, 1, z + 1, "yellow_concrete")
         require(x, 1, z + 2, "redstone_wall_torch/south")
-        high = sum(1 << i for i in range(64) if i >> bit & 1)
+        high = sum(1 << i for i in range(depth) if i >> bit & 1)
         signals[z], signals[z + 2] = full ^ high, high
 
     # Discover the decoder taps from each standing torch. The truth table
     # must select one unique physical row at exactly its own address.
     limits = {}
-    for row in range(64):
+    for row in range(depth):
         a = x - 2 * (row + 1)
         taps = {z for z in signals if local.get((a, y + 3, z)) == "redstone_torch"}
-        if len(taps) != 6:
-            raise ValueError(f"program ROM decoder row {row} does not have six taps")
+        if len(taps) != len(address):
+            raise ValueError(f"program ROM decoder row {row} does not have {len(address)} taps")
         mismatch = 0
         for z in taps:
             require(a, 3, z, "redstone_torch")
@@ -282,11 +356,11 @@ def decode(blocks, *, x, y, address_z, data_z):
             if a != x:
                 west(a + 1, 2, z)
 
-    words = [0] * 64
+    words = [0] * depth
     for bit, z in enumerate(data):
-        require(x - 130, 6, z, "yellow_concrete")
-        west(x - 129, 6, z)
-        for a in range(x - 128, x, 2):
+        require(x - span, 6, z, "yellow_concrete")
+        west(x - span + 1, 6, z)
+        for a in range(x - 2 * depth, x, 2):
             require(a, 6, z, "yellow_concrete", "light_blue_concrete", "cyan_concrete")
             if (a, y + 5, z) in local:
                 require(a, 5, z, "redstone_torch")

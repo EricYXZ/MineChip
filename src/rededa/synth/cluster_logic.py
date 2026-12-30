@@ -678,13 +678,23 @@ def _physical(c, fanin):
         if not 1 <= len(gate.args) <= fanin:
             raise ValueError("illegal cluster collector fanin")
         append(k, "NAND" if gate.inv else "AND", gate.args)
+    next_bits = {name: ids[v] for name, v in c.next.items()}
+    for name, enable in getattr(c, "write_enable", {}).items():
+        # This is the logical mapper proof. Physical signoff independently
+        # derives the enable from voxel-level side locks and one-shots.
+        off, kept, written, output = (object() for _ in range(4))
+        append(off, "NOT", (enable,))
+        append(kept, "AND", (off, c.state[name]))
+        append(written, "AND", (enable, c.next[name]))
+        append(output, "OR", (kept, written))
+        next_bits[name] = ids[output]
     return dict(
         nodes=nodes,
         clock=c.clock,
         inputs={name: ids[v] for name, v in c.inputs.items()},
         state={name: ids[v] for name, v in c.state.items()},
         outputs={name: ids[v] for name, v in c.outputs.items()},
-        next={name: ids[v] for name, v in c.next.items()},
+        next=next_bits,
         initial_state=getattr(c, "initial_state", {}).copy(),
     )
 

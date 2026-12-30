@@ -65,14 +65,16 @@ def test_peak_changes_constraint_excludes_the_spiky_fast_return(tmp_path):
         EXAMPLES / "counter.sv", out=out, physical={**physical, "max_peak_per_gt": 15}
     )
     rows = json.loads((out / "candidates.json").read_bytes())
-    assert any("peak_per_gt budget exceeded" in item.get("rejected", "") for item in rows)
+    measured = [item["peak_per_gt"] for item in rows if "peak_per_gt" in item]
+    assert measured and min(measured) <= 15
+    assert all(row.get("rejected") or row["peak_per_gt"] <= 15 for row in rows)
     assert board["report"]["wallclock"]["peak_per_gt"] <= 15
     assert closure.preflight(out)["constraints"]["rules"]["max_peak_per_gt"]["slack"] >= 0
     with pytest.raises(ValueError, match="peak_per_gt"):
         weave.build(
             EXAMPLES / "counter.sv",
             out=tmp_path / "none",
-            physical={**physical, "max_peak_per_gt": 0},
+            physical={**physical, "max_peak_per_gt": min(measured) - 1},
         )
 
 

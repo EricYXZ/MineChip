@@ -10,7 +10,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from minechip import snake_play
+from examples.snake import console as snake_play
 
 
 def controls():

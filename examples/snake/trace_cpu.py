@@ -22,8 +22,10 @@ from examples.falling.native8 import _settle
 from examples.frontend.serv_trace.generate import simulate
 from examples.snake import cpu
 from examples.vexriscv import observe, prepare
-from rededa import gold, reference_rtl_native, rtl_proof, rv32_assembler, snake_profile
+from rededa import gold, reference_rtl_native, rtl_proof, rv32_assembler, rv32_profile
 from rededa.rtl import read_design
+
+snake_profile = rv32_profile.load("rv32-load-store")
 
 require = observe.require
 TOP = "snake_cpu_probe"
@@ -334,7 +336,7 @@ def verify(rows, steps, image):
         if valid:
             require(
                 row["sel"] == 15
-                and row["db_addr"] in (snake_profile.STORES if row["we"] else snake_profile.LOADS),
+                and row["db_addr"] in (snake_profile.stores if row["we"] else snake_profile.loads),
                 f"invalid memory access at edge {i}",
             )
             if row["ack"]:
@@ -419,7 +421,7 @@ def verify(rows, steps, image):
         retired=len(commits),
         jumps=commits.count(jump),
         rf_writes=len(register_writes),
-        loads=sum(addr in snake_profile.LOADS for addr, _ in sequence),
+        loads=sum(addr in snake_profile.loads for addr, _ in sequence),
         stores=steps + 1,
         init_writes=1,
         decode_stalls=stalls,

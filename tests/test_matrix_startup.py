@@ -6,7 +6,7 @@ from rededa import anvil, weave
 
 
 @pytest.mark.parametrize("preset,expected", [("", True), (" = 1'b0", True), (" = 1'b1", False)])
-def test_late_matrix_data_repeater_starts_at_settled_level(tmp_path, preset, expected):
+def test_late_wall_data_repeater_starts_at_settled_level(tmp_path, preset, expected):
     src = tmp_path / "toggle.sv"
     src.write_text(
         f"module toggle(input clk,output reg q{preset});always @(posedge clk) q<=~q;endmodule"
@@ -15,7 +15,7 @@ def test_late_matrix_data_repeater_starts_at_settled_level(tmp_path, preset, exp
     weave.build(
         src,
         out=project,
-        physical=dict(mapper="factor", topology="matrix", clock_source="external"),
+        physical=dict(mapper="factor", clock_span=7, clock_source="external"),
         return_path="wall",
     )
     layout = json.loads((project / "layout.json").read_bytes())

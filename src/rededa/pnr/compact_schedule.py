@@ -128,6 +128,9 @@ def schedule(c, earliest, uses, depth):
     if not c.next:
         raise ValueError("compact scheduling requires a register bank")
     arrays = words(c, uses)
+    enables = getattr(c, "write_enable", {})
+    if enables:
+        depth = max(depth, _even(max(earliest[v] for v in enables.values())))
     # An H-tree needs room for its two-block subplanes. Avoid paying for
     # a second tree on tiny banks, where a single level is usually cheaper.
     cut = 0
@@ -154,7 +157,9 @@ def schedule(c, earliest, uses, depth):
     # The primary array returns locally. The remaining state stays above
     # the logic, including all register outputs tapped by package pads.
     for (bank, _), group in arrays.items():
-        end = max(earliest[k.output] for k in group)
+        end = max(
+            max(earliest[k.output], earliest[enables.get(k.name, k.output)]) for k in group
+        )
         local = (
             cut
             and end <= cut
@@ -166,6 +171,8 @@ def schedule(c, earliest, uses, depth):
             if local:
                 returns[k.name] = target
                 limits[k.output] = target
+                if k.name in enables:
+                    limits[enables[k.name]] = target
             landing = target
             # Write data travels along the bit direction and the enable
             # along the word. A private arm can move without dragging a
@@ -185,6 +192,7 @@ def schedule(c, earliest, uses, depth):
         floor, locked = earliest, {}
     times = spread(c, floor, uses, depth, locked=locked, deadlines=limits)
     ends = dict.fromkeys(c.terminals, depth)
+    ends.update(dict.fromkeys(enables.values(), depth))
     ends.update(limits)
     rows = [dict.fromkeys(c.sources)] + [{} for _ in range(depth)]
     for n, start in times.items():
@@ -260,10 +268,10 @@ def word_order(c, names, columns):
     return slots
 
 
-def sites(names, columns, nx, nz):
+def sites(names, columns, nx, nz, *, enable=False):
     """Leave access lanes beside the bank and preserve a legal H-tree pitch."""
     nr = (len(names) + columns - 1) // columns
-    slack = nz - 2 - 3 * (nr - 1)
+    slack = nz - (3 if enable else 2) - 3 * (nr - 1)
     if slack < 0:
         raise ValueError("compact H-tree needs at least six blocks between rows")
     rows = [3 * r + round(slack * r / max(nr - 1, 1)) for r in range(nr)]

@@ -79,7 +79,7 @@ def overlay(layout, positions, values, graph):
     """Only physical contacts get levels. Synthetic memory next-state nodes can
     share coordinates with the stored Q and must not overwrite the actual bit.
     """
-    if layout.get("format") == "weave/2" and len(layout["blocks"]) <= 100_000:
+    if layout.get("format") in ("weave/2", "weave/3") and len(layout["blocks"]) <= 100_000:
         e = lvs.Extractor(layout)
         checked = e.extract()
         if layout.get("sram") or layout.get("memories"):

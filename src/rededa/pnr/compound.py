@@ -291,7 +291,6 @@ def candidate(graph, process, options, rows):
         or options.cts != "auto"
         or options.schedule != "auto"
         or options.spread
-        or options.router == "classic"
         or options.lamp_panel
         or options.padding != 1
     ):

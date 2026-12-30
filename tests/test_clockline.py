@@ -252,8 +252,8 @@ def test_clock_span_rejects_undriven_and_unsafe_routes():
         dict(clock_line="rail"),
         dict(clock_span=7, clock_line="dust"),
         dict(clock_span=7, clock_gating=True),
-        dict(clock_span=7, clock_source="ring", topology="matrix"),
-        dict(clock_span=7, clock_source="external", topology="grid"),
+        dict(clock_span=7, clock_source="ring", grid=(8, 8, 2)),
+        dict(clock_span=7, clock_source="external", grid=(8, 8, 1)),
         dict(clock_span=7, clock_source="ring", io="rail"),
     ):
         with pytest.raises(ValueError, match="clock span"):

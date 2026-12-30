@@ -50,7 +50,7 @@ def test_real_board_period_remains_on_frontier_even_with_higher_static_delay():
 
 
 class Seed(negotiated.Packed):
-    def solve(self, iters, verbose):
+    def route(self, iters):
         self.coord = dict.fromkeys(self.keys, 0)
         self.coord.update(self.fixed)
         self.spans = {k: self.span(k) for k in self.keys}

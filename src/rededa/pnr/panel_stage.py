@@ -1,7 +1,6 @@
 """A compact operator deck with a clear sight line to the entire physical display."""
 
 from collections import Counter
-from .pixel_panel import SIZES
 from ..export.showcase import (
     _Stage,
     _bounds,
@@ -26,8 +25,45 @@ from ..export.showcase import (
 def deck_bounds(pads):
     points = [p["contact"] for p in pads]
     low, high = _bounds(points)
-    large = sum(p["kind"] == "output" for p in pads) in (128, 256)
+    large = len({p["contact"][1] for p in pads if p["kind"] == "output"}) > 8
     return low[0] - 6, high[0] + 6, low[2] - (35 if large else 22), low[2] - 2
+
+
+def archived_labels(scene, commands):
+    """Recover only passive sign contents, offsets and anchor colours.
+
+    Older signed layouts kept these in the display archive. Re-emission
+    still constructs and checks every support and terminal from geometry.
+    No archived command is copied into an export.
+    """
+    terms = scene["terminals"]
+    outputs = [item["pin"][0] for item in terms["outputs"]]
+    center = (min(outputs) + max(outputs)) // 2
+    signs = {tuple(item["pos"]): item["lines"] for item in scene["annotations"]}
+    anchors = {}
+    inputs = {}
+    for item in terms["inputs"]:
+        x, y, z = item["sign"]
+        lines = signs.pop((x, y, z))
+        if item["kind"] == "input":
+            inputs[item["name"]] = lines
+            anchors[x, y, z + 1] = item["name"]
+    colors = {}
+    for cmd in commands:
+        prefix, _, material = cmd.partition(" minecraft:")
+        if material not in (AUX, X, Z):
+            continue
+        op, *args = prefix.split()
+        if op not in ("setblock", "fill") or len(args) not in (3, 6):
+            raise ValueError("invalid panel support command")
+        lo, hi = tuple(map(int, args[:3])), tuple(map(int, args[-3:]))
+        for q, name in anchors.items():
+            if all(a <= b <= c for a, b, c in zip(lo, q, hi, strict=True)):
+                colors[name] = material
+    if set(colors) != set(inputs):
+        raise ValueError("missing archived panel support")
+    return dict(title=scene["title"], inputs=inputs, colors=colors,
+                offsets=[x - center for x, _, _ in signs], cards=list(signs.values()))
 
 
 def _stand(stage, pin):
@@ -68,28 +104,16 @@ def design(layout):
     lamps = [p["contact"] for p in pads if p["kind"] == "output"]
     (lx, ly, z), (rx, ry, _) = _bounds(lamps)
     center = (lx + rx) // 2
-    size = layout.get("lamp_panel")
-    if size is None:
-        # Legacy direct callers only supplied the pads and oscillator.
-        size = next((name for name, (w, h) in SIZES.items() if w * h == len(lamps)), None)
-    if size not in SIZES:
-        raise ValueError("operator deck requires a supported lamp panel")
-    width, height = SIZES[size]
+    # Derive the panel from actual, populated pin rows. A declared shape is
+    # an additional assertion, never an instruction to adjust the geometry.
+    width = len({p[0] for p in lamps})
+    height = len({p[1] for p in lamps})
     expected = {(lx + 2 * col, ly + 2 * row, z) for col in range(width) for row in range(height)}
-    if len(lamps) != width * height or set(map(tuple, lamps)) != expected:
+    if (len(lamps) != width * height or set(map(tuple, lamps)) != expected
+            or layout.get("lamp_panel") not in (None, f"{width}x{height}")):
         raise ValueError("operator deck requires one complete, planar lamp matrix")
-    large = height == 16
-    square = width == height
-    is_game = layout["top"] in (
-        "serv_falling",
-        "serv_falling_compact",
-        "serv_well8",
-        "vex_well8",
-        "vex_rom8",
-        "vex_flash8",
-    )
-    snake = layout["top"] == "vex_snake"
-    pico = layout["top"] == "pico_board" and size == "4x6"
+    large = height > 8
+    labels = layout.get("panel_labels", {})
     left, right, back, front = deck_bounds(pads)
     deck = min(p["contact"][1] for p in pads) - 2
     # A small deck, leaving the rest of the machine and its clocks visible.
@@ -110,40 +134,7 @@ def design(layout):
             for y in range(59, deck):
                 stage.put(x, y, d, EDGE)
     records = []
-    helpers = {
-        "reset": ["RESET", "同步复位", "写入时开", "运行时关"],
-        "prog": ["WRITE", "改写指令", "与复位同开", "写完关闭"],
-        "slot[0]": ["S0 · 1", "行选择", "0 上  1 下", "低位"],
-        "slot[1]": ["S1 · 2", "拼块选择", "0 A  1 B", "高位"],
-    }
-    if large and is_game:
-        helpers["prog"] = ["WRITE", "复位时编程", "运行时镜像", "选择 S0/S1"]
-        helpers["slot[0]"] = ["S0 · 1", "编程选行", "0 上  1 下", "镜像 A"]
-        helpers["slot[1]"] = ["S1 · 2", "编程选井", "0 A  1 B", "镜像 B"]
-    for i in range(4):
-        helpers[f"nibble[{i}]"] = [f"D{i} · {1 << i}", f"第 {i + 1} 列", "1 亮  0 暗", "从左往右"]
-    if pico:
-        helpers.update({
-            "reset": ["RESET", "同步复位", "保持一拍", "保留 RAM"],
-            "prog": ["WRITE", "复位时写入", "每拍四位", "关闭归零地址"],
-            "boot_ram": ["BOOT", "复位时选择", "开  RAM", "关  ROM"],
-            "stall": ["STALL", "等待访存", "开启时暂停", "总线应答"],
-        })
-        for i in range(4):
-            helpers[f"nibble[{i}]"] = [f"D{i} · {1 << i}", "四位输入", "低位组先写", "8 拍一字"]
-    if snake:
-        helpers.update(
-            {
-                "reset": ["RESET", "重新开局", "保持一拍", "随后关掉"],
-                "pause": ["PAUSE", "暂停移动", "开为暂停", "关为继续"],
-                "up": ["UP", "向上", "一次只开", "一个方向"],
-                "right": ["RIGHT", "向右", "转向后", "可以关闭"],
-                "down": ["DOWN", "向下", "禁止直接", "掉头"],
-                "left": ["LEFT", "向左", "停钟等待", "信号稳定"],
-                "wrap": ["WRAP", "穿墙模式", "开局前选", "关闭会撞墙"],
-                "seed": ["SEED", "食物序列", "开局前选", "两种起点"],
-            }
-        )
+    helpers = labels.get("inputs", {})
     for i, pad in enumerate(pads):
         x, y, pz = pad["contact"]
         kind = pad["kind"]
@@ -172,8 +163,10 @@ def design(layout):
                         stage.put(x + j, y - 2, pz - k, EDGE if j else LIGHT)
             else:
                 h = y - 1
-                mat = AUX if name in ("reset", "prog") else Z if name.startswith("slot") else X
-                lines = helpers.get(name, [name[:12], "输入", "", ""])
+                mat = labels.get("colors", {}).get(name, X)
+                if mat not in (AUX, X, Z):
+                    raise ValueError("invalid passive sign support")
+                lines = helpers.get(name, [name[:10].upper(), "输入", f"P{i:02}", ""])
             anchor = x, h, pz - 2
             sign = x, h, pz - 3
             stage.put(*anchor, mat)
@@ -198,60 +191,21 @@ def design(layout):
         for h in range(ly - 2, ry + 3):
             mat = LIGHT if h in (ly - 2, ry + 2) else COPPER if h % 2 == ly % 2 else EDGE
             stage.put(col, h, z - 2, mat)
-    text = [
-        "MINECHIP",
-        "贪吃蛇" if snake else "余烬井" if is_game else "灯阵",
-        "SNAKE" if snake else "EMBER WELL" if is_game else "LAMP PANEL",
-        f"{width} × {height}",
-    ]
-    signs = [
-        (center + 3, text),
-        (
-            center,
-            [
-                "VexRiscv"
-                if layout["top"] in ("vex_well8", "vex_rom8", "vex_flash8")
-                else "RV32I · SERV"
-                if is_game
-                else "MINECHIP",
-                "原版红石",
-                "板钟周期",
-                str(layout["oscillator"]["period_gt"]) + " GT",
-            ],
-        ),
-        (center - 3, ["编程步骤", "停钟后设值", "单步开再关", "等信号稳定"]),
-    ]
-    if snake:
-        offset, outer = (6, 12) if square else (3, 7)
-        signs = [
-            (center + outer, ["SNAKE", "贪吃蛇", f"{width} × {height}", "红石灯阵"]),
-            (
-                center + offset,
-                [
-                    "VexRiscv",
-                    "原版红石",
-                    "板钟周期",
-                    str(layout["oscillator"]["period_gt"]) + " GT",
-                ],
-            ),
-            (center, ["先开 RUN", "初始长度 3", "吃果加长", "长度达32胜"]),
-            (center - offset, ["操作说明", "方向选一个", "关闭将直行", "禁止反向"]),
-            (center - outer, ["重新开局", "RESET 打开", "保持一拍", "再关闭"]),
-        ]
-    if large and is_game:
-        signs += [
-            (center + 7, ["左井 A", "上行 1100", "下行 1111", "落底等 B"]),
-            (center - 7, ["右井 B", "上行 0011", "下行 1111", "满八格消行"]),
-        ]
-    if pico:
-        text = ["MINECHIP", "32 位红石处理器", "PicoRV32", "4 × 6"]
-        signs = [
-            (center + 6, ["MINECHIP", "PicoRV32", "32 位处理器", "原版红石"]),
-            (center + 3, ["全部拨杆关", "只开 RUN", "首次写灯", "第 13 拍"]),
-            (center, ["首行从左起", "异常  RAM", "运行  取指", "次行取指字号"]),
-            (center - 3, ["下四行", "十六位输出", "高位在左上", "低位在右下"]),
-            (center - 6, ["板钟周期", f"{layout['oscillator']['period_gt']} GT", "启动示例", "00A5 → 005A"]),
-        ]
+    text = labels.get("title", ["MINECHIP", "灯阵", "LAMP PANEL", f"{width} × {height}"])
+    cards = labels.get("cards", [
+        text,
+        ["MINECHIP", "原版红石", "板钟周期", str(layout["oscillator"]["period_gt"]) + " GT"],
+        ["操作步骤", "停钟后设值", "单步开再关", "等信号稳定"],
+    ])
+    # User-supplied information cards are presentational only. Keep a gap
+    # on both sides of the central card, respecting the real panel width.
+    if not cards or len(cards) % 2 != 1:
+        raise ValueError("expected an odd number of panel cards")
+    pitch = max(2, min(6, (width - 1) // max(1, len(cards) // 2)))
+    offsets = labels.get("offsets", [(len(cards) // 2 - i) * pitch for i in range(len(cards))])
+    if any(type(k) is not int or not left <= center + k <= right for k in offsets):
+        raise ValueError("information card outside the operator deck")
+    signs = [(center + offset, lines) for offset, lines in zip(offsets, cards, strict=True)]
     for x, lines in signs:
         stage.put(x, ly - 4, z - 2, EDGE)
         stage.label(x, ly - 4, z - 3, lines, "north")

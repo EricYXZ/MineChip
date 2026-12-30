@@ -10,7 +10,7 @@ from collections import Counter
 from dataclasses import asdict
 
 from benchmarks.mapping import run as mapping
-from rededa import abcmap, fabric, lvs, optimize, padcheck, rtl, selection, weave
+from rededa import abcmap, fabric, lvs, optimize, padcheck, rtl, selection
 
 from .capture import PINNED, digest, ensure
 
@@ -195,6 +195,10 @@ def comparable_options(options, recorded):
     A non-default value, unknown field or active option is never discarded.
     """
     current = asdict(options)
+    # Frozen captures name the retired defaults. Reconstruct their exact
+    # contract for comparison without enabling a second router at runtime.
+    if "router" in recorded or "shrink_passes" in recorded:
+        current.update(router="adaptive", shrink_passes=None)
     inactive = {
         "clock_gating": False, "input_span": None, "clock_span": None, "clock_line": None,
         "max_blocks": None, "max_period_gt": None, "max_peak_per_gt": None, "activity_edges": 0,
@@ -233,7 +237,7 @@ def analyze(z, top, path):
         and z.read("input.sv") == path.read_bytes(),
         "source mismatch",
     )
-    ensure(z.read("weave26.json") == weave.PDK.read_bytes(), "PDK mismatch")
+    ensure(z.read("weave26.json") == mapping.PDK.read_bytes(), "PDK mismatch")
     boundary = json.loads(z.read("production-graph.json"))
     graph = rtl.read_design(path, top, adder="auto", case_style="priority", frontend="slang")
     ensure(

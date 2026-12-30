@@ -12,7 +12,8 @@ from __future__ import annotations
 from hashlib import sha256
 import json
 
-from .. import formal, lvs, program_cut, rv32_assembler, rv32_profile
+from .. import formal, lvs, program_cut, rv32_assembler
+from ..pnr.program_rom import Shape
 
 
 def _require(ok, why):
@@ -23,21 +24,20 @@ def _require(ok, why):
 def factory(project, binding, *, source=None):
     """Create or check the closed, factory-image instance of the open RTL."""
     folder = project / "firmware"
-    filename = rv32_assembler.source_name(binding["top"])
+    filename = source.name if source is not None else rv32_assembler.source_name(folder)
     if source is not None:
         folder.mkdir()
         (folder / filename).write_bytes(source.read_bytes())
     image = rv32_assembler.assemble((folder / filename).read_text(encoding="utf-8-sig"))
-    if binding["top"] == "vex_snake":
-        from .. import snake_profile
-        snake_profile.validate(image.words)
-    else:
-        rv32_profile.validate(image.words)
+    _require(len(image.words) == rv32_assembler.DEPTH, "incomplete physical instruction image")
+    if "firmware_profile" in binding["socket"]:
+        from minechip.flash import profile
+        profile(binding["socket"]["firmware_profile"]).validate(image.words)
     payload = {
         "program.hex": image.hex().encode("ascii"),
         "program.sv": image.verilog().encode("ascii"),
         "program.bin": image.binary(),
-        filename[:-2] + ".lst": image.listing().encode("utf-8"),
+        (folder / filename).with_suffix(".lst").name: image.listing().encode("utf-8"),
     }
     for name, value in payload.items():
         path = folder / name
@@ -57,16 +57,18 @@ def factory(project, binding, *, source=None):
 
 
 def _cut(result, info, socket):
-    """Replace the 32 physical landing devices. No logical-net hints are used."""
+    """Replace the physical landing devices. No logical-net hints are used."""
     graph = result.graph
     inputs = graph["inputs"].copy()
     nodes = graph["nodes"].copy()
+    _require(bool(socket["data"]) and len(socket["data"]) == len(info["rails"]),
+             "incomplete data port")
     for name, rail in zip(socket["data"], info["rails"], strict=True):
         node = result.ids[tuple(rail)]
         _require(name not in inputs and nodes[node][0] == "NOT", "invalid or aliased lift endpoint")
         nodes[node] = ["IN", []]
         inputs[name] = node
-    _require(len(inputs) == len(graph["inputs"]) + 32, "incomplete data port")
+    _require(len(inputs) == len(graph["inputs"]) + len(socket["data"]), "incomplete data port")
     return dict(graph, inputs=inputs, nodes=nodes)
 
 
@@ -86,15 +88,15 @@ def verify(project, layout, phase, physical):
     _require(proof["top"] == phase["top"] == layout["top"] and proof["status"] == "PROVED"
              and proof["proof_engine"] == "redproof-native"
              and proof["checked_bits"] == len(layout["registers"]) + len(layout["outputs"])
-             and proof["data_bits"] == 32 + len(layout["inputs"]) - 1
+             and proof["data_bits"] == len(socket["data"]) + len(layout["inputs"]) - 1
              and (directory/"rtl"/"gold.sv").read_bytes() == source.read_bytes(), "open CPU proof binding differs")
     checked = formal.replay_redproof(directory, _cut(physical, info, socket), proof, [source], timeout_ms=600000)
     return dict(status="PROVED", checked_bits=checked["checked_bits"], miter=checked["miter_sha256"],
-                free_instruction_bits=32, cpu_sha256=phase["projected_sha256"])
+                free_instruction_bits=len(socket["data"]), cpu_sha256=phase["projected_sha256"])
 
 
 def mask_positions(info):
-    for row in range(64):
+    for row in range(Shape.pins(info).depth):
         for bit,z in enumerate(info["data_z"]):
             yield row,bit,(info["x"] - 2*(row+1),info["y"]+5,z)
 
@@ -111,11 +113,20 @@ def paint(chip):
             chip.blocks[x,y+1,z]="cyan_concrete" if bit%8 else "light_blue_concrete"
 
 
-def bounds(stats):
+def bounds(stats, info):
     tree = stats["cts"]
-    return dict(contacts=2048, delay_rt=stats["delay_rt"], min_half_rt=tree["min_half_rt"],
-                feedback_rt=tree["feedback_rt"], hold_rt=min(p["hold_rt"] for p in stats["clock_paths"].values()
-                if p["hold_rt"] is not None), skew_rt=tree["skew_rt"])
+    holds = [p["hold_rt"] for p in stats["clock_paths"].values() if p["hold_rt"] is not None]
+    # An exclusively external data/enable cone has no launch-to-capture
+    # feedback path. Publish that fact, never manufacture a hold margin.
+    return dict(contacts=Shape.pins(info).contacts, delay_rt=stats["delay_rt"], min_half_rt=tree["min_half_rt"],
+                feedback_rt=tree["feedback_rt"], hold_rt=min(holds, default=None),
+                skew_rt=tree["skew_rt"], **({"hold_paths": 0} if not holds else {}))
+
+
+def hold_safe(envelope):
+    value = envelope.get("hold_rt")
+    return ((type(value) is int and value > 0)
+            or ("hold_rt" in envelope and value is None and envelope.get("hold_paths") == 0))
 
 
 def _isolate_mask(info, extractor):
@@ -135,7 +146,8 @@ def _isolate_mask(info, extractor):
             allowed.add(p)
             p = devices[p][0]
     active = {p for _, _, p in mask_positions(info)}
-    _require(len(rails) == 32 and len(active) == 2048, "incomplete mask template")
+    shape = Shape.pins(info)
+    _require(len(rails) == shape.width and len(active) == shape.contacts, "incomplete mask template")
     x, y = info["x"], info["y"]
     low, high = info["data_z"][0], info["data_z"][-1]
     reached = set()
@@ -146,7 +158,7 @@ def _isolate_mask(info, extractor):
             reached.add(p)
             continue
         a, b, z = p
-        _require(p in allowed or (x - 130 <= a <= x and b == y + 6 and low <= z <= high),
+        _require(p in allowed or (x - shape.span <= a <= x and b == y + 6 and low <= z <= high),
                  f"program contact has a path outside the socket at {p}")
         active.add(p)
     _require(reached == rails, "some landing devices cannot be programmed")
@@ -159,11 +171,11 @@ def all_masks(layout, report):
         _require(blocks.get(point) in (None, "redstone_torch"), "invalid mask site")
         blocks[point] = "redstone_torch"
     extractor = lvs.Extractor(layout,blocks)
-    envelope = bounds(extractor.extract().stats)
+    envelope = bounds(extractor.extract().stats, layout["program_rom"])
     if layout["program_rom"].get("direct"):
         _isolate_mask(layout["program_rom"], extractor)
     _require(report["core"].get("socket_timing") == envelope
              and layout["oscillator"]["half_rt"] >= envelope["min_half_rt"]
              and report["period_gt"] >= 2 * envelope["delay_rt"] + 16
-             and envelope["skew_rt"] == 0 and envelope["hold_rt"] > 0, "clock not safe for all ROM images")
+             and envelope["skew_rt"] == 0 and hold_safe(envelope), "clock not safe for all ROM images")
     return envelope

@@ -2,14 +2,9 @@
 independent input and output phases. Each input is a real vertical connection.
 """
 
-import json
-import shutil
-import subprocess
-import tempfile
 from dataclasses import dataclass, field
 from functools import cache
 from itertools import product
-from pathlib import Path
 
 
 @dataclass
@@ -220,62 +215,3 @@ def native(g, pdk, k=4, speed=False):
                 v = t
         nl.outputs[name] = v
     return nl
-
-
-def yosys(path, top, out):
-    """Reference OR/NOR technology mapping, with Yosys also usable independently."""
-    with tempfile.TemporaryDirectory(dir=out) as tmp:
-        d = Path(tmp)
-        (d / "input.sv").write_bytes(path.read_bytes())
-        (d / "run.ys").write_text(f"""read_verilog -sv input.sv
-synth -top {top} -flatten -noabc
-abc -g OR,NOR
-clean
-check -assert
-write_json mapped.json
-""")
-        r = subprocess.run(
-            [shutil.which("yosys") or "yosys", "-s", "run.ys"],
-            cwd=d,
-            capture_output=True,
-            timeout=120,
-        )
-        (out / "yosys.log").write_bytes(r.stdout + r.stderr)
-        if r.returncode:
-            raise ValueError("Yosys failed, see yosys.log")
-        m = json.loads((d / "mapped.json").read_text())["modules"][top]
-    nl = Netlist({})
-    ports = {}
-
-    def val(x):
-        if isinstance(x, int):
-            return x
-        if x not in ("0", "1"):
-            raise ValueError("undefined Yosys bit")
-        nl.constants[int(x)] = bool(int(x))
-        return int(x)
-
-    for name, p in m["ports"].items():
-        if (
-            p["direction"] not in ("input", "output")
-            or p.get("upto")
-            or p.get("offset")
-        ):
-            raise ValueError("unsupported port")
-        names = [
-            name if len(p["bits"]) == 1 else f"{name}[{j}]"
-            for j in range(len(p["bits"]))
-        ]
-        is_in = p["direction"] == "input"
-        ports[name] = ("In" if is_in else "Out", names)
-        (nl.inputs if is_in else nl.outputs).update(zip(names, map(val, p["bits"])))
-    for cell in m["cells"].values():
-        kind = cell["type"]
-        if kind not in ("$_OR_", "$_NOR_", "$_NOT_", "$_BUF_"):
-            raise ValueError("unsupported cell (combinational only): " + kind)
-        pins = cell["connections"]
-        nl.cells[val(pins["Y"][0])] = (
-            [val(pins[k][0]) for k in ("A", "B") if k in pins],
-            kind in ("$_NOR_", "$_NOT_"),
-        )
-    return nl, ports

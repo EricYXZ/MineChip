@@ -153,7 +153,8 @@ def test_no_duplicate_candidate_for_a_trivial_port():
 @pytest.mark.skipif(not shutil.which("yosys"), reason="Yosys unavailable")
 def test_independent_extraction_and_proof(tmp_path):
     pytest.importorskip("z3")
-    from rededa import formal, lvs, packing, padcheck, weave
+    from rededa import formal, lvs, padcheck, weave
+    from rededa.pnr import weave3
     from rededa.voxel import Chip
 
     path = tmp_path / "compare_pair.sv"
@@ -174,7 +175,7 @@ def test_independent_extraction_and_proof(tmp_path):
         for a in selection.candidates(g).values()
         if len(a.gates) <= len(c.gates)
     )
-    chip = Chip(packing.Placement(plan), weave.load_process(weave.PDK), "pads", 68, 150)
+    chip = Chip(weave3.edge_route(plan), weave.load_process(weave.PDK), "pads", 68, 150)
     pins = {
         k: getattr(chip, k)
         for k in ("inputs", "outputs", "pads", "registers", "clock", "oscillator")

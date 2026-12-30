@@ -2,7 +2,8 @@
 from __future__ import annotations
 import argparse, json, sys, re, time, uuid, shutil
 from pathlib import Path
-from dataclasses import asdict, fields
+from dataclasses import asdict, fields, replace
+from math import prod
 from .. import rtl,optimize,formal,patterns,emission,qualify,lvs,inspector,constraints
 from ..export import dump
 
@@ -15,7 +16,7 @@ def load_process(path):
 
 
 def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_dirs=(),defines=(),
-                 adder='auto',case_style='priority',limit=512,trace=None,cycles=None,
+                 adder='auto',case_style='parallel',limit=512,trace=None,cycles=None,
                  display=True,timeout_ms=60000,world_name=None,auto_edges=24,auto_inputs=None,macro='auto',power_on=False,
                  libraries=(),reuse_macros=None,cell=None,bank_limit=None,return_path='auto',wall_budget=None,proof_engine=None,frontend='native'):
     opts=opts or optimize.Options()
@@ -49,12 +50,10 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if opts.activity_edges:
         if macro not in ('logic','auto') or not 1<=opts.activity_edges<=65536:
             raise ValueError('activity profiling requires a logic grid and 1..65536 edges')
-        from dataclasses import replace
         opts=replace(opts,activity_inputs=auto_inputs)
         macro='logic'
     if macro not in ('auto','logic','sram','rom','chip','inferred'):raise ValueError('unknown macro')
     if getattr(opts,'lamp_panel',None) is not None:
-        from dataclasses import replace
         opts=replace(opts,panel_deck=display)
         if opts.lamp_panel not in ('4x6','8x16','16x16'):raise ValueError('unrecognized lamp panel size')
         if macro not in ('auto','logic'):raise ValueError('lamp panel requires --macro auto or logic')
@@ -66,6 +65,13 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         from ..pnr.checkpoint import clock_options,settings
         replay=settings(opts.floorplan)
         opts=clock_options(opts,replay)
+        if replay.get('schedule')=='clustered' and replay.get('distributed_io'):
+            macro='logic'
+            if replay.get('fast_trunk') and opts.objective=='balanced':
+                opts=replace(opts, objective='wallclock', max_peak_per_gt=opts.max_peak_per_gt or 8192,
+                             cycle='capture', clock_source='ring')
+            power_on=True
+            timeout_ms=max(timeout_ms, 600_000)
         if frontend=='native' and replay.get('mapper','').startswith('abc-'):
             raise ValueError('cannot replay an ABC mapping with the native HDL flow')
         if return_path=='auto':
@@ -74,9 +80,67 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if wall_budget is not None and return_path!='critical':raise ValueError('use --wall-budget with --return-path critical')
     if ((opts.schedule=='clustered' or replay.get('schedule')=='clustered')
             and opts.lamp_panel is None):
-        from dataclasses import replace
         display=False
         opts=replace(opts,panel_deck=False)
+    # Infer a mixed compute/storage cut before the standalone memory
+    # dispatcher. A source-level interface proof is still required after
+    # placement. The original graph remains the closed reference.
+    native_graph = opened = None
+    if (frontend == 'native' and proof_engine == 'redproof-native'
+            and macro in ('auto', 'logic') and not libraries and not reuse_macros and not cell
+            and opts.schedule in ('auto', 'clustered') and opts.mapper in ('auto', 'compact')
+            and not opts.lamp_panel and not opts.clock_gating and not replay
+            and not opts.grid and not opts.input_span and not opts.clock_span):
+        from . import near_flow
+        native_graph, opened = near_flow.infer(files, top, adder=adder, case_style=case_style, **opts_kw)
+        if opened is not None:
+            opts = near_flow.defaults(opts, opened)
+            macro, display = 'logic', False
+            timeout_ms = max(timeout_ms, 600_000)
+            power_on = True
+        elif (native_graph and len(native_graph.state_bits) >= 512 and not parameters
+              and not include_dirs and not (out/'phase').exists() and not trace
+              and macro == 'auto' and opts.schedule == 'auto'):
+            # A replicated table can dominate the area of a wide controller.
+            # Discover the phase length from the ternary machine and retain a
+            # reduced design only after checking the original and projection.
+            from ..pnr import phase_reduce
+            from ..verify import phase_proof
+            import tempfile
+
+            original = rtl.read_design(files, top, frontend="native", adder="prefix",
+                                       case_style="parallel", defines=defines)
+            hint = phase_reduce.discover(original)
+            if hint:
+                cert = phase_reduce.cover(original, **hint)
+                reduced = phase_reduce.specialize(original, cert)
+                if 0 < len(reduced.nodes) * 2 < len(original.nodes):
+                    timeout_ms = max(timeout_ms, 600_000)
+                    print(f"Inductive state cut | {len(original.state_bits)} → "
+                          f"{len(reduced.state_bits)} Q | {hint['loop']} phases", flush=True)
+                    with tempfile.TemporaryDirectory(dir=out) as work:
+                        phase_proof.certify(files, top, work, defines=defines, **hint,
+                                            timeout_ms=timeout_ms)
+                        source, _ = phase_proof.stage(files, top, work, out, defines=defines,
+                                                      **hint, timeout_ms=timeout_ms)
+                    files, defines, native_graph = [source], (), None
+                    opts_kw['defines'] = ()
+                    power_on, macro = True, 'logic'
+    # A registered read-only table needs no write bank. Bind the same
+    # all-image socket, reserve its physical port and keep the source graph
+    # intact for independent closed and open induction.
+    if (macro == 'auto' and opened is None and native_graph and native_graph.clock
+            and opts.io == 'pads' and opts.clock_source in ('auto', 'ring')
+            and opts.cts in ('auto', 'htree') and opts.topology in ('auto', 'grid')
+            and not (out / 'phase').exists() and not replay and not opts.grid
+            and not any('][' in key for key in native_graph.state_bits)):
+        from ..pnr import near_rom
+        opened = near_rom.open_design(native_graph, files, top, adder=adder,
+                                      case_style=case_style, **opts_kw)
+        if opened is not None:
+            macro = 'logic'
+            opts = replace(opts, schedule='weave3', topology='grid', clock_source='ring',
+                           cts='htree', base=max(opts.base, 88))
     request=constraints.prepare(out,top,tech,opts)
     def finish(report):
         from . import wallclock
@@ -85,7 +149,6 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     src='\n'.join(f.read_text(encoding='utf-8-sig') for f in files)
     clean=re.sub(r'/\*.*?\*/|//[^\n]*',' ',src,flags=re.S)
     if cell is not None:
-        from dataclasses import replace
         from ..verify import community
         if opts.mapper not in ('auto','compound') or opts.floorplan:
             raise ValueError('--cell requires auto or compound mapping without a route checkpoint')
@@ -121,11 +184,12 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         return finish(hierarchy.build_rtl(files,top,out,opts,tech,libraries=libraries,bank_limit=bank_limit,return_path=return_path,
              display=display,timeout_ms=timeout_ms,world_name=world_name,trace=trace,limit=limit,cycles=cycles,
              auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,reuse_macros=reuse_macros,**opts_kw))
-    if macro=='auto' and not trace and not opts.grid and not re.search(r'\b(posedge|negedge)\b',clean) and (
-            re.search(r'\$readmem[hb]\s*\(',clean) or
-            (re.search(r'\bcase\s*\(',clean) and re.search(r'\bfunction\b',clean) and
-             re.search(r'[/\%]\s*\d+',clean))):
-        macro='rom'
+    if (macro == 'auto' and not trace and not opts.grid and opts.clock_source != 'ring'
+            and not re.search(r'\b(posedge|negedge)\b', clean)
+            and re.search(r'\$readmem[hb]\s*\(|\bcase[xz]?\s*\(|\+\s*:|-\s*:', clean)):
+        from ..pnr import rom
+        if rom.candidate(files, top, **opts_kw):
+            macro = 'rom'
     if macro=='rom':
         if return_path=='critical':raise ValueError('critical returns require a folded register grid, ROM uses a dedicated matrix')
         from .. import rom
@@ -145,7 +209,12 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         return finish(hierarchy.build_rtl(files,top,out,opts,tech,design=inferred,bank_limit=bank_limit,return_path=return_path,
              display=display,timeout_ms=timeout_ms,world_name=world_name,trace=trace,limit=limit,cycles=cycles,
              auto_edges=auto_edges,auto_inputs=auto_inputs,proof_engine=proof_engine,frontend=frontend,reuse_macros=reuse_macros,**opts_kw))
-    if macro=='inferred' or (macro=='auto' and opts.io=='pads' and not opts.grid and
+    # An unused sequential cone can disappear completely during elaboration.
+    # A syntactic array cut may resurrect its address flops, creating state
+    # that has no live counterpart in the independent RTL reference.
+    dead_clock = (native_graph is not None and not native_graph.state_bits
+                  and re.search(r'\b(?:posedge|negedge)\b', clean))
+    if macro=='inferred' or (macro=='auto' and not dead_clock and opts.io=='pads' and not opts.grid and
              ('`include' in clean or re.search(r'\]\s*<=|\+\s*:|\bcase\s*\(|\b(?:localparam|parameter)\s+[^;]*\[',clean))):
         from .. import arrayinfer
         inferred=arrayinfer.split(files,top,allow_feedback=True,allow_dual=True,allow_two_reads=True,allow_rom=True,frontend=frontend,**opts_kw)
@@ -155,7 +224,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         if inferred and (frontend=='native' or macro=='inferred' or inferred.registers or len(inferred.instances)>1 or
                          any(i.kind in ('sram_1r1w','sram_2r1w') for i in inferred.instances) or trace or opts.clock_source=='ring'):
             return assemble_inferred()
-    g=None if frontend=='native' and macro=='sram' else rtl.read_design(
+    g=None if frontend=='native' and macro=='sram' else native_graph or rtl.read_design(
         files,top,adder=adder,case_style=case_style,frontend=frontend,**opts_kw)
     if macro in ('auto','sram'):
         from .. import sram
@@ -184,7 +253,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     phase=json.loads(binding.read_text(encoding='utf-8')) if binding.is_file() else {}
     if phase.get('rom') or phase.get('socket'):
         if (macro!='logic' or frontend!='native' or proof_engine!='redproof-native'
-                or opts.lamp_panel!=('16x16' if top=='vex_snake' else '8x16')
+                or (opts.lamp_panel is not None and prod(map(int,opts.lamp_panel.split('x'))) != len(g.outputs))
                 or opts.mapper not in (('cut4','cut4d') if phase.get('socket') else ('cut4d',))):
             raise ValueError('physical instruction port requires the certified native core and folded grid')
         if phase.get('socket'):
@@ -198,14 +267,12 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
             g=program_cut.read_core(out/'phase',top)
             rom=phase['rom']
         g.program_rom=rom
-    placement_graph=g
+    placement_graph=opened or g
     if opts.schedule=='clustered' or replay.get('schedule')=='clustered':
         if phase or frontend!='native' or proof_engine!='redproof-native':
             raise ValueError('clustered storage needs the original native design and RedProof')
         from ..pnr import near_rom
-        placement_graph=near_rom.open_design(g,files,top,adder=adder,case_style=case_style,**opts_kw)
-        if placement_graph is None:
-            raise ValueError('no independent direct 64x32 ROM socket')
+        placement_graph=opened or near_rom.open_design(g,files,top,adder=adder,case_style=case_style,**opts_kw) or g
     print(f'{top} | {len(g.nodes)} RTL nodes | {len(g.inputs)} data inputs | {len(g.state_bits)} state bits | {len(g.outputs)} outputs',flush=True)
     rows=[]
     try:
@@ -214,7 +281,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if getattr(g,'initial_state',None) and row['mapper']!='bulb':
         from ..pnr.presets import apply
         physical=apply(chip,g.initial_state)
-    if chip.clock and not chip.packed and row['topology']=='matrix':
+    if chip.clock and getattr(getattr(chip, 'pack', None), 'edge_contacts', False):
         from ..pnr.presets import prime_inputs
         physical=prime_inputs(chip)
     if 'clock_line' in row:
@@ -232,6 +299,8 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if chip.packed:
         from ..pnr.checkpoint import encode
         route=encode(chip.pack,row['mapper'],row['schedule'],row['padding'])
+        if getattr(chip, "routing_frame", None):
+            route["frame"] = chip.routing_frame
         if row['mapper'].startswith(('refine-','select-')):
             route['mapping_objective']=replay.get('mapping_objective',opts.objective)
         if chip.clock:
@@ -253,7 +322,7 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         socket_proof.prove(out,top,physical,chip.program_rom,phase['socket'],timeout_ms)
     settle=max(stats['delay_rt'],row.get('socket_timing',{}).get('delay_rt',0))
     period=max(64,2*settle+tech['clock_guard_gt']+4)
-    report=dict(**stats,top=top,engine='abc' if row['mapper'].startswith('abc-') else 'native',format='weave/2',stages=chip.depth,area=chip.area,
+    report=dict(**stats,top=top,engine='abc' if row['mapper'].startswith('abc-') else 'native',format='weave/3',stages=chip.depth,area=chip.area,
         volume=chip.volume,size=chip.size,vias=len(chip.vias),registers=len(c.state),core=row,
         objective=opts.objective,period_gt=period,formal=proof,drc_errors=0,
         timing_scope='stable binary levels, inputs held to quiescence',game={'status':'NOT_RUN'})
@@ -265,6 +334,8 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         from ..pnr import near_rom
         print('physical board proved, verifying array contacts and open firmware socket',flush=True)
         report['storage_boundaries']=near_flow.prove(out,chip,physical,timeout_ms)
+    if getattr(chip,'program_rom',{}).get('direct'):
+        from ..pnr import near_rom
         near_rom.prove(out,top,physical,chip.program_rom,files=files,timeout_ms=timeout_ms)
     oracle=patterns.Oracle(out,top,c)
     prog=oracle.generate(limit,trace,cycles)
@@ -286,6 +357,12 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if world_name:data['world_name']=world_name
     if chip.oscillator:
         generate_clock_test(out,data,oracle,auto_edges,auto_inputs,power_on)
+        activity = qualify.read(out/'osc.json')
+        recipe = qualify.read(out/'recipe.json')
+        recipe.update(auto_inputs=activity['inputs'][:-1],
+                      reset_input=next((k for k, pin in data['inputs'].items()
+                                        if list(pin)==activity.get('reset')), None))
+        dump(out/'recipe.json',recipe)
         report['autonomous']=dict(status='NOT_RUN',period_gt=chip.oscillator['period_gt'])
     data['blocks']=data.pop('blocks')
     dump(out/'layout.json',data)
@@ -310,19 +387,20 @@ def generate_clock_test(out,data,oracle,edges,auto_inputs=None,power_on=False):
     signal=dict(data['oscillator'])
     period=signal['period_gt']
     controls=list(oracle.c.inputs)
-    front=''.join('1' if k.lower() in ('run','en','enable','ce') else '0' for k in controls)
+    front=oracle.active_inputs() if auto_inputs is None else auto_inputs
     if auto_inputs is not None:
         if len(auto_inputs)!=len(controls) or set(auto_inputs)-set('01'):
             raise ValueError(f'--auto-inputs expects bits in this order: {controls}')
         front=auto_inputs
     q=oracle.initial
-    resets=[k for k in controls if k.lower() in ('reset','rst','i_rst')]
+    resets=[] if power_on else oracle.reset_inputs()
+    resets=[k for k in resets if front[controls.index(k)]=='0']
     if resets and not power_on:
         pin=resets[0]
         reset=list(front);reset[controls.index(pin)]='1'
         q=oracle.step(''.join(reset),q)[1]
-        signal.update(reset=data['inputs'][pin],resetQ=q)
-    if data.get('near_banks'):
+        signal.update(reset=data['inputs'][pin],reset_input=pin,resetQ=q)
+    if data.get('bank_clock'):
         from ..verify import mixed_clock
         signal.update(mixed_clock.probes(data))
     else:
@@ -410,11 +488,24 @@ def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,run
     if not offline and profile != DEFAULT:
         raise ValueError("world qualification is only available for Java 26.4. Use --offline for older targets")
     if not files:raise ValueError('provide one or more RTL files')
+    if not top and kwargs.get("frontend", "native") == "native":
+        from ..frontend.source_set import resolve
+        try:
+            files, top = resolve(files, include_dirs=kwargs.get("include_dirs", ()),
+                                 defines=kwargs.get("defines", ()))
+        except ValueError as exc:
+            # Event syntax and standalone ROM initializers have their own
+            # parsers. Only defer syntax errors for a single declared module.
+            units = re.findall(r'\bmodule\s+([a-zA-Z_]\w*)', '\n'.join(
+                f.read_text(encoding="utf-8-sig") for f in files))
+            if len(units) != 1 or "ambiguous module" in str(exc):
+                raise
+            top = units[0]
     top=top or files[0].stem
     if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',top):raise ValueError('invalid top name')
     if type(runs) is not int or not 1<=runs<=20:raise ValueError('expected 1..20 independent runs')
     options=optimize.Options(**(physical or {})) if isinstance(physical,(dict,type(None))) else physical
-    path=(Path(out) if out is not None else ROOT/'build/v2'/top).resolve()
+    path=(Path(out) if out is not None else ROOT/'build/v3'/top).resolve()
     if out is None and path.exists():path=path.with_name(top+'-'+uuid.uuid4().hex[:8])
     if pipeline_stages is None:
         from ..frontend import event_flow
@@ -464,7 +555,7 @@ def main(argv=None):
         raise SystemExit(runtime_cli(args))
     if args and args[0]=='catalog':
         from ..export.catalog import package
-        parser=argparse.ArgumentParser(prog='minechip catalog',description='Refresh the offline browser for CLOSED build/v2 projects')
+        parser=argparse.ArgumentParser(prog='minechip catalog',description='Refresh the offline browser for CLOSED build/v3 projects')
         parser.parse_args(args[1:])
         root=ROOT
         items=package(root)
@@ -546,7 +637,7 @@ def main(argv=None):
     from ..export.profiles import add_target_option
     add_target_option(a)
     a.add_argument('rtl',nargs='+',type=Path)
-    a.add_argument('--top',help='default: first file stem')
+    a.add_argument('--top',help='default: unique uninstantiated module in the supplied RTL')
     a.add_argument('-P','--parameter',type=_parameter,action='append',default=[])
     a.add_argument('-I','--include',type=Path,action='append',default=[])
     a.add_argument('-D','--define',action='append',default=[])
@@ -566,12 +657,12 @@ def main(argv=None):
     a.add_argument('--wall-budget',type=int,help='maximum wall returns on a folded grid in critical mode')
     a.add_argument('--return-path',choices=['auto','column','wall','critical'],default='auto',help='vertical clocked feedback for macro assemblies and folded register grids')
     a.add_argument('--adder',choices=['auto','ripple','prefix','kogge-stone','brent-kung'],default='auto')
-    a.add_argument('--case-style',choices=['priority','parallel'],default='priority')
+    a.add_argument('--case-style',choices=['priority','parallel'],default='parallel')
     from .abcmap import MODES as abc_modes
     a.add_argument('--mapper',choices=['auto','compact','compound','bulb','select','refine','refine-1','refine-2','portfolio','binary','factor','sop','parity','cut2','cut3','cut4','cut4d',
             'select-parity','select-guard','select-outer','select-unate','select-kernel','select-kernel-care',
             'select-cut','select-binary','select-exclusive','select-sop','select-factor','select-dual',*abc_modes],default='auto')
-    a.add_argument('--topology',choices=['auto','matrix','grid'],default='auto')
+    a.add_argument('--topology',choices=['auto','grid'],default='auto')
     a.add_argument('--objective',choices=optimize.WEIGHTS,default='balanced')
     a.add_argument('--input-span',type=int,help='external data lever distance in blocks (7..256) with --io rail or pads')
     a.add_argument('--clock-span',type=int,help='external STEP or ring root distance to the clock tree in blocks (7..256)')
@@ -580,8 +671,6 @@ def main(argv=None):
     a.add_argument('--effort',choices=['fast','normal','high'],default='normal')
     a.add_argument('--grid',type=_grid)
     a.add_argument('--floorplan',help='replay a saved route.json against the freshly synthesized RTL')
-    a.add_argument('--router',choices=['adaptive','classic','continuation'],default='adaptive')
-    a.add_argument('--shrink-passes',type=int,help='maximum number of progressive compaction passes')
     a.add_argument('--schedule',choices=['early','late','alap','balanced','banked','compact','clustered','auto'],default='auto')
     a.add_argument('--clock-source',choices=['auto','ring','external'],default='auto')
     a.add_argument('--cts',choices=['auto','tree','trunk','buried','htree'],default='auto')
@@ -620,8 +709,7 @@ def main(argv=None):
     a.add_argument('--bare',action='store_true')
     a.add_argument('--runs',type=int,default=2,choices=range(1,21))
     opt=a.parse_args(args)
-    top=opt.top or opt.rtl[0].stem
-    if not re.fullmatch(r'[A-Za-z_][A-Za-z0-9_]*',top):raise ValueError('invalid top name')
+    top=opt.top
     if opt.grid:opt.topology='grid'
     opt.panel_deck=not opt.bare
     opt.activity_inputs=opt.auto_inputs if opt.activity_edges else None

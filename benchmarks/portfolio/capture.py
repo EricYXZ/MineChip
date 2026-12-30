@@ -71,7 +71,7 @@ def sources():
             f"different RTL: {top}",
         )
     ensure(
-        digest(weave.PDK.read_bytes())
+        digest((Path(__file__).resolve().parents[1] / "holdout/frozen_v2/weave26.json").read_bytes())
         == meta["mapper_source_sha256"]["rededa/weave26.json"],
         "different PDK",
     )
@@ -291,7 +291,7 @@ def capture(out):
                 ),
             )
             put(z, "input.sv", path.read_bytes())
-            put(z, "weave26.json", weave.PDK.read_bytes())
+            put(z, "weave26.json", (Path(__file__).resolve().parents[1] / "holdout/frozen_v2/weave26.json").read_bytes())
             for f in sorted(work.iterdir()):
                 if f.is_file():
                     put(z, "abcmap/" + f.name, f.read_bytes())

@@ -22,7 +22,7 @@ def steps(grid, *, north=18):
     return ((2 * nx - 1 + 15) // 16) * ((2 * nz - 1 + north + 15) // 16)
 
 
-def search(footprint):
+def search(footprint, *, frame=None):
     """Exact count for each 16x16 translation. Works across the zero axes.
 
     For each X phase treat every touched row as a bit mask of chunk columns.
@@ -44,11 +44,23 @@ def search(footprint):
             for z, mask in strip.items():
                 chunks[(z + dz) // 16] |= mask
             costs[dx, dz] = sum(n.bit_count() for n in chunks.values())
-    dx, dz = min(costs, key=lambda pair: (costs[pair], sum(pair), pair))
+    candidates = costs.keys()
+    if frame:
+        x0, x1 = min(x for x, _ in points), max(x for x, _ in points)
+        z0, z1 = min(z for _, z in points), max(z for _, z in points)
+        candidates = [
+            (dx, dz) for dx, dz in costs
+            if (x1 + dx) // 16 - (x0 + dx) // 16 < frame["width"] // 16
+            and (z1 + dz) // 16 - (z0 + dz) // 16 < frame["depth"] // 16
+        ]
+        if not candidates:
+            raise ValueError(f"package {x1-x0+1}x{z1-z0+1} exceeds reserved "
+                             f"{frame['width']}x{frame['depth']} frame")
+    dx, dz = min(candidates, key=lambda pair: (costs[pair], sum(pair), pair))
     return dict(before=costs[0, 0], after=costs[dx, dz], offset=[dx, dz], phases=len(costs))
 
 
-def place_panel(chip, display):
+def place_panel(chip, display, *, frame=None):
     """Move all generated endpoints together, leaving the routing grid local."""
     from .panel_stage import deck_bounds
 
@@ -56,7 +68,7 @@ def place_panel(chip, display):
     if display:
         a, b, c, d = deck_bounds(chip.pads)
         footprint.update((x, z) for x in range(a, b + 1) for z in range(c, d + 1))
-    fit = search(footprint)
+    fit = search(footprint, frame=frame)
     dx, dz = fit["offset"]
     if dx or dz:
 
@@ -75,11 +87,13 @@ def place_panel(chip, display):
 
         def move(records, fields):
             for row in records:
+                if not row:
+                    continue
                 for field in fields:
                     if field in row:
                         row[field] = shift(row[field])
 
-        move(chip.registers.values(), ("master", "slave", "q", "d", "lock", "gate", "read", "branch"))
+        move(chip.registers.values(), ("master", "slave", "q", "d", "lock", "gate", "read", "branch", "feedback"))
         for deck in getattr(chip, "near_banks", {}).values():
             deck["offset"] = shift(deck["offset"])
             for field in ("inputs", "outputs"):
@@ -94,5 +108,9 @@ def place_panel(chip, display):
             from .program_bus import translate
             translate(chip.program_rom, dx, dz)
         chip.refresh()
+    if frame:
+        start = [16 * ((min(p[i] for p in footprint) + offset) // 16)
+                 for i, offset in enumerate((dx, dz))]
+        chip.routing_frame = dict(frame, origin=start)
     chip.chunk_fit = fit
     return fit

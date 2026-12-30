@@ -96,7 +96,7 @@ def controls(spec, report):
             else:
                 _match(r, "physical word cell", slave=p["q"])
     pair_count = sum("master" in p for p in spec["registers"])
-    _require(0 < pair_count < len(names), "mixed clock requires both paired and gated state")
+    _require(pair_count < len(names), "gated clock requires a physical write aperture")
     _require(len(times) == 1 and 2 * next(iter(times)) >= capture, "unequal mixed capture times")
     _match(tree, "mixed CTS", skew_rt=0, sinks=len(names) + pair_count)
     _require(len(sources) == len(spec["pulses"]), "wrong one-shot source count")
@@ -112,8 +112,8 @@ def controls(spec, report):
 def bind(out, layout, report, spec):
     """Check the physical clock manifest and the exact order of all Java Q probes."""
     _require(
-        layout.get("near_banks") and not layout.get("captures"),
-        "mixed oscillator requires installed near-memory regions",
+        layout.get("bank_clock") and not layout.get("captures"),
+        "gated oscillator requires physical write apertures",
     )
     _match(spec, "mixed layout", **probes(layout))
     _match(
@@ -200,14 +200,23 @@ def locks(ev, spec, report, cycles, split, period, *, status, activation):
     controls(spec, report)
     pairs = [r for r in spec["registers"] if "master" in r]
     paths = {r["name"]: report["clock_paths"][r["name"]] for r in pairs}
-    result = clock._locks(
-        ev,
-        dict(spec, registers=pairs, mode="locks"),
-        dict(report, clock_paths=paths),
-        cycles,
-        split,
-        period,
-    )
+    if pairs:
+        result = clock._locks(
+            ev,
+            dict(spec, registers=pairs, mode="locks"),
+            dict(report, clock_paths=paths),
+            cycles,
+            split,
+            period,
+        )
+    else:
+        # No paired phase samples exist in a pure DFFE bank. Check the
+        # empty log and the exact local write windows below, including
+        # every disabled edge, instead of inventing paired observations.
+        list(ev.rows("clock-skew.csv", clock._LOCKS, 0))
+        _match(status, "no paired clocks", lock_waves=0)
+        result = dict(lock_pairs=0, lock_waves=0, max_pair_skew_gt=0, max_lock_spread_gt=0,
+                      skew_gt=0, insertion_gt=spec["capture_gt"], min_insertion_gt=spec["capture_gt"])
     delays = [p["open_rt"] for p in report["cts"]["bank_pulses"]]
     sources = bankaudit._waves(
         ev,
@@ -308,7 +317,7 @@ def sustained(board, take, *, expected=None):
         total_vectors=count,
         root_rises=count,
         qualified_edges=count,
-        lock_waves=2 * count,
+        lock_waves=2 * count if any("master" in r for r in spec["registers"]) else 0,
         q_bits=len(names),
         commands_placed=0,
     )

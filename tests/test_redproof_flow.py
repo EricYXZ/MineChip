@@ -51,7 +51,7 @@ def _full_adder(folder, engine="redproof"):
         ROOT / "examples/full_adder.sv",
         out=folder,
         offline=True,
-        physical={"topology": "matrix", "effort": "fast"},
+        physical={"topology": "grid", "effort": "fast"},
         frontend="native" if engine == "redproof-native" else "slang",
         proof_engine=engine,
     )

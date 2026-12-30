@@ -183,7 +183,7 @@ def test_real_windows_runtime_in_an_isolated_workspace(tmp_path):
 
     assert "MineChip " in run("--version")
     run(
-        rtl.name, "--top", "full_adder", "--effort", "fast", "--topology", "matrix", "--out", "电路"
+        rtl.name, "--top", "full_adder", "--effort", "fast", "--topology", "grid", "--out", "电路"
     )
     assert "PASS" in run("export", "电路", "--verify")
     out = work / "电路"

@@ -1,7 +1,7 @@
 """Publish a portable, self-contained Windows x64 MineChip directory and deterministic ZIP.
 
 The build consumes a self-contained WPF publish folder, the verified CPython
-tree from desktop_runtime.py, and the two compiled routers plus their notices.
+tree from desktop_runtime.py, and the compiled router with its notices.
 Use --no-board only for development. The publisher never runs the application,
 touches a game instance, or modifies the inputs. Run --verify on the output.
 """
@@ -26,7 +26,7 @@ else:
 ROOT = Path(__file__).resolve().parents[1]
 INDEX = "MineChip.package.json"
 FORMAT = "minechip/windows-x64-1"
-ROUTERS = ("channel", "compact")
+ROUTERS = ("compact",)
 # Original Ubuntu gcc-mingw-w64-base 13.2.0-6ubuntu1+26.1 and
 # mingw-w64-x86-64-dev 13.0.0-2ubuntu1 dpkg copyright files. The former
 # contains the complete GCC Runtime Library Exception v3.1 text.
@@ -40,6 +40,8 @@ DOTNET = ("Microsoft.NETCore.App", "Microsoft.WindowsDesktop.App")
 SAMPLES = {"vex_flash8": "flash8", "vex_snake": "snake"}
 CONTROL_TRACE = {"vex_flash8": "program_pins.csv", "vex_snake": "controller.csv"}
 EXAMPLE_CODE = {
+    "firmware-contracts.json",
+    "commands.json",
     "long_input.csv",
     "clocked/board-run.json",
     "source_binding.py",
@@ -199,7 +201,6 @@ def _sources():
         "rededa/synth/*.py",
         "rededa/pnr/*.py",
         "rededa/frontend/*.py",
-        "rededa/native/channel.cpp",
         "rededa/native/compact.cpp",
     ):
         for file in source.glob(pattern):
@@ -467,7 +468,7 @@ def _assemble(stage, app, python, routers, board, nuget):
     stage.put(
         "runtime/routers/NOTICE.txt",
         (
-            "MineChip native C++17 interval routing and compaction helpers, Windows x64.\n"
+            "MineChip native C++17 placement and routing helper, Windows x64.\n"
             "Compiled with g++-mingw-w64-x86-64-posix 13.2.0-6ubuntu1+26.1 using static runtimes.\n"
             "GCC Runtime Library Exception version 3.1: licenses/gcc-mingw-w64-base-copyright.txt\n"
             "MinGW-w64 13.0.0-2ubuntu1 and winpthreads: licenses/mingw-w64-x86-64-dev-copyright.txt\n"

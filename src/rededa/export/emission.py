@@ -13,7 +13,7 @@ def layer(block):
 
 def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     out.mkdir(parents=True,exist_ok=True)
-    data=dict(top=top,format='weave/2',brand='MineChip',inputs=p.inputs,outputs=p.outputs,registers=p.registers,
+    data=dict(top=top,format='weave/3',brand='MineChip',inputs=p.inputs,outputs=p.outputs,registers=p.registers,
               clock=p.clock,stages=p.stages,events=p.events,cells=p.cells,vias=p.vias,low=p.low,
               high=p.high,size=p.size,spawn=[-14 if p.clock else -5,59,0],
               blocks=[[*q,b,p.tags[q],p.classes[q]] for q,b in p.blocks.items()])
@@ -27,10 +27,13 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     if getattr(p,'oscillator',None):data['oscillator']=p.oscillator
     if getattr(p,'sram',None):data['sram']=p.sram
     if getattr(p,'memories',None):data['memories']=p.memories
+    if getattr(p,'bank_clock',None):data['bank_clock']=p.bank_clock
     if getattr(p,'near_banks',None):
         data.update(near_banks=p.near_banks,ingress_stages=p.ingress_stages,
                     clusters=p.plan.c.cluster_report,bank_clock=p.bank_clock)
     if getattr(p,'ticket_objective',None):data['ticket_objective']=p.ticket_objective
+    if getattr(p,'routing_frame',None):data['routing_frame']=p.routing_frame
+    if getattr(p,'local_routes',None):data['local_routes']=p.local_routes
     if getattr(p,'captures',None):data['captures']=p.captures
     if getattr(p,'instances',None):
         data['instances']=p.instances

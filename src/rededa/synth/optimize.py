@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from dataclasses import dataclass
-from .. import fabric, packing, negotiated, legalize, sat_route, lvs
+from .. import fabric, negotiated, legalize, sat_route, lvs
 from ..pnr.voxel import Chip
 
 
@@ -57,8 +57,6 @@ class Options:
     floorplan:str|None=None
     console:bool=False
     console_depth:int=10
-    router:str='adaptive'
-    shrink_passes:int|None=None
     cycle:str='settled'
     clock_gating:bool=False
     input_span:int|None=None
@@ -145,50 +143,6 @@ def grids(plan,opt,front=False):
             seen.add(q);yield q
 
 
-def continue_grid(p,opt):
-    """Jointly slide collector exits and distribution tracks. A failed
-    shrink never destroys the last legal point; keep the full history."""
-    from .refine import refine
-    from ..pnr.negotiated import Congested
-    def record(candidate,phase):
-        return dict(grid=candidate.grid,incidences=candidate.collisions,
-                    length=candidate.length,operation=phase)
-    history=[record(p,'seed')]
-    deep=len(p.keys)>=1000
-    passes=opt.shrink_passes
-    if passes is None:
-        passes=0 if opt.grid else (6 if opt.effort=='high' else 3 if deep and opt.effort=='normal' else 0)
-    if deep and (not opt.grid or opt.lamp_panel) and opt.effort!='fast' and p.columns:
-        from .. import dense
-        return dense.solve(p,opt,passes)
-    if p.collisions or opt.router=='continuation' or opt.effort=='high':
-        trial=refine(p,rounds=opt.iters,attempts=2 if opt.effort=='high' else 1,
-                     seed=opt.seed,allow_congested=True)
-        history.append(record(trial,'switchbox'))
-        if trial.collisions<=p.collisions:p=trial
-    for j in range(passes):
-        if p.collisions:break
-        nx,nz=p.grid
-        nrows=len({z for _,z in p.sites.values()})
-        minimum=max(2,2*nrows,2*len(p.plan.c.inputs) if p.front else 0)
-        target=(max(2,p.columns*4,nx-max(1,nx//18)),max(minimum,nz-max(1,nz//18)))
-        if target==p.grid:break
-        try:
-            q=refine(p,target,seed=opt.seed+11+j,rounds=opt.iters,attempts=1,allow_congested=True)
-            history.append(record(q,'shrink'))
-            if q.collisions:
-                if q.collisions>40 or opt.repair not in ('auto','sat'):break
-                sat_route.legalize(q,1,budget_s=12,solver='native')
-                q.collisions=0
-                history.append(record(q,'sat'))
-            q.validate()
-            p=q
-        except (Congested,TimeoutError,ImportError):
-            break
-    p.history=history
-    return p
-
-
 def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
     nx,nz,nc=grid
     names=list(plan.c.state)
@@ -213,9 +167,9 @@ def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
     replay=settings(opt.floorplan) if opt.floorplan else None
     deep=sum(map(len,plan.rows))>=1000
     auto_bank=bool(nc and deep and (not opt.grid or opt.lamp_panel) and not replay and not front)
-    dense=auto_bank and not plan.banked and opt.effort!='fast' and opt.router!='classic'
+    dense=auto_bank and not plan.banked and opt.effort!='fast'
     seed_rounds=max(opt.iters,650) if dense else opt.iters
-    if not plan.banked and opt.lamp_panel=='16x16' and opt.effort=='fast' and opt.router=='adaptive':
+    if not plan.banked and opt.lamp_panel=='16x16' and opt.effort=='fast':
         # Starting at physical bank locations leaves relatively few hot
         # crossings. Spend the longer pass on sliding the two-plane handoff.
         seed_rounds=min(220,seed_rounds)
@@ -223,12 +177,11 @@ def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
         diagnose=True,escape=opt.escape or ((3 if plan.compact else 2 if dense else 1) if (auto_bank or plan.banked) and opt.padding>0 else 0),
         spread=opt.spread or auto_bank or bool(opt.lamp_panel) or opt.cts=='htree',permutation=names,front=front,checkpoint=replay,
         lamp_panel=opt.lamp_panel)
-    if not replay and not plan.banked and max(nx,nz)<=512 and (opt.router=='continuation' or
-            (opt.router=='adaptive' and (deep or opt.effort=='high' or
-                (p.collisions and opt.effort!='fast') or opt.shrink_passes))):
-        try:p=continue_grid(p,opt)
-        except (OSError,negotiated.Congested,TimeoutError):
-            if opt.router=='continuation':raise
+    fixed_frame = hasattr(plan.c, 'physical_groups')
+    if fixed_frame and not replay:
+        from ..pnr.weave3 import legalize as in_frame
+        p=in_frame(p,repair=opt.repair,radius=opt.radius,fast=opt.effort=='fast',
+                   allow_jogs=not opt.activity_edges)
     if p.collisions:
         if opt.repair=='none':raise negotiated.Congested(f'{p.collisions} conflicting incidences')
         if opt.repair=='split' or ((opt.lamp_panel or plan.banked) and opt.repair=='auto'):
@@ -243,7 +196,7 @@ def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
         elif front:raise negotiated.Congested('need more tracks for exterior pins')
         else:legalize.repair(p)
     p.validate()
-    if plan.compact and not replay:
+    if plan.compact and not replay and not getattr(p, 'jogs', None):
         from ..pnr.compact_route import squeeze
         p=squeeze(p)
     if opt.activity_edges:
@@ -252,7 +205,7 @@ def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
     if p.plan.returns:
         from ..pnr.terrace import clear
         p=clear(p,replay=bool(replay) and not opt.activity_edges)
-    if plan.compact and not replay:
+    if plan.compact and plan.c.next and not replay and not getattr(p, 'jogs', None):
         from ..pnr import path_balance
         p=path_balance.balance(p,fast=fast_returns,margin=160)
         if p.plan.returns:
@@ -267,6 +220,9 @@ def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
             if opt.iters>=2000:
                 from ..pnr.critical_window import improve
                 p=improve(p,fast=fast_returns)
+    if hasattr(plan.c, "native_cells"):
+        from ..pnr.compact_compound import reserve
+        p.native_turns = reserve(p)
     return p
 
 
@@ -291,8 +247,19 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
         if opt.lamp_panel:base=max(110 if opt.lamp_panel in ('8x16','16x16') else 78,base)
         if hasattr(place,'ingress'):base=max(base,104)
         clock_link=dict(span=opt.clock_span,line=opt.clock_line or opt.io) if opt.clock_span else None
-        p=Chip(place,pdk,opt.io,max(base,opt.base),half,input_span=opt.input_span,clock_link=clock_link)
-        if hasattr(place, 'ingress'):
+        base = max(base, opt.base)
+        if hasattr(place.plan.c, "physical_groups") and opt.base == Options.base:
+            # Preserve the relative phase of every tap while using negative
+            # Java heights for deep designs. Recheck *actual* voxels in Chip.
+            from ..pnr import clustered
+            gap = sum(clustered.clearances(place.plan).values()) if hasattr(place.plan.c, "partition") else (
+                4 * len(set(place.plan.returns.values())))
+            ceiling = pdk["max_y"] - 4 * place.plan.depth - gap - 12
+            base -= 4 * max(0, math.ceil((base - ceiling) / 4))
+        p=Chip(place,pdk,opt.io,base,half,input_span=opt.input_span,clock_link=clock_link)
+        if hasattr(p, 'local_routes'):
+            row['local_routes'] = p.local_routes
+        if hasattr(place, 'native_turns') or hasattr(place, 'ingress'):
             from ..pnr import compact_compound
             row['compound']=compact_compound.apply(p,min_shared=1,max_extra_rt=3)
         if p.packed and p.clock and return_path in ('wall','critical'):
@@ -314,10 +281,15 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
                 row['return_path']='column'
             else:
                 row['return_path']='wall' if not counts.get('retained') else 'mixed'
-        if opt.lamp_panel or p.distributed_io:
+        if opt.lamp_panel or p.distributed_io or row.get("frame"):
             from ..pnr.chunk_fit import place_panel
-            deck = opt.panel_deck and not p.distributed_io
-            row["chunk_fit"]=place_panel(p,deck)
+            deck = bool(opt.lamp_panel and opt.panel_deck and not p.distributed_io)
+            # A front panel may have a decorative service platform extending
+            # beyond the die. Bind the actual electrical enclosure separately.
+            frame = row.get("frame")
+            row["chunk_fit"]=place_panel(p,deck,frame=frame if not deck else None)
+            if hasattr(p, "routing_frame"):
+                row["frame"] = p.routing_frame
             if getattr(place, "ticket_objective", False):
                 from ..pnr.chunk_fit import loaded
                 p.ticket_objective = dict(deck=deck, chunks=row["chunk_fit"]["after"])
@@ -332,10 +304,10 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
             row['distributed_io']=True
         if final and getattr(p,'program_rom',{}).get('socket'):
             from .. import socket_proof
-            row['socket_timing']=socket_proof.bounds(lvs.extract(pins,p.blocks).stats)
+            row['socket_timing']=socket_proof.bounds(lvs.extract(pins,p.blocks).stats, p.program_rom)
             socket_proof.paint(p)
         result=lvs.extract(pins,p.blocks)
-        if getattr(p,'near_banks',None):
+        if result.stats['cts'].get('bank_pulses'):
             p.bank_clock={k:result.stats['cts'][k] for k in ('insertion_rt','bank_pulses')}
         if 'wall_timing' in row:
             after=result.stats['delay_rt']
@@ -386,6 +358,10 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         from ..pnr.checkpoint import clock_options,settings
         replay=settings(opt.floorplan)
         opt=clock_options(opt,replay)
+    edge_contacts = (opt.io == "rail" or opt.input_span is not None
+                     or (opt.clock_span is not None and opt.clock_source != "ring"))
+    if opt.topology not in ("auto", "grid"):
+        raise ValueError("unknown topology, select the Weave 3 grid")
     if opt.clock_span is not None or opt.clock_line is not None:
         from dataclasses import replace
         if type(opt.clock_span) is not int or not 7<=opt.clock_span<=256:
@@ -419,23 +395,21 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
             best[0]['selected']=True
             return best
         if opt.clock_source=='ring':
-            if (opt.io!='pads' or opt.topology=='matrix' or opt.cts not in ('auto','tree') or opt.spread
+            if (opt.io!='pads' or edge_contacts or opt.cts not in ('auto','tree') or opt.spread
                     or opt.input_span is not None or (opt.grid and opt.grid[2]!=1)):
                 raise ValueError('ring clock span needs a single-bank grid with pads and a balanced tree')
             opt=replace(opt,topology='grid')
         else:
-            if opt.topology=='grid' or opt.grid or opt.floorplan or return_path not in ('auto','wall'):
-                raise ValueError('external clock span requires a matrix with wall returns')
-            opt=replace(opt,topology='matrix')
+            if opt.grid or opt.floorplan or return_path not in ('auto','wall'):
+                raise ValueError('external clock span requires perimeter contacts and wall returns')
     if opt.input_span is not None:
         from dataclasses import replace
         if type(opt.input_span) is not int or not 7<=opt.input_span<=256:
             raise ValueError('input span must be between 7 and 256 blocks')
-        if (not g.inputs or opt.io not in ('rail','pads') or opt.topology=='grid' or opt.grid
+        if (not g.inputs or opt.io not in ('rail','pads') or opt.grid
                 or opt.mapper in ('bulb','compound') or opt.clock_gating or opt.floorplan
                 or opt.clock_source=='ring' or opt.console or opt.lamp_panel):
-            raise ValueError('long inputs require a matrix with rail or pad data inputs and no ring')
-        opt=replace(opt,topology='matrix')
+            raise ValueError('long inputs require perimeter rail or pad data inputs and no ring')
     if type(opt.wall_phases) is not int or not 1<=opt.wall_phases<=4:
         raise ValueError('wall phase count must be 1..4')
     if opt.wall_phases>1 and (not opt.activity_edges or return_path!='critical' or opt.clock_source!='ring'):
@@ -444,15 +418,15 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         raise ValueError('invalid wall transition allowance')
     if opt.activity_wall_peak and (not opt.activity_edges or return_path!='critical'):
         raise ValueError('profiled walls require --activity-edges and --return-path critical')
-    if opt.activity_edges and (not g.clock or opt.topology=='matrix' or opt.io=='rail'):
+    if opt.activity_edges and (not g.clock or edge_contacts):
         raise ValueError('activity profiling requires a clocked grid')
     if opt.lamp_panel and (opt.lamp_panel not in ('4x6','8x16','16x16') or opt.console or opt.io!='pads' or not g.clock or
-                           opt.clock_source=='external' or opt.topology=='matrix' or opt.cts=='trunk'):
+                           opt.clock_source=='external' or edge_contacts or opt.cts=='trunk'):
         raise ValueError('lamp panel requires a clocked register grid with ring, tree and pads')
     if return_path not in ('wall','column','critical','auto'):raise ValueError('unknown vertical return path')
     if wall_budget is not None and (return_path!='critical' or type(wall_budget) is not int or wall_budget<0):
         raise ValueError('a nonnegative wall budget requires --return-path critical')
-    if return_path=='critical' and (not g.clock or opt.topology=='matrix' or opt.io=='rail'):
+    if return_path=='critical' and (not g.clock or edge_contacts):
         raise ValueError('critical returns require a clocked folded grid')
     if opt.console_depth not in (6,8,10) or (opt.console_depth!=10 and not opt.console):
         raise ValueError('use --console with a depth of 6, 8 or 10')
@@ -467,7 +441,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         if opt.grid and tuple(opt.grid)!=tuple(replay['grid']):raise ValueError('grid disagrees with routing file')
         opt=replace(opt,topology='grid',grid=tuple(replay['grid']),mapper=replay['mapper'],
                     schedule='alap' if replay['schedule']=='all' else replay['schedule'],padding=replay['padding'])
-    if opt.schedule in ('banked','compact') and (not g.clock or opt.topology=='matrix' or opt.io=='rail'
+    if opt.schedule in ('banked','compact') and (not g.clock or edge_contacts
             or opt.mapper in ('bulb','compound') or opt.clock_gating):
         raise ValueError(f'{opt.schedule} scheduling requires a clocked folded grid')
     if opt.schedule=='compact':
@@ -475,19 +449,28 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         if opt.cts not in ('auto','htree') or opt.clock_span is not None:
             raise ValueError('compact scheduling requires the folded H-tree')
         opt=replace(opt,cts='htree',topology='grid')
-    if opt.io=='rail' and opt.topology=='grid':
-        raise ValueError('rail edge links need an accessible boundary, choose matrix')
+    if edge_contacts and (opt.grid or opt.floorplan or return_path not in ('auto','wall')):
+        raise ValueError('perimeter contacts require an automatic grid and wall returns')
     if opt.cts=='htree' and not g.clock:raise ValueError('H-tree requires registers')
-    if g.clock and opt.cts in ('tree','buried','htree') and (opt.topology=='matrix' or opt.io=='rail'):
+    if g.clock and opt.cts in ('tree','buried','htree') and (edge_contacts):
         raise ValueError('the balanced clock tree requires the folded grid')
-    if opt.shrink_passes is not None and not 0<=opt.shrink_passes<=64:
-        raise ValueError('shrink passes must be between 0 and 64')
     if opt.mapper=='bulb' or opt.clock_gating:
         from ..pnr import bulb
         return bulb.candidate(g,pdk,opt,rows)
     if opt.schedule=='clustered':
         from . import near_flow
-        return near_flow.search(g,pdk,opt,rows,replay,return_path,wall_budget)
+        return near_flow.search(g,pdk,opt,rows,replay,return_path,wall_budget,workdir=workdir)
+    write_gating = bool(
+        g.next_bits and opt.schedule in ("auto", "weave3")
+        and not edge_contacts
+        and opt.cts in ("auto", "htree") and not opt.clock_span
+        and opt.mapper not in ("bulb", "compound") and not getattr(opt, "submitted_cell", None)
+        and (not replay or (replay.get("htree") and replay["schedule"] == "weave3"))
+    )
+    ports = {}
+    if write_gating:
+        from .word_gate import project
+        g, ports = project(g)
     large=len(g.nodes)>500
     choices={}
     if opt.mapper not in ('auto','refine'):modes=[opt.mapper]
@@ -508,7 +491,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         modes=list(choices)+([] if opt.mapper=='select' else modes)
     screen=None
     if (opt.mapper=='auto' and opt.effort=='fast' and not opt.grid and not replay and not opt.lamp_panel
-            and not opt.activity_edges and opt.router!='classic' and not getattr(g,'program_rom',None)):
+            and not opt.activity_edges and not getattr(g,'program_rom',None)):
         from ..synth.fast import compact_feedback
         alternative=compact_feedback(g,pdk['fanin'],opt.objective)
         if alternative:
@@ -526,13 +509,18 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         pareto(rows)
         best[0]['selected']=True
         return best
-    schedules={'auto':(['balanced'] if large else [True,False]),'early':[False],'late':[True],'alap':['all'],'balanced':['balanced'],'banked':['banked'],'compact':['compact']}[opt.schedule]
+    schedules={'weave3':['weave3'],'auto':(['balanced'] if large else [True,False]),'early':[False],'late':[True],'alap':['all'],'balanced':['balanced'],'banked':['banked'],'compact':['compact']}[opt.schedule]
+    from ..pnr import weave3
+    from .native_cells import bind as bind_native
+    if opt.schedule in ("auto", "weave3"):
+        schedules = ["weave3"]
     if opt.grid:schedules=schedules[:1]
     seen=set()
     for mode in modes:
         # Spend the same two scheduling trials on one cover. The original
         # cut is a fallback only if no refined placement satisfies all limits.
         if screen and best is not None and opt.objective!='wallclock':break
+        if large and best is not None and opt.effort!='high' and opt.schedule=='auto':break
         if mode in choices:c=choices[mode]
         elif mode.startswith('refine-'):
             from .. import native_refine
@@ -553,47 +541,70 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
             c=share_decoders(c,pdk['fanin'])
         if getattr(g,'initial_state',None):
             c.initial_state=g.initial_state
-        supported=(bool(c.state) and len(c.state)<=24 and
+        if 'weave3' in schedules:
+            bind_native(c, write_gating=write_gating, ports=ports)
+        supported=(not getattr(c, 'write_enable', None) and bool(c.state) and len(c.state)<=24 and
                    set(c.outputs.values())<=set(c.state.values()) and len(set(c.outputs.values()))==len(c.outputs))
         auto=bool(c.state) and (set(c.outputs.values())<=set(c.state.values()) or
              (opt.io=='pads' and len(c.inputs)<=8 and len(c.outputs)<=32))
-        ring=bool(opt.lamp_panel) or opt.clock_source=='ring' or (opt.clock_source=='auto' and auto and opt.topology!='matrix'
-                and opt.io!='rail' and opt.cts!='trunk')
+        ring=bool(opt.lamp_panel) or opt.clock_source=='ring' or (opt.clock_source=='auto' and auto and not edge_contacts and opt.cts!='trunk')
         front=ring and not opt.lamp_panel and supported and not opt.spread and opt.cts not in ('buried','htree') and (not opt.grid or opt.grid[2]==1)
         if ring and opt.clock_span is not None and not front:
             raise ValueError('ring clock span requires up to 24 state bits and direct, distinct registered outputs')
         if replay and front!=replay['front']:raise ValueError('board type disagrees with checkpoint')
-        if ring and (not c.state or opt.io=='rail' or opt.topology=='matrix' or opt.cts=='trunk'):
+        if ring and (not c.state or edge_contacts or opt.cts=='trunk'):
             raise ValueError('clock board requires a sequential grid and balanced tree')
         if ring and not front and opt.io=='local':raise ValueError('multi-bank clock board requires exposed pads')
         for late in schedules:
-            plan=fabric.plan(c,late)
+            if late == "weave3":
+                plan = weave3.schedule(c, perimeter=edge_contacts)
+            else:
+                plan=fabric.plan(c,late)
             key=tuple(tuple(row.items()) for row in plan.rows)
             if key in seen:continue
             seen.add(key)
             trial=[]
-            if opt.cts!='htree' and not ring and opt.topology!='grid' and not (g.clock and return_path in ('column','critical')) and (opt.topology=='matrix' or opt.io=='rail' or
-                    (not c.clock and (max(map(len,plan.rows))<=72 or not plan.depth))):
-                trial.append(('matrix',None))
-            if opt.topology!='matrix' and opt.io!='rail' and plan.depth>0:
-                trial.extend(('grid',gsize) for gsize in grids(plan,opt,front))
+            frames = {}
+            if edge_contacts:
+                trial.append(("grid", None))
+            elif plan.depth > 0:
+                if late == "weave3" and not opt.grid:
+                    for frame in weave3.frames(plan, front=front, panel=opt.lamp_panel, clock_span=opt.clock_span):
+                        frames[frame.grid] = frame
+                        trial.append(('grid', frame.grid))
+                else:
+                    trial.extend(('grid',gsize) for gsize in grids(plan,opt,front))
             for topology,grid in trial:
                 row=dict(mapper=mode,topology=topology,grid=grid,schedule=late if isinstance(late,str) else 'late' if late else 'early',
                          seed=opt.seed,gates=len(c.gates))
+                if grid in frames:
+                    row["frame"] = frames[grid].record()
+                elif replay and "frame" in replay:
+                    row["frame"] = replay["frame"]
                 if screen and mode in choices:row['cover_screen']=screen
                 rows.append(row)
                 try:
-                    place=packing.Placement(plan) if topology=='matrix' else run_grid(
+                    place=weave3.edge_route(plan, seed=opt.seed, iters=opt.iters, repair=opt.repair,
+                                             radius=opt.radius) if edge_contacts else run_grid(
                         plan,grid,opt,front,fast_returns=return_path in ('wall','critical'))
+                    if edge_contacts:
+                        row["final_grid"] = place.grid
+                        row["edge_contacts"] = True
+                        row["continuation"] = place.history
+                    if grid in frames:
+                        row["frame"] = frames[grid].record(place)
                     if grid:
                         place.tree=bool(c.state) and opt.cts!='trunk'
-                        place.htree=opt.cts=='htree'
+                        place.htree=opt.cts=='htree' or bool(
+                            late == "weave3" and opt.cts == "auto" and c.state and not front and
+                            (not replay or replay.get("htree")))
                         place.buried=bool(c.state) and (opt.cts in ('buried','htree') or (opt.cts=='auto' and bool(replay and replay.get('buried'))) or
                           (opt.cts=='auto' and large and not replay and not front and
-                           not opt.grid and opt.router!='classic' and place.plan.depth>=12))
+                           not opt.grid and place.plan.depth>=12))
+                        if place.htree:place.buried=True
                         place.ring=ring
                         place.tight_spine=bool(front and ((replay or {}).get("tight_spine") or
-                            (not replay and opt.mapper=="auto" and opt.router!="classic")))
+                            (not replay and opt.mapper=="auto")))
                         if place.tight_spine:row["tight_spine"]=True
                         place.console=opt.console or bool(opt.lamp_panel)
                         place.console_depth=opt.console_depth
@@ -617,10 +628,10 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                     # coordinates. A fallback must not mutate an earlier winner.
                     policies=[return_path]
                     if (return_path=='auto' and grid and c.clock and not replay
-                            and opt.router!='classic' and opt.effort!='fast'
+                            and opt.effort!='fast'
                             and (opt.objective in ('speed','throughput','wallclock') or opt.effort=='high')):
                         policies=['column','critical','wall']
-                    if (return_path=='auto' and grid and c.clock and not replay and opt.router!='classic'
+                    if (return_path=='auto' and grid and c.clock and not replay
                             and opt.effort=='fast' and not large and opt.mapper=='auto'
                             and opt.objective in ('speed','throughput','wallclock')):
                         policies=['column','critical']
@@ -644,7 +655,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
                         accepted=True
                         if best is None or rank(row,opt.objective)<rank(best[0],opt.objective):
                             best=(row,p,physical)
-                    if (accepted and large and grid and opt.effort!='high' and opt.router!='classic' and
+                    if (accepted and (large or late=='weave3') and grid and opt.effort!='high' and
                         not opt.grid and not place.collisions and not replay):
                         # The larger seed is a fallback for a congested die.
                         break

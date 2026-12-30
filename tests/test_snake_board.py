@@ -317,7 +317,7 @@ def test_cpu_driven_win_with_occupied_food_retry_across_repeated_rom_loops(cache
     p.boot()
     assert len(p.game.cells) == 3
     from examples.snake import victory
-    from minechip.snake_play import sequence
+    from examples.snake.console import sequence
 
     if cached:
         recorded = [mask for n, mask in sequence(victory.cached_controls()) for _ in range(n)]

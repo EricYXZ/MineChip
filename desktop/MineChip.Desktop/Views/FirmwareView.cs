@@ -26,6 +26,18 @@ internal sealed class FirmwareView : Grid
     public bool Modified=>_saved!=Editor.Source;
     public ProjectItem? Master=>_boards.SelectedItem as ProjectItem;
     public byte[]? Binary {get;private set;}
+    private string InstructionContract
+    {
+        get
+        {
+            if (Master is not { } board) return "raw";
+            var file=Path.Combine(board.Folder,"program-rom.json");
+            if (!File.Exists(file)) return "raw";
+            using var socket=JsonDocument.Parse(File.ReadAllBytes(file));
+            return socket.RootElement.TryGetProperty("firmware_profile",out var mode)
+                ? mode.GetString()??"raw" : "raw";
+        }
+    }
     public string ActiveProfile=>Master?.Top??"vex_snake";
     public bool HasPreview=>Binary!=null;
 
@@ -150,7 +162,7 @@ internal sealed class FirmwareView : Grid
         if(Path.GetExtension(file).ToLowerInvariant() is ".s" or ".asm")SetText(File.ReadAllText(file),Path.GetFileName(file));
         else
         {
-            var data=await _host.AssembleFile(file,ActiveProfile);
+            var data=await _host.AssembleFile(file,InstructionContract);
             SetText(data.Text("source"),Path.GetFileNameWithoutExtension(file)+".S");
             Present(data);
         }
@@ -183,7 +195,7 @@ internal sealed class FirmwareView : Grid
     public async Task Assemble()
     {
         var source=Editor.Source;
-        var data=await _host.AssembleText(source,ActiveProfile);
+        var data=await _host.AssembleText(source,InstructionContract);
         if(Editor.Source==source)Present(data);
         else throw new InvalidOperationException("汇编期间源文件已变更，请再试一次。");
     }

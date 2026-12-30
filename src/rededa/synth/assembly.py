@@ -356,7 +356,7 @@ class Assembly(Geometry):
             pinned=pinned_offset(group,self.anchors,self.mirror)
             if pinned is not None:offset=pinned
         if self.dense:
-            ports=[self.clock_id if k=='clk' else self.c.outputs[tile.inst.inputs[k]]
+            ports=[self.clock_id if k==tile.master.clock else self.c.outputs[tile.inst.inputs[k]]
                    for tile in group for k in tile.master.inputs]
             def position(v):return [self.cur[j][0] for j in driver(v).args]
             offset,lanes=laneplan.choose(group,ph.carry,self.gx,ports,position,self.mirror,pinned=pinned)
@@ -367,12 +367,12 @@ class Assembly(Geometry):
             x+=tile.master.size[0]+3
             m=tile.inst
             for local,pos in tile.master.inputs.items():
-                v=self.clock_id if local=='clk' else self.c.outputs[m.inputs[local]]
+                v=self.clock_id if local==tile.master.clock else self.c.outputs[m.inputs[local]]
                 tasks.append((v,driver(v),tile.x(pos[0])))
                 pins.append((tile,local))
         for v in ph.carry:
             tasks.append((v,driver(v),lanes[v] if self.dense else x));x+=2
-        points=self.stage(tasks,True,{j:m.inst.path for j,(m,k) in enumerate(pins) if k=='clk'})
+        points=self.stage(tasks,True,{j:m.inst.path for j,(m,k) in enumerate(pins) if k==m.master.clock})
         h=self.y
         target=h+max(q.master.high[1] for q in group)+4
         boundary={}

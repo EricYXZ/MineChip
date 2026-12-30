@@ -12,6 +12,7 @@ from collections import Counter
 from heapq import heappop, heappush, nlargest
 from itertools import combinations
 from math import sqrt
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -36,6 +37,8 @@ def _links(c, terminals, scale):
             wire(labels.get(node, node), labels.get(v, v), strength)
     for name, d in c.next.items():
         wire(labels[c.state[name]], labels.get(d, d), 1)
+        if (e := getattr(c, "write_enable", {}).get(name)) is not None:
+            wire(labels[c.state[name]], labels.get(e, e), 1)
     queue = []
     for node, near in graph.items():
         if node > 0:
@@ -70,7 +73,7 @@ def coupling(c):
     return [*_links(c, data, 1.0), *_links(c.ingress, ingress, 0.42)]
 
 
-def arrange(c, locations, names, fixed, eligibility, areas, *, rounds=65, bus_weight=0.0):
+def arrange(c, locations, names, fixed, eligibility, areas, *, grid, rounds=65, bus_weight=0.0):
     """Batch compatible exchanges using exact changes to rectilinear energy."""
     if not hasattr(c, "coupling"):
         c.coupling = coupling(c)
@@ -83,13 +86,26 @@ def arrange(c, locations, names, fixed, eligibility, areas, *, rounds=65, bus_we
         for key in b.inputs():
             x, y, z = area.input(key.rsplit(".", 1)[1])
             probes[key] = (x, z - 10)
-    probes.update({k: (24, 32 + 2 * i) for i, k in enumerate(c.program_pins)})
-    probes.update({k: (150, 20) for k in c.inputs})
+    # Price real, reserved launch coordinates. Registers have not yet
+    # traded sites, but the fixed address column and row lattice are known.
+    from . import near_place, pixel_panel
+
+    initial = SimpleNamespace(
+        plan=SimpleNamespace(c=c), sites=dict(zip(names, locations, strict=True)),
+        grid=grid[:2], areas=areas, fixed={}, left={},
+    )
+    pixel_panel.switch_sites(initial, *initial.grid)
+    for key, node in {**c.inputs, **c.program_pins}.items():
+        pin = 0, node
+        probes[key] = (2 * initial.left[pin], 2 * initial.fixed[pin])
     if c.partition.toggles:
         from ..synth.storage_cut import enable, sense
-        for name in c.partition.toggles:
-            for key in (name, enable(name), sense(name)):
-                probes[key] = (max(x for x, _ in locations) + 12, 14)
+
+        sites = near_place._toggle_sites(initial)
+        (_, _, _), read_z = near_place._toggle_shape()
+        for name, (x, _, z) in zip(c.partition.toggles, sites, strict=True):
+            probes[name] = probes[sense(name)] = (x + 4, z + read_z)
+            probes[enable(name)] = (x + 4, 0)
     indices = {k: i for i, k in enumerate([*names, *probes])}
     n = len(names)
     weights = np.zeros((n, len(indices)))

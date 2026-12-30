@@ -138,6 +138,8 @@ def _snapshot(layout, world=None, words=None):
     if words is not None:
         from ..verify.socket_proof import mask_positions
         _need(rom and rom.get("socket"), "only a reusable instruction socket may receive another image")
+        from ..pnr.program_rom import Shape
+        words = Shape.pins(rom).validate(words)
         for row,bit,q in mask_positions(rom):
             if words[row]>>bit&1:
                 blocks[q]=_state("redstone_torch")
@@ -174,7 +176,7 @@ def _snapshot(layout, world=None, words=None):
         _need(hashlib.sha256("".join(f"{w:08x}\n" for w in recovered).encode()).hexdigest()
               ==info["program_sha256"],"incorrect composter program")
         layout["calculated_idle"]=True
-    elif (layout.get("format")=="weave/2" and not layout.get("sram") and not layout.get("memories")
+    elif (layout.get("format") in ("weave/2", "weave/3") and not layout.get("sram") and not layout.get("memories")
             and not layout.get("instances") and not layout.get("macro") and "registers" in layout):
         signals=_park(layout,blocks)
         layout["calculated_idle"]=True
@@ -189,7 +191,7 @@ def _snapshot(layout, world=None, words=None):
         found=program_rom.decode(blocks,**{key:rom[key] for key in ("x","y","address_z","data_z")})
         if words is not None:
             _need(tuple(words)==found,"wrong mask in the projection")
-        layout["program_sha256"]=hashlib.sha256("".join(f"{w:08x}\n" for w in found).encode()).hexdigest()
+        layout["program_sha256"]=hashlib.sha256(program_rom.Shape.pins(rom).hex(found)).hexdigest()
     return blocks,entities,low,high
 
 
@@ -534,8 +536,8 @@ def main(argv=None):
     dest=args.out or (args.burn or project)/"exports"
     if args.burn:
         from minechip import flash
-        burn=flash.verify_burn(project,args.burn)
-        words=flash.load_image(args.burn/"firmware"/flash.source_name(burn["top"]),top=burn["top"])[0].words
+        flash.verify_burn(project,args.burn)
+        words = flash.archived_image(project, args.burn).words
         _need(not args.settled,"newly burned masks must first settle in Minecraft")
     elif args.settled:
         closure=json.loads((project/"closure.json").read_bytes())

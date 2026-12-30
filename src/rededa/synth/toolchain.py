@@ -1,4 +1,4 @@
-"""Build the two C++17 routing helpers outside the installed package."""
+"""Build the C++17 router outside the installed package."""
 
 from __future__ import annotations
 
@@ -40,7 +40,7 @@ def compiler_command() -> list[str]:
 
 def bundled_helper(name: str) -> Path | None:
     """Check a desktop router against both its C++ source and its packaged digest."""
-    if name not in {"channel", "compact"}:
+    if name != "compact":
         raise ValueError("unknown native routing helper")
     root = os.environ.get("MINECHIP_PORTABLE_ROUTERS")
     if not root:
@@ -63,7 +63,7 @@ def bundled_helper(name: str) -> Path | None:
 
 def compile_helper(name: str, directory: Path) -> list[str]:
     """Return a command to run with cwd=directory. Publish only complete binaries."""
-    if name not in {"channel", "compact"}:
+    if name != "compact":
         raise ValueError(f"Unknown routing helper {name!r}")
     directory = Path(directory).resolve()
     directory.mkdir(parents=True, exist_ok=True)
@@ -108,6 +108,6 @@ def compile_helper(name: str, directory: Path) -> list[str]:
                 raise OSError("native staging directory escaped its cache")
             _retry_sharing(shutil.rmtree, staging)
     if via_wsl:
-        priority = ["nice", "-n", "9"] if name == "compact" else []
+        priority = ["nice", "-n", "9"]
         return [*command[:-1], *priority, "./" + binary.name]
     return [str(binary)]

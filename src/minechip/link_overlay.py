@@ -82,12 +82,17 @@ def _cut(core, pins, receivers):
         assignments.append(f"assign {output} = {key};")
         removed.append(originals[p])
         allowed.update((p, lvs.shift(p, lvs.DOWN)))
+    # The router emits (and may stagger) escapes in the signed pad order.
+    # A bus declaration can differ from the physical order on the pin face.
+    # Preserve it through the cut, independent of connection or alias order.
+    pad_rank = {tuple(pad["contact"]): i for i, pad in enumerate(core.layout["pads"])}
+    pads.sort(key=lambda pad: pad_rank.get(tuple(pad["contact"]), len(pad_rank)))
     top = "MineChipSocketCut"
     formals = ", ".join(f"{v['direction']} wire {k}" for k, v in ports.items())
     unit = f"module {top} ({formals});\n" + "\n".join(assignments) + "\nendmodule"
     layout = dict(
         top=top,
-        format="weave/2",
+        format="weave/3",
         blocks=blocks,
         pads=pads,
         inputs=inputs,

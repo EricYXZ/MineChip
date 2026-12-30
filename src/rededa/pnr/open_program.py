@@ -16,8 +16,7 @@ from .. import phase_proof, redproof, reference_rtl_native, rtl
 from ..verify.phase_proof import _require, _sha
 
 DATA = tuple(f"rom_data[{i}]" for i in range(32))
-_PARTITION = dict(reset="reset", phases=2, loop=1, adder="prefix")
-_IMAGE = re.compile(rb"\bprogram_rom\b|\$readmem[hb]\b|`include\b")
+_IMAGE = re.compile(rb"\$readmem[hb]\b|`include\b")
 
 
 def _sources(files):
@@ -28,7 +27,6 @@ def _sources(files):
     for path in files:
         _require(
             phase_proof._unit(path.name)
-            and path.stem.casefold() != "program"
             and not _IMAGE.search(path.read_bytes()),
             "instruction socket requires self-contained RTL free of ROM images",
         )
@@ -48,6 +46,29 @@ def original(files, top, defines):
     return _read_open(files, top, defines, names)
 
 
+def data_port(graph):
+    """Identify the unambiguous, independent instruction input by shape."""
+    ports = [(name, bits) for name, (direction, bits) in graph.ports.items()
+             if direction == "In" and len(bits) == 32 and set(bits) <= graph.inputs.keys()]
+    _require(len(ports) == 1, "expected one 32-bit instruction port")
+    return ports[0]
+
+
+def partition(folder, *, graph=None):
+    """Recover the signed proof partition or derive it from the transition relation."""
+    if graph is not None:
+        from .phase_reduce import discover
+        _require(graph.inputs, "phase reduction requires a primary control")
+        return discover(graph) or dict(reset=next(iter(graph.inputs)), phases=2, loop=1)
+    cert = redproof._read(folder / "cover.json")
+    return {key: cert[key] for key in ("reset", "phases", "loop")}
+
+
+def bound_partition(folder, report):
+    return partition(folder) == dict(reset=report["reset_partition"],
+                                     phases=report["phases"], loop=report["loop"])
+
+
 def check_interface(graph, address):
     """Keep six direct PC state bits and all 32 independent data terminals."""
     _require(
@@ -57,11 +78,10 @@ def check_interface(graph, address):
         and set(address) <= graph.state_bits.keys(),
         "six distinct live instruction address Qs are required",
     )
+    _, data = data_port(graph)
     _require(
-        graph.ports.get("rom_data") == ("In", list(DATA))
-        and list(graph.inputs)[-32:] == list(DATA)
-        and len(set(graph.inputs.values())) == len(graph.inputs)
-        and set(DATA).isdisjoint(graph.unused_inputs),
+        len(set(graph.inputs.values())) == len(graph.inputs)
+        and set(data).isdisjoint(graph.unused_inputs),
         "expected all 32 instruction bits as independent live inputs",
     )
 
@@ -84,18 +104,19 @@ def protect(graph, address, certificate, *, replay):
     )
 
 
-def binding(address, correspondence):
+def binding(address, correspondence, *, data):
     """List terminal names in increasing address-bit and instruction-bit order."""
     return dict(
         address=list(address),
         projected_address=[correspondence[k] for k in address],
-        data=list(DATA),
+        data=list(data),
     )
 
 
 def certify(files, top, out, *, address, defines=(), replay=False, timeout_ms=600000):
     """Prove the open original and projected designs, or replay both proofs."""
     files = _sources(files)
+    options = partition(Path(out), graph=None if replay else original(files, top, defines))
     source, report = phase_proof.certify(
         files,
         top,
@@ -104,7 +125,7 @@ def certify(files, top, out, *, address, defines=(), replay=False, timeout_ms=60
         replay=replay,
         timeout_ms=timeout_ms,
         socket_address=list(address),
-        **_PARTITION,
+        adder="prefix", **options,
     )
     _require(
         all(
@@ -134,10 +155,8 @@ def _validate(folder, report, top, correspondence):
         and report["status"] == "PROVED"
         and report["start"] == "all-zero Q"
         and report["top"] == top
-        and report["adder"] == _PARTITION["adder"]
-        and report["reset_partition"] == _PARTITION["reset"]
-        and report["phases"] == _PARTITION["phases"]
-        and report["loop"] == _PARTITION["loop"]
+        and report["adder"] == "prefix"
+        and bound_partition(folder, report)
         and report["state_map_sha256"] == _sha(folder / "state-map.json")
         and report["projected_sha256"] == _sha(folder / "projected.sv"),
         "invalid firmware-independent CPU binding",
@@ -149,7 +168,8 @@ def _validate(folder, report, top, correspondence):
         and len(address) == len(set(address)) == 6
         and set(address) <= correspondence.keys()
         and len(correspondence) == len(set(correspondence.values())) == report["projected_q"]
-        and socket == binding(address, correspondence),
+        and len(socket["data"]) == len(set(socket["data"])) == 32
+        and socket == binding(address, correspondence, data=socket["data"]),
         "wrong instruction socket correspondence",
     )
 
@@ -167,7 +187,8 @@ def read_core(phase_dir, top):
     graph = rtl.read_design(source, top, frontend="native", case_style="parallel", adder="prefix")
     check_interface(graph, report["socket"]["projected_address"])
     _require(
-        set(correspondence.values()) == graph.state_bits.keys()
+        data_port(graph)[1] == report["socket"]["data"]
+        and set(correspondence.values()) == graph.state_bits.keys()
         and len(graph.inputs) == report["inputs"]
         and len(graph.outputs) == report["outputs"],
         "projected CPU pins or retained states differ",
@@ -198,6 +219,7 @@ def audit(folder, roots, report, *, replay):
     roots = _sources(roots)
     _check_files(folder, roots)
     _validate(folder, report, report["top"], redproof._read(folder / "state-map.json"))
+    read_core(folder, report["top"])
     _require(
         redproof._read(folder / "original" / "redproof.json")["data_bits"] == report["inputs"]
         and redproof._read(folder / "projection" / "redproof.json")["data_bits"]

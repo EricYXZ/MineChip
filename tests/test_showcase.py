@@ -226,7 +226,7 @@ def test_published_v2_layout_when_available(top):
     if not (folder / (top + ".zip")).is_file():
         pytest.skip("optional published V2 project unavailable")
     layout = json.loads((folder / "layout.json").read_text(encoding="utf8"))
-    assert layout["format"] == "weave/2" and layout["pads"]
+    assert layout["format"] == "weave/3" and layout["pads"]
     check_scene(layout)
 
 

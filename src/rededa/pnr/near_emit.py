@@ -14,10 +14,42 @@ from .clocktree import straight
 from .layout import LAMP, TORCH
 
 
+def _contact(p, name, socket, *, logic):
+    """Install a physically isolated output diode at a gate or state contact.
+
+    Reserve the free block immediately in front of each port too. An additional
+    output must not consume it, even when the same net feeds several ports.
+    """
+    from .clocktree import pad
+
+    blocked = set()
+    directions = {"south": (0, 1), "north": (0, -1), "east": (1, 0), "west": (-1, 0)}
+    for pin in p.pads:
+        x, y, z = pin["contact"]
+        dx, dz = directions[pin["facing"]]
+        blocked.add((x + dx, y, z + dz))
+    x, y, z = socket
+    for face, (dx, dz) in directions.items():
+        pin = x + dx, y, z + dz
+        opening = x + 2 * dx, y, z + 2 * dz
+        support = x + dx, y - 1, z + dz
+        if any(q in p.blocks or q in blocked for q in (pin, opening)):
+            continue
+        if support in blocked or (support in p.blocks and p.blocks[support] != p.palette["gate"]):
+            continue
+        p.diode(pin, (dx, dz), "support_io" if logic else "support_register")
+        pad(p, name, "output", pin, socket, face)
+        if logic:
+            p.pads[-1]["source"] = "logic"
+        p.outputs[name] = pin
+        return
+    raise ValueError(f"no isolated output contact at {socket}")
+
+
 def die_ports(p):
-    """One buffered local output at each computed Q, without a display bus."""
+    """Expose registered Q taps and independently scheduled logic terminals."""
     from .breakout import lift
-    from .clocktree import SOUTH, pad
+    from .clocktree import pad
     from .pixel_panel import _switch_pair
 
     c = p.plan.c
@@ -36,16 +68,14 @@ def die_ports(p):
         pad(p, name, "input", pin, socket, "north")
     states = {node: name for name, node in c.state.items()}
     for name, node in c.outputs.items():
-        if node not in states:
-            raise ValueError("distributed outputs require registered endpoints")
-        reg = p.registers[states[node]]
-        socket = reg.get("branch", reg["q"])
-        x, y, z = socket
-        pin = x, y, z + 1
         p.tag, p.role = "OUT." + name, "pad_out"
-        p.diode(pin, SOUTH, "support_register")
-        pad(p, name, "output", pin, socket, "south")
-        p.outputs[name] = pin
+        if node in states:
+            reg = p.registers[states[node]]
+            _contact(p, name, reg.get("branch", reg.get("feedback", reg["q"])), logic=False)
+        else:
+            if node not in p.pins:
+                raise ValueError(f"missing routed output landing for {name}")
+            _contact(p, name, p.pins[node], logic=True)
     p.pads.sort(key=lambda t: ("input", "clock", "run", "output").index(t["kind"]))
 
 
@@ -157,7 +187,7 @@ def _paste(p, tile, name, offset, rename):
         }
     p.cells.extend(dict(cell, pos=point(cell["pos"]), deck=name) for cell in tile.cells)
     meta = dict(
-        offset=offset, names=rename,
+        offset=offset, names=rename, tag_prefix=name + ".",
         inputs={key: point(pos) for key, pos in tile.inputs.items()},
         outputs={key: point(pos) for key, pos in tile.outputs.items()},
         blocks=len(tile.blocks), clock_delay_rt=tile.clock_delay_rt,
@@ -197,7 +227,7 @@ def _toggle(p, name, y):
     from .near_place import toggle_lift, toggle_position
 
     index = p.plan.c.partition.toggles.index(name)
-    x, dy, z = toggle_position(p.pack.grid,index)
+    x, dy, z = toggle_position(p.pack, index)
     dy += toggle_lift(p.pack)
     z = p.pack.toggle_rows[name]
     tile = near_bank.make_toggle(q_y=40, process=p.pdk)

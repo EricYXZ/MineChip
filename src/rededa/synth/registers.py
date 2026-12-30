@@ -76,6 +76,9 @@ def columns(p):
     p.tag='CLK'
     p.role='clock'
     p.bank_top=t
+    p.write_sites = {p.pack.sites[name]: name for name in getattr(p.plan.c, "write_enable", {})}
+    if p.write_sites and (p.front or not getattr(p.pack, "htree", False)):
+        raise ValueError("gated register landings require a balanced H-tree")
     if hasattr(p.pack,'fast_trunk'):
         from ..pnr.fast_trunk import distribute
         distribute(p, floor=p.base - 30 if getattr(p.pack,'lower_pins',None) else None)
@@ -174,6 +177,12 @@ def bank_tiles(p):
             p.solid((x+4,level,z),'register')
             p.put((x+4,level+1,z),TORCH)
         p.registers[name]=dict(master=(x+1,t,z),slave=(x+5,t,z),q=tap,d=(x,t,z))
+        if (x,z) in getattr(p, "write_sites", {}):
+            slave = (x+5,t,z)
+            p.registers[name] = dict(storage="locked_repeater", slave=slave, q=slave,
+                                     d=(x+4,t,z), lock=(x+5,t,z+1), feedback=tap)
+            p.cells.append(dict(stage=p.plan.end(name),id=c.next[name],kind="DFFE",
+                                pos=slave,pins=[c.next[name],c.write_enable[name]],bypass=False))
         if low:
             from ..pnr.near_emit import tap_compute
             p.solid((x+4,level0,z),'register')

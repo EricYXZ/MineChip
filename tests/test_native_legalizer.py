@@ -78,7 +78,7 @@ def test_impossible_track_coloring_and_incremental_witness():
 class _Seeded(negotiated.Packed):
     """Use a deliberately colliding seed without invoking a native compiler."""
 
-    def solve(self, iters, verbose):
+    def route(self, iters):
         self.coord = dict.fromkeys(self.keys, 0)
         self.spans = {k: self.span(k) for k in self.keys}
         self.place_unused()
@@ -130,8 +130,13 @@ def test_grid_with_torch_exits_vs_exhaustive_routes(nx, nz, inverted, radius):
     assert p.length == sum(s.hi - s.lo + 1 for s in p.spans.values())
 
 
-@pytest.mark.parametrize("solver", ["native", "minisat22", "glucose42"])
-def test_native_repair_without_pysat_replays_and_extracts(monkeypatch, solver):
+@pytest.mark.parametrize("solver", ["minisat22", "glucose42"])
+def test_removed_solver_names_are_rejected(solver):
+    with pytest.raises(ValueError, match="unsupported"):
+        sat_route.legalize(_pair(), 2, solver=solver)
+
+
+def test_native_repair_without_pysat_replays_and_extracts(monkeypatch):
     original = builtins.__import__
 
     def guard(name, *args, **kwargs):
@@ -141,7 +146,7 @@ def test_native_repair_without_pysat_replays_and_extracts(monkeypatch, solver):
 
     monkeypatch.setattr(builtins, "__import__", guard)
     p = _pair()
-    sat_route.legalize(p, 2, solver=solver)
+    sat_route.legalize(p, 2, solver="native")
     assert p.sat_stats["solver"] == "native-interval"
     assert p.sat_stats["cuts"] > 0
     raw = checkpoint.encode(p, "factor", "early", 0)

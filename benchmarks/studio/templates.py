@@ -102,7 +102,7 @@ def check_one(entry, out, game=False, rtl=False):
         "template was not the signed input file",
     )
     settings = recipe["physical"]
-    if opt["macro"] not in ("sram", "rom"):
+    if settings.get("macro") not in ("sram", "rom"):
         for key, arg in (
             ("objective", "objective"),
             ("mapper", "mapper"),
@@ -122,7 +122,7 @@ def check_one(entry, out, game=False, rtl=False):
             "changed macro bank limit",
         )
     else:
-        need(settings["macro"] == opt["macro"], "dedicated memory mode")
+        need(opt["macro"] in ("auto", settings["macro"]), "dedicated memory mode")
     need(
         c["drc"] == c["lvs"] == c["pads"]["status"] == c["timing"]["status"] == "PASS",
         "die failed extraction",

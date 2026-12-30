@@ -1,4 +1,4 @@
-"""A source-preserving, firmware-independent 64 x 32 ROM cut.
+"""A source-preserving, firmware-independent ROM cut.
 
 The placer opens the child output references *before* native linking. In
 particular, two identical ROM bits (or two constants) never collapse into
@@ -6,7 +6,7 @@ one pin. The original closed graph, RTL and board ports remain unchanged.
 
 For independent replay, ReferenceRTL opens the same child in its own raw
 wire equations. RedProof compares all Q/D and visible outputs for arbitrary
-values on the 32 physical landing devices. Six additional endpoints prove
+values on all physical landing devices. Additional endpoints prove
 the actual address probes, including bits ignored by the factory image.
 """
 
@@ -19,10 +19,11 @@ from tempfile import TemporaryDirectory
 
 from .. import formal, gold, native_hdl, redproof, reference_rtl_native, reference_rtl_parse
 from ..frontend.reference_rtl_bits import Equations
-from .program_cut import _image
+from .program_rom import Shape
 
 
-DATA = tuple(f"rom_data[{i}]" for i in range(32))
+_DATA_PORT = "rom_data"
+DATA = tuple(f"{_DATA_PORT}[{i}]" for i in range(32))
 _ADDR_PORT = "__minechip_program_address"
 _ADDR = tuple(f"{_ADDR_PORT}[{i}]" for i in range(6))
 
@@ -38,30 +39,53 @@ class _ROM:
     address: tuple[str, ...]
     data: tuple[str, ...]
     words: tuple[int, ...]
+    data_port: str
+    address_port: str
+
+    @property
+    def shape(self):
+        return Shape(len(self.address), len(self.data))
+
+    @property
+    def data_leads(self):
+        return _leads(self.data_port, len(self.data))
+
+    @property
+    def address_leads(self):
+        return _leads(self.address_port, len(self.address))
 
     def binding(self, address):
         return dict(
             direct=True,
             socket=True,
             instance=self.name,
-            data=list(DATA),
+            data=list(self.data_leads),
+            probe_signals=list(self.address_leads),
             address=list(address),
             projected_address=list(address),
             words=list(self.words),
-            program_sha256=sha256(_image(self.words)).hexdigest(),
+            program_sha256=sha256(self.shape.hex(self.words)).hexdigest(),
         )
 
 
-def _image_of(modules, instance):
+def _leads(port, width):
+    return (port,) if width == 1 else tuple(f"{port}[{i}]" for i in range(width))
+
+
+def _fresh(base, reserved):
+    while base in reserved:
+        base += "_"
+    return base
+
+
+def _image_of(modules, instance, reserved=()):
     """Interpret the entire function, including sparse cases and defaults."""
     module = reference_rtl_native._Design(modules, False).compile(instance.module, None)
     ref = gold.decode(module, (), tool=gold.SELF_REFERENCE)
-    _require(
-        len(ref.inputs) == 6 and len(ref.outputs) == 32 and not ref.clock,
-        "expected six address and 32 data pins",
-    )
+    _require(not ref.clock, "expected an asynchronous read port")
+    shape = Shape(len(ref.inputs), len(ref.outputs))
     words = []
-    for row in range(64):
+    for row in range(shape.depth):
         values = {"0": False, "1": True}
         values.update({k: bool(row & (1 << i)) for i, k in enumerate(ref.inputs.values())})
         try:
@@ -76,11 +100,13 @@ def _image_of(modules, instance):
         tuple(prefix + pin for pin in ref.inputs),
         tuple(prefix + pin for pin in ref.outputs),
         tuple(words),
+        _fresh(_DATA_PORT, reserved),
+        _fresh(_ADDR_PORT, reserved),
     )
 
 
 def _find(modules, top):
-    """Only a unique, direct, combinational 6-to-32 child is eligible."""
+    """Bound enumeration by the native router’s horizontal resource capacity."""
     candidates = []
     for item in modules[top].items:
         if not isinstance(item, reference_rtl_parse.Instance) or item.parameters:
@@ -91,10 +117,11 @@ def _find(modules, top):
         shape, _, sequential = reference_rtl_native._Design(modules, True).compile(
             item.module, None
         )
-        if not sequential and sorted(shape) == [("input", 6), ("output", 32)]:
+        sizes = dict(shape)
+        if not sequential and 1 <= sizes["input"] < 9 and 1 <= sizes["output"] <= 512:
             candidates.append(item)
-    _require(len(candidates) == 1, "no unique combinational 64 x 32 table")
-    return _image_of(modules, candidates[0])
+    _require(len(candidates) == 1, "no unique combinational table within routing capacity")
+    return _image_of(modules, candidates[0], {pin.name for pin in modules[top].ports})
 
 
 def open_design(
@@ -113,9 +140,9 @@ def open_design(
 
     No graph edit is made if the open interpretation changes live state,
     board inputs or visible outputs, if any data pin has no consumer, or
-    if the socket address is not six distinct existing register outputs.
+    if the socket address does not comprise distinct register outputs.
     """
-    if not g.clock or not g.state_bits or {"rom_data", _ADDR_PORT} & g.ports.keys():
+    if not g.clock or not g.state_bits:
         return None
     files = [files] if isinstance(files, (str, Path)) else list(files)
     try:
@@ -132,24 +159,24 @@ def open_design(
         synth.module(modules[top], values, "")
         # Leave the original assignment graph intact. Binding the raw child
         # output references as IN leaves takes precedence over alias folding.
-        synth.ports["rom_data"] = ("In", list(DATA))
-        for name, pin in zip(DATA, tile.data, strict=True):
+        synth.ports[tile.data_port] = ("In", list(tile.data_leads))
+        for name, pin in zip(tile.data_leads, tile.data, strict=True):
             synth.inputs[name] = synth.refs[pin]
-        for name, pin in zip(_ADDR, tile.address, strict=True):
+        for name, pin in zip(tile.address_leads, tile.address, strict=True):
             synth.outputs[name] = synth.refs[pin]
         core = synth.link()
         by_q = {value: name for name, value in core.state_bits.items()}
-        address = [by_q[core.outputs.pop(name)] for name in _ADDR]
+        address = [by_q[core.outputs.pop(name)] for name in tile.address_leads]
     except (KeyError, ValueError):
         return None
     if (
-        len(set(address)) != 6
+        len(set(address)) != len(tile.address)
         or core.clock != g.clock
         or list(core.state_bits) != list(g.state_bits)
         or list(core.outputs) != list(g.outputs)
-        or list(core.inputs) != [*g.inputs, *DATA]
+        or list(core.inputs) != [*g.inputs, *tile.data_leads]
         or core.initial_state != getattr(g, "initial_state", {})
-        or set(DATA).intersection(core.unused_inputs)
+        or set(tile.data_leads).intersection(core.unused_inputs)
     ):
         return None
     core.program_rom = tile.binding(address)
@@ -164,15 +191,16 @@ class _OpenEquations(Equations):
         self.tile = tile
 
     def encode(self):
-        _require(not {"rom_data", _ADDR_PORT} & self.ports.keys(), "reserved board port")
+        _require(not {self.tile.data_port, self.tile.address_port} & self.ports.keys(),
+                 "ambiguous generated socket ports")
         by_name = {name: wire for wire, name in self.labels.items()}
         data = [by_name[name] for name in self.tile.data]
         address = [by_name[name] for name in self.tile.address]
         for key in data:
             _require(self.gates.pop(key)[0] == "BUF", "invalid ROM data driver")
         self.inputs.update(data)
-        self.ports["rom_data"] = dict(direction="input", offset=0, upto=0, bits=data)
-        self.ports[_ADDR_PORT] = dict(direction="output", offset=0, upto=0, bits=address)
+        self.ports[self.tile.data_port] = dict(direction="input", offset=0, upto=0, bits=data)
+        self.ports[self.tile.address_port] = dict(direction="output", offset=0, upto=0, bits=address)
         return super().encode()
 
 
@@ -184,8 +212,8 @@ def _reference(modules, top, parameters, state):
     module = design.compile(top, parameters)
     ref = gold.decode(module, state, tool=gold.SELF_REFERENCE)
     by_q = {value: name for name, value in ref.state.items()}
-    address = [by_q.get(ref.outputs[name]) for name in _ADDR]
-    _require(None not in address and len(set(address)) == 6, "wrong address register wiring")
+    address = [by_q.get(ref.outputs[name]) for name in tile.address_leads]
+    _require(None not in address and len(set(address)) == len(tile.address), "wrong address register wiring")
     return ref, tile.binding(address), {"creator": gold.SELF_REFERENCE, "modules": {top: module}}
 
 
@@ -196,19 +224,21 @@ def _cut(physical, info, spec):
         info.get("direct") is True
         and info.get("socket") is True
         and info["address_q"] == spec["address"]
-        and len(info["address_probes"]) == 6
-        and not set(_ADDR).intersection(physical.graph["outputs"]),
+        and len(info["address_probes"]) == len(spec["address"])
+        and info.get("data_signals", spec["data"]) == spec["data"]
+        and info.get("address_signals", spec["probe_signals"]) == spec["probe_signals"]
+        and not set(spec["probe_signals"]).intersection(physical.graph["outputs"]),
         "address pins do not match the RTL instance",
     )
     graph = socket_proof._cut(physical, info, spec)
     outputs = graph["outputs"].copy()
-    for name, pos in zip(_ADDR, info["address_probes"], strict=True):
+    for name, pos in zip(spec["probe_signals"], info["address_probes"], strict=True):
         outputs[name] = physical.ids[tuple(pos)]
     return dict(graph, outputs=outputs)
 
 
 def _boot(folder, program, words, files, *, replay):
-    """Bind an adjacent boot.S only when it reproduces the exact RTL image.
+    """Bind an adjacent assembly only when it reproduces the exact RTL image.
 
     Generated source-only projects need no assembler sidecar. On replay,
     consult the archived copy exclusively, never the source workspace.
@@ -220,23 +250,25 @@ def _boot(folder, program, words, files, *, replay):
     _require(not source.is_symlink() and not listing.is_symlink(), "redirected boot program")
     if not replay:
         roots = [files] if isinstance(files, (str, Path)) else files or ()
-        paths = [Path(f) for f in roots if Path(f).name == "program.sv"]
+        paths = [Path(f) for f in roots if program is not None and Path(f).read_bytes() == program]
         if len(paths) == 1 and program is not None:
-            candidate = paths[0].with_name("boot.S")
-            if (
-                candidate.is_file()
-                and not candidate.is_symlink()
-                and candidate.stat().st_size <= 2**20
-            ):
+            matching = []
+            for candidate in paths[0].parent.iterdir():
+                if (candidate.suffix.lower() not in (".s", ".asm") or candidate.is_symlink()
+                        or not candidate.is_file() or candidate.stat().st_size > 2**20):
+                    continue
                 raw = candidate.read_bytes()
                 try:
                     image = assemble(raw.decode("utf-8-sig"))
-                    matches = image.verilog().encode("ascii") == program
+                    if image.verilog().encode("ascii") == program and list(image.words) == list(words):
+                        matching.append((raw, image))
                 except ValueError:
-                    matches = False
-                if matches:
-                    source.write_bytes(raw)
-                    listing.write_bytes(image.listing().encode("utf-8"))
+                    continue
+            # Do not attach an arbitrary source when several generate the same image.
+            if len(matching) == 1:
+                raw, image = matching[0]
+                source.write_bytes(raw)
+                listing.write_bytes(image.listing().encode("utf-8"))
     if not source.is_file():
         _require(not listing.exists(), "missing archived boot assembly")
         return None
@@ -273,9 +305,13 @@ def _socket(project, top, physical, info, timeout_ms, *, replay, files=None, rep
             staged, include_dirs=[staged[0].parent], defines=recipe["defines"]
         )
         ref, spec, payload = _reference(modules, top, recipe["parameters"], physical.graph["state"])
+        from ..synth.rv32_assembler import Image
+        shape = Shape.circuit(spec)
         program = None
-        if top == "pico_board" and recipe["files"].count("program.sv") == 1:
-            program = staged[recipe["files"].index("program.sv")].read_bytes()
+        if shape.depth == 64 and shape.width == 32:
+            generated = Image(tuple(spec["words"]), ()).verilog().encode("ascii")
+            if sum(p.read_bytes() == generated for p in staged) == 1:
+                program = generated
     # The optional blind reflash monitor needs a frozen open oracle. This
     # exact payload is regenerated from source on every proof replay.
     raw = redproof._bytes(payload)
@@ -303,13 +339,13 @@ def _socket(project, top, physical, info, timeout_ms, *, replay, files=None, rep
         trial = redproof.prove(ref, graph, directory, top=top, timeout_ms=timeout_ms, lemmas=True)
     _require(
         trial["status"] == "PROVED"
-        and trial["data_bits"] == proof["data_bits"] + 32
+        and trial["data_bits"] == proof["data_bits"] + shape.width
         and trial["state_bits"] == proof["state_bits"]
-        and trial["output_bits"] == proof["output_bits"] + 6
-        and trial["checked_bits"] == proof["checked_bits"] + 6,
+        and trial["output_bits"] == proof["output_bits"] + shape.address_bits
+        and trial["checked_bits"] == proof["checked_bits"] + shape.address_bits,
         f"open board proof failed: {trial.get('reason', trial['status'])}",
     )
-    binary = b"".join(word.to_bytes(4, "little") for word in spec["words"])
+    binary = shape.binary(spec["words"])
     boot_sha = _boot(directory.parent, program, spec["words"], files, replay=replay)
     receipt = dict(
         format="minechip/direct-socket-1",
@@ -324,8 +360,8 @@ def _socket(project, top, physical, info, timeout_ms, *, replay, files=None, rep
         projected_address=spec["address"],
         miter=trial["miter_sha256"],
         checked_bits=trial["checked_bits"],
-        address_bits=6,
-        free_instruction_bits=32,
+        address_bits=shape.address_bits,
+        free_instruction_bits=shape.width,
         # ReferenceRTL represents out-of-range read branches by X leaves.
         # RedProof quantifies each separately, including on the open bus.
         quantified_undefined_bits=trial["undef_sources"],
@@ -340,14 +376,14 @@ def _socket(project, top, physical, info, timeout_ms, *, replay, files=None, rep
     )
     if replay:
         _require(
-            image.read_bytes() == _image(spec["words"])
+            image.read_bytes() == shape.hex(spec["words"])
             and machine.read_bytes() == binary
             and oracle.read_bytes() == raw
             and redproof._bytes(redproof._read(binding)) == redproof._bytes(receipt),
             "firmware differs from archived RTL or physical proof",
         )
     else:
-        image.write_bytes(_image(spec["words"]))
+        image.write_bytes(shape.hex(spec["words"]))
         machine.write_bytes(binary)
         oracle.write_bytes(raw)
         redproof._dump(binding, receipt)

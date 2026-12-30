@@ -21,7 +21,7 @@ def apply(chip, initial):
             continue
         for position, fields in (
             (reg["slave"], dict(powered="true", locked="true")),
-            (receivers[reg["q"]], dict(lit="true", powered="false")),
+            (receivers[reg.get("feedback", reg["q"])], dict(lit="true", powered="false")),
         ):
             kind, attrs = anvil._parse(chip.blocks[position])
             chip.blocks[position] = anvil._state(kind, {**attrs, **fields})
@@ -29,7 +29,7 @@ def apply(chip, initial):
 
 
 def prime_inputs(chip):
-    """A matrix D repeater is installed only after the clock has settled.
+    """A perimeter D repeater is installed only after the clock has settled.
 
     A constant-high rear conductor then has no edge left to schedule the
     new diode. Seed that diode from the actual initial combinational cone.

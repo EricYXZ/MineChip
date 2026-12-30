@@ -1,4 +1,4 @@
-"""Build the two MineChip Windows x64 routing executables without installing a toolchain.
+"""Build the MineChip Windows x64 routing executable without installing a toolchain.
 
 Default mode is offline. On Windows a private Ubuntu WSL process unpacks the
 pinned .deb files in a temporary Linux directory and compiles one helper at a
@@ -23,7 +23,7 @@ from urllib.request import urlopen
 ROOT = Path(__file__).resolve().parents[1]
 CACHE = ROOT / "build/desktop/router-cache"
 NATIVE = ROOT / "src/rededa/native"
-ROUTERS = ("channel", "compact")
+ROUTERS = ("compact",)
 FORMAT = "minechip/native-win-x64-1"
 FLAGS = ("-std=c++17", "-O2", "-s", "-static", "-Wl,--no-insert-timestamp")
 # Ubuntu Universe package index. Keep exact archive paths with the sha256 and

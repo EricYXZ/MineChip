@@ -1,0 +1,18 @@
+{
+  "rv32-store": {
+    "label": "Vex flash",
+    "registers": 4,
+    "depth": 64,
+    "operations": ["addi", "slli", "sw", "jal"],
+    "loads": [],
+    "stores": [256, 260, 264, 268, 272]
+  },
+  "rv32-load-store": {
+    "label": "Vex snake",
+    "registers": 4,
+    "depth": 64,
+    "operations": ["addi", "add", "lw", "sw", "jal"],
+    "loads": [256, 260],
+    "stores": [264, 268]
+  }
+}

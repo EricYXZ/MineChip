@@ -62,8 +62,8 @@ class _Surface:
         self.paths = {}
         if self.distributed:
             for name, reg in self.registers.items():
-                if "master" in reg and "slave" in reg:
-                    key = "branch" if "branch" in reg else "q"
+                if "slave" in reg and ("master" in reg or "feedback" in reg):
+                    key = "branch" if "branch" in reg else "feedback" if "feedback" in reg else "q"
                     self.taps.setdefault(_pos(reg[key]), []).append((name, key))
         self.limit = {}
         for name, delta in lvs.SIDE.items():
@@ -152,17 +152,24 @@ class _Surface:
         require(lvs.conductor(below) or lvs.glass(below), "SUPPORT", p, "unsupported output")
         return back
 
-    def _die_output(self, p, socket, behind):
-        """Walk the level path to the actual Q conductor, retaining its polarity."""
+    def _die_output(self, p, socket, behind, *, logic=False):
+        """Check the actual gate landing or walk the positive Q path."""
         kind, props = self.at(p)
         require(kind == "repeater" and props.get("delay", "1") == "1",
                 "REPEATER", p, "expected one-RT distributed output repeater")
         require(socket == behind == lvs.shift(p, self._unlocked(p)),
                 "FACE", p, "output must point away from its immediate socket")
         owners = self.taps.get(socket, ())
+        if logic:
+            require(not owners, "REGISTER", socket, "logic contact aliases a registered tap")
+            sources = self.strong(socket)
+            require(len(sources) == 1 and self.at(next(iter(sources)))[0] in lvs.TORCH,
+                    "DRIVER", socket, "logic landing needs its own vertical inverter")
+            return dict(device="repeater", delay_rt=1, tap="logic")
         require(len(owners) == 1, "REGISTER", socket, "expected one registered Q or branch")
         [(name, key)] = owners
-        base = _pos(self.registers[name]["q"])
+        reg = self.registers[name]
+        base = _pos(reg.get("feedback", reg["q"]))
         if key == "branch":
             require(base != socket, "REGISTER", socket, "branch aliases its own Q")
         at, inverted, seen = socket, False, set()
@@ -204,8 +211,15 @@ class _Surface:
         stored = graph["state"].get(name)
         reg = self.registers[name]
         actual = result.stats["clock_paths"].get(name, {})
-        require(stored and all(_pos(reg[k]) == _pos(actual.get(k)) for k in ("master", "slave")),
-                "REGISTER", p, "registered source differs from LVS")
+        if "feedback" in reg:
+            require(stored and actual.get("storage") == reg.get("storage") == "locked_repeater"
+                    and actual.get("column_height") and actual.get("receiver")
+                    and _pos(reg["slave"]) == _pos(reg["q"]) == _pos(actual.get("q"))
+                    and _pos(reg["lock"]) == _pos(actual.get("lock")),
+                    "REGISTER", p, "gated feedback differs from LVS")
+        else:
+            require(stored and all(_pos(reg[k]) == _pos(actual.get(k)) for k in ("master", "slave")),
+                    "REGISTER", p, "registered source differs from LVS")
         expected = [p, *(q for q, _ in self.paths[p])]
         node = graph["outputs"][pin["name"]]
         seen, sites, inverted = set(), [], False
@@ -263,7 +277,8 @@ class _Surface:
         loads = set()
         details = {}
         if distributed:
-            details = self._die_output(p, s, behind)
+            require(pad.get("source") in (None, "logic"), "MAP", p, "invalid output source")
+            details = self._die_output(p, s, behind, logic=pad.get("source") == "logic")
         elif kind == "output":
             require(
                 body == lvs.LAMP,
@@ -425,7 +440,13 @@ def verify(layout, result=None):
                 p,
                 f"{name} has a different output driver in LVS",
             )
-            if surface.distributed:
+            if surface.distributed and pin["tap"] == "logic":
+                op, args = graph["nodes"][node]
+                driver = tuple(pin["drivers"][0])
+                require(op == "BUF" and tuple(args) == (result.ids.get(driver),)
+                        and graph["nodes"][args[0]][0] == "NOT",
+                        "GRAPH", p, "output must reproduce its extracted logic driver")
+            elif surface.distributed:
                 surface.check_register(pin, result)
             pin["connection"] = "driven"
             continue

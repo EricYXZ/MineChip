@@ -10,12 +10,13 @@ import tempfile
 import uuid
 
 from rededa import gold, patterns, formal, runtime
-from . import pico_flash
+from rededa.pnr.program_rom import Shape
+from . import direct_socket
 from .flash import (
     archive_name,
     digest,
     extract,
-    lamp_count,
+    contract,
     profile,
     read,
     require,
@@ -23,20 +24,16 @@ from .flash import (
     write,
 )
 from .paths import ROOT
-from .play import console_plan
 
 TRACE = "edge,segment,rise_gt,fall_gt,period_gt,high_gt,low_gt,sample_gt,run,clock,root,inputs,expected_q,observed_q,expected,observed,status"
 
 
 def plan(project, archive, edges):
-    top = read(project / "closure.json")["top"]
-    cfg = pico_flash.monitor(project) if top == pico_flash.TOP else console_plan(project, check=True)
-    require(len(cfg["lamps"]) == lamp_count(top), "wrong lamp interface for CPU")
+    cfg = direct_socket.monitor(project)
     with (project / "test.txt").open(encoding="ascii") as stream:
         states = [list(map(int, line.split()[1:])) for line in stream if line.startswith("state ")]
     probes = {}
-    if top == pico_flash.TOP:
-        require(len(states) == 1779, "incomplete PicoRV32 register bank")
+    if states:
         # Probe the physical type as well as the position. A paired FF's
         # receiver is a bulb. A side-locked memory bit is the repeater itself.
         registers = read(project / "osc.json")["registers"]
@@ -44,7 +41,7 @@ def plan(project, archive, edges):
         require(
             len(registers) == len(states) == len(paths)
             and {reg["name"] for reg in registers} == paths.keys(),
-            "PicoRV32 clock paths and state order differ",
+            "physical clock paths and state order differ",
         )
         kinds = []
         for reg, point in zip(registers, states, strict=True):
@@ -58,7 +55,7 @@ def plan(project, archive, edges):
                 require(path["q"] == point, "incorrect primary copper probe")
                 kinds.append("b")
             else:
-                require("master" in path, "unsupported PicoRV32 probe")
+                require("master" in path, "unsupported register probe")
                 kinds.append("b")
         probes["stateKinds"] = "".join(kinds)
         if cfg.get("distributed"):
@@ -86,26 +83,44 @@ def expected(project, words, count):
     """Interpret the *already compiled* open reference, no HDL compilation or placement."""
     spec = read(project / "osc.json")
     order = [r["name"] for r in spec["registers"]]
-    names = read(project / "program-rom.json")["address_q"]
+    from rededa.pnr import near_rom
+
+    pins = read(project / "program-rom.json")
+    names = pins["address_q"]
     paths = [order.index(n) for n in names]
-    top = read(project / "closure.json")["top"]
-    pico = top == pico_flash.TOP
-    folder = "firmware/socket" if pico else "socket-formal"
+    signed = read(project / "closure.json")
+    top = signed["top"]
+    direct = (project / "firmware/socket/gold.json").is_file()
+    require(direct != (project / "socket-formal/gold.json").is_file(),
+            "expected exactly one bound socket oracle")
+    folder = "firmware/socket" if direct else "socket-formal"
     payload = read(project / folder / "gold.json")
-    words = profile(top).validate(words)
     circuit = gold.decode(payload["modules"][top], order)
-    rom = [circuit.inputs[f"rom_data[{i}]"] for i in range(32)]
-    require(len(circuit.outputs) == lamp_count(top) + 6 * pico, "wrong frozen lamp bus")
-    if pico:
-        require(
-            names == pico_flash.ADDRESS and not any(circuit.initial_state.values())
-            and all(circuit.outputs[f"__minechip_program_address[{i}]"] == circuit.state[name]
-                    for i, name in enumerate(names)),
-            "wrong PicoRV32 reset or address wiring",
-        )
-        outputs = [circuit.outputs[name] for name in pico_flash.PANEL]
-    else:
-        outputs = [circuit.outputs[f"led[{i}]"] for i in range(lamp_count(top))]
+    data = pins.get("data_signals", near_rom.DATA)
+    shape = Shape(len(names), len(data))
+    target = contract(project)
+    words = shape.validate(words) if target == "raw" else profile(target).validate(words)
+    leads = pins.get("address_signals", near_rom._ADDR)
+    require(len(data) == len(set(data)) and len(set(paths)) == len(paths),
+            "invalid frozen ROM interface")
+    rom = [circuit.inputs[k] for k in data]
+    projected = set(leads) if direct else set()
+    if direct:
+        require(not any(circuit.initial_state.values()) and all(
+            circuit.outputs[lead] == circuit.state[name]
+            for lead, name in zip(leads, names, strict=True)
+        ), "wrong direct reset or address wiring")
+    visible = [key for key in circuit.outputs if key not in projected]
+    if (project / "pin-map.json").is_file():
+        actual = [p["name"] for p in read(project / "pin-map.json")["pins"] if p["kind"] == "output"]
+        require(len(actual) == len(visible) and set(actual) == set(visible),
+                "open proof differs from the signed output terminals")
+        visible = pins.get("visible_outputs", actual)
+        require(len(visible) == len(actual) and set(visible) == set(actual),
+                "invalid visible output order")
+    require(visible and (not direct_socket.output_count(signed)
+            or direct_socket.output_count(signed) == len(visible)), "wrong frozen output width")
+    outputs = [circuit.outputs[key] for key in visible]
     regs = [circuit.state[n] for n in order]
     ds = [circuit.next_state[n] for n in order]
     q = [False] * len(order)
@@ -152,10 +167,12 @@ def validate(project, out, evidence, config):
         and status["run_transitions"] == 2,
         "incomplete blind observation",
     )
-    words = read(out / "readback.json")["words"]
+    readback = read(out / "readback.json")
+    words = readback["words"]
+    digits = (readback.get("width", 32) + 3) // 4
     boot = _csv(evidence / "initial-rom.csv", "sample_gt,address,word")
     require(
-        len(boot) == 1 and boot[0]["address"] == "0" and boot[0]["word"] == f"{words[0]:08x}",
+        len(boot) == 1 and boot[0]["address"] == "0" and boot[0]["word"] == f"{words[0]:0{digits}x}",
         "rewritten first word did not settle before RUN",
     )
     raw = _csv(
@@ -185,7 +202,7 @@ def validate(project, out, evidence, config):
                 rise_gt=str(rise),
                 fall_gt=str(fall),
                 sample_gt=str(at),
-                inputs="0" * 9,
+                inputs="0" * len(config.get("switches", row["inputs"])),
                 observed_q=q,
                 observed=led,
             ),
@@ -193,7 +210,7 @@ def validate(project, out, evidence, config):
         )
         require(
             actual
-            == dict(edge=str(i), sample_gt=str(at), address=str(address), word=f"{word:08x}"),
+            == dict(edge=str(i), sample_gt=str(at), address=str(address), word=f"{word:0{digits}x}"),
             f"physical ROM differs from the CPU PC at edge {i}",
         )
         seen.add(address)

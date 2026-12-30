@@ -185,7 +185,7 @@ def test_rail_sensor_description_binds_to_the_actual_comparator(tmp_path):
             "--io",
             "rail",
             "--topology",
-            "matrix",
+            "grid",
             "--mapper",
             "factor",
             "--effort",

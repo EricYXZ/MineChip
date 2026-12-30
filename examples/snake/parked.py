@@ -17,9 +17,9 @@ import subprocess
 import tempfile
 import uuid
 
-from minechip import snake_play
+from examples.snake import console as snake_play
 from minechip.paths import ROOT
-from rededa import anvil, camera_plan, program_readback, program_rom, runtime
+from rededa import anvil, program_readback, program_rom, runtime
 
 
 def read(path):
@@ -103,7 +103,7 @@ def snapshot(world, source, trial):
 
 
 def views(scene, spec):
-    framing = camera_plan.snake_plan(scene, spec)
+    framing = snake_play.snake_plan(scene, spec)
     return dict(
         clocked=False,
         width=1080,

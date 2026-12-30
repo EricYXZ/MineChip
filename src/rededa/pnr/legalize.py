@@ -20,6 +20,13 @@ def conflicts(p):
         d=k[0];lane=p.coord[k]
         for sub,nbs in enumerate((p.sources[k],p.sinks[k])):
             if not d and not sub:continue
+            if (path:=getattr(p,'jogs',{}).get((k,sub))):
+                from .local_jog import cells
+                for i,j in cells(p,k,sub,path):
+                    site=(d,sub,j,i)
+                    if site in occupancy:pairs.add((occupancy[site],k,sub))
+                    occupancy[site]=k
+                continue
             axis=[s.launch]+[p.coord[t] for t in nbs]
             if sub and k in p.left:axis.append(p.left[k])
             for i in range(min(axis),max(axis)+1):

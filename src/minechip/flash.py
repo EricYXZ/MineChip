@@ -1,4 +1,4 @@
-"""Burn RV32I words into a routed board. Export Litematica and NBT before any optional world.
+"""Burn a typed image into a routed board. Export Litematica and NBT before any optional world.
 
 The burner uses no synthesis, placement, simulation, HDL or game engine.
 Only --check launches a separate instrumented copy, after the archive has
@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import argparse
 from collections import Counter
+from dataclasses import dataclass
 import hashlib
 import json
 from pathlib import Path
@@ -17,32 +18,30 @@ import shutil
 from tempfile import TemporaryDirectory
 import zipfile
 
-from rededa import rv32_assembler, rv32_profile, snake_profile
+from rededa import rv32_assembler, rv32_profile
 from rededa.rv32_assembler import source_name
-from . import pico_flash
-
-TOP = "vex_flash8"
-ARCHIVE = TOP + ".zip"  # original public API
-SNAKE = "vex_snake"
-PICO = pico_flash.TOP
-PROFILES = {TOP: rv32_profile, SNAKE: snake_profile, PICO: pico_flash}
+from rededa.pnr.program_rom import Shape
+from . import direct_socket
 
 
-def profile(top):
-    if not isinstance(top, str) or top not in PROFILES:
-        raise ValueError("expected a socketed vex_flash8, vex_snake or pico_board hardware build")
-    return PROFILES[top]
+def profile(target):
+    """ISA constraints are explicit firmware policy, never a module-name lookup."""
+    if target == "raw":
+        return direct_socket
+    return rv32_profile.load(target)
 
 
-def lamp_count(top):
-    profile(top)
-    if top == PICO:
-        return len(pico_flash.PANEL)
-    return 256 if top == SNAKE else 128
+def contract(project):
+    """The all-mask proof permits every word unless the socket narrows its ISA."""
+    pins = read(Path(project) / "program-rom.json")
+    target = pins.get("firmware_profile", "raw")
+    profile(target)
+    return target
 
 
 def archive_name(top):
-    profile(top)
+    if not isinstance(top, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top):
+        raise ValueError("invalid archive identity")
     return top + ".zip"
 
 
@@ -64,10 +63,10 @@ def require(ok, why):
         raise ValueError(why)
 
 
-def decode_word(word, i, *, top=TOP):
+def decode_word(word, i, *, target="rv32-store"):
     """Canonical source for a validated binary, with signed JAL displacements."""
-    op = profile(top).kind(word, i)
-    if top == PICO and op is not None:
+    op = profile(target).kind(word, i)
+    if target == "raw" and op is not None:
         return f".word 0x{word:08x}"
     rd, rs1, rs2 = (word >> 7) & 31, (word >> 15) & 31, (word >> 20) & 31
     if op == "addi":
@@ -87,9 +86,9 @@ def decode_word(word, i, *, top=TOP):
     raise ValueError(f"unknown encoding at word {i}")
 
 
-def load_image(source, *, top=TOP):
+def load_image(source, *, target="rv32-store"):
     """Accept 1..64 explicit words. Unspecified slots become RV32I NOPs."""
-    target = profile(top)
+    isa = profile(target)
     source = Path(source)
     require(
         source.is_file() and 0 < source.stat().st_size <= 1024**2, "expected a small firmware file"
@@ -115,14 +114,69 @@ def load_image(source, *, top=TOP):
         raise ValueError("use .S, .asm, .hex, .mem or little-endian .bin")
     count = len(words)
     require(1 <= count <= 64, "firmware must contain 1..64 words")
-    words = target.validate((*words, *([0x00000013] * (64 - count))))
+    words = isa.validate((*words, *([0x00000013] * (64 - count))))
     if text is None:
-        text = "".join(decode_word(w, i, top=top) + "\n" for i, w in enumerate(words))
+        text = "".join(decode_word(w, i, target=target) + "\n" for i, w in enumerate(words))
     elif count < 64:
         text = text.rstrip("\n\r") + "\n.pad 64, addi x0, x0, 0\n"
     image = rv32_assembler.assemble(text)
     require(image.words == words, "generated source does not reassemble to the input words")
     return image, text, count
+
+
+@dataclass(frozen=True)
+class MaskImage:
+    shape: Shape
+    words: tuple[int, ...]
+
+    def hex(self):
+        return self.shape.hex(self.words).decode("ascii")
+
+    def binary(self):
+        return self.shape.binary(self.words)
+
+
+def socket_image(project, source):
+    """Decode an image against the exact signed bus dimensions.
+
+    A plain data ROM has no instruction encoding or padding semantics, so
+    the caller must provide one complete image. High bits beyond the signed
+    bus width are checked even in a partially populated final byte.
+    """
+    shape = Shape.pins(read(project / "program-rom.json"))
+    target = contract(project)
+    if shape.width == 32 and shape.depth == rv32_assembler.DEPTH:
+        return load_image(source, target=target)
+    require(target == "raw", "incompatible instruction set for this mask geometry")
+    source = Path(source)
+    require(source.is_file() and 0 < source.stat().st_size <= 4 * 1024**2, "invalid mask image")
+    raw = source.read_bytes()
+    if source.suffix.lower() in (".mem", ".hex"):
+        rows = raw.decode("utf-8-sig").splitlines()
+        require(all(len(row) == shape.digits and re.fullmatch("[a-fA-F0-9]+", row)
+                    for row in rows), f"expected {shape.digits} hex digits per word")
+        words = tuple(int(row, 16) for row in rows)
+    elif source.suffix.lower() == ".bin":
+        size = shape.word_bytes
+        require(len(raw) == size * shape.depth, "wrong binary image byte count")
+        words = tuple(int.from_bytes(raw[i:i + size], "little") for i in range(0, len(raw), size))
+    else:
+        raise ValueError("a data mask requires a complete .bin, .mem or .hex image")
+    return MaskImage(shape, shape.validate(words)), None, len(words)
+
+
+def archived_image(project, directory):
+    firmware = directory / "firmware"
+    source = firmware / source_name(firmware)
+    if not source.is_file():
+        source = firmware / "program.hex"
+    return socket_image(project, source)[0]
+
+
+def _opcodes(image, target):
+    if isinstance(image, MaskImage):
+        return {}
+    return dict(Counter(profile(target).kind(w, i) for i, w in enumerate(image.words)))
 
 
 def hardware(project, *, world=True):
@@ -133,7 +187,7 @@ def hardware(project, *, world=True):
 
     if world:
         direct = (project / "firmware/socket/binding.json").is_file()
-        signed = pico_flash.check_release(project) if direct else check_release(project)
+        signed = direct_socket.check_release(project) if direct else check_release(project)
         source_sha = signed["archive"]["sha256"] if signed.get("archive") else None
     else:
         signed = read(project / "closure.json")
@@ -144,7 +198,8 @@ def hardware(project, *, world=True):
         )
         source_sha = None
     top = signed["top"]
-    profile(top)
+    archive_name(top)
+    require((project / "signoff.json").is_file(), "expected signed, socketed hardware")
     approval = read(project / "signoff.json")
     require(
         approval["top"] == top
@@ -152,11 +207,12 @@ def hardware(project, *, world=True):
         and approval["formal"]["status"] == "PROVED",
         "stale hardware proof or modified project",
     )
-    if top == PICO:
-        pico_flash.check_socket(project, approval)
+    socket = (approval.get("program_rom") or {}).get("socket") or {}
+    require(socket.get("status") == "PROVED", "expected a proved firmware socket")
+    if socket.get("format") == "minechip/direct-socket-1":
+        direct_socket.check_socket(project, approval)
     else:
-        _check_vex_socket(approval, top)
-    socket = approval["program_rom"]["socket"]
+        _check_phase_socket(project, approval, top)
     return dict(
         top=top,
         source_sha256=source_sha,
@@ -168,23 +224,32 @@ def hardware(project, *, world=True):
     )
 
 
-def _check_vex_socket(approval, top):
+def _check_phase_socket(project, approval, top):
+    from rededa.pnr import open_program
+
     rom = approval["program_rom"]
     socket = rom.get("socket", {})
-    phase = approval["phase"]
+    phase = approval.get("phase") or {}
+    bus = phase.get("socket") or {}
+    pins = read(project / "program-rom.json")
+    address = bus.get("address", ())
+    data = bus.get("data", ())
+    state = read(project / "phase/state-map.json")
+    projected = pins.get("address_q", ())
+    shape = Shape(len(address), len(data))
     require(
         socket.get("status") == "PROVED"
-        and socket.get("free_instruction_bits") == 32
+        and socket.get("free_instruction_bits") == len(data) == len(set(data))
         and phase.get("top") == top
         and phase.get("status") == "PROVED"
         and socket["cpu_sha256"] == phase["projected_sha256"]
-        and socket["checked_bits"] == phase["projected_q"] + lamp_count(top)
-        and rom["all_masks_timing"]["contacts"] == 2048
-        and phase["inputs"] == 40
-        and phase["outputs"] == lamp_count(top)
+        and socket["checked_bits"] == phase["projected_q"] + phase["outputs"]
+        and rom["all_masks_timing"]["contacts"] == shape.contacts
+        and phase["inputs"] >= len(data)
         and "rom" not in phase
-        and phase["socket"]["address"] == [f"cpu.iBus_cmd_rData_pc[{i}]" for i in range(2, 8)]
-        and phase["socket"]["data"] == [f"rom_data[{i}]" for i in range(32)],
+        and len(address) == len(set(address)) == len(set(projected)) == len(projected)
+        and [state.get(name) for name in address] == projected == bus.get("projected_address")
+        and data == pins.get("data_signals", list(open_program.DATA)),
         "missing independent instruction-port proof or full-mask timing",
     )
 
@@ -199,7 +264,8 @@ def _save(project, folder, report, image):
     )
     saved = program_readback.readback(folder, archive=folder / archive)
     require(
-        saved["assembly"] == saved["status"] == changed["status"] == "PASS"
+        saved["status"] == changed["status"] == "PASS"
+        and saved["assembly"] == ("NOT_PROVIDED" if isinstance(image, MaskImage) else "PASS")
         and report["source_sha256"] == changed["source_sha256"]
         and saved["archive_sha256"] == changed["archive_sha256"]
         and saved["hex_sha256"] == changed["hex_sha256"] == report["program_sha256"]
@@ -219,7 +285,7 @@ def _save(project, folder, report, image):
 
 
 def burn(project, source, out, *, world=False):
-    """Patch a copy, recover its 2,048 bits and atomically publish the new directory."""
+    """Patch a copy, recover every bit and atomically publish the new directory."""
     from rededa import delivery
 
     project = Path(project).resolve()
@@ -228,14 +294,17 @@ def burn(project, source, out, *, world=False):
     require(not out.resolve().is_relative_to(project), "keep burns outside the verified master")
     identity = hardware(project, world=world)
     top = identity["top"]
-    image, text, count = load_image(source, top=top)
+    target = contract(project)
+    image, text, count = socket_image(project, source)
     out.parent.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=out.parent, prefix=".minechip-flash-") as scratch:
         folder = Path(scratch) / "image"
         firmware = folder / "firmware"
         firmware.mkdir(parents=True)
-        (firmware / source_name(top)).write_bytes(text.encode("utf-8"))
-        (firmware / source_name(top)).with_suffix(".lst").write_bytes(image.listing().encode("utf-8"))
+        if text is not None:
+            assembly = firmware / source_name(project / "firmware")
+            assembly.write_bytes(text.encode("utf-8"))
+            assembly.with_suffix(".lst").write_bytes(image.listing().encode("utf-8"))
         (firmware / "program.hex").write_bytes(image.hex().encode("ascii"))
         (firmware / "program.bin").write_bytes(image.binary())
         shutil.copyfile(project / "program-rom.json", folder / "program-rom.json")
@@ -261,8 +330,8 @@ def burn(project, source, out, *, world=False):
             program_sha256=program_sha,
             file=Path(source).name,
             supplied_words=count,
-            nop_padding=64 - count,
-            opcodes=dict(Counter(profile(top).kind(w, i) for i, w in enumerate(image.words))),
+            nop_padding=len(image.words) - count,
+            opcodes=_opcodes(image, target),
             mask_torches=sum(w.bit_count() for w in image.words),
             changed_bits=count_bits,
             changed_words=indices,
@@ -286,7 +355,7 @@ def verify_burn(project, out):
     identity = hardware(project, world=online)
     if "layout_sha256" not in report:
         # Early receipts already bind this layout through the verified master ZIP.
-        require(online and identity["top"] == TOP, "missing portable layout identity")
+        require(online and identity.get("source_sha256"), "missing portable layout identity")
         identity.pop("layout_sha256", None)
     require(
         all(report[k] == v for k, v in identity.items())
@@ -296,11 +365,15 @@ def verify_burn(project, out):
         "firmware belongs to another hardware build",
     )
     top = identity["top"]
-    image = load_image(out / "firmware" / source_name(top), top=top)[0]
+    target = contract(project)
+    assembly = out / "firmware" / source_name(out / "firmware")
+    image = archived_image(project, out)
     require(
         image.binary() == (out / "firmware" / "program.bin").read_bytes()
         and image.hex().encode("ascii") == (out / "firmware" / "program.hex").read_bytes()
-        and image.listing().encode("utf-8") == (out / "firmware" / source_name(top)).with_suffix(".lst").read_bytes()
+        and ((isinstance(image, MaskImage) and not assembly.exists() and not assembly.with_suffix(".lst").exists())
+             or (not isinstance(image, MaskImage) and assembly.is_file()
+                 and image.listing().encode("utf-8") == assembly.with_suffix(".lst").read_bytes()))
         and digest(out / "firmware" / "program.hex") == report["program_sha256"],
         "firmware differs from the assembled source",
     )
@@ -310,8 +383,7 @@ def verify_burn(project, out):
         report["changed_words"] == [i for i, u in enumerate(delta) if u]
         and report["changed_bits"] == sum(u.bit_count() for u in delta)
         and report["mask_torches"] == sum(w.bit_count() for w in image.words)
-        and report["opcodes"]
-        == dict(Counter(profile(top).kind(w, i) for i, w in enumerate(image.words))),
+        and report["opcodes"] == _opcodes(image, target),
         "incorrect ROM change report",
     )
     if not online:
@@ -327,7 +399,7 @@ def verify_burn(project, out):
     saved = program_readback.readback(out, archive=out / archive)
     require(
         saved == read(out / "readback.json")
-        and saved["assembly"] == "PASS"
+        and saved["assembly"] == ("NOT_PROVIDED" if isinstance(image, MaskImage) else "PASS")
         and saved["hex_sha256"] == report["program_sha256"]
         and saved["archive_sha256"] == report["archive_sha256"],
         "changed burn evidence",
@@ -346,7 +418,7 @@ def verify_burn(project, out):
             and rebuilt["archive_sha256"] == report["archive_sha256"],
             "the save contains changes outside the firmware patch",
         )
-    if top == pico_flash.TOP and report["status"] == "VERIFIED":
+    if report["status"] == "VERIFIED":
         from . import flash_trial
 
         flash_trial.replay(project, out, report)
@@ -373,16 +445,16 @@ def add_world(project, out):
     with TemporaryDirectory(dir=out, prefix=".minechip-world-") as scratch:
         folder = Path(scratch)
         (folder / "firmware").mkdir()
-        source_file = Path("firmware") / source_name(report["top"])
+        source_file = Path("firmware") / source_name(out / "firmware")
+        sources = [source_file, source_file.with_suffix(".lst")] if (out / source_file).is_file() else []
         for name in (
-            source_file,
-            source_file.with_suffix(".lst"),
+            *sources,
             "firmware/program.hex",
             "firmware/program.bin",
             "program-rom.json",
         ):
             shutil.copyfile(out / name, folder / name)
-        image = load_image(folder / source_file, top=report["top"])[0]
+        image = archived_image(project, folder)
         ready = _save(project, folder, dict(report, **online), image)
         write(folder / "flash.json", ready)
         created = []
@@ -401,9 +473,9 @@ def add_world(project, out):
     return ready
 
 
-def extract(path, dest, *, top=TOP):
+def extract(path, dest, *, top):
     """The world must have the same safe member names as a MineChip release."""
-    profile(top)
+    archive_name(top)
     with zipfile.ZipFile(path) as z:
         seen = set()
         for entry in z.infolist():
@@ -450,7 +522,7 @@ def install(project, out):
         world = extract(Path(out) / archive_name(top), Path(root), top=top)
         level = nbtlib.load(world / "level.dat")
         label = Path(report["file"]).stem[:32]
-        title = "贪吃蛇 ROM" if top == SNAKE else "ROM"
+        title = "ROM"
         level["Data"]["LevelName"] = nbtlib.String(f"MineChip  ·  {title}  |  {label}  ·  {tag}")
         level.save()
         require(
@@ -466,7 +538,7 @@ def main(argv=None):
     p.add_argument(
         "project",
         type=Path,
-        help="socketed pico_board, vex_flash8 or vex_snake at LAYOUT_PROVED or CLOSED (CLOSED for worlds)",
+        help="signed socketed project at LAYOUT_PROVED or CLOSED (CLOSED for worlds)",
     )
     p.add_argument(
         "source", type=Path, nargs="?", help="RV32I .S, .asm, .hex or little-endian .bin"
@@ -496,7 +568,7 @@ def main(argv=None):
         report = add_world(a.project, a.out)
     else:
         report = verify_burn(a.project, a.out)
-    print(f"{report['status']} | 64 words | {report['changed_bits']} changed contacts", flush=True)
+    print(f"{report['status']} | {report['supplied_words'] + report['nop_padding']} words | {report['changed_bits']} changed contacts", flush=True)
     for item in read(a.out / "exports" / "implementation.json")["files"].values():
         print(a.out / "exports" / item["name"])
     if report.get("archive_sha256"):

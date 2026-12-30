@@ -216,7 +216,7 @@ def read_master(folder, *, boundary_only=False, previous_seal=None):
     require(
         identifier(top)
         and seal["top"] == sign["top"] == top
-        and layout["format"] == "weave/2"
+        and layout["format"] in ("weave/2", "weave/3")
         and not any(layout.get(k) for k in ("logic_link", "chip_network"))
         and layout.get("pads")
         and layout["inputs"]
@@ -554,7 +554,7 @@ def build(spec, src, dst):
             )
         )
     return dict(
-        format="weave/2",
+        format="weave/3",
         top=spec["top"],
         brand="MineChip",
         inputs=ports["input"],

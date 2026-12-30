@@ -410,16 +410,16 @@ public partial class MainWindow
         }
         await ReloadList(p.Folder);
     }
-    internal async Task<JsonElement> AssembleText(string source,string top)
+    internal async Task<JsonElement> AssembleText(string source,string profile)
     {
         var temp=Path.Combine(_env.Home,"build","desktop-scratch",Guid.NewGuid().ToString("N")+".S");
         JsonFiles.AtomicWrite(temp,source);
-        try{return await AssembleFile(temp,top);}
+        try{return await AssembleFile(temp,profile);}
         finally{File.Delete(temp);}
     }
-    internal async Task<JsonElement> AssembleFile(string path,string top)
+    internal async Task<JsonElement> AssembleFile(string path,string profile)
     {
-        var raw=await Run("汇编与检查 64 个指令字",["assemble",path,"--top",top],"minechip.desktop",false);
+        var raw=await Run("汇编与检查 64 个指令字",["assemble",path,"--profile",profile],"minechip.desktop",false);
         using var doc=JsonDocument.Parse(raw);return doc.RootElement.Clone();
     }
     internal async Task Burn(ProjectItem master,string source,string name,bool world)

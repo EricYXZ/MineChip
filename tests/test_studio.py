@@ -354,8 +354,7 @@ def test_template_and_read_only_project_routes(work):
         assert [t["top"] for t in templates] == [Path(f).name for f in studio.TEMPLATES]
         for t in templates:
             studio.validate({k: v for k, v in t.items() if k != "id"})
-        assert templates[-1]["options"]["macro"] == "rom"
-        assert templates[-2]["options"]["macro"] == "sram"
+        assert all(t["options"] == studio.DEFAULTS for t in templates)
         listing = call(s, "/api/projects")[1]
         assert listing["active"] is None and len(listing["projects"]) == 1
         project = listing["projects"][0]

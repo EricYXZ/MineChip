@@ -17,8 +17,8 @@ _GROUPS = {
         "slang_arrayinfer slang_macro"
     ),
     "synth": (
-        "abcmap assembly constraints fabric feedback legacy optimize packing refine "
-        "registers rv32_assembler rv32_profile selection sequential snake_profile toolchain "
+        "abcmap assembly constraints fabric feedback optimize packing refine "
+        "registers rv32_assembler rv32_profile selection toolchain "
         "weave wordcells"
     ),
     "pnr": (
@@ -36,8 +36,7 @@ _GROUPS = {
     ),
     "export": (
         "anvil camera_plan catalog cellbook delivery emission inspector litematic "
-        "macro_export macro_view masterbook photo runtime showcase skin structure_nbt studio "
-        "world"
+        "macro_export macro_view masterbook photo runtime showcase skin structure_nbt studio"
     ),
 }
 _MODULES = {

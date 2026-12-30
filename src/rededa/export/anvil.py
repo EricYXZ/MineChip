@@ -689,7 +689,7 @@ def _controls(layout, at, issue):
 
 
 def _distributed_ports(layout, blocks, lo, hi, projection, issue, check_flag):
-    """Read the registered contacts and their branch levels from the saved world."""
+    """Read each buffered output and its physical driver from the saved world."""
     from ..verify import lvs, padcheck
 
     if layout.get("display") or layout.get("lamp_panel"):
@@ -705,6 +705,11 @@ def _distributed_ports(layout, blocks, lo, hi, projection, issue, check_flag):
         if pin["kind"] != "output":
             continue
         contact = _pos(pin["contact"])
+        if pin["tap"] == "logic":
+            driver = _pos(pin["drivers"][0])
+            expected = surface.at(driver)[1].get("lit") == "true"
+            check_flag(contact, "powered", expected, "combinational_output")
+            continue
         reg = layout["registers"][pin["register"]]
         expected = projection[_pos(reg["q"])]
         check_flag(contact, "powered", expected, "registered_output")

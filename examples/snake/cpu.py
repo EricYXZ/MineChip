@@ -7,7 +7,9 @@ import re
 
 from examples.vexriscv import prepare
 from examples.vexrom import socket, source
-from rededa import rv32_assembler, snake_profile
+from rededa import rv32_assembler, rv32_profile
+
+snake_profile = rv32_profile.load("rv32-load-store")
 
 HERE = Path(__file__).resolve().parent
 TOP = "vex_snake"

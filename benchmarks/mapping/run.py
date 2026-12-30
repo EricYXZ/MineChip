@@ -15,14 +15,15 @@ from pathlib import Path
 import pyslang
 import z3
 
-from rededa import breakout, fabric, formal, lvs, optimize, packing, padcheck
+from rededa import breakout, fabric, formal, lvs, optimize, padcheck
+from rededa.pnr import weave3
 from rededa.voxel import Chip
 
 from . import adapter
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-PDK = ROOT / "src/minechip/pdk/weave26.json"
+PDK = ROOT / "benchmarks/holdout/frozen_v2/weave26.json"
 CASES = {
     **{
         k: ROOT / "examples" / (k + ".sv")
@@ -129,15 +130,15 @@ def _metrics(layout, result, pins):
 
 def _route(top, plan, side, pdk):
     if side:
-        place = optimize.run_grid(plan, (side, side, 0), optimize.Options(**SETTINGS))
+        place = optimize.run_grid(plan, (side, side, 0), optimize.Options(**{k: v for k, v in SETTINGS.items() if k in optimize.Options.__dataclass_fields__}))
         place.tree = place.buried = place.ring = place.console = False
     else:
-        place = packing.Placement(plan)
+        place = weave3.edge_route(plan, seed=SETTINGS["seed"], iters=SETTINGS["iters"])
     chip = Chip(
         place, pdk, SETTINGS["io"], max(SETTINGS["base"], breakout.base_height(place))
     )
     layout = {
-        "format": "weave/2",
+        "format": "weave/3",
         "top": top,
         "inputs": chip.inputs,
         "outputs": chip.outputs,
@@ -195,7 +196,7 @@ def search(top, variants, pdk):
                         "gates": len(circuit.gates),
                         "stages": plan.depth,
                         "schedule": "late" if late else "early",
-                        "topology": "grid" if side else "matrix",
+                        "topology": "grid",
                         "grid": side,
                     }
                     key = _key(plan, side)
@@ -271,7 +272,9 @@ def _versions():
         "synth/__init__.py",
         "synth/packing.py",
         "pnr/negotiated.py",
-        "channel.cpp",
+        "compact.cpp",
+        "pnr/free_route.py",
+        "pnr/weave3.py",
         "pnr/legalize.py",
         "pnr/voxel.py",
         "pnr/breakout.py",

@@ -38,6 +38,10 @@ def test_fastline_recovers_after_a_train_and_verifies_each_segment(tmp_path):
         return json.loads((root / name).read_bytes())
 
     assert read("closure.json")["timing"]["rail_check"]["links"]["enable"]["segments"] == 6
+    core = read("report.json")["core"]
+    assert core["topology"] == "grid" and core["edge_contacts"]
+    assert all(step["grid"] == core["final_grid"] for step in core["continuation"])
+    assert core["continuation"][-1]["incidences"] == 0
     path = read("physical.json")["rail_paths"]["enable"]
     assert [len(s["rails"]) for s in path["segments"]] == [9] * 6
     assert path["delay_rt"] == 7
@@ -93,7 +97,7 @@ def test_multiple_rows_and_unsupported_span_options(tmp_path):
             dict(input_span=6),
             dict(input_span=257),
             dict(input_span=18, io="local"),
-            dict(input_span=18, topology="grid"),
+            dict(input_span=18, grid=(8, 8, 1)),
         )
     ):
         with pytest.raises(ValueError, match="input span|long inputs"):

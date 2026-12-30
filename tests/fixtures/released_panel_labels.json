@@ -1,0 +1,309 @@
+{
+  "vex_snake": {
+    "title": [
+      "MINECHIP",
+      "贪吃蛇",
+      "SNAKE",
+      "16 × 16"
+    ],
+    "inputs": {
+      "reset": [
+        "RESET",
+        "重新开局",
+        "保持一拍",
+        "随后关掉"
+      ],
+      "pause": [
+        "PAUSE",
+        "暂停移动",
+        "开为暂停",
+        "关为继续"
+      ],
+      "up": [
+        "UP",
+        "向上",
+        "一次只开",
+        "一个方向"
+      ],
+      "right": [
+        "RIGHT",
+        "向右",
+        "转向后",
+        "可以关闭"
+      ],
+      "down": [
+        "DOWN",
+        "向下",
+        "禁止直接",
+        "掉头"
+      ],
+      "left": [
+        "LEFT",
+        "向左",
+        "停钟等待",
+        "信号稳定"
+      ],
+      "wrap": [
+        "WRAP",
+        "穿墙模式",
+        "开局前选",
+        "关闭会撞墙"
+      ],
+      "seed": [
+        "SEED",
+        "食物序列",
+        "开局前选",
+        "两种起点"
+      ]
+    },
+    "colors": {
+      "seed": "cyan_concrete",
+      "wrap": "cyan_concrete",
+      "left": "cyan_concrete",
+      "down": "cyan_concrete",
+      "right": "cyan_concrete",
+      "up": "cyan_concrete",
+      "pause": "cyan_concrete",
+      "reset": "orange_concrete"
+    },
+    "offsets": [
+      12,
+      6,
+      0,
+      -6,
+      -12
+    ],
+    "cards": [
+      [
+        "SNAKE",
+        "贪吃蛇",
+        "16 × 16",
+        "红石灯阵"
+      ],
+      [
+        "VexRiscv",
+        "原版红石",
+        "板钟周期",
+        "1796 GT"
+      ],
+      [
+        "先开 RUN",
+        "初始长度 3",
+        "吃果加长",
+        "长度达32胜"
+      ],
+      [
+        "操作说明",
+        "方向选一个",
+        "关闭将直行",
+        "禁止反向"
+      ],
+      [
+        "重新开局",
+        "RESET 打开",
+        "保持一拍",
+        "再关闭"
+      ]
+    ]
+  },
+  "vex_flash8": {
+    "title": [
+      "MINECHIP",
+      "余烬井",
+      "EMBER WELL",
+      "8 × 16"
+    ],
+    "inputs": {
+      "reset": [
+        "RESET",
+        "同步复位",
+        "写入时开",
+        "运行时关"
+      ],
+      "prog": [
+        "WRITE",
+        "复位时编程",
+        "运行时镜像",
+        "选择 S0/S1"
+      ],
+      "slot[0]": [
+        "S0 · 1",
+        "编程选行",
+        "0 上  1 下",
+        "镜像 A"
+      ],
+      "slot[1]": [
+        "S1 · 2",
+        "编程选井",
+        "0 A  1 B",
+        "镜像 B"
+      ],
+      "nibble[0]": [
+        "D0 · 1",
+        "第 1 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ],
+      "nibble[1]": [
+        "D1 · 2",
+        "第 2 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ],
+      "nibble[2]": [
+        "D2 · 4",
+        "第 3 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ],
+      "nibble[3]": [
+        "D3 · 8",
+        "第 4 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ]
+    },
+    "colors": {
+      "nibble[3]": "cyan_concrete",
+      "nibble[2]": "cyan_concrete",
+      "nibble[1]": "cyan_concrete",
+      "nibble[0]": "cyan_concrete",
+      "slot[1]": "blue_concrete",
+      "slot[0]": "blue_concrete",
+      "prog": "orange_concrete",
+      "reset": "orange_concrete"
+    },
+    "offsets": [
+      3,
+      0,
+      -3,
+      7,
+      -7
+    ],
+    "cards": [
+      [
+        "MINECHIP",
+        "余烬井",
+        "EMBER WELL",
+        "8 × 16"
+      ],
+      [
+        "VexRiscv",
+        "原版红石",
+        "板钟周期",
+        "1568 GT"
+      ],
+      [
+        "编程步骤",
+        "停钟后设值",
+        "单步开再关",
+        "等信号稳定"
+      ],
+      [
+        "左井 A",
+        "上行 1100",
+        "下行 1111",
+        "落底等 B"
+      ],
+      [
+        "右井 B",
+        "上行 0011",
+        "下行 1111",
+        "满八格消行"
+      ]
+    ]
+  },
+  "serv_falling_compact": {
+    "title": [
+      "MINECHIP",
+      "余烬井",
+      "EMBER WELL",
+      "4 × 6"
+    ],
+    "inputs": {
+      "reset": [
+        "RESET",
+        "同步复位",
+        "写入时开",
+        "运行时关"
+      ],
+      "prog": [
+        "WRITE",
+        "改写指令",
+        "与复位同开",
+        "写完关闭"
+      ],
+      "slot[0]": [
+        "S0 · 1",
+        "行选择",
+        "0 上  1 下",
+        "低位"
+      ],
+      "slot[1]": [
+        "S1 · 2",
+        "拼块选择",
+        "0 A  1 B",
+        "高位"
+      ],
+      "nibble[0]": [
+        "D0 · 1",
+        "第 1 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ],
+      "nibble[1]": [
+        "D1 · 2",
+        "第 2 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ],
+      "nibble[2]": [
+        "D2 · 4",
+        "第 3 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ],
+      "nibble[3]": [
+        "D3 · 8",
+        "第 4 列",
+        "1 亮  0 暗",
+        "从左往右"
+      ]
+    },
+    "colors": {
+      "nibble[3]": "cyan_concrete",
+      "nibble[2]": "cyan_concrete",
+      "nibble[1]": "cyan_concrete",
+      "nibble[0]": "cyan_concrete",
+      "slot[1]": "blue_concrete",
+      "slot[0]": "blue_concrete",
+      "prog": "orange_concrete",
+      "reset": "orange_concrete"
+    },
+    "offsets": [
+      3,
+      0,
+      -3
+    ],
+    "cards": [
+      [
+        "MINECHIP",
+        "余烬井",
+        "EMBER WELL",
+        "4 × 6"
+      ],
+      [
+        "RV32I · SERV",
+        "原版红石",
+        "板钟周期",
+        "1232 GT"
+      ],
+      [
+        "编程步骤",
+        "停钟后设值",
+        "单步开再关",
+        "等信号稳定"
+      ]
+    ]
+  }
+}

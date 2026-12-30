@@ -115,8 +115,12 @@ def _fixture():
 def circuit(tmp_path_factory):
     """Wired six real master/slave FFs, a bare mask, 32 lifts and 32 lamp probes."""
     directory = tmp_path_factory.mktemp("socket")
+    return _physical_socket(directory, SOURCE.replace("pc <= select;", "pc <= select | pc;"))
+
+
+def _physical_socket(directory, rtl_source):
     source = directory / "case.sv"
-    core = _open(source, SOURCE.replace("pc <= select;", "pc <= select | pc;"))
+    core = _open(source, rtl_source)
     c = program_bus.bind(fabric.cover(core), core.program_rom)
     p = _fixture()
     p.base, p.depth, p.top = 104, 8, 136
@@ -125,7 +129,7 @@ def circuit(tmp_path_factory):
     p.plan = SimpleNamespace(c=c)
     p.pack = pack = SimpleNamespace(
         plan=p.plan,
-        sites={k: (192, z) for k, z in zip(c.state, (0, 8, 18, 30, 44, 60), strict=True)},
+        sites={k: (192, i * (i + 7)) for i, k in enumerate(c.state)},
         left={(0, v): 55 + 2 * i for i, v in enumerate(c.inputs.values())},
         fixed={},
         lamp_panel="4x6",
@@ -165,7 +169,7 @@ def circuit(tmp_path_factory):
     envelope = lvs.Extractor(layout, p.blocks)
     full = envelope.extract()
     socket_proof._isolate_mask(layout["program_rom"], envelope)
-    bounds = socket_proof.bounds(full.stats)
+    bounds = socket_proof.bounds(full.stats, layout["program_rom"])
     assert bounds["hold_rt"] > 0 and bounds["skew_rt"] == 0
     socket_proof.paint(p)
     layout["blocks"] = [[*point, value] for point, value in p.blocks.items()]
@@ -191,10 +195,39 @@ def circuit(tmp_path_factory):
     trial = formal.prove(
         [source], "test", result.graph, directory / "formal", timeout_ms=20000, cut_lemmas=True
     )
-    assert trial["status"] == "PROVED" and trial["checked_bits"] == 38
+    assert trial["status"] == "PROVED" and trial["checked_bits"] == len(c.state) + len(c.outputs)
     proof = near_rom.prove(directory, "test", result, p.program_rom, timeout_ms=20000)
-    assert proof["checked_bits"] == 44 and proof["free_instruction_bits"] == 32
+    assert proof["checked_bits"] == trial["checked_bits"] + len(c.program["address"])
+    assert proof["free_instruction_bits"] == len(c.program["data"])
     return directory, layout, e, result, bounds
+
+
+def test_independent_proofs_and_blind_oracle_accept_a_renamed_eight_by_five_socket(tmp_path):
+    from minechip import flash, flash_trial
+
+    source = """module lookup(input wire [2:0] which, output wire [4:0] content);
+        assign content = {which[0], which, 1'b1};
+    endmodule
+    module test(input wire clk, input wire [2:0] choose, output wire [4:0] observed);
+        reg [2:0] pointer;
+        always @(posedge clk) pointer <= choose | pointer;
+        lookup tile(.which(pointer), .content(observed));
+    endmodule
+    """
+    directory, layout, extractor, result, bounds = _physical_socket(tmp_path, source)
+    proof = program_bus.audit(directory, layout, None, extractor, result, reprove=True)
+    assert proof["read_bits"] == bounds["contacts"] == 40
+    assert proof["socket"]["free_instruction_bits"] == 5
+    assert proof["address_pins"] == 3 and proof["depth"] == 8
+    assert layout["program_rom"]["mask"]["word_bytes"] == 1
+    assert (directory / "firmware/program.bin").read_bytes() == bytes(
+        (row & 1) << 4 | row << 1 | 1 for row in range(8)
+    )
+    flash.write(directory / "osc.json",
+                dict(registers=[dict(name=k) for k in layout["registers"]]))
+    flash.write(directory / "closure.json", dict(top=layout["top"]))
+    replay = list(flash_trial.expected(directory, [12] * 8, 3))
+    assert replay == [(0, 12, "000", "00110")] * 3
 
 
 def test_physical_closed_and_open_proofs_replay_without_search(circuit, monkeypatch):

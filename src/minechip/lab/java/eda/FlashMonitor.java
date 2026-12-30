@@ -51,19 +51,21 @@ public final class FlashMonitor implements ClientModInitializer {
         archive=cfg.get("archive").getAsString();
         run=pos(cfg.getAsJsonArray("run")); root=pos(cfg.getAsJsonArray("root"));
         int lights=cfg.getAsJsonArray("lamps").size();
-        if(lights!=24 && lights!=128 && lights!=256)
-            throw new IOException("invalid output width");
+        int inputs=cfg.getAsJsonArray("switches").size();
+        if(lights<1 || lights>65536 || inputs<1 || inputs>65536)
+            throw new IOException("invalid port widths");
         distributed=cfg.has("distributed") && cfg.get("distributed").getAsBoolean();
-        if(distributed && lights!=24)throw new IOException("invalid distributed output binding");
-        keys=bus(cfg,"switches",9); lamps=bus(cfg,"lamps",lights);
+        keys=bus(cfg,"switches",inputs); lamps=bus(cfg,"lamps",lights);
         int width=cfg.get("width").getAsInt();
-        if(width<lights || width>4096)throw new IOException("invalid register count");
-        if(lights==24){
-            stateKinds=cfg.has("stateKinds")?cfg.get("stateKinds").getAsString():"";
-            if(width!=1779 || stateKinds.length()!=width || !stateKinds.matches("[br]+"))
-                throw new IOException("incomplete PicoRV32 state probe types");
+        if(width<1 || width>65536)throw new IOException("invalid register count");
+        if(cfg.has("stateKinds")){
+            stateKinds=cfg.get("stateKinds").getAsString();
+            if(stateKinds.length()!=width || !stateKinds.matches("[br]+"))
+                throw new IOException("incomplete state probe types");
         }
-        states=bus(cfg,"states",width); address=bus(cfg,"address",6); data=bus(cfg,"data",32);
+        states=bus(cfg,"states",width); address=bus(cfg,"address",cfg.getAsJsonArray("address").size());
+        data=bus(cfg,"data",cfg.getAsJsonArray("data").size());
+        if(address.isEmpty() || data.isEmpty())throw new IOException("missing ROM probes");
         cap=cfg.get("rate").getAsInt(); limit=cfg.get("edges").getAsInt();
         delay=cfg.get("delay").getAsInt(); period=cfg.get("period").getAsInt(); wait=cfg.get("wait").getAsInt();
         if(limit<4 || limit>4096 || cap<200 || cap>3000 || delay<=period/2 || delay>=period
@@ -99,9 +101,9 @@ public final class FlashMonitor implements ClientModInitializer {
         }
         return buf.toString();
     }
-    private int number(List<BlockPos> pins){
-        int result=0;
-        for(int i=0;i<pins.size();i++)if(on(pins.get(i),Blocks.REPEATER))result|=1<<i;
+    private java.math.BigInteger number(List<BlockPos> pins){
+        var result=java.math.BigInteger.ZERO;
+        for(int i=0;i<pins.size();i++)if(on(pins.get(i),Blocks.REPEATER))result=result.setBit(i);
         return result;
     }
     private void power(boolean want){
@@ -120,7 +122,7 @@ public final class FlashMonitor implements ClientModInitializer {
         record.addProperty("lamp_count",lamps.size());
         if(lastLampBits!=null){
             var word=new BigInteger(new StringBuilder(lastLampBits).reverse().toString(),2);
-            record.addProperty("last_led_hex",String.format(Locale.ROOT,"%0"+(lamps.size()/4)+"x",word));
+            record.addProperty("last_led_hex",String.format(Locale.ROOT,"%0"+((lamps.size()+3)/4)+"x",word));
         }
         record.addProperty("archive_sha256",archive);
         record.addProperty("run_transitions",parked?2:started?1:0);
@@ -153,7 +155,7 @@ public final class FlashMonitor implements ClientModInitializer {
         if(t==armed){
             if(stateBits().contains("1"))throw new IOException("nonzero power-on state");
             Files.writeString(Path.of("initial-rom.csv"),String.format(Locale.ROOT,
-                "sample_gt,address,word%n%d,%d,%08x%n",t,number(address),number(data)));
+                "sample_gt,address,word%n%d,%d,%0"+((data.size()+3)/4)+"x%n",t,number(address),number(data)));
             power(true);
         }
         if(t>armed+(limit+3)*period+wait)throw new IOException("missing oscillator transition");
@@ -174,7 +176,7 @@ public final class FlashMonitor implements ClientModInitializer {
             lastLampBits=bits(lamps,distributed?Blocks.REPEATER:Blocks.REDSTONE_LAMP);
             raw.printf(Locale.ROOT,"%d,%d,%d,%d,%s,%s,%s%n",observed,rise,fall,t,switches,
                     stateBits(),lastLampBits);
-            reads.printf(Locale.ROOT,"%d,%d,%d,%08x%n",observed,t,number(address),number(data));
+            reads.printf(Locale.ROOT,"%d,%d,%d,%0"+((data.size()+3)/4)+"x%n",observed,t,number(address),number(data));
             observed++;
         }
         if(parked && observed==limit && t>=fall+wait+period){

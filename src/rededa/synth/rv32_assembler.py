@@ -10,11 +10,25 @@ DEPTH = 64
 LABEL = r"[A-Za-z_.$][A-Za-z0-9_.$]*"
 
 
-def source_name(top):
-    """Select the signed assembly file for a physical board generation."""
-    if top == "pico_board":
-        return "boot.S"
-    return "snake.S" if top == "vex_snake" else "well.S"
+def source_name(folder, *, default="program.S"):
+    """Resolve the unique assembly sidecar in a firmware evidence directory.
+
+    Existing archives retain their original basename. New images use one
+    canonical name unless their source is explicitly retained on publication.
+    """
+    folder = Path(folder)
+    if folder.is_symlink():
+        raise ValueError("redirected firmware directory")
+    sources = [
+        p for p in folder.iterdir() if p.suffix.lower() in (".s", ".asm")
+    ] if folder.is_dir() else []
+    if len(sources) > 1:
+        raise ValueError(f"conflicting assembly files in {folder.name}")
+    if not sources:
+        return default
+    if sources[0].is_symlink() or not sources[0].is_file():
+        raise ValueError("redirected or invalid firmware source")
+    return sources[0].name
 
 
 def _lines(text):

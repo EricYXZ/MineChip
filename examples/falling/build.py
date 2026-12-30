@@ -69,7 +69,6 @@ def build(
         seed=seed,
         objective="quiet",
         repair="split",
-        shrink_passes=0,
         iters=250,
         effort="normal",
         activity_edges=0 if baseline else profile_edges,

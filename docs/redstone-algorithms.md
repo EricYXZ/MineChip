@@ -40,7 +40,7 @@ uv run python -m examples.snake.firmware_study --check
 | 布线与时序 | [原生区间约束求解器](native-legalizer.md)、[双平面分轨](../src/rededa/pnr/track_split.py)、[活动驱动布线](../src/rededa/pnr/activity_route.py)、[时钟树](../src/rededa/pnr/forest.py)、[物理提取](../src/rededa/verify/lvs.py) | 正式轨道修复已移除对 PySAT/MiniSat 的依赖。最终仍按方块重新判定连通、建立、保持和单刻更新峰值。 |
 | 证明与复核 | [独立参考求值](reference-rtl.md)、[RedProof 与重放器](redproof.md)、[发布复核](../src/minechip/verify.py) | 默认 `redproof-native`。可对照 Slang 参考的 `redproof` 与旧版 `yosys-z3`。旧证据按其原引擎复核，拒绝混用。 |
 | 方屏译码与布线 | [选通共享、同层分支与寄存器交换](../src/rededa/pnr/panel_distribution.py)、[灯阵出线](../src/rededa/pnr/pixel_panel.py) | 同时检查屏幕位序、每条线负载、外部引脚、时钟树和真实占用区块。保留 [布局与逻辑回归](../tests/test_panel_distribution.py)。 |
-| 版图求值与系统示例 | [方块网表求值](../src/minechip/circuit_sim.py)、[独立队列参考](../tests/test_snake_board.py)、[验收回读](../src/minechip/snake_play.py) | 同一程序可分别检查 RTL、物理程序位、板钟、方向输入、复位与逐位灯状态。物理测试夹具只能拨公开拉杆。 |
+| 版图求值与系统示例 | [方块网表求值](../src/minechip/circuit_sim.py)、[独立队列参考](../tests/test_snake_board.py)、[验收回读](../examples/snake/console.py) | 同一程序可分别检查 RTL、物理程序位、板钟、方向输入、复位与逐位灯状态。物理测试夹具只能拨公开拉杆。 |
 | 早期拍级仿真与实机 | [双井原生探针](../examples/falling/native8.py)、[独立 ISA 模型](../examples/falling/well8.py)、[Java 验收](verification-lab.md)、[时钟摄影](../src/minechip/lab/java/eda/BoardCamera.java) | 双井可用 `--engine both` 将原生 RTL 总线日志逐行对照 Icarus。外部模拟器继续用于历史例程和可选交叉验证。游戏内触发与存档恢复以实机记录为准。 |
 
 ## 已完成的验收

@@ -28,23 +28,11 @@ _CALLS = {
     "bulb": 6,
 }
 _PATTERNS = (0xFF, 0x00, 0x55, 0xAA, 0x33, 0xCC, 0x69, 0x96)
-_ENABLE = {"enable", "en", "ce", "run", "we", "write", "load", "valid", "start"}
-_RESET = {"rst", "reset", "clear", "clr", "reset_n", "rst_n", "rstn", "resetn"}
-
-
 def _stimulus(names, index):
+    """Rotate an ordinal mask for each byte, independent of net spelling."""
     pattern = _PATTERNS[index % len(_PATTERNS)]
     for j, name in enumerate(names):
-        k = name.lower()
-        if k in _RESET:
-            value = int((index == 0) != k.endswith("n"))
-        elif k in _ENABLE:
-            value = int(index % 8 != 1)
-        else:
-            # Rotate the mask for the next byte, so a wide bus is not just
-            # eight copies of one correlated low word.
-            value = (pattern >> ((j + j // 8) % 8)) & 1
-        yield name, value
+        yield name, (pattern >> ((j + j // 8) % 8)) & 1
 
 
 class _Meter:
@@ -149,7 +137,7 @@ def _profile(layout, blocks, physical, period_gt, edges, planned=None):
     passive_levels(e, values)
     devices = devices_for(e, values)
     pins = {name: p for p, name in e.inputs.items() if name != e.clock}
-    names = sorted(pins)
+    names = [name for name in layout["inputs"] if name in pins]
     drives = []
     if e.oscillator:
         period_gt = e.oscillator["period_gt"]
@@ -222,6 +210,6 @@ def predict(chip, physical, period_gt, *, edges=8):
 
 def predict_layout(layout, physical, period_gt, *, edges=8):
     """Replay the same deterministic workload from an existing layout.json."""
-    if layout.get("format") != "weave/2":
+    if layout.get("format") not in ("weave/2", "weave/3"):
         raise ValueError("cycle activity requires a physical Weave layout")
     return _profile(layout, lvs.layout_blocks(layout), physical, period_gt, edges)

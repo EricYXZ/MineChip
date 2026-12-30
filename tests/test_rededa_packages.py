@@ -12,7 +12,8 @@ import rededa
 def test_only_package_entry_points_remain_and_aliases_do_not_duplicate_state():
     root = Path(rededa.__file__).parent
     assert {p.name for p in root.glob("*.py")} == {"__init__.py", "__main__.py"}
-    assert len(rededa._MODULES) == 116
+    assert {"weave", "lvs", "redproof", "inspector", "layout"} <= rededa._MODULES.keys()
+    assert rededa._MODULES.keys().isdisjoint({"legacy", "sequential", "world"})
     importlib.invalidate_caches()
     for name, qualified in rededa._MODULES.items():
         canonical = importlib.import_module(qualified)

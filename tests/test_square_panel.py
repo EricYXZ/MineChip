@@ -5,6 +5,7 @@ import hashlib
 from itertools import product
 import json
 import math
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
@@ -172,6 +173,11 @@ def test_complete_ragged_bank_and_clock_drive_only_their_own_lamps(panel, htree)
 def test_square_trim_signs_camera_and_minimum_clearance():
     p = fixture()
     data = dict(
+        panel_labels=dict(
+            title=["MINECHIP", "贪吃蛇", "SNAKE", "16 × 16"],
+            cards=[["16 × 16"], ["VexRiscv"], ["初始长度 3", "长度达32胜"],
+                   ["操作说明"], ["重新开局"]],
+        ),
         top="vex_snake",
         lamp_panel="16x16",
         pads=p.pads,
@@ -318,6 +324,9 @@ def test_released_decks_keep_certified_commands_and_clear_all_controls(
     scene = showcase.design(
         dict(
             top=top,
+            panel_labels=json.loads(
+                Path(__file__).with_name("fixtures").joinpath("released_panel_labels.json").read_bytes()
+            )[top],
             lamp_panel=panel,
             pads=pads,
             oscillator=dict(period_gt=period),

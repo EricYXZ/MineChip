@@ -49,8 +49,12 @@ def _source(name):
         return HERE / "frozen_v2" / Path(name).name
     if name == "rededa/logic.py":
         return m.ROOT / "src/rededa/frontend/logic.py"
+    # The signed experiment used an earlier runner and mapper. Their
+    # byte-exact source snapshots are data only, never executable imports.
+    if name == RUNNER:
+        return HERE / "frozen_v2/mapping-run.py.snapshot"
     if name == "rededa/synth.py":
-        return m.ROOT / "src/rededa/synth/__init__.py"
+        return HERE / "frozen_v2/synth.py.snapshot"
     if name == "rededa/weave26.json":
         return m.PDK
     return m.ROOT / ("src" if name.startswith("rededa/") else "") / name

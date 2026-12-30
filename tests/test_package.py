@@ -22,7 +22,7 @@ def test_packaged_entry_points_and_read_only_assets(capsys):
     assert minechip.build is not None and minechip.MemorySpec("sram", 7, 3).depth == 7
     assert paths.PROCESS == weave.PDK
     assert paths.PROCESS.is_file()
-    assert set(f.name for f in paths.NATIVE.glob("*.cpp")) == {"compact.cpp", "channel.cpp"}
+    assert set(f.name for f in paths.NATIVE.glob("*.cpp")) == {"compact.cpp"}
     assert (paths.LAB / "java/eda/Harness.java").is_file()
     assert (paths.LAB / "flat.snbt").is_file()
     assert not list(paths.LAB.rglob("*.dat"))
@@ -56,7 +56,8 @@ def test_installed_paths_have_no_checkout_dependency(tmp_path, monkeypatch):
 
 @pytest.mark.parametrize(
     "low,expected,spawn_y",
-    [(85, [1, 122], 59), (30, [1, 93], 30), (-63, [1], -63), (-64, [1], -63)],
+    [(85, [1, 122], 59), (45, [1, 107], 44), (30, [1, 92], 29),
+     (-63, [1], -63), (-64, [1], -63)],
 )
 def test_blank_lab_world_uses_local_rules_and_layout(tmp_path, low, expected, spawn_y):
     target = tmp_path / "lab" / "world"
@@ -137,7 +138,7 @@ def test_native_cache_only_publishes_successful_builds(monkeypatch, tmp_path):
     monkeypatch.delenv("MINECHIP_PORTABLE_ROUTERS", raising=False)
     native = tmp_path / "sources"
     native.mkdir()
-    source = native / "channel.cpp"
+    source = native / "compact.cpp"
     shutil.copyfile(paths.NATIVE / source.name, source)
     monkeypatch.setattr(toolchain, "NATIVE", native)
     monkeypatch.setattr(toolchain, "compiler_command", lambda: ["g++"])
@@ -153,13 +154,13 @@ def test_native_cache_only_publishes_successful_builds(monkeypatch, tmp_path):
     monkeypatch.setattr(toolchain.subprocess, "run", compile_source)
     target = tmp_path / "native cache"
     with pytest.raises(OSError, match="test"):
-        toolchain.compile_helper("channel", target)
+        toolchain.compile_helper("compact", target)
     assert not list(target.iterdir())
-    first = toolchain.compile_helper("channel", target)
+    first = toolchain.compile_helper("compact", target)
     assert Path(first[0]).parent == target
-    assert toolchain.compile_helper("channel", target) == first
+    assert toolchain.compile_helper("compact", target) == first
     assert len(runs) == 2
     source.write_bytes(source.read_bytes() + b"\n")
-    assert toolchain.compile_helper("channel", target) != first
+    assert toolchain.compile_helper("compact", target) != first
     with pytest.raises(ValueError, match="Unknown"):
         toolchain.compile_helper("../private", target)

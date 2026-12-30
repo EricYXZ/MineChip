@@ -798,29 +798,12 @@ const hex=(bits,width=2)=>'0x'+parseInt(bits.split('').reverse().join(''),2).toS
 const time=unix=>unix?new Date(unix*1000).toLocaleString('zh-CN',{hour12:false}):'—';
 const apiPath=id=>'/api/projects/'+encodeURIComponent(id);
 const meta={verified:['游戏已通过','pass'],ready:['仅离线证明',''],running:['验证中',''],failed:['未通过','fail'],draft:['草稿','']};
-const nick={full_adder:'一位全加器',add4:'四位带进位加法器',alu:'两位算术逻辑单元',counter:'带使能计数器',bcd_counter:'十进制计数器',shift_lights:'八位跑马灯',comet_board:'指令灯控板',serial_stack:'串行堆栈机',serv_counter:'闭环 32 位处理器',serv_beacon:'自主取指灯组',serv_top:'SERV 核 · 外部总线',hex_font16:'十六进制字形表',display64:'显示编码查找表'};
-Object.assign(nick,{odd_sram:'13 × 7 非二次幂存储器',pixel_count:'八路计数直方图',sweep:'双相递增存储阵列'});
-nick.serv_compact='紧凑型闭环 32 位处理器';
-nick.serv_wall='墙柱回传 · 32 位 SERV 处理器';
-nick.serv_hybrid='混合回传 · 32 位 SERV 处理器';
-Object.assign(nick,{scratchpad:'独立读写存储器',queue_controller:'行为级双口队列',micro8:'8 位处理器 · 双读口寄存器堆',bank_array:'分层多存储体阵列',mul3:'三位无符号乘法器'});
-nick.traffic_lights='双向交通灯控制器';
-nick.march_bist='片上 SRAM 自检';
-nick.digit_history='七段数码管 · 字形 ROM 与历史缓存';
-nick.dual_port_ram='独立读写 · 5 字 × 3 位';
-Object.assign(nick,{three_port_ram:'两读一写 · 5 字 × 3 位',regfile:'双操作数寄存器堆',micro8s:'共享存储阵列的 8 位处理器',behavioral_cpu:'纯 RTL 处理器 · 自动推断三块存储宏'});
-Object.assign(nick,{memory_engine:'自主存储读写控制器',fib_cpu:'八位累加器 · 程序 ROM 与数据 SRAM',inline_memory:'双 ROM 与 SRAM 集成',inline_lookup:'带地址变换的查找表',banked_sram:'双存储体与片选译码',rom_to_ram:'13 × 7 表驱动写入',byte_store:'64 × 8 字节存储器',indirect:'指针间接寻址',generated_banks:'参数化存储体阵列',array_controller:'行为级数组与控制器'});
-function explanation(s){
- if(Object.hasOwn(nick,s))return nick[s];
- if(/^sram_(\d+)x(\d+)$/.test(s))return s.slice(5).replace('x',' × ')+' 静态存储器';
- const memory=/^(?:chip_)?(sram|rom)_(?:(1r1w|2r1w)_)?(\d+)x(\d+)$/.exec(s);
- if(memory){
-  const [,kind,ports,depth,width]=memory;
-  const portName=kind==='sram'?' '+(ports||'1rw').toUpperCase():'';
-  return kind.toUpperCase()+portName+' · '+depth+' 字 × '+width+' 位';
- }
- if(/^chip_rom_/.test(s))return 'ROM 硬宏 · '+s.slice(9);
- return 'SystemVerilog';
+function explanation(top){
+ const project=library.find(p=>p.top===top);
+ if(!project)return 'SystemVerilog';
+ if(project.macroInstances)return fmt(project.macroInstances)+' 个存储宏';
+ if(project.registers)return fmt(project.registers)+' 位状态';
+ return '组合逻辑';
 }
 function button(act,text,icon,cl='',attr=''){
  return '<button class="'+cl+'" data-act="'+act+'" '+attr+'>'+(icon?svg(icon):'')+esc(text)+'</button>';
@@ -860,17 +843,9 @@ function clearView(){
  clockObserver?.disconnect();clockObserver=null;
 }
 const isDraft=()=>current?.project.origin==='draft';
-const kind=p=>/sram|display|rom|font|byte_store/.test(p.top)||p.macroInstances&&!['memory_engine','fib_cpu','array_controller','sweep','micro8','micro8s','behavioral_cpu','regfile','scratchpad','queue_controller','march_bist','digit_history'].includes(p.top)?'memory':p.registers?'chip':'box';
+const kind=p=>p.macroInstances?'memory':p.registers?'chip':'box';
 const moniker=p=>'<span aria-hidden="true" class="projectLed '+esc(p.status)+'"></span>';
-function projectIcon(p){
- if(p.top==='digit_history')return 'digit';
- if(kind(p)==='memory')return 'memory';
- if(/cpu|micro8|serv_|stack|comet/.test(p.top))return 'chip';
- if(/traffic|lights|counter|queue_controller|sweep|regfile/.test(p.top))return 'jack';
- return kind(p)==='chip'?'scope':'box';
-}
-const order=['serv_counter','serv_beacon','comet_board','bcd_counter','shift_lights','serial_stack','counter','sram_32x8','sram_16x8','sram_8x8','display64','hex_font16','add4','alu','full_adder','serv_top'];
-order.unshift('behavioral_cpu','micro8s','micro8','serv_hybrid','serv_wall','serv_compact','fib_cpu','march_bist','digit_history','memory_engine','sweep','array_controller','scratchpad','queue_controller');
+function projectIcon(p){return kind(p)}
 // Resolve only a unique, closed design in the other library. Studio jobs
 // and draft text never participate, even when they reuse a template name.
 let counterparts=[];
@@ -999,7 +974,7 @@ function drawList(){
  if(isDraft())groups[0][1].unshift(current.project);
  for(let [label,items] of groups){
   if(!items.length)continue;
-  if(label!=='我的工程')items.sort((a,b)=>(order.indexOf(a.top)+1||100)-(order.indexOf(b.top)+1||100));
+  if(label!=='我的工程')items.sort((a,b)=>a.top.localeCompare(b.top));
   out+='<div class="subhead">'+label+'</div>';
   for(let p of items)out+='<button class="proj '+(current?.project.id===p.id?'current':'')+'" data-project="'+esc(p.id)+'" aria-current="'+(current?.project.id===p.id)+'" title="'+esc(p.top+' · '+explanation(p.top)+' · '+meta[p.status][0])+'">'+svg(projectIcon(p))+'<span class="ell">'+esc(p.top)+'</span><span class="fill"></span>'+moniker(p)+'</button>';
  }
@@ -1811,59 +1786,17 @@ async function copyText(text,label){
  catch{modal('手动复制','<p class="note">'+esc(label)+'</p><code class="hintKey">'+esc(text)+'</code>')}
 }
 function operation(p,r,pins){
- // A user's circuit may reuse a sample name but implement a different interface.
- const known=p.origin!=='studio'||templates.some(t=>t.top===p.top&&t.source===current.source);
- const design=known?p.top:'';
- const a=r.game?.autonomous,mem=r.game?.retention;
+ const a=r.game?.autonomous;
  const wait=Math.max(1,Math.ceil((r.settle_gt||r.period_gt||20)/20));
- if(design==='digit_history'){
-  const run=pins.find(q=>q.kind==='run'),clock=r.clock||'clk';
-  const start=run?'先关 '+clock+'、hold 和 reset，打开 RUN（'+run.contact.join(', ')+'）。':'先关 hold 和 reset，拨动 '+clock+' 的上升沿逐拍执行。';
-  return ['七段数码管'+(a?.period_gt?' · '+fmt(a.period_gt)+' 游戏刻 / 拍':''),start+
-   'tap[1:0] 选取显示内容。00 实时显示十进制计数，01 延后 3 拍，10 延后 8 拍，11 熄屏。hold 冻结状态。reset 将计数和显示归零，保留历史存储。'+
-   '字形来自 10 × 7 ROM，历史缓存采用 8 × 8 两读一写 SRAM。灯组低 7 位依次驱动 a 到 g 段，最高位驱动小数点。'+(a?.period_gt?'默认开关下，右侧命令可快进到第 6 拍的数字 5 附近。':''),a?.period_gt?'/tick sprint '+(6*a.period_gt+100):null];
+ const clock=pins.find(pin=>pin.kind==='clock')?.name||r.clock;
+ const run=pins.find(pin=>pin.kind==='run');
+ if(a&&clock&&run){
+  const trial=campaigns.clock,drive=trial?.points?.[0]?.drive;
+  const held=drive?trial.inputs.filter((k,i)=>drive[i]==='1'):[];
+  const start=held.length?'先关 RUN，只打开 '+held.join('、')+'，其他输入保持关闭。':'初始输入全部关闭。';
+  return ['连续运行 · '+fmt(a.period_gt)+' 游戏刻 / 拍',start+'等信号稳定后打开 RUN（'+run.contact.join(', ')+'）。单步时先关 RUN，等波形停止，再将 '+clock+' 从关拨到开。'];
  }
- if(design==='march_bist'){
-  const run=pins.find(q=>q.kind==='run'),clock=r.clock||'clk';
-  const start=run?'先关 '+clock+'。保持 reset、fault 关闭后打开 RUN（'+run.contact.join(', ')+'）。':'保持 reset、fault 关闭，拨动 '+clock+' 的上升沿逐拍执行。';
-  const stop=run?'单步时先关 RUN，等波形完全停止，再将 '+clock+' 从关拨到开。':'';
-  return ['片上 SRAM 自检'+(a?.period_gt?' · '+fmt(a.period_gt)+' 游戏刻 / 拍':''),start+'每轮先写入 8 行，再逐行比较。fault 打开时，比较阶段向最低位注入 1 位错误，不改变存储内容。出错灯保持到下一次复位。'+stop+(a?.period_gt?'无故障时，第 16 拍显示 57，led[6] 亮起。右侧命令可快进至此处附近。':''),a?.period_gt?'/tick sprint '+(16*a.period_gt+100):null];
- }
- const how={sweep:'每个时钟先采样旧值，再给当前地址加一。每五拍扫过全部五个地址，首次在第 6 拍显示 1。',array_controller:'前 13 拍写入，后 13 拍读取反码。',memory_engine:'前 8 拍按 ROM 写入，后 8 拍输出 SRAM 读数的反码。',fib_cpu:'第 11 拍首次显示 02，之后每 9 拍更新一次，显示斐波那契数的低八位。',serv_counter:'CPU 从 ROM 取指，x1 每轮加 17，低 8 位送到灯组。第 70 拍显示 A5。',serv_compact:'CPU 从 ROM 取指，x1 每轮加 17，低 8 位送到灯组。第 70 拍显示 A5。',serv_wall:'200 个寄存器经墙柱回传。第 70 拍显示 A5，之后每隔 167 拍加 17。',serv_beacon:'第 36 拍出现 A5，之后按程序切换到 5A 和 3C。',counter:'关闭 en 时保持计数。',serial_stack:'每条操作持续两个上升沿，算术操作前须先压入两个字。',bcd_counter:'灯组从 0 计数到 9，然后回到 0。',shift_lights:'一盏灯从最低位向最高位移动，到头循环。',comet_board:'低八位是累加器，高三位为程序计数器。',traffic_lights:'每组灯从低位到高位依次表示绿、黄、红。'};
- if(mem){
-   const bind=current.binding||{},clk=r.clock||bind.clk||'clk',addr=(bind['addr[0]']||'addr').split('[')[0],din=(bind['din[0]']||'din').split('[')[0],we=bind.we||'we';
-   return ['上升沿写入，独立读位线','关闭 '+clk+'，选 '+addr+' 和 '+din+'，打开 '+we+'。等约 '+wait+' 秒再打开 '+clk+'，等输出稳定后关 '+clk+' 再关 '+we+'。改变地址即可读取。交付存档的存储位初始为零。'];
- }
- if(a){
-  how.micro8='程序正向写入并回读 01 到 80 的单比特图案，再反向读取、减一并送到灯组。第 6 拍首次点亮。';
-  how.micro8s=how.behavioral_cpu=how.micro8;
-  const wall=r.core?.wallgrid;
-  how.serv_hybrid=(wall?fmt(wall.converted)+' 条关键回送采用墙柱，另 '+fmt(wall.retained||0)+' 条保留侦测器列。':'网格采用混合回传。')+'第 70 拍显示 A5，之后每隔 167 拍加 17。';
-  how.regfile='一份八行寄存器堆，低四灯和高四灯分别显示两个读口在写入前的值。全零启动后第 3 拍显示 C0。';
-  how.scratchpad='读上一次写入的镜像行，同时写当前行，前四拍灯组为 0。';
-  how.queue_controller='每一拍写入新字，读出两拍前的旧字。首次启动时第 3 拍点亮 6，接着显示 7、4、5、2、3、0、1。';
-  // Target a known program event using this world's measured ring, not a fixed build time.
-  const first={micro8:6,behavioral_cpu:6,micro8s:6,regfile:3,queue_controller:3,scratchpad:5,sweep:6,array_controller:1,memory_engine:1,fib_cpu:11,serv_counter:70,serv_compact:70,serv_wall:70,serv_hybrid:70,serv_beacon:36}[design];
-  const sprint=Number.isInteger(first)&&Number.isInteger(a.period_gt)?first*a.period_gt+Math.min(100,Math.floor(a.period_gt/4)):null;
-  const map=Object.fromEntries(pins.map(q=>[q.name,q.contact]));
-  const controls=[r.clock||'clk',...['reset','rst','i_rst'].filter(k=>map[k])];
-  const trial=campaigns.clock;
-  const drive=trial?.points?.[0]?.drive;
-  const held=drive?trial.inputs.filter((k,i)=>drive[i]==='1'):(design==='counter'?['en']:[]);
-  const start=held.length?'先关 RUN，只打开 '+held.join('、')+'，其他输入保持关闭。等信号稳定后打开 RUN':'保持 '+controls.join('、')+' 关闭，打开 RUN';
-  if(design==='serial_stack'&&!held.includes('push')){
-   how.serial_stack='这组板钟记录没有压栈，灯组保持 00。要压入数据，可在开钟前打开 push 和 literal。'+how.serial_stack;
-  }
-  const help=Object.hasOwn(how,design)?how[design]:'';
-  return ['连续运行 · '+fmt(a.period_gt)+' 游戏刻 / 拍',start+(map.RUN?'（'+map.RUN.join(', ')+'）':'')+'。'+help+'单步时先关 RUN，等波形完全停止，再将 '+controls[0]+' 从关拨到开。'+(sprint?'右侧命令按本片周期估算，可快进到第 '+first+' 拍附近。':''),sprint?'/tick sprint '+sprint:null];
- }
- if(design==='serv_top')return ['外部时钟与外设总线','这是开放总线的处理器核。运行程序需要外接取指、数据和寄存器文件的应答。要直接开机，请在工程库选择 serv_counter 或 serv_beacon。'];
- if(design==='pixel_count')return ['8 路计数器，每路 4 位','用 index 选中地址。hit 打开时，每个 clk 上升沿加 1。erase 置 1 时同步清零，优先于 hit。先稳定输入，至少等 '+wait+' 秒，再拨动 clk。变换输入前先等电路写回，再将 clk 复位并等待稳定。'];
- if(design==='odd_sram')return ['13 字 × 7 位','关闭 clk，设置 addr 与 din，打开 we，等待 '+wait+' 秒再打开 clk。写回后先关 clk，再关 we。地址 13 到 15 读零，写入无效。'];
- if(design==='three_port_ram')return ['5 字 × 3 位 · 双读口共用存储位','关闭 clk 和 we，用 raddr0、raddr1 分别选择两组输出灯。写入时设置 waddr、din、we，等 '+wait+' 秒，打开 clk，等稳定后先关 clk 再关 we。地址 5 至 7 读零，写入无效。'];
- if(design==='dual_port_ram')return ['5 字 × 3 位 · 读写分址','关闭 clk，设置 wr、din 并打开 we，等待 '+wait+' 秒。打开 clk 写入，待稳定后先关 clk 再关 we。用 rd 单独选择读地址，5 至 7 读零，写入无效。'];
- if(design==='bank_array')return ['3 组 × 13 字 × 7 位','addr[5:4] 选择 0 至 2 号存储体，addr[3:0] 选择 0 至 12 行。地址空洞读零，写入无效。写入时先关 clk 并设好地址、din、we，等待 '+wait+' 秒。打开 clk 写入，待稳定后先关 clk 再关 we。'];
- if(r.clock)return ['外接单步','先设置数据端。等约 '+wait+' 秒，把 '+r.clock+' 从关拨到开，待状态稳定后拨回。'];
+ if(clock)return ['外接单步','先设置数据端。等约 '+wait+' 秒，把 '+clock+' 从关拨到开，待状态稳定后拨回。'];
  return ['输入与读数','拉杆设定输入，等待约 '+wait+' 秒再读输出灯。表格显示每个端子的坐标和实际接线方块。'];
 }
 async function showPads(){
@@ -2051,7 +1984,7 @@ function logs(){
  const p=current.project,r=current.report||{},g=r.game||{},j=current.job;
  let text=j?.log||'';
  if(!text){
-  const lines=[r.top&&r.top+' · '+(r.format||'Weave 2'),p.size&&'X × Y × Z    '+p.size.join(' × '),
+  const lines=[r.top&&r.top+' · '+(r.format||'Weave 3'),p.size&&'X × Y × Z    '+p.size.join(' × '),
    r.core?.mapper&&'映射方式     '+r.core.mapper+' / '+r.core.topology,
    '形式证明     '+p.formal,r.formal?.method&&'验证方法     '+r.formal.method,r.formal?.checked_bits!=null&&'比对位数     '+r.formal.checked_bits,
    r.drc_errors!=null&&'设计规则     '+r.drc_errors+' 个错误',
@@ -2094,7 +2027,7 @@ function setCurrent(detail,preferred){
  if($('versionCompare').open)$('versionCompare').close();
  clearView();scope++;dirty=false;current=detail;cursor=0;offset=0;series=null;previewMode='layout';photoIndex=0;
  campaigns={};positions={};traceRequest++;
- showSegments=detail.project.top==='digit_history';
+ showSegments=false;
  $('workspace').innerHTML='';notify();
  tab(preferred||(isDraft()?'edit':current.project.hasViewer?'overview':'log'));
 }
@@ -2123,9 +2056,9 @@ async function reload(keep=true,master=null){
  if(keep&&current&&isDraft()){drawList();return}
  const choose=keep&&current&&library.find(p=>p.id===current.project.id);
  const wanted=!keep&&/^#chip=[a-zA-Z_][a-zA-Z0-9_]*$/.test(location.hash)&&location.hash.slice(6);
- const target=choose||library.find(p=>p.origin==='v2'&&p.top===wanted)||library.find(p=>p.status==='verified'&&p.top==='behavioral_cpu')||library.find(p=>p.status==='verified'&&p.top==='micro8')||library.find(p=>p.status==='verified'&&p.top==='serv_compact')||library.find(p=>p.status==='verified'&&p.top==='serv_counter')||library.find(p=>p.status==='verified'&&p.top==='comet_board')||library.find(p=>p.status==='verified')||library[0];
+ const target=choose||library.find(p=>p.origin==='v2'&&p.top===wanted)||library.find(p=>p.status==='verified')||library[0];
  if(target)await select(target.id,choose?view:null);
- else newDraft(templates.find(t=>t.top==='bcd_counter')||null);
+ else newDraft(templates[0]||null);
 }
 function newDraft(t){
  if(view==='edit')edited();

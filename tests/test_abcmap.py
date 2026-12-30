@@ -368,7 +368,6 @@ def test_clocked_abc_route_and_checkpoint_replay(tmp_path):
     ):
         opts = optimize.Options(
             topology="grid",
-            router="classic",
             effort="fast",
             clock_source="ring",
             **extra,

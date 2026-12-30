@@ -283,6 +283,24 @@ def _table(g, n, width):
     )
 
 
+def candidate(files, top, *, parameters=None, include_dirs=(), defines=()):
+    """Recognize an eligible stateless table by its elaborated interface.
+
+    This inexpensive shape pass has no external tool dependency. A match still
+    needs the all-address truth table, independently extracted LVS and proof.
+    """
+    from ..frontend.reference_rtl_native import rom_shape
+
+    try:
+        ports, bits, sequential = rom_shape(
+            files, top, parameters=parameters, include_dirs=include_dirs, defines=defines
+        )
+        _bounds(ports, bits, sequential, 8, 16384, "")
+    except (KeyError, ValueError):
+        return False
+    return True
+
+
 def infer(
     path,
     top,
@@ -609,7 +627,7 @@ def make(
     }
     return {
         "top": top,
-        "format": "weave/2",
+        "format": "weave/3",
         "clock": None,
         "registers": {},
         "events": [],
@@ -858,7 +876,7 @@ def _build(
         **stats,
         "top": top,
         "engine": "yosys-rom" if original and proof_engine == "yosys-z3" else "native",
-        "format": "weave/2",
+        "format": "weave/3",
         "stages": 3,
         "area": area,
         "volume": area * sy,

@@ -171,7 +171,7 @@ def search(design,masters,tech,opt,rows,bank_limit=None,*,workdir=None,return_pa
     if single_file:
         mirrors=['normal'];orders=['normal'];limits=limits[:1]
     paths=[return_path] if return_path!='auto' else ['column']
-    if return_path=='auto' and design.clock and (design.registers or any(t.level>0 for t in design.islands)) and opt.router!='classic':
+    if return_path=='auto' and design.clock and (design.registers or any(t.level>0 for t in design.islands)):
         paths=['wall','column'] if opt.effort!='fast' else ['column']
     best=None;best_rank=None
     for limit in limits:
@@ -187,20 +187,13 @@ def search(design,masters,tech,opt,rows,bank_limit=None,*,workdir=None,return_pa
                             return assembly.build(design,masters,tech,mode=mode,mirror=mirror,
                                 base=max(74 if automatic else 66,opt.base),max_banks=limit,order=order,half=half,dense=dense,
                                 mapped=candidates.get(mode),return_path=path,anchors=anchors)
-                        dense=opt.router!='classic'
-                        try:
-                            chip,phy=make(150 if automatic else 0,dense=dense)
-                        except ValueError as first:
-                            if not dense:raise
-                            dense=False
-                            r['fallback']=str(first)
-                            chip,phy=make(150 if automatic else 0,dense=False)
-                        r['channels']='packed' if dense else 'classic'
+                        chip,phy=make(150 if automatic else 0)
+                        r['channels']='packed'
                         if automatic:
                             tree=phy.stats['cts']
                             minimum=max(18,tree['last_close_rt']+8,(phy.stats['delay_rt']+19)//2)
                             if opt.half_rt and opt.half_rt<minimum:raise ValueError('oscillator too fast for the memory array')
-                            chip,phy=make(opt.half_rt or minimum,dense=dense)
+                            chip,phy=make(opt.half_rt or minimum)
                             r['period_gt']=chip.oscillator['period_gt']
                         if anchors:
                             from ..pnr.incremental import check_positions
@@ -294,7 +287,7 @@ def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=N
     dump(out/'recipe.json',dict(top=top,files=[p.name for p in source],parameters=kw['parameters'],
          defines=defines,display=display,proof_engine=proof_engine,frontend=frontend,physical=dict(macro=('inferred' if design else 'chip'),base=opt.base,bank_limit=bank_limit,
                 mapper=opt.mapper,effort=opt.effort,objective=opt.objective,clock_source=opt.clock_source,
-                half_rt=opt.half_rt,router=opt.router,return_path=return_path),trace=Path(trace).name if trace else None,
+                half_rt=opt.half_rt,return_path=return_path),trace=Path(trace).name if trace else None,
          limit=limit,cycles=cycles,auto_edges=auto_edges,auto_inputs=auto_inputs,**({'reuse':'reuse'} if fixed else {})))
     dump(out/'process.json',tech)
     rows=[]
@@ -330,7 +323,7 @@ def build_rtl(files,top,out,opt,tech,*,libraries=(),bank_limit=None,parameters=N
     dump(out/'lab.json',dict(fast=True,dynamic=True,forceChunks=True,keepChunks=True,failFast=True,
             maxTicks=max(2*period,512),settleTicks=max(3*period,1024),quietTicks=14,minTicks=16,
             heapMB=2350,timeoutSeconds=3600))
-    report=dict(**phy.stats,format='weave/2',top=top,engine='abc' if row['mapper'].startswith('abc-') else 'native',stages=p.depth,size=p.size,
+    report=dict(**phy.stats,format='weave/3',top=top,engine='abc' if row['mapper'].startswith('abc-') else 'native',stages=p.depth,size=p.size,
         area=p.area,volume=p.volume,vias=len(p.vias),registers=len(p.registers),core=row,
         die=data['die'],core_box=data['core'],macro_instances=len(p.instances),
         masters=len(set(i['master'] for i in p.instances)),objective=opt.objective,period_gt=period,

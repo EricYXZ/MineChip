@@ -302,8 +302,9 @@ def replay(out, *, extractor=None, timeout_ms=60000):
     ):
         raise ValueError("memory boundary model differs from specification")
     proof = _read(out / "formal" / "equivalence.json")
+    from ..frontend.reference_rtl_parse import parse_modules
     if (
-        proof["top"] != _TOP
+        set(parse_modules([source])) != {proof["top"]}
         or proof["proof_engine"] != "redproof-native"
         or proof["status"] != "PROVED"
     ):

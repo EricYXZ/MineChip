@@ -8,7 +8,7 @@ from .ticks import Device, Network
 
 
 def extract(layout, initial=None):
-    if layout.get("format") != "weave/2":
+    if layout.get("format") not in ("weave/2", "weave/3"):
         raise ValueError("GT preview requires an extracted Weave layout")
     e = lvs.Extractor(layout)
     checked = e.extract()
@@ -104,7 +104,7 @@ def preview(
             raise ValueError(f"no active device at {point}")
         watch[",".join(map(str, p))] = p
     monitor = None
-    if layout.get("sram") or layout.get("memories") or layout.get("near_banks"):
+    if layout.get("sram") or layout.get("memories") or stats["cts"].get("bank_pulses"):
         from .memory_ticks import WordMonitor
 
         monitor = WordMonitor(stats, devices, watch, trace_limit, watch_state)

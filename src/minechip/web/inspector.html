@@ -1283,7 +1283,7 @@ function initStats(){
  $('topName').title=S.top;document.title=S.top+' · MineChip';
  status('formalState',proofNames[R.formal.status]||'未执行形式验证',R.formal.status);
  status('gameState',gameNames[R.game.status]||'未运行游戏',R.game.status);
- $txt('format',eventBank?(eventClocks.length?'时钟域':'锁存器'):L.format==='weave/2'?'Weave 2':L.format||'Java');
+ $txt('format',eventBank?(eventClocks.length?'时钟域':'锁存器'):L.format==='weave/3'?'Weave 3':L.format==='weave/2'?'Weave 2':L.format||'Java');
  $txt('blocks',num(L.n));
  $html('metrics',kv('尺寸 X·Y·Z',L.size.join('×'))+kv('水平投影',num(x*z)+' 格²')+kv('包围体积',num(x*y*z)+' 格³')+kv('红石粉',num(L.materials.redstone_wire||0)+' 格')+
   (twoPhase?kv('RTL / 临时位',num(recips.length)+' / '+num(captureNames.length)+' 位'):kv('逻辑层 / 寄存位',num(Math.max(0,stageDefs.length-1))+' / '+num(recips.length))));

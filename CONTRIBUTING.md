@@ -26,7 +26,7 @@
 | [src/minechip/web](src/minechip/web) | 早期实验、离线报告和兼容查看器资源 |
 | [src/minechip/lab](src/minechip/lab) | Java 探针、PowerShell 隔离启动器、空白测试地形规则 |
 | [src/rededa](src/rededa) | 兼容既有导入路径的编译后端，负责 RTL、映射、版图、器件、物理提取和形式验证 |
-| [src/rededa/native](src/rededa/native) | C++17 通道布线与压缩求解器，首次使用时编译到工作区 |
+| [src/rededa/native](src/rededa/native) | C++17 紧凑布线求解器，首次使用时编译到工作区 |
 | [examples](examples) | RTL、仿真对照模型、固件和复现脚本 |
 | [tests](tests) · [benchmarks](benchmarks) | 单元回归、错误注入、独立验证和冻结对照实验 |
 | [tools](tools) · [docs](docs) | 维护及打包工具、工艺和使用手册 |

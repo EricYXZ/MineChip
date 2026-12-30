@@ -57,40 +57,20 @@ CHOICES = {
     "clockSource": ("auto", "ring", "external"),
     "returnPath": ("auto", "column", "wall", "critical"),
 }
-TEMPLATES = (
-    "full_adder",
-    "add4",
-    "alu",
-    "counter",
-    "clocked/shift_lights",
-    "clocked/bcd_counter",
-    "clocked/traffic_lights",
-    "reference/serial_stack",
-    "macros/rtl/memory_engine",
-    "macros/rtl/fib_cpu",
-    "macros/rtl/array_controller",
-    "macros/rtl/sweep",
-    "macros/rtl/pixel_count",
-    "macros/rtl/bank_array",
-    "macros/rtl/scratchpad",
-    "macros/rtl/queue_controller",
-    "macros/rtl/dual_port_ram",
-    "macros/rtl/three_port_ram",
-    "macros/rtl/regfile",
-    "macros/rtl/march_bist",
-    "macros/rtl/digit_history",
-    "processor/behavioral_cpu",
-    "processor/micro8",
-    "processor/micro8s",
-    "macros/rtl/inline_lookup",
-    "macros/rtl/inline_memory",
-    "macros/rtl/banked_sram",
-    "macros/rtl/generated_banks",
-    "macros/rtl/indirect",
-    "memory/sram/sram_16x8",
-    "memory/sram/sram_32x8",
-    "memory/rom/display64",
-)
+def _templates():
+    """The input catalog controls presentation order only, never compilation."""
+    index = examples(ROOT) / "templates.json"
+    if not index.is_file():
+        return ()
+    paths = json.loads(index.read_bytes())
+    if (type(paths) is not list or not all(
+            isinstance(p, str) and re.fullmatch(r"(?:[A-Za-z_]\w*/)*[A-Za-z_]\w*", p)
+            for p in paths) or len(set(paths)) != len(paths)):
+        raise ValueError("invalid template catalog")
+    return tuple(paths)
+
+
+TEMPLATES = _templates()
 
 
 class RequestError(ValueError):
@@ -491,7 +471,8 @@ class Workspace:
     def __init__(self, root=ROOT, *, runner=execute):
         self.root = Path(root).resolve()
         self.studio = self.root / "build" / "studio"
-        self.v2 = self.root / "build" / "v2"
+        self.v2 = self.root / "build" / "v2"  # read-only archive
+        self.v3 = self.root / "build" / "v3"
         self.stock = self.root / "build" / "template-validation"
         self.assets = web_assets(self.root)
         self.runner = runner
@@ -514,28 +495,6 @@ class Workspace:
             if not source:
                 continue
             opt = dict(DEFAULTS)
-            if p.stem == "fib_cpu":
-                opt["autoEdges"] = 128
-            if p.stem == "memory_engine":
-                opt["autoEdges"] = 48
-            if p.stem=="sweep":
-                opt["autoEdges"]=96
-            if p.stem=="array_controller":
-                opt["autoEdges"]=52
-            if p.stem in ("scratchpad","queue_controller"):
-                opt["autoEdges"]=64
-            if p.stem=="micro8":
-                opt.update(autoEdges=186,mapper="select",banksPerTier=2)
-            if p.stem=="micro8s":
-                opt.update(autoEdges=186,mapper="select",returnPath="column",cycles=188)
-            if p.stem=="behavioral_cpu":
-                opt.update(autoEdges=186,cycles=188)
-            if p.stem=="bank_array":
-                opt["banksPerTier"]=2
-            if relative.startswith("memory/rom/"):
-                opt["macro"] = "rom"
-            if relative.startswith("memory/sram/"):
-                opt["macro"] = "sram"
             result.append(
                 {"id": p.stem, "top": p.stem, "source": source, "options": opt}
             )
@@ -566,12 +525,8 @@ class Workspace:
     def locate(self, pid):
         if LOCAL.fullmatch(pid):
             p = self.studio / pid
-        elif pid == "demo_vex_flash8":
-            p = self.root / "build" / "ember" / "flash8"
-            require(closed(read_json(p / "closure.json"), "vex_flash8"),
-                    "可烧录 CPU 尚未通过验收", 404)
-        elif pid.startswith("v2_") and V2.fullmatch(pid[3:]):
-            p = self.v2 / pid[3:]
+        elif pid.startswith(("v2_", "v3_")) and V2.fullmatch(pid[3:]):
+            p = (self.v3 if pid.startswith("v3_") else self.v2) / pid[3:]
         elif pid.startswith("tpl_") and TOP.fullmatch(pid[4:]):
             name = pid[4:]
             digest = self.published_templates().get(name)
@@ -641,7 +596,7 @@ class Workspace:
         attrs = {
             "id": pid,
             "top": top,
-            "origin": "studio" if local else "v2",
+            "origin": "studio" if local else "v3" if pid.startswith("v3_") else "v2",
             "collection": "studio" if local else "templates" if pid.startswith("tpl_") else "projects",
             "updated": max(
                 directory.stat().st_mtime,
@@ -732,7 +687,10 @@ class Workspace:
         if templates:
             require(catalog, "本机没有完整的模板实测库", 404)
         library = (self.stock, "tpl_") if templates else (self.v2, "v2_")
-        for parent, prefix in ((self.studio, ""), library):
+        folders = [(self.studio, ""), library]
+        if not templates and self.v2 != self.stock:
+            folders.append((self.v3, "v3_"))
+        for parent, prefix in folders:
             if not safe(parent, directory=True):
                 continue
             for directory in parent.iterdir():
@@ -740,11 +698,6 @@ class Workspace:
                     projects.append(self.project(prefix + directory.name))
                 except (RequestError, OSError, TypeError, AttributeError):
                     continue
-        if not templates and safe(self.root / "build" / "ember" / "flash8", directory=True):
-            try:
-                projects.append(self.project("demo_vex_flash8"))
-            except (RequestError, OSError, TypeError, AttributeError):
-                pass
         if templates:
             ready = {p["top"] for p in projects if p["collection"] == "templates"
                      and p["status"] == "verified" and p["hasZip"]}

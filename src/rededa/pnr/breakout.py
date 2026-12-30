@@ -22,7 +22,7 @@ def input_rows(pack):
 
 
 def base_height(pack):
-    if not hasattr(pack,'sites') or getattr(pack,'front',False):return 68
+    if not hasattr(pack,'sites') or getattr(pack,'front',False) or getattr(pack,'edge_contacts',False):return 68
     return max(68,62+4*ceil(max(map(len,input_rows(pack).values()),default=0)/2))
 
 
@@ -62,7 +62,7 @@ def inputs(p,west,east):
                 p.put((x,p.base-1,z),TORCH)
                 p.solid((x,y,z),'input')
             else:
-                # Matrix sources are fixed to x=0 in distinct rows.
+                # The west face reserves a separate row for each source.
                 span=getattr(p,'input_span',None)
                 y=p.base-(4 if p.clock and span is not None else 0)
                 x-=data_offset(p.clock,span)
@@ -82,7 +82,7 @@ def replace(p,point,mat):
 
 def register_pickup(p,name):
     r=p.registers[name]
-    x,y,z=r['q']
+    x,y,z=r.get('feedback',r['q'])
     replace(p,(x,y,z),'register')
     if p.packed:
         # Read the cap strongly driven by the registered output, never D.

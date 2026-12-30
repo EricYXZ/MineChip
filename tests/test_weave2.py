@@ -7,9 +7,10 @@ from pathlib import Path
 
 import pytest
 
+from rededa.pnr import weave3
 from rededa import (
     checkpoint, fabric, forest, lvs, memrtl, optimize,
-    packing, padcheck, patterns, rtl, sram, weave,
+    padcheck, patterns, rtl, sram, weave,
 )
 from rededa.voxel import Chip
 
@@ -42,7 +43,7 @@ def test_no_implicit_negation_of_zero_or_shared_physical_output(tmp_path,mapper)
            assign y={1'b1,~(a&1'b0),1'b0,a,b,a,b};endmodule'''
     g=design(tmp_path,src)
     c=fabric.cover(g,mapper)
-    p=Chip(packing.Placement(fabric.plan(c)),PDK,'pads',68)
+    p=Chip(weave3.edge_route(fabric.plan(c)),PDK,'pads',68)
     phy=lvs.extract(vars(p),p.blocks)
     assert len(set(p.outputs.values()))==7
     assert padcheck.verify(vars(p),phy)['contacts']==9
@@ -112,8 +113,17 @@ def test_wrong_row_produces_semantic_failure():
 
 
 def test_rail_range_and_held_levels(tmp_path):
+    from rededa import negotiated
+
     c=fabric.cover(design(tmp_path,'module dut(input a,b,output y);assign y=a^b;endmodule'))
-    p=Chip(packing.Placement(fabric.plan(c)),PDK,'rail',68)
+    plan=weave3.schedule(c,perimeter=True)
+    placed=weave3.edge_route(plan)
+    assert isinstance(placed,negotiated.Packed) and placed.edge_contacts
+    assert all(placed.left[0,v]==0 for v in c.inputs.values())
+    assert len({placed.coord[0,v] for v in c.inputs.values()})==len(c.inputs)
+    with pytest.raises(ValueError,match='west-edge source rows'):
+        weave3.edge_route(plan,source_rows=dict.fromkeys(c.inputs.values(),0))
+    p=Chip(placed,PDK,'rail',68)
     phy=lvs.extract(vars(p),p.blocks)
     assert phy.stats['materials']['powered_rail']==18
     assert padcheck.verify(vars(p),phy)['connected_inputs']==2

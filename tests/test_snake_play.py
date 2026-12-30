@@ -10,7 +10,8 @@ from zipfile import ZipFile
 import pytest
 
 from examples.snake import build, cpu
-from minechip import flash, snake_play as snake
+from examples.snake import console as snake
+from minechip import flash
 from rededa import program_readback, reference_rtl_native, runtime
 
 
@@ -52,8 +53,8 @@ def test_input_sequence_cannot_supply_a_clock_or_rom(text):
 def reference(tmp_path_factory):
     """Use the original unprojected board RTL as a small replayable test graph."""
     root = tmp_path_factory.mktemp("snake")
-    module = reference_rtl_native.compile_module(build.sources(), snake.TOP, defines=cpu.DEFINES)
-    write(root, "socket-formal/gold.json", {"modules": {snake.TOP: module}})
+    module = reference_rtl_native.compile_module(build.sources(), cpu.TOP, defines=cpu.DEFINES)
+    write(root, "socket-formal/gold.json", {"modules": {cpu.TOP: module}})
     names = list(module["netnames"])
     write(root, "phase/state-map.json", {k: k for k in names})
     signals = iter([[i, 64, 0] for i in range(8192)])
@@ -96,7 +97,7 @@ def reference(tmp_path_factory):
         root,
         "closure.json",
         dict(
-            top=snake.TOP,
+            top=cpu.TOP,
             status="CLOSED",
             lamp_panel={"size": [16, 16]},
             timing={"sample_gt": 110},
@@ -194,9 +195,9 @@ def synthetic_trace(project, dest, cfg):
 
 @pytest.fixture
 def synthetic_backend(reference, monkeypatch):
-    archive = snake._sha(reference / (snake.TOP + ".zip"))
+    archive = snake._sha(reference / (cpu.TOP + ".zip"))
     monkeypatch.setattr(
-        snake, "check_release", lambda project: dict(top=snake.TOP, archive=dict(sha256=archive))
+        snake, "check_release", lambda project: dict(top=cpu.TOP, archive=dict(sha256=archive))
     )
 
     def readback(project, *, archive):
@@ -331,7 +332,7 @@ def test_burned_copy_needs_separate_receipt_and_never_modifies_master(
     burn.mkdir()
     with ZipFile(burn / master.name, "w") as z:
         z.writestr("MineChip-vex_snake-new/level.dat", b"private fixture")
-    report = dict(top=snake.TOP, archive_sha256=snake._sha(burn / master.name))
+    report = dict(top=cpu.TOP, archive_sha256=snake._sha(burn / master.name))
     monkeypatch.setattr(flash, "verify_burn", lambda p, b: report)
     result = snake.play(reference, check=True, controls="3:reset,10:seed+wrap", burn=burn)
     assert snake._read(result / "snake-audit.json")["archive_sha256"] == report["archive_sha256"]

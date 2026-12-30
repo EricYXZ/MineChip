@@ -12,8 +12,10 @@ import pytest
 from examples.snake import cpu, trace_cpu
 from examples.vexriscv import prepare as upstream
 from examples.vexrom import assembler as well_assembler
-from rededa import rv32_assembler, rv32_profile, snake_profile
+from rededa import rv32_assembler, rv32_profile
 from rededa.rtl import read_design
+
+snake_profile = rv32_profile.load("rv32-load-store")
 
 
 def assemble(text):

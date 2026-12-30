@@ -94,9 +94,9 @@ def certify(
     out,
     *,
     defines=(),
-    reset="reset",
-    phases=160,
-    loop=82,
+    reset=None,
+    phases=None,
+    loop=None,
     adder="prefix",
     replay=False,
     timeout_ms=600000,
@@ -120,6 +120,16 @@ def certify(
         graph = rtl.read_design(
             files, top, defines=defines, case_style="parallel", adder=adder, frontend="native"
         )
+    if reset is None or phases is None or loop is None:
+        if replay:
+            saved = redproof._read(directory / "binding.json")
+            inferred = dict(reset=saved["reset_partition"], phases=saved["phases"], loop=saved["loop"])
+        else:
+            inferred = phase_reduce.discover(graph)
+            _require(inferred, "cannot derive an inductive phase partition")
+        reset = reset if reset is not None else inferred["reset"]
+        phases = phases if phases is not None else inferred["phases"]
+        loop = loop if loop is not None else inferred["loop"]
     cert = directory / "cover.json"
     source = directory / "projected.sv"
     pins = directory / "state-map.json"
@@ -195,7 +205,9 @@ def certify(
         projection_proof=projected,
     )
     if socket_address is not None:
-        report["socket"] = open_program.binding(socket_address, correspondence)
+        report["socket"] = open_program.binding(
+            socket_address, correspondence, data=open_program.data_port(reduced)[1]
+        )
     if replay:
         _require(redproof._bytes(claimed) == redproof._bytes(report), "phase proof binding differs")
     else:

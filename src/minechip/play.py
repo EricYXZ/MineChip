@@ -22,9 +22,6 @@ import zipfile
 
 from .paths import ROOT
 
-BOARD_EDGES = {"vex_snake": 96, "serv_well8": 667, "vex_well8": 94, "vex_rom8": 94, "vex_flash8": 94}
-
-
 def _read(path):
     return json.loads(path.read_bytes())
 
@@ -60,7 +57,7 @@ def check_release(project):
     top = signed["top"]
     game = report["game"]
     if (
-        top not in BOARD_EDGES
+        not isinstance(top, str) or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top)
         or top != report["top"]
         or signed.get("status") != "CLOSED"
         or signed.get("game") != "PASS"
@@ -72,18 +69,19 @@ def check_release(project):
         or frozen["lvs"] != "PASS"
         or not {"input.sv", "layout.json", "physical.json", "pin-map.json", "osc.json", "lab.json"}
         <= frozen["bindings"].keys()
-        or (top in ("vex_well8", "vex_rom8", "vex_flash8", "vex_snake") and frozen.get("phase", {}).get("status") != "PROVED")
-        or (top in ("vex_rom8", "vex_flash8", "vex_snake") and (
-            frozen.get("program_rom", {}).get("assembly") != "PASS"
+        or ("phase" in frozen and frozen["phase"].get("status") != "PROVED")
+        or (bool(frozen.get("program_rom")) != ("program-rom.json" in frozen["bindings"]))
+        or (frozen.get("program_rom") and (
+            frozen["program_rom"].get("assembly") != signed.get("program_readback", {}).get("assembly")
             or signed.get("program_readback", {}).get("status") != "PASS"
-            or signed.get("clock", {}).get("program_rom", {}).get("samples") != BOARD_EDGES[top]
+            or signed.get("clock", {}).get("program_rom", {}).get("samples") != signed["clock"]["edges"]
         ))
         or game["status"] != "PASS"
         or game["game"] != "Java 26.4"
         or not re.fullmatch(r"[a-zA-Z0-9_-]{1,64}", game["lab"])
         or signed["clock"] != game["autonomous"]
         or signed["clock"]["status"] != "PASS"
-        or signed["clock"]["edges"] != BOARD_EDGES[top]
+        or type(signed["clock"]["edges"]) is not int or signed["clock"]["edges"] < 1
         or frozen["bindings"] != closure._bindings(project)
     ):
         raise ValueError("inconsistent or altered board release")
@@ -98,29 +96,27 @@ def check_release(project):
 def console_plan(project, *, rate=600, check=False):
     """Read only the signed interface and viewing coordinates, never the test trace."""
     closure = _read(project / "closure.json")
-    width = 16 if closure.get("top") == "vex_snake" else 8
+    size = (closure.get("lamp_panel") or {}).get("size", ())
     if (
         closure.get("status") != "CLOSED"
-        or closure.get("top") not in BOARD_EDGES
-        or closure.get("lamp_panel", {}).get("size") != [width, 16]
+        or len(size) != 2 or any(type(v) is not int or v <= 0 for v in size)
         or closure["clock"]["status"] != "PASS"
-        or closure["clock"]["edges"] != BOARD_EDGES[closure["top"]]
+        or type(closure["clock"]["edges"]) is not int or closure["clock"]["edges"] < 1
     ):
-        raise ValueError("play requires an approved 8x16 or 16x16 board")
+        raise ValueError("play requires an approved clocked panel")
     if type(rate) is not int or not 200 <= rate <= 3000:
         raise ValueError("choose a maximum of 200..3000 GT/s")
     clock = _read(project / "osc.json")
     pads = _read(project / "pin-map.json")["pins"]
-    names = ["reset", "prog", "slot[0]", "slot[1]", *(f"nibble[{i}]" for i in range(4)), "clk"]
-    if closure["top"] == "vex_snake":
-        names = ["reset", "pause", "up", "right", "down", "left", "wrap", "seed", "clk"]
-    switches = {p["name"]: p["contact"] for p in pads if p["kind"] in ("input", "clock")}
-    lights = {p["name"]: p["contact"] for p in pads if p["kind"] == "output"}
+    switches = [p["contact"] for p in pads if p["kind"] == "input"]
+    clocks = [p["contact"] for p in pads if p["kind"] == "clock"]
+    lights = [p["contact"] for p in pads if p["kind"] == "output"]
     if (
-        set(switches) != set(names)
-        or switches["clk"] != clock["clock"]
+        clocks != [clock["clock"]]
         or [p["contact"] for p in pads if p["kind"] == "run"] != [clock["run"]]
-        or set(lights) != {f"led[{i}]" for i in range(16 * width)}
+        or len(lights) != size[0] * size[1]
+        or len({tuple(p["contact"]) for p in pads}) != len(pads)
+        or len({(p["kind"], p["name"]) for p in pads}) != len(pads)
     ):
         raise ValueError("wrong keyboard, RUN or lamp interface")
     views = _read(project / "showcase.json")["views"]
@@ -129,10 +125,10 @@ def console_plan(project, *, rate=600, check=False):
         edges=closure["clock"]["edges"],
         rate=rate,
         check=check,
-        switches=[switches[k] for k in names],
+        switches=switches + clocks,
         run=clock["run"],
         root=clock["root"],
-        lamps=[lights[f"led[{i}]"] for i in range(16 * width)],
+        lamps=lights,
         wait=closure["timing"]["sample_gt"],
         period=closure["clock"]["period_gt"],
         delay=closure["clock"]["sample_delay_gt"],
@@ -150,9 +146,7 @@ def validate_loop(project, dest, record):
     """
     closure = _read(project / "closure.json")
     total = closure["clock"]["edges"]
-    if total not in BOARD_EDGES.values() or (
-        "top" in closure and BOARD_EDGES.get(closure["top"]) != total
-    ):
+    if type(total) is not int or total < 2:
         raise ValueError("unknown board clock contract")
     if (
         record.get("program_inputs") != [0xC3, 0xF7, 0x3B, 0xFF, 0x01]
@@ -197,9 +191,6 @@ def play(project, *, rate=600, check=False, check_loop=False):
     from . import verify
 
     project = Path(project).resolve()
-    if _read(project / "closure.json").get("top")=="vex_snake":
-        from . import snake_play
-        return snake_play.play(project,rate=rate,check=check or check_loop)
     check = check or check_loop
     config = console_plan(project, rate=rate, check=check)
     config["loop"] = check_loop

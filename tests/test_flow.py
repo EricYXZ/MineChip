@@ -1,36 +1,51 @@
+import json
 from pathlib import Path
 
 import pytest
 
-from rededa.__main__ import compile_design
-from rededa.check import extract
+from minechip import cli
+from rededa import closure, lvs, weave
 
 ROOT = Path(__file__).resolve().parents[1]
+
+
+def compile_rtl(path, top, out):
+    report = weave.compile_chip([path], top, out, display=False)
+    layout = json.loads((out / "layout.json").read_bytes())
+    vectors = [tuple(row) for row in json.loads((out / "vectors.json").read_bytes())]
+    assert layout["format"] == report["format"] == "weave/3"
+    assert report["formal"]["status"] == "PROVED"
+    assert closure.preflight(out, derive=True)["timing"]["status"] == "PASS"
+    return layout, vectors, report, lvs.extract(layout)
 
 
 def compile_text(tmp_path, text):
     v = tmp_path / "dut.sv"
     v.write_text(text)
-    return compile_design(v, "dut", tmp_path / "results")
+    return compile_rtl(v, "dut", tmp_path / "results")
 
 
 @pytest.mark.parametrize(
     "top,n", [("full_adder", 8), ("add2", 32), ("alu", 64), ("add4", 512)]
 )
 def test_rtl_vs_extracted_layout(tmp_path, top, n):
-    l, vec, r, _ = compile_design(ROOT / "examples" / f"{top}.sv", top, tmp_path)
+    layout, vec, r, actual = compile_rtl(ROOT / "examples" / f"{top}.sv", top, tmp_path)
     assert r["coverage"] == "exhaustive" and len(vec) == n
-    assert r["max_dust"] <= 15 and r["game"]["status"] == "NOT_RUN"
-    assert len(l.stages) > 1
+    assert r["max_dust"] == 0 and r["game"]["status"] == "NOT_RUN"
+    assert len(layout["stages"]) > 1
+    for data, value in vec:
+        inputs = dict(zip(layout["inputs"], map(int, data), strict=True))
+        outputs = actual.values(inputs)["outputs"]
+        assert "".join(str(outputs[k]) for k in layout["outputs"]) == value
     if top == "full_adder":
         assert all(b == format(a.count("1"), "02b")[::-1] for a, b in vec)
-        assert r["panel"] and r["stages"] == 2
+        assert r["formal"]["checked_bits"] == 2
 
 
 def test_sequential_trace(tmp_path):
-    l, vec, r, _ = compile_design(ROOT / "examples/counter.sv", "counter", tmp_path)
+    layout, vec, r, _ = compile_rtl(ROOT / "examples/counter.sv", "counter", tmp_path)
     assert r["transitions"] == 16
-    assert list(l.inputs) == ["reset", "en", "clk"]
+    assert list(layout["inputs"]) == ["reset", "en", "clk"]
     value = clk = 0
     for (reset, en, c), out in vec:
         if not clk and int(c):
@@ -38,14 +53,13 @@ def test_sequential_trace(tmp_path):
         assert value == int(out[::-1], 2)
         clk = int(c)
     assert value == 0 and clk == 0
-    assert l.blocks[(9, l.stages[-1]["y"] - 1, -2)] == "smooth_quartz"
-    assert l.blocks[(8, 64, 1)].startswith("repeater[facing=south")
-    # Damage the top of a completed return stair.
-    from rededa.sequential import verify_bank
-
-    l.blocks[(9, l.stages[-1]["y"] - 1, -2)] = "glass"
-    with pytest.raises(ValueError, match="descent"):
-        verify_bank(l)
+    assert r["clock_skew_rt"] == 0 and r["clocked_bits"] == 2
+    # Break the actual post-capture return while retaining the route metadata.
+    blocks = lvs.layout_blocks(layout)
+    path = next(e for e in layout["events"] if e["kind"] in ("column", "wall"))
+    blocks[tuple(path["source"])] = "glass"
+    with pytest.raises(lvs.RuleError):
+        lvs.extract(layout, blocks)
 
 
 @pytest.mark.parametrize(
@@ -76,16 +90,27 @@ def test_pin_alias_and_constant(tmp_path):
 
 
 def test_open_and_wrong_direction(tmp_path):
-    l, v, r, _ = compile_text(
+    layout, _, _, _ = compile_text(
         tmp_path, "module dut(input a,output y);assign y=~a;endmodule"
     )
-    p = next(p for p, b in l.blocks.items() if b.startswith("repeater"))
-    b = l.blocks.pop(p)
-    with pytest.raises(ValueError):
-        extract(l, v)
-    l.blocks[p] = b.replace("north", "south").replace("east", "west")
-    with pytest.raises(ValueError):
-        extract(l, v)
+    blocks = lvs.layout_blocks(layout)
+    p = next(p for p, b in blocks.items() if b.startswith("repeater"))
+    b = blocks.pop(p)
+    with pytest.raises(lvs.RuleError):
+        lvs.extract(layout, blocks)
+    direction = lvs.parse(b)[1]["facing"]
+    opposite = {"north": "south", "south": "north", "west": "east", "east": "west"}
+    blocks[p] = b.replace(direction, opposite[direction])
+    with pytest.raises(lvs.RuleError):
+        lvs.extract(layout, blocks)
+
+
+@pytest.mark.parametrize("flags", [["--legacy"], ["--panel=yes"], ["--engine", "yosys"]])
+def test_removed_physical_entry_points_fail_before_any_build(tmp_path, flags):
+    out = tmp_path / "unused"
+    with pytest.raises(SystemExit) as failure:
+        cli.main([str(ROOT / "examples/add2.sv"), *flags, "--out", str(out)])
+    assert failure.value.code == 2 and not out.exists()
 
 
 @pytest.mark.parametrize(

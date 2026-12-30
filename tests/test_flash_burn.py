@@ -12,6 +12,9 @@ from rededa import socket_proof, rv32_profile, fabric, program_bus
 from test_program_patch import META, parked, source
 
 
+TOP = "vex_flash8"
+SNAKE = "vex_snake"
+ARCHIVE = TOP + ".zip"
 CODE = Path(__file__).resolve().parents[1] / "examples" / "vexrom"
 
 
@@ -83,12 +86,12 @@ def test_burn_uses_only_released_mask_without_rtl(tmp_path, monkeypatch):
     board = tmp_path / "frozen"
     board.mkdir()
     original = source(tmp_path, parked())
-    original.rename(board / flash.ARCHIVE)
+    original.rename(board / ARCHIVE)
     flash.write(board / "program-rom.json", META)
     identity = dict(
-        top=flash.TOP,
+        top=TOP,
         cpu_sha256="a" * 64,
-        source_sha256=flash.digest(board / flash.ARCHIVE),
+        source_sha256=flash.digest(board / ARCHIVE),
         pin_map_sha256=flash.digest(board / "program-rom.json"),
     )
     monkeypatch.setattr(flash, "hardware", lambda _, **kw: identity)
@@ -106,7 +109,7 @@ def test_burn_uses_only_released_mask_without_rtl(tmp_path, monkeypatch):
     for row in tile["blocks"]:
         row[2] += 1
     pins = dict(**META, socket=True, address_probes=[], data_probes=[])
-    flash.write(board / "layout.json", dict(top=flash.TOP, program_rom=pins, blocks=tile["blocks"]))
+    flash.write(board / "layout.json", dict(top=TOP, program_rom=pins, blocks=tile["blocks"]))
     identity["layout_sha256"] = flash.digest(board / "layout.json")
     import rededa.weave
 
@@ -114,7 +117,7 @@ def test_burn_uses_only_released_mask_without_rtl(tmp_path, monkeypatch):
     out = tmp_path / "burn"
     light = tmp_path / "projections"
     portable = flash.burn(board, CODE / "paired.S", light)
-    assert portable["status"] == "EXPORTED" and not (light / flash.ARCHIVE).exists()
+    assert portable["status"] == "EXPORTED" and not (light / ARCHIVE).exists()
     assert (light / "exports" / "vex_flash8.litematic").is_file()
     assert flash.verify_burn(board, light) == portable
     projection = light / "exports" / "vex_flash8.litematic"
@@ -141,7 +144,7 @@ def test_burn_uses_only_released_mask_without_rtl(tmp_path, monkeypatch):
     assert len(report["changed_words"]) == 50 and report["changed_bits"] == 229
     assert report["mask_torches"] == 343 and report["scheduled_tick_count"] == 2
     assert flash.verify_burn(board, out) == report
-    assert identity["source_sha256"] == sha256((board / flash.ARCHIVE).read_bytes()).hexdigest()
+    assert identity["source_sha256"] == sha256((board / ARCHIVE).read_bytes()).hexdigest()
     with pytest.raises(ValueError, match="new burn directory"):
         flash.burn(board, CODE / "well.S", out)
     with pytest.raises(ValueError, match="outside"):
@@ -155,7 +158,7 @@ def test_reject_image_specific_board_before_touching_a_world(monkeypatch):
     from minechip import play
 
     monkeypatch.setattr(play, "check_release", lambda *_: {"top": "vex_rom8"})
-    with pytest.raises(ValueError, match="vex_flash8"):
+    with pytest.raises(ValueError, match="socketed hardware"):
         flash.hardware(Path("missing"))
 
 
@@ -192,23 +195,23 @@ def test_blind_record_ties_pc_to_sample_and_burn(tmp_path, monkeypatch):
 
 
 @pytest.mark.parametrize("program", ["snake.S", "short.S"])
-def test_snake_roundtrip_top_selects_opcode_contract(tmp_path, program):
+def test_roundtrip_explicit_opcode_contract(tmp_path, program):
     from examples.snake import cpu
 
-    image, _, count = flash.load_image(cpu.HERE / program, top=cpu.TOP)
+    image, _, count = flash.load_image(cpu.HERE / program, target="rv32-load-store")
     assert count == 64 and len(image.binary()) == 256
     for ext, raw in (("bin", image.binary()), ("mem", image.hex().encode("ascii"))):
         path = tmp_path / ("snake." + ext)
         path.write_bytes(raw)
-        exact, source_text, _ = flash.load_image(path, top=cpu.TOP)
+        exact, source_text, _ = flash.load_image(path, target="rv32-load-store")
         assert "lw x" in source_text and "add x3," in source_text
         assert exact.words == image.words
         with pytest.raises(ValueError, match="unsupported Vex flash"):
             flash.load_image(path)
-    with pytest.raises(ValueError, match="vex_snake"):
-        flash.load_image(cpu.PROGRAM, top="vex_rom8")
+    with pytest.raises(ValueError, match="unknown firmware"):
+        flash.load_image(cpu.PROGRAM, target="unknown")
     with pytest.raises(ValueError, match="unsupported Vex snake"):
-        flash.load_image(CODE / "well.S", top=cpu.TOP)
+        flash.load_image(CODE / "well.S", target="rv32-load-store")
 
 
 def test_snake_reflash_and_existing_projection_add_world(tmp_path, monkeypatch):
@@ -229,7 +232,7 @@ def test_snake_reflash_and_existing_projection_add_world(tmp_path, monkeypatch):
     with ZipFile(original) as src, ZipFile(master, "x", ZIP_DEFLATED) as dst:
         for name in src.namelist():
             dst.writestr("MineChip-vex_snake/" + name.split("/", 1)[1], src.read(name))
-    flash.write(board / "program-rom.json", META)
+    flash.write(board / "program-rom.json", dict(META, firmware_profile="rv32-load-store"))
     (board / "firmware/program.hex").write_bytes(base.hex().encode("ascii"))
     tile = program_rom.make(
         base.words,
@@ -269,12 +272,12 @@ def test_snake_reflash_and_existing_projection_add_world(tmp_path, monkeypatch):
     assert upgraded["scheduled_tick_count"] == 0
     assert flash.verify_burn(board, out) == upgraded
     assert flash.digest(out / "exports/vex_snake.nbt") == before
-    assert (out / "vex_snake.zip").exists() and not (out / flash.ARCHIVE).exists()
+    assert (out / "vex_snake.zip").exists() and not (out / ARCHIVE).exists()
     assert flash.read(out / "readback.json")["words"] == list(
-        flash.load_image(other, top=cpu.TOP)[0].words
+        flash.load_image(other, target="rv32-load-store")[0].words
     )
     with pytest.raises(ValueError, match="archive member"):
-        flash.extract(out / "vex_snake.zip", tmp_path / "wrong-profile")
+        flash.extract(out / "vex_snake.zip", tmp_path / "wrong-profile", top=TOP)
     saves = tmp_path / "saves"
     saves.mkdir()
     monkeypatch.setattr(runtime, "saves", lambda: saves)
@@ -332,7 +335,7 @@ def test_frozen_snake_reference_uses_board_top(tmp_path):
     names = [f"pc[{i}]" for i in range(6)]
     flash.write(tmp_path / "closure.json", {"top": cpu.TOP})
     flash.write(tmp_path / "osc.json", {"registers": [{"name": n} for n in names]})
-    flash.write(tmp_path / "program-rom.json", {"address_q": names})
+    flash.write(tmp_path / "program-rom.json", dict(address_q=names, firmware_profile="rv32-load-store"))
     words = cpu.image().words
     for i, (addr, raw, q, led) in enumerate(flash_trial.expected(tmp_path, words, 65), 1):
         assert addr == i % 64 and raw == words[addr]
@@ -348,10 +351,14 @@ def test_reusable_cpu_receipt_must_bind_exact_top_and_instruction_port(tmp_path,
         address=[f"cpu.iBus_cmd_rData_pc[{i}]" for i in range(2, 8)],
         data=[f"rom_data[{i}]" for i in range(32)],
     )
+    pins["projected_address"] = [f"q{i}" for i in range(6)]
+    (tmp_path / "phase").mkdir()
+    flash.write(tmp_path / "phase/state-map.json", dict(zip(pins["address"], pins["projected_address"], strict=True)))
+    flash.write(tmp_path / "program-rom.json", {"address_q": pins["projected_address"], "data_signals": pins["data"]})
     bindings = {name: "1" * 64 for name in ("layout.json", "route.json", "program-rom.json")}
     monkeypatch.setattr(closure, "_bindings", lambda path: bindings)
     phase = dict(
-        top=flash.SNAKE,
+        top=SNAKE,
         status="PROVED",
         inputs=40,
         outputs=256,
@@ -367,7 +374,7 @@ def test_reusable_cpu_receipt_must_bind_exact_top_and_instruction_port(tmp_path,
         miter="3" * 64,
     )
     signoff = dict(
-        top=flash.SNAKE,
+        top=SNAKE,
         bindings=bindings,
         phase=phase,
         formal=dict(status="PROVED"),
@@ -379,18 +386,18 @@ def test_reusable_cpu_receipt_must_bind_exact_top_and_instruction_port(tmp_path,
         flash.write(
             tmp_path / "closure.json",
             dict(
-                top=flash.SNAKE,
+                top=SNAKE,
                 status="LAYOUT_PROVED",
                 signoff_sha256=flash.digest(tmp_path / "signoff.json"),
             ),
         )
         return flash.hardware(tmp_path, world=False)
 
-    assert check()["top"] == flash.SNAKE
-    phase["top"] = flash.TOP
+    assert check()["top"] == SNAKE
+    phase["top"] = TOP
     with pytest.raises(ValueError, match="independent instruction"):
         check()
-    phase["top"] = flash.SNAKE
+    phase["top"] = SNAKE
     pins["address"].reverse()
     with pytest.raises(ValueError, match="independent instruction"):
         check()
@@ -400,10 +407,10 @@ def test_reusable_cpu_receipt_must_bind_exact_top_and_instruction_port(tmp_path,
         check()
 
 
-@pytest.mark.parametrize(("top", "width"), [(flash.TOP, 128), (flash.SNAKE, 256)])
+@pytest.mark.parametrize(("top", "width"), [(TOP, 128), (SNAKE, 256)])
 def test_blind_monitor_keeps_full_hex_width(tmp_path, monkeypatch, top, width):
     """Leading zeros and the very last lamp survive clock-trace publication."""
-    assert flash.lamp_count(top) == width
+    assert flash.direct_socket.output_count({"top": top, "pads": {"outputs": width}}) == width
     config = dict(edges=4, period=80, delay=72, archive="test", width=6, lamps=list(range(width)))
     flash.write(
         tmp_path / "play-status.json",

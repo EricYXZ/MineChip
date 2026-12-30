@@ -12,7 +12,7 @@
 
 **保存未编译的设计。** 在「工作台」或「RTL」点「保存工程」（`Ctrl+Alt+S`），将全部源码的当前内容、顺序、顶层和设置写入 `.minechip`。用 `Ctrl+O` 或拖放重开。在保存类型中选「便携工程」，可一起打包小型头文件、ROM 初值和 CSV 激励。普通快照仍需保留依赖和相对目录结构。`Ctrl+S` 仅保存当前源文件。要查看已编译的方块版图和签核证据，请打开对应工程目录。
 
-离线编译使用随包提供的 Python 和两个 Windows x64 原生布线器，无需另装 Python、.NET SDK、WSL 或 Minecraft。实机验收另需 [Java 26.4 本机实验环境](../docs/runtime.md)。
+离线编译使用随包提供的 Python 和Windows x64 原生布线器，无需另装 Python、.NET SDK、WSL 或 Minecraft。实机验收另需 [Java 26.4 本机实验环境](../docs/runtime.md)。
 
 在「模板库」选择 `event_bank` 可以分别拨动两路时钟，选择「模拟锁存器」可试验 0 到 15 的强度保持。点「连接硬宏」可复用两个已证明的组合逻辑工程。具体步骤见[便携版说明](PORTABLE.md)。
 

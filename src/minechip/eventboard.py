@@ -218,7 +218,7 @@ def _assemble(out, spec, replay, prepared=None):
         formal=proof,
         core=dict(
             mapper="events",
-            topology="matrix",
+            topology="grid",
             active=len(net.devices),
             stages=len(layout["stages"]) - 1,
         ),

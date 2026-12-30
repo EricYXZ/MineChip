@@ -343,7 +343,7 @@ def summary(out, report):
         )
         events = _counts(activity, cycles, chunks, entities)
         cycle_gt = window * (
-            3 if report.get("clock") and not running and report.get("format") == "weave/2" else 1
+            3 if report.get("clock") and not running and report.get("format") in ("weave/2", "weave/3") else 1
         )
         info = estimate(events, cycle_gt, load(), source="java_activity")
         info["window_gt"] = window

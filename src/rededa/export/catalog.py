@@ -33,7 +33,7 @@ def _peers(root, templates):
         work.v2 = work.stock
     peers = {}
     for p in work.listing()["projects"]:
-        if p["origin"] != "v2" or p["status"] != "verified" or not p["hasZip"]:
+        if p["origin"] not in ("v2", "v3") or p["status"] != "verified" or not p["hasZip"]:
             continue
         key = p["top"]
         # Multiple runs with the same top are ambiguous. Never choose by mtime.
@@ -75,7 +75,7 @@ def package(root, *, templates=False, paired=False):
     peers, by_top = _peers(root, templates) if templates or paired else (None, {})
     items=[]; summary=[]
     for p in work.listing()['projects']:
-        if p['origin']!='v2' or p['status']!='verified' or not p['hasZip']:continue
+        if p['origin'] not in ('v2','v3') or p['status']!='verified' or not p['hasZip']:continue
         pid=p['id'];folder=work.locate(pid)
         detail=work.project(pid,detail=True)
         r=detail['report']
@@ -168,7 +168,9 @@ def package(root, *, templates=False, paired=False):
         page=page.replace('const companionPage=null;', "const companionPage='templates.html';")
     target=root/('templates.html' if templates else 'index.html')
     target.write_text(page,encoding='utf8')
-    dump(work.v2/'catalog.json',summary)
+    folder = work.v2 if templates else work.v3
+    folder.mkdir(exist_ok=True, parents=True)
+    dump(folder/'catalog.json',summary)
     return summary
 
 if __name__=='__main__':

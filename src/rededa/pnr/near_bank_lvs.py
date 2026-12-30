@@ -25,6 +25,12 @@ def _cut(e):
     expect(not e.sample_pins, "BANK.CAPTURE", None, "unbound temporary storage")
     owned = set()
     for r in e.reg.values():
+        if r.get("storage") == "locked_repeater":
+            # A local word cut has one slave and a proved, delayed return.
+            # Disconnect its data input, not the physical feedback receiver.
+            owned.add(r["slave"])
+            deps[r["slave"]] = ()
+            continue
         owned.update((r["master"], r["slave"]))
         # Match the optional high-level tap of a native folded return. Both
         # endpoints must see the physical slave, even while D is changing.
@@ -157,7 +163,7 @@ class _Clock:
                     self.time[p] = self.time[v] + e.delay[p]
                     continue
                 expect(
-                    len(clock) == 2 and e.kind(p) == "redstone_torch",
+                    len(clock) == 2 and e.kind(p) in lvs.TORCH,
                     "BANK.PULSE",
                     p,
                     "expected an isolated two-arm edge detector",
@@ -390,7 +396,7 @@ def _presets(e):
                 r["slave"],
                 "incorrect initial stored bit",
             )
-        if "master" in r or "gate" in r:
+        if "master" in r or "gate" in r or "receiver" in r:
             q = r["q"] if "gate" in r else e.rec[r.get("receiver", r["q"])][0]
             expect(
                 e.prop(q, "lit", "false") == value and e.prop(q, "powered", "false") == "false",

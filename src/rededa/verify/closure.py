@@ -48,6 +48,41 @@ def inside(pt, box):
     )
 
 
+def _routing_frame(layout, frame):
+    """Check the reserved footprint against actual voxels and disjoint regions."""
+    width, depth = frame.get("width"), frame.get("depth")
+    origin = frame.get("origin")
+    _check(
+        all(type(n) is int and n > 0 and n % 16 == 0 for n in (width, depth))
+        and 2 * max(width, depth) <= 3 * min(width, depth)
+        and isinstance(origin, list) and len(origin) == 2
+        and all(type(n) is int and n % 16 == 0 for n in origin),
+        "invalid chunk-aligned routing frame",
+    )
+    _check(
+        all(origin[0] <= x < origin[0] + width and origin[1] <= z < origin[1] + depth
+            for x, _, z, *_ in layout["blocks"]),
+        "physical contact outside the reserved routing frame",
+    )
+    grid = frame.get("grid", ())
+    _check(len(grid) == 3 and all(type(i) is int for i in grid)
+           and 0 < 2 * grid[0] <= width and 0 < 2 * grid[1] <= depth
+           and 0 <= 4 * grid[2] <= grid[0], "invalid frame capacity")
+    nx, nz = grid[:2]
+    regions = frame.get("regions", ())
+    occupied = [0] * nz
+    for r in regions:
+        x0, z0, x1, z1 = (r.get(k) for k in ("x0", "z0", "x1", "z1"))
+        _check(all(type(i) is int for i in (x0, z0, x1, z1))
+               and 0 <= x0 < x1 <= nx and 0 <= z0 < z1 <= nz,
+               "invalid rectangular partition")
+        mask = ((1 << (x1 - x0)) - 1) << x0
+        for z in range(z0, z1):
+            _check(not occupied[z] & mask, "overlapping rectangular partitions")
+            occupied[z] |= mask
+    _check(all(row == (1 << nx) - 1 for row in occupied), "incomplete rectangular partition")
+
+
 def floorplan(out, layout, *, derive=False, legacy_unsealed=False):
     """Check physical dimensions, pins and core containment. Derive an
     abstract for older archives without changing the original layout."""
@@ -61,6 +96,13 @@ def floorplan(out, layout, *, derive=False, legacy_unsealed=False):
     # Pre-signoff releases did not ship a floorplan. Derive it only in
     # memory during readonly verification. A missing frozen view still fails.
     plan = want if legacy_unsealed and not target.exists() else read(target)
+    if layout.get("format") == "weave/2" and len(plan.get("pins", ())) == len(want["pins"]):
+        # Older abstracts stored data/control as a UI annotation only.
+        # Recover this annotation from the signed abstract. Physical kind,
+        # pin order, direction, name, position and socket still must match.
+        for old, pin in zip(plan["pins"], want["pins"], strict=True):
+            if pin["direction"] == "input" and pin["use"] == "data" and old.get("use") == "control":
+                pin["use"] = "control"
     for k, v in want.items():
         _check(plan.get(k) == v, "physical abstract disagrees with layout: " + k)
     blocks = layout["blocks"]
@@ -104,7 +146,7 @@ def _commands(out, layout):
     """Check the exact placement sequence *before* starting the lab."""
     expected = []
     if "display" in layout:
-        scene = showcase.design(layout)
+        scene = showcase.replay(out, layout)
         _check(scene["stats"] == layout["display"], "package fixture changed")
         expected.extend(scene["commands"])
     later = set()
@@ -219,7 +261,13 @@ def _timing(out, layout, r, extracted):
     mixed = bool(tree.get("bank_pulses"))
     if mixed:
         expected_sinks = sum(2 if "master" in r else 1 for r in paths.values())
-        _check(tree["skew_rt"] == 0 and tree["min_bank_hold_rt"] >= 3,
+        # A purely external write bus has no feedback path to race the
+        # aperture. A finite bound is required as soon as any Q can reach
+        # a gated data pin or its physical inhibit.
+        margins = [p["hold_rt"] for p in paths.values()
+                   if "master" not in p and p.get("hold_rt") is not None]
+        _check(tree["skew_rt"] == 0 and tree["min_bank_hold_rt"] == min(margins, default=None)
+               and all(delay >= 3 for delay in margins),
                "mixed capture skew or hold failure")
     else:
         expected_sinks = len(paths) * (1 if aperture or copper else 2) + len(
@@ -378,6 +426,12 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         "recipe display option differs from layout",
     )
     plan = floorplan(out, layout, derive=derive, legacy_unsealed=legacy_unsealed)
+    frame = layout.get("routing_frame")
+    if frame is not None or r["core"].get("frame", {}).get("origin") is not None:
+        route = read(out / "route.json")
+        _check(isinstance(frame, dict) and frame == r["core"].get("frame") == route.get("frame")
+               and frame.get("grid") == route["grid"], "routing frame binding differs")
+        _routing_frame(layout, frame)
     size = plan["size"]
     area = size[0] * size[2]
     _check(
@@ -491,7 +545,7 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
                 bool(layout.get("oscillator")) and physical.get("clock_source") == "ring"
                 and physical.get("io") == "pads" and r["core"]["topology"] == "grid"
                 or not layout.get("oscillator") and physical.get("clock_source") in ("external", "auto")
-                and r["core"]["topology"] == "matrix"
+                and r["core"]["topology"] == ("grid" if layout.get("format") == "weave/3" else "matrix")
             ),
             "declared clock span differs from the clock source or fork",
         )
@@ -631,16 +685,19 @@ def _direct_socket(contract, program):
     board = contract["formal"]
     envelope = program["all_masks_timing"]
     has_assembly = socket["assembly_sha256"] is not None
+    from ..pnr.program_rom import Shape
+    shape = Shape(program["address_pins"], program["data_pins"])
+    from .socket_proof import hold_safe
     _check(
         socket["format"] == "minechip/direct-socket-1"
         and socket["top"] == contract["top"]
         and board["status"] == socket["status"] == "PROVED"
         and socket["rtl_sha256"] == board["rtl_sha256"]
-        and socket["checked_bits"] == board["checked_bits"] + 6
-        and socket["address_bits"] == program["address_pins"] == 6
-        and socket["free_instruction_bits"] == program["data_pins"] == 32
-        and program["read_bits"] == envelope["contacts"] == 2048
-        and envelope["skew_rt"] == 0 and envelope["hold_rt"] > 0
+        and socket["checked_bits"] == board["checked_bits"] + shape.address_bits
+        and socket["address_bits"] == shape.address_bits and program["depth"] == shape.depth
+        and socket["free_instruction_bits"] == shape.width == program["width"]
+        and program["read_bits"] == envelope["contacts"] == shape.contacts
+        and envelope["skew_rt"] == 0 and hold_safe(envelope)
         and socket["cpu_sha256"] == files["firmware/socket/gold.json"]
         and socket["program_sha256"] == files["firmware/program.hex"] == program["program_sha256"]
         and socket["binary_sha256"] == files["firmware/program.bin"]
@@ -667,8 +724,8 @@ def direct_readback(contract, verification):
         and saved["assembly"] == program["assembly"]
         and saved["assembly_sha256"] == socket["assembly_sha256"]
         and saved["mask_torches"] == program["mask_torches"]
-        and saved["word_count"] == program["depth"] == 64
-        and saved["width"] == program["width"] == 32
+        and saved["word_count"] == program["depth"]
+        and saved["width"] == program["width"]
         and observed["samples"] == clock["edges"],
         "direct instruction socket, source, Java reads or saved mask differ",
     )

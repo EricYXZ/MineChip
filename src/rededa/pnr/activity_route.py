@@ -15,9 +15,10 @@ def profile(c, cycles, inputs=None, *, state_changes=None):
     if type(cycles) is not int or not 1 <= cycles <= 65536 or not c.state:
         raise ValueError("activity profiling needs 1..65536 clock edges on a stateful design")
     if inputs is None:
-        inputs = "".join(
-            "1" if k.lower() in ("run", "en", "enable", "ce") else "0" for k in c.inputs
-        )
+        # Choose a deterministic excitation from Boolean support, not
+        # user identifiers. A switch sharing a hold arm is a control.
+        from ..synth.stimulus import active_word
+        inputs = active_word(c)
     if not isinstance(inputs, str) or len(inputs) != len(c.inputs) or set(inputs) - set("01"):
         raise ValueError("wrong profiling input word")
     presets = getattr(c, "initial_state", {})
@@ -25,7 +26,8 @@ def profile(c, cycles, inputs=None, *, state_changes=None):
     values.update((v, int(x)) for v, x in zip(c.inputs.values(), inputs, strict=True))
     values.update((v, int(x)) for x, v in c.ties.items())
     gates = list(c.gates.items())
-    ports = [(v, c.next[n]) for n, v in c.state.items()]
+    enables = getattr(c, "write_enable", {})
+    ports = [(v, c.next[n], enables.get(n)) for n, v in c.state.items()]
     previous = {}
     changes = {}
     program = getattr(c, "program", None)
@@ -44,7 +46,7 @@ def profile(c, cycles, inputs=None, *, state_changes=None):
             values[v] = x ^ int(g.inv)
         if cycle:
             if state_changes is not None:
-                for dest, _ in ports:
+                for dest, _, _ in ports:
                     if values[dest] != previous[dest]:
                         state_changes[dest].append(cycle - 1)
             for n, v in values.items():
@@ -53,8 +55,9 @@ def profile(c, cycles, inputs=None, *, state_changes=None):
         else:
             changes = dict.fromkeys(values, 0)
         previous = values.copy()
-        for dest, src in ports:
-            values[dest] = previous[src]
+        for dest, src, enable in ports:
+            if enable is None or previous[enable]:
+                values[dest] = previous[src]
     return changes
 
 
@@ -71,7 +74,7 @@ def extra_walls(chip, required, cycles, inputs, peak, budget=None):
     c = chip.plan.c
     history = defaultdict(list)
     profile(c, cycles, inputs, state_changes=history)
-    names = {tuple(r["q"]): k for k, r in chip.registers.items()}
+    names = {tuple(r.get("feedback", r["q"])): k for k, r in chip.registers.items()}
     chosen = set(required)
     load = [0] * cycles
     candidates = []
@@ -191,7 +194,7 @@ def stagger_walls(chip, margins, cycles, inputs, phases):
     c = chip.plan.c
     history = defaultdict(list)
     profile(c, cycles, inputs, state_changes=history)
-    names = {tuple(r["q"]): k for k, r in chip.registers.items()}
+    names = {tuple(r.get("feedback", r["q"])): k for k, r in chip.registers.items()}
     jobs = {}
     diodes = {}
     for event in chip.events:

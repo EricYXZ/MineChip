@@ -78,9 +78,7 @@ def spread(pack, seed, *, steps=230, target=None, coupled=0.0, pull=0.0):
     fanin, fanout = [np.bincount(side, minlength=n) for side in (sink, source)]
     mass = 0.46 + (fanin + fanout) * 0.22
     weights = 1.0 / np.sqrt(np.maximum(fanout[source], fanin[sink]))
-    if getattr(pack.plan.c, "cluster_cover", None) == "native" and (
-        links := getattr(pack.plan.c, "native_links", None)
-    ):
+    if links := getattr(pack.plan.c, "native_links", None):
         # Balance wire pressure on the private trunk of each chosen cut.
         # A shared external fanout never receives the private-arc bonus.
         weights *= np.array(
@@ -89,6 +87,10 @@ def spread(pack, seed, *, steps=230, target=None, coupled=0.0, pull=0.0):
     degree = np.maximum(1.0, sum(np.bincount(w, weights, minlength=n) for w in (source, sink)))
     initial = np.zeros((n, 2))
     fixed = np.zeros((n, 2), dtype=bool)
+    lower = np.zeros_like(initial)
+    upper = np.broadcast_to(np.asarray(pack.grid, dtype=float) - 1, initial.shape).copy()
+    spine = np.zeros_like(initial)
+    tether = np.zeros((n, 1))
     for i, k in enumerate(pack.keys):
         dim = k[0] % 2
         initial[i, 1 - dim] = seed[k]
@@ -96,10 +98,19 @@ def spread(pack, seed, *, steps=230, target=None, coupled=0.0, pull=0.0):
         initial[i, dim] = pack.left.get(k, touches[len(touches) // 2] if touches else 0)
         fixed[i, 1 - dim] = k in pack.fixed
         fixed[i, dim] = k in pack.left
+        if hasattr(pack, "regions"):
+            r = pack.regions[pack.owners[k]]
+            lower[i] = r.x0, r.z0
+            upper[i] = r.x1 - 1, r.z1 - 1
+            if k in pack.bus_lanes:
+                fixed[i, 1 - dim] = True
+            if k in pack.spines:
+                spine[i] = pack.spines[k]
+                tether[i] = 0.02 if pack.sites else 0.12
     rng = np.random.default_rng(pack.seed)
     xy = initial + rng.normal(0, 1.5, initial.shape)
-    upper = np.array(pack.grid, dtype=float) - 1
-    xy = np.clip(xy, 0, upper)
+    die_edge = np.array(pack.grid, dtype=float) - 1
+    xy = np.clip(xy, 0, die_edge)
     xy[fixed] = initial[fixed]
     velocity = np.zeros_like(xy)
     fields = {k: _density(pack.grid, pack.plan.depth + 1, k, coupled) for k in (12, 7, 4)}
@@ -124,9 +135,16 @@ def spread(pack, seed, *, steps=230, target=None, coupled=0.0, pull=0.0):
         # The final anneal reduces the spread radius without allowing a
         # compacted group to collapse onto one junction.
         delta = attraction + (0.95 + 0.9 * q) * repulsion
+        if hasattr(pack, "regions"):
+            # Keep movable contacts in their own rectangle until local
+            # pressure justifies a boundary crossing. A vertical chain
+            # receives the same X/Z spring on every occupied layer.
+            strength = (0.004 * (1 - q)) if pack.sites else (0.25 - 0.19 * q)
+            delta += (np.clip(xy, lower, upper) - xy) * strength
+            delta += np.clip(spine - xy, -8, 8) * tether * (1 - q)
         velocity = 0.78 * velocity + np.clip(delta, -2, 2)
         xy += np.clip(velocity, -3, 3) * (0.2 + 0.95 * (1 - q) ** 1.2)
-        xy = np.clip(xy, 0, upper)
+        xy = np.clip(xy, 0, die_edge)
         xy[fixed] = initial[fixed]
     lanes = np.rint(xy[np.arange(n), 1 - layers % 2]).astype(int)
     return {k: int(lanes[i]) for i, k in enumerate(pack.keys)}

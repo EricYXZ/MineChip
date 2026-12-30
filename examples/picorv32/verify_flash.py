@@ -39,7 +39,7 @@ def verify(root):
         and game["rom_reads_sha256"] == sha(root / "rom-reads.csv"),
         "unmatched mask, archive or blind trial",
     )
-    image, _, _ = flash.load_image(firmware.HERE / "ram.S", top=firmware.TOP)
+    image, _, _ = flash.load_image(firmware.HERE / "ram.S", target="raw")
     old = firmware.boot().words
     require(
         saved["words"] == list(image.words)

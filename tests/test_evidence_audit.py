@@ -15,8 +15,9 @@ from pathlib import Path
 import pytest
 
 from minechip import verify as verify_v2
+from rededa.pnr import weave3
 from rededa import evidence_audit as audit
-from rededa import fabric, packing, rtl, sram, weave
+from rededa import fabric, rtl, sram, weave
 from rededa.voxel import Chip
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -236,7 +237,7 @@ def test_wall_observer_activation_and_release_are_separate_events(tmp_path):
     )
     circuit = fabric.cover(rtl.read_design(src, "dut"), "factor")
     chip = Chip(
-        packing.Placement(fabric.plan(circuit)),
+        weave3.edge_route(fabric.plan(circuit)),
         weave.load_process(weave.PDK),
         "local",
         68,

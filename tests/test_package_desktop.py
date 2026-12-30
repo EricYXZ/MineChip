@@ -140,9 +140,9 @@ def test_development_release_is_closed_over_its_inputs(components):
     assert not any(n.endswith((".html", ".pyc", ".deb")) for n in names)
     routers = identity(out / "runtime/routers/routers.json")
     assert routers["format"] == "minechip/native-win-x64-1"
-    assert routers["channel"] == {
-        "source": record["files"]["runtime/Code/src/rededa/native/channel.cpp"],
-        "binary": record["files"]["runtime/routers/channel.exe"],
+    assert routers["compact"] == {
+        "source": record["files"]["runtime/Code/src/rededa/native/compact.cpp"],
+        "binary": record["files"]["runtime/routers/compact.exe"],
     }
     assert desktop.main(["--verify", "--out", str(out)]) is None
     with pytest.raises(ValueError, match="new directory"):

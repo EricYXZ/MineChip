@@ -226,7 +226,7 @@ def test_each_backend_propagates_request_and_guard(tmp_path, guard80, backend):
     if backend == "chip":
         opts.update(clock_source="ring", max_period_gt=5000)
     if backend == "logic":
-        opts.update(topology="matrix")
+        opts.update(topology="grid")
     item = weave.build(
         inputs[backend],
         out=tmp_path / "out",

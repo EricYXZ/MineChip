@@ -25,6 +25,9 @@ def keepouts(pack):
         width = 5 if getattr(pack, "guard_caps", False) else 4
         blocked[level].update((x // 2 + j, z // 2) for j in range(width))
         blocked[level].update((x // 2 + j, z // 2 + 1) for j in (1, 2))
+        if name in getattr(getattr(pack.plan, "c", None), "write_enable", {}):
+            blocked[level].add((x // 2 + 3, z // 2 + 1))
+            blocked[level].add((x // 2 + 2, z // 2 + 2))
     return blocked
 
 

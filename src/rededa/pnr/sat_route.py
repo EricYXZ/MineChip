@@ -16,96 +16,6 @@ from .negotiated import Congested
 from .track_constraints import TrackConstraints
 
 
-class Orders:
-    """Compatibility encoder for reproducing older external benchmark scripts."""
-
-    def __init__(self, solver):
-        self.s = solver
-        self.n = 1
-        self.s.add_clause([1])
-        self.bounds = []
-        self.base = []
-        self.pref = []
-        self.clauses = 1
-
-    def var(self, lo, hi, start):
-        i = len(self.bounds)
-        if hi < lo:
-            raise Congested("empty coordinate domain")
-        self.bounds.append((lo, hi))
-        self.base.append(self.n - lo)
-        self.pref.append(start)
-        self.n += hi - lo
-        for v in range(lo + 2, hi + 1):
-            self.add(-self.ge(i, v), self.ge(i, v - 1))
-        return i
-
-    def ge(self, i, k):
-        a, b = self.bounds[i]
-        if k <= a:
-            return 1
-        if k > b:
-            return -1
-        lit = self.base[i] + k
-        return -lit if k <= self.pref[i] else lit
-
-    def add(self, *lits):
-        if 1 in lits:
-            return
-        self.s.add_clause([x for x in lits if x != -1])
-        self.clauses += 1
-
-    def lt(self, x, y, guard=1):
-        # x < y if and only if for all k, x>=k implies y>=k+1.
-        ax, bx = self.bounds[x]
-        ay, by = self.bounds[y]
-        if bx < ay:
-            return
-        if ax >= by or x == y:
-            self.add(-guard)
-            return
-        for k in range(max(ax, ay), min(bx, by) + 1):
-            self.add(-guard, -self.ge(x, k), self.ge(y, k + 1))
-
-    def bit(self):
-        self.n += 1
-        return self.n
-
-    def read(self, model, i):
-        l, h = self.bounds[i]
-        if l == h:
-            return l
-        while l < h:
-            t = (l + h + 1) // 2
-            b = self.ge(i, t)
-            if abs(b) < len(model):
-                flag = model[abs(b)] == b
-            else:
-                flag = b < 0
-            if flag:
-                l = t
-            else:
-                h = t - 1
-        return l
-
-    def no_overlap(self, a, b):
-        # Either choice separates *all* endpoints of two collinear paths.
-        guards = []
-        for left, right in ((a[0], b[0]), (b[0], a[0]), (a[1], b[1]), (b[1], a[1])):
-            if max(self.bounds[i][1] for i in left) < min(self.bounds[j][0] for j in right):
-                raise AssertionError("solver reported a conflict between disjoint boxes")
-            if max(self.bounds[i][0] for i in left) >= min(self.bounds[j][1] for j in right):
-                continue
-            if not set(left).isdisjoint(right):
-                continue
-            enable = self.bit()
-            guards.append(enable)
-            for i in left:
-                for j in right:
-                    self.lt(i, j, enable)
-        self.add(*guards)
-
-
 def neighborhoods(p, reach=8, depth=2, *, blocked_vias=None):
     """Union of geometric conflict windows. The returned tracks and exits
     are independently movable. All other intervals remain as obstacles."""
@@ -263,12 +173,8 @@ def _install(p, slots, starts, coord, stats, problem):
 
 def legalize(p, radius=3, *, budget_s=20, verbose=False, solver="native", window=None,
              blocked_vias=None, locked=(), max_nodes=None):
-    """Resolve residual collisions with MineChip's integer track solver.
-
-    Old solver names remain valid for replaying existing call sites. They
-    all run the same native channel algorithm, with no external fallback.
-    """
-    if solver not in ("native", "minisat22", "glucose42"):
+    """Resolve residual collisions with MineChip's integer track solver."""
+    if solver != "native":
         raise ValueError(f"unsupported track solver {solver!r}")
     if type(radius) is not int or radius < 0:
         raise ValueError("expected a nonnegative track radius")

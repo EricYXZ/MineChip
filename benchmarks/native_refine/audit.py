@@ -11,7 +11,7 @@ from statistics import geometric_mean
 from benchmarks.portfolio import audit as physical
 from benchmarks.portfolio.capture import digest, ensure
 from benchmarks.portfolio.capture import sources as original_sources
-from rededa import fabric, native_refine, optimize, rtl, selection, weave
+from rededa import fabric, native_refine, optimize, rtl, selection
 
 HERE = Path(__file__).resolve().parent
 DATA = HERE / "data"
@@ -195,7 +195,7 @@ def analyze(z, path, *, remap=False):
     )
     ensure(
         z.read("input.sv") == path.read_bytes()
-        and z.read("weave26.json") == weave.PDK.read_bytes(),
+        and z.read("weave26.json") == (Path(__file__).resolve().parents[1] / "holdout/frozen_v2/weave26.json").read_bytes(),
         "changed source or process",
     )
     meta = json.loads(z.read("search.json"))

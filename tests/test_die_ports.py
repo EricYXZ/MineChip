@@ -76,6 +76,30 @@ def _cell(layout, point):
     return next(row for row in layout["blocks"] if row[:3] == list(point))
 
 
+def test_logic_terminal_can_drive_a_bare_die_without_a_state_bit():
+    from rededa.pnr.near_emit import die_ports
+
+    p = Geometry()
+    p.plan.c.outputs = {"result": 12}
+    p.inputs["request"] = (-1, 64, 0)
+    p.put((-1, 64, 0), "lever[face=wall,facing=west]")
+    p.solid((0, 64, 0), "input")
+    pad(p, "request", "input", (-1, 64, 0), (0, 64, 0), "west")
+    p.put((0, 65, 0), "redstone_torch")
+    p.solid((0, 66, 0), "gate")
+    p.pins = {12: (0, 66, 0)}
+    die_ports(p)
+    layout = dict(p.layout("any_name"), distributed_io=True)
+    phy = lvs.extract(layout)
+    pin = next(p for p in padcheck.verify(layout, phy)["pins"] if p["kind"] == "output")
+    assert pin["tap"] == "logic" and "register" not in pin
+    for bit in (0, 1):
+        assert phy.values({"request": bit}, {})["outputs"] == {"result": 1 - bit}
+    phy.graph["nodes"][phy.graph["outputs"]["result"]][0] = "NOT"
+    with pytest.raises(lvs.RuleError, match="PAD.GRAPH"):
+        padcheck.verify(layout, phy)
+
+
 @pytest.mark.parametrize("branch", [False, True])
 def test_recessed_repeater_has_one_registered_noninverted_source_and_exact_pin_map(
     tmp_path, branch

@@ -56,7 +56,7 @@ def _options(paths, key, reach):
             for u in p.sinks[key]
         ]
         if key in paths.endpoints:
-            downstream.append(2 + abs(t - paths.endpoints[key]))
+            downstream.append(paths.capture[key] + abs(t - paths.endpoints[key]))
         gain = before - arrival - max(downstream)
         if gain < 2:
             return

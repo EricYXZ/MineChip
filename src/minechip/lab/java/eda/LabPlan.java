@@ -234,7 +234,7 @@ final class LabPlan {
                         throw new IllegalArgumentException("duplicate register name or lock position "+name);
                     locks.add(new LockPair(name,m,s));
                 }
-                if(locks.size()+gated.size()!=states.size()||locks.isEmpty()||mixed&&gated.isEmpty())
+                if(locks.size()+gated.size()!=states.size()||(mixed?gated.isEmpty():locks.isEmpty()))
                     throw new IllegalArgumentException("expected one physical capture per state line");
             }
             for(var e:spec.getAsJsonArray("expected")) {

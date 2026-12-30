@@ -94,7 +94,7 @@ def test_banked_route_survives_round_trip_and_rejects_different_network(tmp_path
     options = optimize.Options(schedule="banked", iters=105, spread=True, repair="split")
     packed = optimize.run_grid(plan, (38, 42, 4), options)
     packed.validate()
-    assert packed.history[0]["operation"] == "banked"
+    assert packed.history[0]["operation"] == "compact"
     assert packed.plan.distribution["limit"] == 8
     assert sum(p["rounds"] for p in packed.history) <= options.iters
     record = checkpoint.encode(packed, "parity", "banked", 1)
@@ -107,7 +107,7 @@ def test_banked_route_survives_round_trip_and_rejects_different_network(tmp_path
     assert restored.sites == packed.sites
     with pytest.raises(ValueError, match="another netlist or schedule"):
         negotiated.Packed(fabric.plan(c, "balanced"), *raw["grid"], checkpoint=raw)
-    with pytest.raises(ValueError, match="at least one iteration"):
+    with pytest.raises(ValueError, match="iterations"):
         negotiated.Packed(plan, *raw["grid"], iters=0)
 
 
@@ -115,7 +115,7 @@ def test_banked_schedule_only_applies_to_clocked_grids():
     c = fabric.Circuit({"a": 2}, {}, None, outputs={"out": 2})
     with pytest.raises(ValueError, match="register bank"):
         fabric.plan(c, "banked")
-    for clock, options in [(None, {}), ("clk", {"topology": "matrix"}), ("clk", {"io": "rail"})]:
+    for clock, options in [(None, {}), ("clk", {"io": "rail"})]:
         with pytest.raises(ValueError, match="clocked folded grid"):
             optimize.search(
                 SimpleNamespace(clock=clock), {}, optimize.Options(schedule="banked", **options), []

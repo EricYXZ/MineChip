@@ -47,7 +47,7 @@ minechip link core=build/request display=build/polarity mute=build/mute --connec
 用 [12 位总线](../examples/links/bus12.sv) 在两个实例间同时传输十二条独立信号。预检覆盖 29 个样本，顶层有 14 个外部输入，12 个输出都通过等价证明。
 
 ```powershell
-minechip examples/links/bus12.sv --mapper factor --topology matrix --effort fast --out build/bus12
+minechip examples/links/bus12.sv --mapper factor --topology grid --effort fast --out build/bus12
 minechip link build/bus12 build/bus12 --connect result:payload --link-span 8 --out build/parallel12
 minechip link verify build/parallel12
 ```
@@ -57,9 +57,9 @@ minechip link verify build/parallel12
 下面的 [4 位 CPU](../examples/links/nibble_cpu.sv) 有取立即数、加法、输出、跳转四条指令，共 10 位状态。用 `--macro logic` 将程序展开成固定逻辑。第一份工程把四位输出接到 [LED 面板](../examples/links/led_bank.sv)，第二份替换成 [反相面板](../examples/links/led_invert.sv)。
 
 ```powershell
-minechip examples/links/nibble_cpu.sv --macro logic --mapper factor --clock-source external --topology matrix --effort fast --out build/cpu
-minechip examples/links/led_bank.sv --mapper factor --topology matrix --effort fast --out build/panel
-minechip examples/links/led_invert.sv --mapper factor --topology matrix --effort fast --out build/inverse
+minechip examples/links/nibble_cpu.sv --macro logic --mapper factor --clock-source external --topology grid --effort fast --out build/cpu
+minechip examples/links/led_bank.sv --mapper factor --topology grid --effort fast --out build/panel
+minechip examples/links/led_invert.sv --mapper factor --topology grid --effort fast --out build/inverse
 minechip link pack build/cpu --out build/cpu.zip
 minechip link core=build/cpu.zip screen=build/panel --connect core.port:screen.data --link-span 8 --top cpu_board --out build/cpu1
 minechip link core=build/cpu.zip screen=build/inverse --connect core.port:screen.data --link-span 8 --top cpu_board --out build/cpu2 --reuse build/cpu1

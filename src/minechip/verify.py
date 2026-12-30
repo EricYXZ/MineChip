@@ -798,12 +798,14 @@ def _construction(out, r, layout, temp, proof_hash):
         "volume": area * size[1],
         "stages": len(layout["stages"]) - 1,
     }
-    _match(layout, "layout", low=low, high=high, size=size, format="weave/2", top=top)
+    contract = layout.get("format")
+    _check(contract in ("weave/2", "weave/3"), "unsupported physical layout")
+    _match(layout, "layout", low=low, high=high, size=size, top=top)
     _match(
         r,
         "report",
         **counts,
-        format="weave/2",
+        format=contract,
         materials=dict(materials),
         clock=layout["clock"],
         registers=len(layout["registers"]),
@@ -814,7 +816,7 @@ def _construction(out, r, layout, temp, proof_hash):
     _match(r["core"], "selected core", **counts, delay_rt=r["delay_rt"])
     _check(
         "redstone_wire" not in materials and blocks == len(layout["blocks"]),
-        "dust or duplicate coordinates in Weave 2 layout",
+        "dust or duplicate coordinates in Weave 3 layout",
     )
     _match(
         r["game"],
@@ -871,7 +873,7 @@ def _construction(out, r, layout, temp, proof_hash):
             and fresh["display_verified"] is True,
             "recorded exhibit audit differs from archive",
         )
-        generated = showcase.design(layout)
+        generated = showcase.replay(out, layout)
         decor = generated["commands"]
         _check(
             generated["stats"] == layout["display"] == r["display"]
@@ -1426,8 +1428,7 @@ def _verify(out, temp, installed, reprove, rtl=False, *, publishing=False):
         _check(
             saved["status"] == observed.get("status") == "PASS"
             and saved["hex_sha256"] == observed["program_sha256"]
-            and saved["archive_sha256"] == archive["sha256"]
-            and (top not in ("vex_rom8", "vex_flash8", "vex_snake") or saved["assembly"] == "PASS"),
+            and saved["archive_sha256"] == archive["sha256"],
             "saved program and in-world ROM reads differ",
         )
         result["program_readback"] = saved
@@ -1477,6 +1478,9 @@ def _verify(out, temp, installed, reprove, rtl=False, *, publishing=False):
         reprove_socket=bool(rtl or reprove),
     )
     direct = (layout.get("program_rom") or {}).get("direct")
+    if layout.get("program_rom"):
+        _check(result["program_readback"]["assembly"] == current["program_rom"]["assembly"],
+               "assembly readback differs from the signed socket")
     if direct:
         # implementation() re-extracts the real lift devices and replays the
         # independent open proof. --rtl/--reprove additionally solve it afresh.

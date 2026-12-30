@@ -63,7 +63,7 @@ def timing_fields(report, stats):
 def _bindings(layout, extractor, stats):
     """The declared D is the package-side conductor, not the driver's voxel."""
     memory = bool(layout.get("memories") or layout.get("sram"))
-    mixed = bool(layout.get("near_banks"))
+    mixed = bool(layout.get("bank_clock") or layout.get("near_banks"))
     _require(not (memory and mixed), "conflicting clock layouts")
     events = [ev for ev in layout["events"] if ev["kind"] in {"column", "wall"}]
     by_destination = {_pin(ev["destination"]): ev for ev in events}
@@ -113,8 +113,11 @@ def _bindings(layout, extractor, stats):
         return
     if not memory:
         paired = sum("master" in r for r in stats["clock_paths"].values())
+        gated = sum("column_height" in r and "master" not in r
+                    for r in stats["clock_paths"].values())
         _require(
-            len(events) == paired + len(copies) and (mixed or paired == len(layout["registers"])),
+            len(events) == paired + gated + len(copies)
+            and (mixed or paired == len(layout["registers"])),
             "unbound register feedback event",
         )
     for regs, paths in [
@@ -133,18 +136,25 @@ def _bindings(layout, extractor, stats):
             _match(reg, name, slave=actual["slave"])
             if memory or (mixed and actual.get("storage") == "locked_repeater"):
                 if mixed:
-                    _require(reg.keys() == {"storage", "slave", "q", "d", "lock"},
-                             "unexpected gated memory fields")
+                    fields = {"storage", "slave", "q", "d", "lock"}
+                    if "column_height" in actual:
+                        fields.add("feedback")
+                        if "branch" in reg:
+                            fields.add("branch")
+                    _require(reg.keys() == fields, "unexpected gated memory fields")
                     _match(reg, name, storage="locked_repeater")
                 _match(reg, name, q=actual["q"], lock=actual["lock"])
                 _require(
                     _pin(reg["d"]) == lvs.shift(slave, extractor.facing(slave)),
                     f"{name} D contact differs from storage repeater",
                 )
-                continue
-            master = _pin(actual["master"])
-            _match(reg, name, master=actual["master"])
-            feedback = _pin(reg["q"])
+                if "column_height" not in actual:
+                    continue
+                feedback = _pin(reg["feedback"])
+            else:
+                master = _pin(actual["master"])
+                _match(reg, name, master=actual["master"])
+                feedback = _pin(reg["q"])
             event = by_destination.get(feedback)
             _require(event is not None, f"missing feedback for {name}")
             column = "column_height" in actual
@@ -172,11 +182,12 @@ def _bindings(layout, extractor, stats):
                 feedback == lvs.shift(comparator, forward, 2 if column else 1),
                 f"{name} wrong feedback contact",
             )
-            back = extractor.facing(master)
-            _require(
-                _pin(reg["d"]) == lvs.shift(master, back, 1 if column else 3),
-                f"{name} D contact differs from extracted master",
-            )
+            if "master" in actual:
+                back = extractor.facing(master)
+                _require(
+                    _pin(reg["d"]) == lvs.shift(master, back, 1 if column else 3),
+                    f"{name} D contact differs from extracted master",
+                )
 
 
 def _oscillator(out, layout, report, recipe, stats, *, fresh=None):
@@ -188,7 +199,8 @@ def _oscillator(out, layout, report, recipe, stats, *, fresh=None):
     tree = stats["cts"]
     aperture = bool(tree.get("pulse_sources"))
     mixed = bool(tree.get("bank_pulses"))
-    _require(mixed == bool(layout.get("near_banks")), "mixed clock topology differs")
+    _require(mixed == bool(layout.get("bank_clock") or layout.get("near_banks")),
+             "mixed clock topology differs")
     root = tree["source"]
     names = list(layout["registers"])
     width = len(layout["outputs"])
@@ -221,15 +233,9 @@ def _oscillator(out, layout, report, recipe, stats, *, fresh=None):
     sample = _integer(spec["sampleDelay"], "sampleDelay", 1, period - 1)
     front = list(layout["inputs"])[:-1]
     data = _bits(spec["inputs"], len(front) + 1, "automatic switch levels")
-    if "auto_inputs" in recipe:
-        expected = recipe["auto_inputs"]
-        if expected is None:
-            expected = "".join(
-                "1"
-                if not aperture and k.lower() in ("en", "enable", "run", "ce")
-                else "0"
-                for k in front
-            )
+    current = layout.get("format") == "weave/3" and not aperture
+    if current or recipe.get("auto_inputs") is not None:
+        expected = _bits(recipe["auto_inputs"], len(front), "automatic recipe levels")
         _require(
             data == expected + "0", "input vector differs from automatic-clock recipe"
         )
@@ -302,12 +308,15 @@ def _oscillator(out, layout, report, recipe, stats, *, fresh=None):
             and sample >= 2 * max(tree["insertion_rt"], tree["readout_rt"]),
             "clock lock window or readout is too short",
         )
-        resets = [k for k in front if k.lower() in ("reset", "rst", "i_rst")]
-        target = (
-            layout["inputs"][resets[0]]
-            if resets and not recipe.get("power_on")
-            else None
-        )
+        if current or "reset_input" in recipe:
+            reset = recipe["reset_input"]
+            _require(reset is None or reset in front, "unknown automatic reset input")
+            target = None if reset is None else layout["inputs"][reset]
+        else:
+            target = spec.get("reset")
+            _require(target is None or target in (layout["inputs"][k] for k in front),
+                     "archived reset does not match an input contact")
+        _require(not recipe.get("power_on") or target is None, "reset during power-on test")
         _require(
             spec.get("reset") == target, "wrong reset selector or power-on sequence"
         )

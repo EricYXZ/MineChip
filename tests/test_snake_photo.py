@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 import pytest
 
+from examples.snake.console import snake_plan
 from rededa import camera_plan, panel_stage, photo
 
 
@@ -56,7 +57,7 @@ def board():
 def test_first_growth_requires_only_run_and_stops_before_next_movement(board):
     scene, spec = board
     original = json.dumps(board)
-    cfg = camera_plan.snake_plan(scene, spec)
+    cfg = snake_plan(scene, spec)
     assert json.dumps(board) == original
     assert cfg["clocked"] and cfg["width"] == cfg["height"] == 1080
     assert cfg["heapMB"] <= 1536 and cfg["renderDistance"] <= 4
@@ -76,7 +77,7 @@ def test_first_growth_requires_only_run_and_stops_before_next_movement(board):
 
 def test_every_lamp_and_console_switch_fits_square_frame(board):
     scene, spec = board
-    for view in camera_plan.snake_plan(scene, spec)["views"]:
+    for view in snake_plan(scene, spec)["views"]:
         x, y, z, yaw, pitch = view["pose"]
         assert yaw == 0
         angle = math.radians(-pitch)
@@ -110,14 +111,14 @@ def test_incompatible_geometry_and_traces_are_rejected(board, fault):
     else:
         spec["reset"] = [10, 12, 100]
     with pytest.raises(ValueError):
-        camera_plan.snake_plan(scene, spec)
+        snake_plan(scene, spec)
 
 
 @pytest.mark.parametrize("period,delay", [(2392, 2384), (1796, 1788), (1752, 1680)])
 def test_receipts_bind_rendered_views_to_one_continuous_physical_clock(board, period, delay):
     scene, spec = board
     spec.update(period_gt=period, sampleDelay=delay)
-    cfg = camera_plan.snake_plan(scene, spec)
+    cfg = snake_plan(scene, spec)
     saved = []
     for view in cfg["views"]:
         edge = view["edge"]
@@ -129,7 +130,7 @@ def test_receipts_bind_rendered_views_to_one_continuous_physical_clock(board, pe
             )
         saved.append(receipt)
 
-    photo._check_clocked(cfg, dict(saved=saved), spec, snake=True)
+    photo._check_clocked(cfg, dict(saved=saved), spec, strict=True)
     for key, bad in (
         ("sample_gt", saved[-1]["sample_gt"] + 1),
         ("file", saved[1]["file"]),
@@ -139,7 +140,7 @@ def test_receipts_bind_rendered_views_to_one_continuous_physical_clock(board, pe
     ):
         forged = [*saved[:-1], {**saved[-1], key: bad}]
         with pytest.raises(ValueError):
-            photo._check_clocked(cfg, dict(saved=forged), spec, snake=True)
+            photo._check_clocked(cfg, dict(saved=forged), spec, strict=True)
 
 
 def test_prepare_only_an_isolated_run_copy_without_driving_inputs(board, tmp_path, monkeypatch):
@@ -171,7 +172,7 @@ def test_prepare_only_an_isolated_run_copy_without_driving_inputs(board, tmp_pat
         copies.append(copy)
         assert not copy.is_relative_to(project) and (copy / "level.dat").read_bytes() == b"fixture"
         cfg = json.loads(Path(args[args.index("-Shots") + 1]).read_bytes())
-        assert cfg == camera_plan.snake_plan(scene, spec)
+        assert cfg == snake_plan(scene, spec)
         raise RuntimeError("stopped before launch")
 
     monkeypatch.setattr(photo.subprocess, "run", launch)

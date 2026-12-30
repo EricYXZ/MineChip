@@ -50,10 +50,9 @@ def create(dest: Path, build: Path):
         bottom = min((row[1] for row in settings.get("blocks", [])), default=59)
     if bottom < -64 or bottom > 319:
         raise ValueError(f"layout starts outside Java 26.4 build height at Y={bottom}")
-    # The lower ROM deck can extend below the normal Y=58 floor.
-    # Preserve one block of air around its conductors for the Anvil audit.
-    clearance = 2 if settings.get("program_rom") else 1
-    surface = min(58, max(-64, bottom - clearance))
+    # Any low storage or routing deck needs the same one-block air halo
+    # inspected by Anvil. The normal Y=58 gallery floor remains unchanged.
+    surface = min(58, max(-64, bottom - 2))
     if surface < 58 and spawn[1] == 59:
         spawn[1] = surface + 1
     title = settings.get("world_name", "MineChip  ·  " + settings["top"] + "  |  Java 26.4")

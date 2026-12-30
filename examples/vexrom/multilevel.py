@@ -19,7 +19,7 @@ from rededa import composter_adc, composter_socket as port, delivery, lvs, struc
 def _program(folder, top):
     """Check the assembler source, text words and low-byte-first binary together."""
     firmware = folder / "firmware"
-    result = flash.load_image(firmware / source_name(top), top=top)[0]
+    result = flash.load_image(firmware / source_name(firmware), target="raw")[0]
     require(
         (firmware / "program.hex").read_bytes() == result.hex().encode("ascii")
         and (firmware / "program.bin").read_bytes() == result.binary(),
@@ -122,7 +122,7 @@ def build(project, out, *, burn=None):
     with (out / "layout.json").open("x", encoding="utf8") as f:
         json.dump(layout, f, separators=(",", ":"))
     del layout
-    assembly = Path(source_name(contract["top"]))
+    assembly = Path(source_name(program / "firmware"))
     for file in (assembly, assembly.with_suffix(".lst"), "program.hex", "program.bin"):
         (out / "firmware").mkdir(exist_ok=True)
         shutil.copyfile(program / "firmware" / file, out / "firmware" / file)

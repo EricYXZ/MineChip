@@ -92,7 +92,7 @@ def decode(e, reader, sensor):
             )
             break
         if (e.kind(driver) == "repeater" and e.clock and e.qpins
-                and e.layout.get("format") in (None, "weave/2")
+                and e.layout.get("format") in (None, "weave/2", "weave/3")
                 and not e.layout.get("clock_link")):
             # Defer the proof of the actual launch cone until the DFF cuts
             # and oscillator have been recognized and clock timing is known.

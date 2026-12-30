@@ -20,10 +20,10 @@ import subprocess
 from tempfile import TemporaryDirectory
 import uuid
 
-from .paths import ROOT
-from .play import check_release
+from minechip.paths import ROOT
+from minechip.play import check_release
+from rededa.camera_plan import clocked_plan
 
-TOP = "vex_snake"
 PANEL = 16
 LIGHTS = PANEL * PANEL
 INPUTS = ("reset", "pause", "up", "right", "down", "left", "wrap", "seed")
@@ -99,11 +99,11 @@ def plan(project, *, rate=600, check=False, controls=None, key_check=False):
         _need(check and controls is None, "keyboard test requires an isolated, fixed input trial")
     signed = _read(project / "closure.json")
     _need(
-        signed.get("top") == TOP
+        isinstance(signed.get("top"), str)
         and signed.get("status") == "CLOSED"
         and signed.get("lamp_panel", {}).get("size") == [PANEL, PANEL]
         and signed["clock"]["status"] == "PASS",
-        "expected an approved 16x16 vex_snake board",
+        "expected an approved 16x16 joystick panel",
     )
     osc = _read(project / "osc.json")
     pins = _read(project / "pin-map.json")["pins"]
@@ -180,7 +180,8 @@ def expected(project, words, actions):
 
     names = [reg["name"] for reg in _read(project / "osc.json")["registers"]]
     pc = [names.index(key) for key in _read(project / "program-rom.json")["address_q"]]
-    module = _read(project / "socket-formal/gold.json")["modules"][TOP]
+    top = _read(project / "closure.json")["top"]
+    module = _read(project / "socket-formal/gold.json")["modules"][top]
     circuit = gold.decode(module, names)
     controls = [circuit.inputs[k] for k in INPUTS]
     data = [circuit.inputs[f"rom_data[{i}]"] for i in range(32)]
@@ -281,7 +282,8 @@ def validate(project, evidence, cfg, *, burn=None):
         "incomplete or mismatched observation",
     )
     source = burn or project
-    image = readback(source, archive=source / (TOP + ".zip"))
+    top = _read(project / "closure.json")["top"]
+    image = readback(source, archive=source / (top + ".zip"))
     _need(
         image["status"] == image["assembly"] == "PASS"
         and image["archive_sha256"] == cfg["archive"],
@@ -427,7 +429,7 @@ def validate(project, evidence, cfg, *, burn=None):
     report = dict(
         format="minechip/snake-audit-1",
         status="PASS",
-        top=TOP,
+        top=top,
         archive_sha256=cfg["archive"],
         hardware_q=len(cfg["states"]),
         lamp_panel=[PANEL, PANEL],
@@ -465,7 +467,7 @@ def _save(dest, report, rows):
 
 def play(project, *, rate=600, check=False, controls=None, out=None, verify=None, burn=None, key_check=False):
     from rededa import runtime
-    from .flash import extract, verify_burn
+    from minechip.flash import extract, verify_burn
 
     project = Path(project).resolve()
     burn = Path(burn).resolve() if burn else None
@@ -481,6 +483,7 @@ def play(project, *, rate=600, check=False, controls=None, out=None, verify=None
             "use a new evidence directory outside the signed board",
         )
     signed = check_release(project)
+    top = _read(project / "closure.json")["top"]
     if verify is not None:
         evidence = Path(verify).resolve()
         stored = _read(evidence / "well.json")
@@ -497,12 +500,12 @@ def play(project, *, rate=600, check=False, controls=None, out=None, verify=None
         project, rate=rate, check=check or verify is not None, controls=controls, key_check=key_check
     )
     _need(
-        signed["top"] == TOP and signed["archive"]["sha256"] == config["archive"], "release changed"
+        signed["top"] == top and signed["archive"]["sha256"] == config["archive"], "release changed"
     )
     if burn:
         report = verify_burn(project, burn)
         _need(
-            report["top"] == TOP and report["archive_sha256"],
+            report["top"] == top and report["archive_sha256"],
             "expected a Snake firmware burned with --world",
         )
         config["archive"] = report["archive_sha256"]
@@ -511,14 +514,14 @@ def play(project, *, rate=600, check=False, controls=None, out=None, verify=None
         evidence = ROOT / "build/lab" / take
         with TemporaryDirectory(prefix="minechip-snake-") as temp:
             work = Path(temp)
-            archive = (burn or project) / (TOP + ".zip")
+            archive = (burn or project) / (top + ".zip")
             with archive.open("rb") as stream:
                 _need(
                     hashlib.file_digest(stream, "sha256").hexdigest() == config["archive"],
                     "world changed",
                 )
                 stream.seek(0)
-                world = extract(stream, work / "copy", top=TOP)
+                world = extract(stream, work / "copy", top=top)
             settings = work / "snake.json"
             settings.write_text(json.dumps(config), encoding="utf8")
             command = [
@@ -562,6 +565,53 @@ def play(project, *, rate=600, check=False, controls=None, out=None, verify=None
     else:
         print("F6 开始或暂停，方向键转向，F7 单步，F8 复位。输入 /snake help 查看控制说明。")
     return evidence
+
+
+def snake_plan(scene, spec):
+    """Frame the first move and first growth on the signed, unmodified square board.
+
+    Use the release trace only to choose trigger edges. The shot list carries
+    camera coordinates and edge numbers, never a framebuffer or switch drive.
+    """
+    panel = scene["terminals"]["outputs"]
+    if len(panel) != 256 or spec.get("inputs") != "0" * 9:
+        raise ValueError("snake photos require a 16x16 zero-input board")
+    x, y, z = panel[0]["pin"]
+    for index, lamp in enumerate(panel):
+        row, col = divmod(index, 16)
+        if (
+            lamp["name"] != f"led[{index}]"
+            or tuple(lamp["pin"]) != (x - 2 * col, y - 2 * row, z)
+            or lamp["facing"] != "north"
+        ):
+            raise ValueError("snake photos require the original north-facing lamp order")
+
+    cfg = clocked_plan(scene, spec)
+    # The CPU consumes the first fruit before the *next* food write appears
+    # on the lamps. Trigger on the visible change, not the MMIO write cycle.
+    changes = cfg["views"][2:5]
+    counts = [spec["expected"][shot["edge"] - 1]["out"].count("1") for shot in changes]
+    if counts != [4, 4, 5]:
+        raise ValueError("snake trace lacks the initial body, first move or visible growth")
+
+    # Give forced chunks time to load before RUN. A second view at the same
+    # edge is taken while the integrated server is still frozen.
+    views = [dict(cfg["views"][0], settleTicks=120, fov=72)]
+    for i, change in enumerate(changes):
+        views.append(dict(change, fov=65))
+        if i != 1:
+            edge = change["edge"]
+            views.append(
+                dict(
+                    name=f"console-{edge:05d}",
+                    pose=scene["views"]["console"],
+                    edge=edge,
+                    fov=72,
+                    settleTicks=24,
+                )
+            )
+    cfg.update(views=views, renderReadyTicks=6)
+    return cfg
 
 
 def main(argv=None):

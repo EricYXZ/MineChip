@@ -1,8 +1,9 @@
-"""Physical matrix of independently pulsed, side-locked register banks."""
+"""Physical grid of independently pulsed, side-locked register banks."""
 
 from __future__ import annotations
 
-from .. import fabric, packing, voxel
+from .. import fabric, voxel
+from . import weave3
 from ..clocktree import EAST, NORTH, SOUTH
 from ..frontend.events import LATE, STEP
 from ..layout import TORCH, LAMP
@@ -178,13 +179,13 @@ class Bank(voxel.Chip):
 def build(design, process):
     graph = design.fabric()
     plan = fabric.plan(fabric.cover(graph))
-    pack = packing.Placement(plan, sweeps=0, compact=False)
+    source_rows = {}
     # One pair of egress lanes (D, write) per stored bit. Place Q under D.
     # Reserve the right-hand track for clock detector sides or reset delays.
     used = set()
 
     def fix(bit, z):
-        pack.coord[0, bit] = pack.fixed[0, bit] = z
+        source_rows[bit] = z
         used.add(z)
 
     for i, bit in enumerate(graph.state_bits.values()):
@@ -211,10 +212,7 @@ def build(design, process):
         while z in used:
             z += 1
         fix(bit, z)
-    for sweep in range(3):
-        pack.reorder(sweep)
-    pack.spans = {k: pack.span(k) for k in pack.keys}
-    pack.validate()
+    pack = weave3.edge_route(plan, source_rows=source_rows)
     chip = Bank(pack, process, design)
     return dict(
         format="minechip/event-layout-1",

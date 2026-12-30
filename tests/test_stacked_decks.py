@@ -29,18 +29,25 @@ def _decks(depth=11):
 def test_aligned_bank_sockets_follow_real_ingress_depth(depth):
     p = _decks(depth)
     assert near_place.bank_floor(p) == -48
-    assert near_place.ingress_drop(p) == 4 * depth + 46
+    assert near_place.ingress_drop(p) == 4 * depth + 50
     top = 4 * depth - near_place.ingress_drop(p)
     for area in p.areas.values():
         lift = near_place.macro_lift(p, area)
         assert area.y + lift == -16
         for pin, (_, y, _) in area.spec.inputs.items():
             if pin == "clk":
-                assert y + lift - top == -2
+                assert y + lift - top == 2
             else:
                 assert y + lift - top >= 2 and (y + lift - top) % 4 == 2
-    for index in range(6):
-        _, q, _ = near_place.toggle_position((153, 149), index)
+    p.sites = {"q": (140, 106)}
+    p.grid = (160, 152)
+    p.left = {}
+    p.plan = SimpleNamespace(c=SimpleNamespace(
+        inputs={}, partition=SimpleNamespace(toggles=tuple(range(6))),
+        ingress=SimpleNamespace(inputs={})))
+    p.toggle_sites = near_place._toggle_sites(p)
+    for index in range(len(p.toggle_sites)):
+        _, q, _ = near_place.toggle_position(p, index)
         turn = q + near_place.toggle_lift(p) - 4
         assert turn - top >= 4 and (turn - top) % 4 == 0
 
@@ -50,17 +57,15 @@ def test_router_margin_is_never_a_physical_parameter():
     for reserve in [8, 4, 0]:
         projected = cluster_timing.reserve_vertical(p, reserve)
         assert projected.vertical_reserve == reserve
-        assert near_place.ingress_drop(projected) == near_place.ingress_drop(p) == 90
+        assert near_place.ingress_drop(projected) == near_place.ingress_drop(p) == 94
         assert not hasattr(p, "vertical_reserve")
     for invalid in [-4, 2, True, 4.0]:
         with pytest.raises(ValueError, match="four-block"):
             cluster_timing.reserve_vertical(p, invalid)
-    p.stacked = False
-    assert near_place.ingress_drop(p) == 106 and near_place.toggle_lift(p) == 8
-    assert {near_place.macro_lift(p, a) for a in p.areas.values()} == {16}
-    p.compact_decks = False
-    assert near_place.ingress_drop(p) == 134 and near_place.toggle_lift(p) == 0
-    assert {near_place.macro_lift(p, a) for a in p.areas.values()} == {0}
+    # The physical elevation depends only on actual sockets and depth.
+    del p.stacked, p.compact_decks
+    assert near_place.ingress_drop(p) == 94
+    assert {area.y + near_place.macro_lift(p, area) for area in p.areas.values()} == {-16}
 
 
 def _clustered_record():
@@ -82,7 +87,7 @@ def test_replay_validates_copper_names_before_mapping(tmp_path):
         assert checkpoint.settings(path)["toggles"] == names
     for bad in (
         None, 1, True, "counter", {}, [None], [1], [""], [[]], [{}],
-        ["counter", "counter"], [f"counter[{i}]" for i in range(7)],
+        ["counter", "counter"], [f"counter[{i}]" for i in range(data["grid"][0] + 1)],
     ):
         path.write_text(json.dumps(dict(data, toggles=bad)))
         with pytest.raises(ValueError, match="checkpoint toggles"):
@@ -118,7 +123,10 @@ def test_folding_only_removes_identity_relays_at_independent_z_exits():
     assert compressed.rows[-1] == {4: fabric.Gate((4,)), 5: fabric.Gate((4,), True)}
     assert checkpoint.fingerprint(compressed) != checkpoint.fingerprint(full)
     original.outputs["duplicate"] = 5
-    with pytest.raises(ValueError, match="independent bank"):
+    deduplicated = near_place.ingress_plan(core)
+    assert len(set(deduplicated.c.outputs.values())) == len(original.outputs)
+    assert original.outputs["duplicate"] == original.outputs["data"]
+    with pytest.raises(ValueError, match="live ingress gate"):
         near_place.ingress_plan(core, fold=True)
     original.outputs = {"only": 4}
     del original.gates[5]

@@ -8,20 +8,23 @@ import struct
 
 import pytest
 
-from minechip import flash, flash_trial, pico_flash
+from minechip import flash, flash_trial, direct_socket
 from rededa import closure, program_bus, program_readback, program_rom, reference_rtl_parse
 from rededa.pnr import near_rom
 
 
 EXAMPLE = Path(__file__).resolve().parents[1] / "examples/picorv32"
-TOP = pico_flash.TOP
+TOP = "pico_board"
+ADDRESS = [f"cpu.mem_addr[{i}]" for i in range(2, 8)]
+PANEL = [f"panel[{i}]" for i in range(24)]
+SWITCHES = ["reset", "prog", "boot_ram", "stall", *(f"nibble[{i}]" for i in range(4)), "clk"]
 WORDS = tuple(0xFFFFFFFF ^ (k * 0x04000001) for k in range(64))
 
 
 def test_raw_images_do_not_limit_instruction_words_or_silently_change_bits(tmp_path):
-    original, _, count = flash.load_image(EXAMPLE / "boot.S", top=TOP)
+    original, _, count = flash.load_image(EXAMPLE / "boot.S", target="raw")
     assert count == 64 and original.verilog() == (EXAMPLE / "program.sv").read_text()
-    ram, text, count = flash.load_image(EXAMPLE / "ram.S", top=TOP)
+    ram, text, count = flash.load_image(EXAMPLE / "ram.S", target="raw")
     assert count == 4 and ram.words[4:] == (0x13,) * 60 and ".pad 64" in text
     for ext, blob in (
         ("bin", struct.pack("<64I", *WORDS)),
@@ -30,19 +33,19 @@ def test_raw_images_do_not_limit_instruction_words_or_silently_change_bits(tmp_p
     ):
         path = tmp_path / f"program.{ext}"
         path.write_bytes(blob)
-        image, canonical, count = flash.load_image(path, top=TOP)
+        image, canonical, count = flash.load_image(path, target="raw")
         assert count == 64 and tuple(image.words) == WORDS and ".word " in canonical
         assert image.binary() == struct.pack("<64I", *WORDS)
         with pytest.raises(ValueError, match="unsupported Vex flash"):
             flash.load_image(path)
     with pytest.raises(ValueError, match="unsigned"):
-        pico_flash.validate([*WORDS[:63], True])
+        direct_socket.validate([*WORDS[:63], True])
 
 
 def test_only_an_exact_assembly_source_is_attached_to_the_signed_boot_image(tmp_path):
     program = EXAMPLE / "program.sv"
     rtl = program.read_bytes()
-    words = flash.load_image(EXAMPLE / "boot.S", top=TOP)[0].words
+    words = flash.load_image(EXAMPLE / "boot.S", target="raw")[0].words
     assert near_rom._boot(tmp_path, rtl + b" ", words, [program], replay=False) is None
     assert not list(tmp_path.iterdir())
     receipt = near_rom._boot(tmp_path, rtl, words, [program], replay=False)
@@ -55,12 +58,12 @@ def test_only_an_exact_assembly_source_is_attached_to_the_signed_boot_image(tmp_
 
 
 def test_distributed_flash_needs_a_complete_signed_port_map():
-    ports = dict(status="PASS", outputs=24, inputs=8, clocks=1, run=1)
-    assert pico_flash._ports(dict(distributed_io=True, pads=ports))
+    ports = dict(status="PASS", outputs=24, inputs=8, clocks=1, run=1, contacts=34)
+    assert direct_socket._ports(dict(distributed_io=True, pads=ports))
     for k in ports:
         wrong = dict(ports, **{k: 0})
-        assert not pico_flash._ports(dict(distributed_io=True, pads=wrong))
-    assert not pico_flash._ports(dict(distributed_io=True, pads=ports, lamp_panel={"size": [4, 6]}))
+        assert not direct_socket._ports(dict(distributed_io=True, pads=wrong))
+    assert not direct_socket._ports(dict(distributed_io=True, pads=ports, lamp_panel={"size": [4, 6]}))
 
 
 def test_blind_trial_replay_binds_samples_and_receipt(tmp_path, monkeypatch):
@@ -96,7 +99,7 @@ def test_pico_frozen_reference_matches_every_q_for_factory_and_replacement_rom(t
     reference = simulate.run([0] * 62, g)
     for (_, _, q, lamps), row in zip(factory, reference, strict=True):
         assert (q, lamps) == (row.state, row.lamps)
-    words = flash.load_image(EXAMPLE / "ram.S", top=TOP)[0].words
+    words = flash.load_image(EXAMPLE / "ram.S", target="raw")[0].words
     alternative = list(flash_trial.expected(tmp_path, words, 40))
     assert [int(alternative[i - 1][3][8:], 2) for i in (13, 25, 37)] == [0x321, 0x322, 0x323]
     assert sum((a ^ b).bit_count() for a, b in zip(spec["words"], words, strict=True)) == 378
@@ -117,7 +120,7 @@ def test_malformed_images_are_rejected(tmp_path, name, payload):
     path = tmp_path / name
     path.write_bytes(payload)
     with pytest.raises(ValueError):
-        flash.load_image(path, top=TOP)
+        flash.load_image(path, target="raw")
 
 
 def test_hardware_identity_binds_both_miters_and_the_full_mask(tmp_path):
@@ -130,7 +133,7 @@ def test_hardware_identity_binds_both_miters_and_the_full_mask(tmp_path):
     (folder / "gold.json").write_bytes(b"{}")
     (folder / "redproof.trace").write_bytes(b"trace")
     digest = flash.digest(tmp_path / "firmware/program.hex")
-    pins = dict(address_q=pico_flash.ADDRESS, direct=True, socket=True)
+    pins = dict(address_q=ADDRESS, direct=True, socket=True)
     flash.write(tmp_path / "program-rom.json", pins)
     proof = dict(
         status="PROVED",
@@ -152,7 +155,7 @@ def test_hardware_identity_binds_both_miters_and_the_full_mask(tmp_path):
         program_sha256=digest,
         binary_sha256=flash.digest(tmp_path / "firmware/program.bin"),
         assembly_sha256=None,
-        projected_address=pico_flash.ADDRESS,
+        projected_address=ADDRESS,
         rtl_sha256="a" * 64,
         cpu_sha256=flash.digest(folder / "gold.json"),
     )
@@ -174,6 +177,7 @@ def test_hardware_identity_binds_both_miters_and_the_full_mask(tmp_path):
             status="PROVED", checked_bits=1803, scope="single_clock_induction", rtl_sha256="a" * 64
         ),
         lamp_panel=dict(size=[4, 6]),
+        pads=dict(status="PASS", outputs=24, inputs=8, clocks=1, run=1, contacts=34),
         program_rom=rom,
     )
 
@@ -196,7 +200,7 @@ def test_hardware_identity_binds_both_miters_and_the_full_mask(tmp_path):
     for record, key, bad in (
         (proof, "data_bits", 39),
         (socket, "checked_bits", 1803),
-        (socket, "projected_address", list(reversed(pico_flash.ADDRESS))),
+        (socket, "projected_address", list(reversed(ADDRESS))),
         (rom, "used_data_bits", list(range(31))),
         (timing, "contacts", 2047),
         (timing, "hold_rt", 0),
@@ -204,7 +208,7 @@ def test_hardware_identity_binds_both_miters_and_the_full_mask(tmp_path):
     ):
         old = record[key]
         record[key] = bad
-        with pytest.raises(ValueError, match="PicoRV32 flash"):
+        with pytest.raises(ValueError, match="direct socket"):
             sign()
         record[key] = old
 
@@ -229,13 +233,13 @@ def test_frozen_oracle_replays_replacement_image_and_original_address_labels(tmp
         encoding="ascii",
     )
     modules = reference_rtl_parse.parse_modules([source])
-    _, spec, payload = near_rom._reference(modules, TOP, {}, pico_flash.ADDRESS)
+    _, spec, payload = near_rom._reference(modules, TOP, {}, ADDRESS)
     assert spec["words"] == list(range(64))
     (tmp_path / "firmware/socket").mkdir(parents=True)
     flash.write(tmp_path / "firmware/socket/gold.json", payload)
-    flash.write(tmp_path / "osc.json", dict(registers=[dict(name=n) for n in pico_flash.ADDRESS]))
+    flash.write(tmp_path / "osc.json", dict(registers=[dict(name=n) for n in ADDRESS]))
     flash.write(tmp_path / "closure.json", dict(top=TOP))
-    flash.write(tmp_path / "program-rom.json", dict(address_q=pico_flash.ADDRESS))
+    flash.write(tmp_path / "program-rom.json", dict(address_q=ADDRESS))
     observed = list(flash_trial.expected(tmp_path, WORDS, 67))
     for i, (addr, word, state, panel) in enumerate(observed, 1):
         assert addr == i % 64 == int(state[::-1], 2)
@@ -249,9 +253,9 @@ def test_monitor_gets_probe_coordinates_and_types_but_no_firmware_or_expected_va
 ):
     keys = [
         dict(name=n, kind="clock" if n == "clk" else "input", contact=[i, 0, 1])
-        for i, n in enumerate(pico_flash.SWITCHES)
+        for i, n in enumerate(SWITCHES)
     ]
-    lamps = [dict(name=n, kind="output", contact=[i, 0, 2]) for i, n in enumerate(pico_flash.PANEL)]
+    lamps = [dict(name=n, kind="output", contact=[i, 0, 2]) for i, n in enumerate(PANEL)]
     run = dict(name="RUN", kind="run", contact=[0, 0, 0])
     flash.write(tmp_path / "pin-map.json", dict(pins=[*keys, *lamps, run]))
     flash.write(
@@ -337,10 +341,11 @@ def test_binary_reflash_and_readback_preserve_all_nonmask_blocks(tmp_path, monke
 
     board = tmp_path / "board"
     (board / "firmware").mkdir(parents=True)
-    boot = flash.load_image(EXAMPLE / "boot.S", top=TOP)[0]
+    boot = flash.load_image(EXAMPLE / "boot.S", target="raw")[0]
     world = board / "pico_board.zip"
     source(tmp_path, parked(words=boot.words)).rename(world)
     (board / "firmware/program.hex").write_bytes(boot.hex().encode("ascii"))
+    (board / "firmware/boot.S").write_bytes((EXAMPLE / "boot.S").read_bytes())
     geom = dict(
         x=META["x"],
         y=META["y"],

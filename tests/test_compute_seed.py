@@ -8,7 +8,7 @@ import pytest
 from examples.picorv32 import firmware, simulate
 from rededa import fabric, rtl
 from rededa.pnr import near_place, near_rom
-from rededa.synth import cluster_logic, compact_logic, native_cells, storage_cut
+from rededa.synth import cluster_logic, compact_logic, native_cells, storage_cut, word_gate
 
 
 def _value(g, root, inputs):
@@ -53,9 +53,15 @@ def test_gated_copper_partition_exhaustive_reset_program_and_all_old_words(sourc
             excitation = _value(cut.ingress, cut.ingress.outputs[storage_cut.enable(name)], before)
             expected = _value(source, source.next_bits[name], before)
             assert before[name] ^ excitation == expected
-    assert len({near_place.toggle_position((153, 149), i)[1] for i in range(6)}) == 6
-    with pytest.raises(ValueError, match="six"):
-        storage_cut.split(source, toggle_count=7)
+    assert storage_cut.split(source, toggle_count=None).toggles == cut.toggles
+    assert storage_cut.toggle_capacity(cut.banks) >= len(cut.toggles)
+    sites = tuple((2 * i, -4 * i, i) for i in range(len(cut.toggles)))
+    pack = SimpleNamespace(toggle_sites=sites)
+    assert tuple(near_place.toggle_position(pack, i) for i in range(len(sites))) == sites
+    with pytest.raises(ValueError, match="unreserved"):
+        near_place.toggle_position(pack, len(sites))
+    with pytest.raises(ValueError, match="positive"):
+        storage_cut.split(source, toggle_count=0)
 
 
 def test_hold_mux_group_is_selected_from_equations_with_unrelated_names():
@@ -77,15 +83,27 @@ def test_hold_mux_group_is_selected_from_equations_with_unrelated_names():
     assert "blue" not in storage_cut._toggle_group(g, set(), [bank], 6)
 
 
-def test_native_truth_cuts_include_shared_controls_and_joint_arithmetic(source):
+def test_native_truth_cuts_include_shared_controls_and_joint_arithmetic(source, tmp_path):
     cut = storage_cut.split(source, toggle_count=6)
+    options = dict(share_arithmetic=True, share_addends=True, share_groups=True)
+    # Keep the original cut-coverage check and prove the replacement
+    # including all the muxes that now reside in physical storage.
+    original = cluster_logic.cover(cut.main, **options)
+    before = native_cells.map_cells(original)[0]
+    assert native_cells.stats(before)["kinds"]["MUX2"] >= 64 and len(before) > 100
+    work, ports = word_gate.project(cut.main)
+    projected = native_cells.bind(cluster_logic.cover(work, **options), ports=ports)
+    assert len(projected.write_enable) >= 264 and set(ports) <= projected.write_enable.keys()
+    assert cluster_logic.certify(cut.main, projected, tmp_path)["checked_bits"] == 549
+    assert cluster_logic.certify(cut.main, projected, tmp_path, replay=True)["status"] == "PROVED"
     core = storage_cut.map_partition(cut, cover="native")
+    assert core.write_enable == projected.write_enable
     cells = core.native_cells
     stats = native_cells.stats(cells)
-    assert stats["kinds"]["MUX2"] >= 64
+    assert stats["kinds"]["MUX2"] >= 32
     assert stats["kinds"]["XNOR2"] >= 16
     assert stats["kinds"]["HA"] >= 1
-    assert len(cells) > 100 and core.native_links
+    assert len(cells) + len(core.write_enable) > len(before) and core.native_links
     owned = set()
     for cell in cells:
         assert owned.isdisjoint(cell.members)

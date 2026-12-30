@@ -65,10 +65,6 @@ def main(argv=None):
             from .flash import main as flash
 
             return flash(args[1:])
-        if mode == "snake":
-            from .snake_play import main as snake
-
-            return snake(args[1:])
         if mode == "play":
             from .play import main as play
 
@@ -77,16 +73,11 @@ def main(argv=None):
             from rededa.photo import main as photo
 
             return photo(args[1:])
-        if (
-            "--legacy" in args
-            or "--panel" in args
-            or any(a.startswith("--panel=") for a in args)
-            or "--engine=yosys" in args
-            or any(a == "--engine" and b == "yosys" for a, b in zip(args, args[1:]))
-        ):
-            from rededa.legacy import main as legacy
+        if mode.isidentifier():
+            from .extensions import handler
 
-            return legacy([a for a in args if a != "--legacy"])
+            if command := handler("commands", mode):
+                return command(args[1:])
         from rededa.weave import main as compile_rtl
 
         return compile_rtl(args)

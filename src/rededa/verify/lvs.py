@@ -348,8 +348,6 @@ class Extractor:
         self.require(pin,'repeater')
         expect(self.dirs[pin]==(1,0,0) and self.delay[pin]==1 and self.driven[q]==[pin],
                'FF.COLUMN_Q',q,'bad comparator receiver')
-        expect(q in self.qpins,'FF.QPIN',q,'missing state correspondence')
-        name=self.qpins[q]
         v=obs
         count=0
         while self.kind(v)=='observer':
@@ -377,6 +375,24 @@ class Extractor:
         for i in (3,5,7):
             expect(conductor(self.kind(at(i))),'FF.SPACER',at(i),'missing conductor')
         master,slave=at(6),at(2)
+        if slave in self.qpins:
+            # A single-lock word bit is sampled at the upper repeater.
+            # Its comparator is a delayed copy, never a second state pin.
+            name = self.qpins[slave]
+            expect(q not in self.qpins and master not in self.locks and slave in self.locks,
+                   'FF.WRITE_LOCK',slave,'missing or conflicting write aperture')
+            expect(len(self.pin(slave)) == 1,'FF.D',slave,'ambiguous gated data input')
+            self.reg[name] = dict(storage='locked_repeater',q=slave,slave=slave,
+                                  d=self.pin(slave)[0],lock=self.locks[slave],receiver=p,
+                                  tap=v,observer=obs,column_height=count)
+            if wall:self.reg[name].update(wall_height=wall_height)
+            extra=self.delay[at(1)]-1
+            if extra:self.reg[name]['return_shift_rt']=extra
+            self.delay[p]=2+count+extra
+            self.inputs_by_device[p]=(slave,)
+            return
+        expect(q in self.qpins,'FF.QPIN',q,'missing state correspondence')
+        name=self.qpins[q]
         for t in (master,slave):
             expect(t in self.locks,'FF.UNLOCKED',t,'missing side lock')
         expect(len(self.pin(master))==1,'FF.D',master,'ambiguous D input')
@@ -414,7 +430,8 @@ class Extractor:
 
     def extract(self):
         self.trace_devices()
-        if self.layout.get('near_banks'):
+        if self.layout.get('near_banks') or any(r.get('storage') == 'locked_repeater'
+                                                for r in self.reg.values()):
             from ..pnr.near_bank_lvs import extract
             return extract(self)
         if self.bulb_reads:

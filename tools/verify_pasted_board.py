@@ -50,7 +50,7 @@ def check(project, paste, out, *, analog=None, burn=None):
         image = composter_socket.recover(digits, info)
         firmware = (burn or project) / "firmware"
         expected = flash.load_image(
-            firmware / flash.source_name(hardware["top"]), top=hardware["top"]
+            firmware / flash.source_name(firmware), target=flash.contract(project)
         )[0]
         program = flash.digest(firmware / "program.hex")
         flash.require(
@@ -80,8 +80,7 @@ def check(project, paste, out, *, analog=None, burn=None):
     flash.write(out / "readback.json", saved)
     edges = flash.read(project / "closure.json")["clock"]["edges"]
     if burn:
-        fallback = 98 if hardware["top"] == flash.TOP else edges
-        edges = flash.read(Path(burn) / "flash.json").get("game", {}).get("edges", fallback)
+        edges = flash.read(Path(burn) / "flash.json").get("game", {}).get("edges", edges)
     plan = flash_trial.plan(project, receipt["archive_sha256"], edges)
     if analog:
         period = origin["timing"]["period_gt"]

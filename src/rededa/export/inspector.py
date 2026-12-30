@@ -773,27 +773,19 @@ def _metrics(r):
 
 
 def _baseline(out, source, top, workload):
-    # Only an exact match against one of the original bundled artifacts qualifies
-    # for the automatic baseline. Other files are explicit local user imports.
-    if not source or top not in {
-        "full_adder",
-        "alu",
-        "add2",
-        "add4",
-        "counter",
-        "demo",
-    }:
+    # Compare only to the exact input of an unambiguous local historical build.
+    if not source or not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_$]*", top):
         return None
     root = V1_ROOT / top
     rtl = root / "input.sv"
     if (
-        out.resolve() == root.resolve()
+        root.is_symlink() or rtl.is_symlink() or out.resolve() == root.resolve()
         or not rtl.is_file()
         or rtl.read_bytes() != source
     ):
         return None
     r = _json(root / "report.json", {})
-    if r.get("top") != top or r.get("formal") or r.get("format") == "weave/2":
+    if r.get("top") != top or r.get("formal") or r.get("format") in ("weave/2", "weave/3"):
         return None
     result = _metrics(r)
     if not all(result.get(k) is not None for k in ["area", "volume", "blocks"]):
@@ -808,49 +800,6 @@ def _baseline(out, source, top, workload):
     else:
         result["activity"] = None
     return result
-
-
-def _stack_baseline(out, source, top, layout, trace):
-    """The published work load is not a shared RTL. Require both game runs."""
-    if top != "serial_stack" or not trace["real"]:
-        return None
-    project = ROOT
-    root = project / "benchmarks/reference"
-    canonical = project / "examples/reference/serial_stack.sv"
-    if not all(
-        f.is_file()
-        for f in (
-            canonical,
-            root / "measurements.json",
-            root / "stack20.csv",
-            out / "placed.csv",
-        )
-    ):
-        return None
-    if canonical.read_bytes() != source:
-        return None
-    # Keep the inspector usable if an optional comparison is unavailable.
-    try:
-        from benchmarks.reference.replay import game_rows, reference
-
-        tests = reference()
-        for run in ("placed", "reloaded"):
-            with (out / (run + ".csv")).open(encoding="utf-8-sig", newline="") as f:
-                game_rows(tests, layout, csv.DictReader(f))
-        stats = _json(root / "measurements.json", {})["showcase"]["serial_3d"][
-            "measured"
-        ]
-    except (ImportError, KeyError, ValueError, TypeError, IndexError, OSError):
-        return None
-    return {
-        "label": "Pure Engineering · Part 1 三维堆栈机",
-        "public_trace": True,
-        "area": stats["footprint"],
-        "volume": stats["volume"],
-        "blocks": stats["non_terrain"],
-        "without_floor": stats["excluding_floor"],
-        "dust": stats["dust_count"],
-    }
 
 
 def _regions(out, layout):
@@ -987,9 +936,7 @@ def payload(out):
         r["autonomous"]["status"] = "UNCONFIRMED"
     if trace["issues"]:
         r["game"]["status"] = "UNCONFIRMED"
-    baseline = _baseline(out, source, top, trace["workload"]) or _stack_baseline(
-        out, source, top, layout, trace
-    )
+    baseline = _baseline(out, source, top, trace["workload"])
     data = {
         "top": top,
         "layout": layout,

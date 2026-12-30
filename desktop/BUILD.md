@@ -1,6 +1,6 @@
 # 从源码构建 MineChip 红石 EDA 桌面版
 
-在仓库根目录用 Windows x64 PowerShell 运行以下命令。发行包包含原生 WPF 工作台、.NET 8、嵌入式 CPython 与两个 Windows x64 布线器。完整解压后运行 `MineChip.exe`，普通启动应显示空工程和灰石浮雕工作台。离线综合、布线、稳定态仿真和投影、NBT 导出无需另装 WSL、编译器或 Python。实机验收另需本地 Minecraft Java 环境。
+在仓库根目录用 Windows x64 PowerShell 运行以下命令。发行包包含原生 WPF 工作台、.NET 8、嵌入式 CPython 与Windows x64 原生布线器。完整解压后运行 `MineChip.exe`，普通启动应显示空工程和灰石浮雕工作台。离线综合、布线、稳定态仿真和投影、NBT 导出无需另装 WSL、编译器或 Python。实机验收另需本地 Minecraft Java 环境。
 
 构建机准备 `uv` 和 .NET 8 SDK。仅重新编译随包布线器时需要能运行 `python3`、`dpkg-deb` 的 x86-64 Ubuntu WSL 及其 `/usr/share/common-licenses`。脚本默认选择 `Ubuntu` 发行版，名称不同时传入 `--distro`。建议单独安排大板布线和工具链构建，避免内存争用。
 
@@ -13,7 +13,7 @@ $py = '.\.venv\Scripts\python.exe'
 
 标题与按钮使用仓库内的 Fusion Pixel 字体子集。更改大量中文界面标签后，可用安装了 fontTools 与 Brotli 的 Python 执行 `python tools/pixel_font.py` 重新生成桌面字体。普通构建直接嵌入已有子集。许可随包存放在 `licenses/Fusion-Pixel-Font.txt`。
 
-## 1. 构建两个原生布线器
+## 1. 构建原生布线器
 
 [构建脚本](../tools/build_desktop_routers.py) 中的 `PINS` 锁定七个 Ubuntu Universe 软件包的相对路径、字节数和 SHA-256。缓存内文件名为 `<包名>.deb`。已有可用缓存时直接离线构建，只需读取它。
 
@@ -29,13 +29,13 @@ $py = '.\.venv\Scripts\python.exe'
 & $py -B tools/build_desktop_routers.py --verify --out build/desktop/routers-rebuilt --compare build/desktop/cross
 ```
 
-构建过程先复制并复核缓存，再通过 `dpkg-deb -x` 解包到临时目录。它以低优先级依次编译 [channel.cpp](../src/rededa/native/channel.cpp) 和 [compact.cpp](../src/rededa/native/compact.cpp)，无需 `sudo` 或安装系统包。工具链使用 GCC 13.2.0 的 POSIX 版本、MinGW-w64 13 和配套 binutils。
+构建过程先复制并复核缓存，再通过 `dpkg-deb -x` 解包到临时目录。它以低优先级编译 [compact.cpp](../src/rededa/native/compact.cpp)，无需 `sudo` 或安装系统包。工具链使用 GCC 13.2.0 的 POSIX 版本、MinGW-w64 13 和配套 binutils。
 
 ```text
 x86_64-w64-mingw32-g++-posix -std=c++17 -O2 -s -static -Wl,--no-insert-timestamp
 ```
 
-- `channel.exe` 和 `compact.exe` 为 x64 PE，链接时间戳为零。构建时用 `objdump -p` 检查导入表，只允许 `KERNEL32.dll` 和 `msvcrt.dll`。
+- `compact.exe` 为 x64 PE，链接时间戳为零。构建时用 `objdump -p` 检查导入表，只允许 `KERNEL32.dll` 和 `msvcrt.dll`。
 - `routers.json` 使用 `minechip/native-win-x64-1`，记录每个 C++ 源文件和对应可执行文件的 SHA-256。`--verify` 在 Windows 上就能核对当前源码、二进制、PE 头和许可，不启动 WSL。`--compare` 额外与已验证的参考目录逐项比对。源码变化时应重新构建并审查差异。
 - `licenses/` 包含 `gcc-mingw-w64-base-copyright.txt`、`mingw-w64-x86-64-dev-copyright.txt`、`GPL-3.txt` 和 `LGPL-3.txt`。前两份保留 GCC Runtime Library Exception 3.1 和 MinGW-w64 组件声明。四份文件的 SHA-256 必须匹配[打包脚本](../tools/package_desktop.py)中的 `CROSS_NOTICES`。升级工具链时一并核对许可证全文和哈希，不要跳过检查。
 

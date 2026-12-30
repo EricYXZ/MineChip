@@ -1,4 +1,4 @@
-param([string]$Take='demo01',[string]$Build='build/full_adder',[switch]$Gallery,[switch]$WaitForExit,[string]$Reload='',[switch]$BuildOnly,[string]$Shots='',[switch]$Osc,[string]$PythonExe='python',[string]$Workspace='',[string]$Play='',[switch]$Assemble)
+param([string]$Take='demo01',[string]$Build='build',[switch]$Gallery,[switch]$WaitForExit,[string]$Reload='',[switch]$BuildOnly,[string]$Shots='',[switch]$Osc,[string]$PythonExe='python',[string]$Workspace='',[string]$Play='',[switch]$Assemble)
 $ErrorActionPreference='Stop'
 $source = (Resolve-Path -LiteralPath "$PSScriptRoot/../..").Path
 $checkout = Split-Path -Parent $source

@@ -418,7 +418,7 @@ def place(spec, masters):
     if initial:
         extra.update(initial_state=initial, idle_state=state)
     return dict(
-        format="weave/2",
+        format="weave/3",
         top=spec["top"],
         brand="MineChip",
         **external,

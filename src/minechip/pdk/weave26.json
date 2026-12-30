@@ -1,5 +1,5 @@
 {
-  "process": "Weave 2 / Java 26.4",
+  "process": "Weave 3 / Java 26.4",
   "pitch":2, "layer_height":4, "min_y":-64, "max_y":319,
   "fanin":6, "clock_guard_gt":24, "rail_max":9,
   "cells":{

@@ -85,7 +85,6 @@ def test_repeat_build_and_manifest_bind_sources_binaries_and_licenses(fixture):
     assert {p.name for p in out.iterdir()} == {
         "licenses",
         "routers.json",
-        "channel.exe",
         "compact.exe",
     }
     with pytest.raises(ValueError, match="new output"):
@@ -95,7 +94,7 @@ def test_repeat_build_and_manifest_bind_sources_binaries_and_licenses(fixture):
     (out / "licenses/COPYING.txt").write_bytes(b"changed")
     with pytest.raises(ValueError, match="license"):
         builders.verify(out)
-    (builders.NATIVE / "channel.cpp").write_bytes(b"changed")
+    (builders.NATIVE / "compact.cpp").write_bytes(b"changed")
     with pytest.raises(ValueError, match="source or executable"):
         builders.verify(second)
 

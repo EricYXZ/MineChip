@@ -15,6 +15,7 @@ def _board():
     positions = [(x, 0, z) for x in range(16) for z in range(16)]
     return dict(
         blocks=[[*p, "blue_concrete", "ROM.row", "x"] for p in positions],
+        program_rom={"tag_prefix": "ROM."},
         low=[0, 0, 0],
         high=[15, 15, 15],
         registers={

@@ -59,6 +59,18 @@ class Oracle:
         def bits(nets):return ''.join('1' if v[k] else '0' for k in nets)
         return bits(self.out),bits(self.d)
 
+    def active_inputs(self):
+        from ..synth.stimulus import active_word
+        return active_word(self.c)
+
+    def reset_inputs(self):
+        # A sampled reset may preserve the contents of a storage array.
+        # This never constrains the source/physical equivalence miter.
+        if not self.m or self.n > 64 or self.m > 512:
+            return []
+        from ..synth.stimulus import reset_indices
+        return [list(self.c.inputs)[i] for i in reset_indices(self.n, self.initial, self.step)]
+
     def drive(self,words):
         q=self.initial;clk='0';vectors=[];states=[];edges=0;last=None
         for a in words:
@@ -182,7 +194,7 @@ class Oracle:
             if t:return t
         # A sampled game run does not weaken the all-input/all-state miter.
         rng=random.Random(2604)
-        reset=[i for i,name in enumerate(self.c.inputs) if name.lower() in ('rst','reset','i_rst')]
+        reset=[list(self.c.inputs).index(name) for name in self.reset_inputs()]
         actions=['0'*(self.n+1)]
         ncy=cycles or min(64,limit)
         for j in range(ncy):

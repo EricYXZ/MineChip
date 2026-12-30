@@ -39,7 +39,7 @@ def test_stale_portable_does_not_mask_a_new_desktop_build(tmp_path, monkeypatch)
     assert desktop.locate() == old
 
 
-def test_assembly_defaults_to_physical_snake(monkeypatch, capsys):
+def test_assembly_defaults_to_unrestricted_mask_with_explicit_profile_options(monkeypatch, capsys):
     from examples.snake import cpu
 
     image = cpu.image()
@@ -50,8 +50,8 @@ def test_assembly_defaults_to_physical_snake(monkeypatch, capsys):
     assert result["listing"] == image.listing()
     assert result["occupied"] == sum(w.bit_count() for w in image.words)
     with pytest.raises(ValueError, match="unsupported Vex flash"):
-        desktop.assemble(cpu.PROGRAM, top="vex_flash8")
-    assert desktop.assemble(ROOT / "examples/vexrom/well.S", "vex_flash8")["supplied"] == 64
+        desktop.assemble(cpu.PROGRAM, profile="rv32-store")
+    assert desktop.assemble(ROOT / "examples/vexrom/well.S", "rv32-store")["supplied"] == 64
 
 
 @pytest.mark.parametrize("ext,writer", [(".litematic", litematic), (".nbt", structure_nbt)])

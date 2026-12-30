@@ -35,20 +35,25 @@ class Circuit:
 
     @property
     def endpoints(self):
-        return list(dict.fromkeys([*self.next.values(),*self.outputs.values()]))
+        return list(dict.fromkeys([*self.next.values(), *getattr(self, "write_enable", {}).values(),
+                                   *self.outputs.values()]))
 
     @property
     def terminals(self):
-        return list(dict.fromkeys([*self.next.values(),*(v for v in self.outputs.values() if v not in self.state.values())]))
+        return list(dict.fromkeys([*self.next.values(), *getattr(self, "write_enable", {}).values(),
+                                   *(v for v in self.outputs.values() if v not in self.state.values())]))
 
     @property
     def sources(self):
         return [*self.state.values(),*self.inputs.values(),*self.ties]
 
     def as_dict(self):
-        return dict(inputs=self.inputs,state=self.state,clock=self.clock,
-                    cells={i:dict(op=c.kind,pins=c.args) for i,c in self.gates.items()},
-                    outputs=self.outputs,next=self.next,constants=self.ties)
+        result = dict(inputs=self.inputs,state=self.state,clock=self.clock,
+                      cells={i:dict(op=c.kind,pins=c.args) for i,c in self.gates.items()},
+                      outputs=self.outputs,next=self.next,constants=self.ties)
+        if getattr(self, "write_enable", None):
+            result["write_enable"] = self.write_enable
+        return result
 
 
 class Products:

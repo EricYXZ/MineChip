@@ -44,11 +44,6 @@ def _sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _image_sha(words):
-    raw = "".join(f"{word:08x}\n" for word in words).encode("ascii")
-    return hashlib.sha256(raw).hexdigest()
-
-
 def _settled(blocks, pins, words):
     """Recover the live address and check every mismatch and data line."""
     x, y = pins["x"], pins["y"]
@@ -72,7 +67,7 @@ def _settled(blocks, pins, words):
         )
         for lane, level in ((z, lo), (z + 2, hi)):
             # decode() proved each lane is continuous to its last consumer.
-            for a in range(x - 3, x - 128, -2):
+            for a in range(x - 3, x - 2 * len(words), -2):
                 if (a, y + 2, lane) not in blocks:
                     break
                 _need(flag(a, 2, lane) == level, f"unstable address track at bit {bit}")
@@ -411,7 +406,7 @@ def _publish(temporary, dest):
 
 
 def patch(source_zip, dest_zip, pins, words, *, world_name=None):
-    """Burn a 64-word image into a new ZIP and return the offline evidence.
+    """Burn a mask image into a new ZIP and return the offline evidence.
 
     pins is the parsed program-rom.json of the original board. The optional
     world_name changes only the ZIP's top directory. All world contents other
@@ -422,14 +417,8 @@ def patch(source_zip, dest_zip, pins, words, *, world_name=None):
     _need(not dest.exists() and not dest.is_symlink(), "destination ZIP must be new")
     _need(isinstance(pins, dict), "expected a program ROM pin manifest")
     geo, low, high = program_readback._pins(json.dumps(pins).encode())
-    try:
-        image = tuple(words)
-    except TypeError as exc:
-        raise ValueError("program patch: expected 64 words") from exc
-    _need(
-        len(image) == 64 and all(type(w) is int and 0 <= w < 2**32 for w in image),
-        "expected 64 unsigned 32-bit words",
-    )
+    shape = program_rom.Shape.pins(geo)
+    image = shape.validate(words)
     source_sha = _sha(src)
     try:
         level = program_readback._zip_level(src)
@@ -487,9 +476,9 @@ def patch(source_zip, dest_zip, pins, words, *, world_name=None):
         scope="Offline Java 26.4 mask edit. Wait for vanilla propagation before starting the clock.",
         source_sha256=source_sha,
         archive_sha256=archive_sha,
-        before_hex_sha256=_image_sha(before),
-        hex_sha256=_image_sha(image),
-        binary_sha256=hashlib.sha256(struct.pack("<64I", *image)).hexdigest(),
+        before_hex_sha256=hashlib.sha256(shape.hex(before)).hexdigest(),
+        hex_sha256=hashlib.sha256(shape.hex(image)).hexdigest(),
+        binary_sha256=hashlib.sha256(shape.binary(image)).hexdigest(),
         selected_address=selected,
         changed_words=sorted({item["row"] for item in edits}),
         changed_bits=len(edits),

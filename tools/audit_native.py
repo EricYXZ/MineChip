@@ -1,4 +1,4 @@
-"""Run the native acceptance projects, allowing only the two C++ routers.
+"""Run the native acceptance projects, allowing only the C++ router.
 
 This is an experiment on trusted repository inputs, not a sandbox. It checks
 the Python import and subprocess paths, starts no game, and writes only into
@@ -65,19 +65,21 @@ def watch(events, portable=None):
                 len(argv) == 6
                 and argv[1:3] == ["-O3", "-std=c++17"]
                 and argv[3] == "-o"
-                and argv[5] in ("channel.cpp", "compact.cpp")
-                and re.fullmatch(r"(compact|channel)-[0-9a-f]{20}(\.exe)?", argv[4]),
+                and Path(argv[5]).name == "compact.cpp"
+                and Path(argv[5]).parent == Path(argv[4]).parent
+                and re.fullmatch(r"router-[a-zA-Z0-9_]+", Path(argv[5]).parent.as_posix())
+                and re.fullmatch(r"compact-[0-9a-f]{20}(\.exe)?", Path(argv[4]).name),
                 "unexpected compilation command",
             )
             required(
                 (Path(args[2]) / argv[5]).read_bytes()
-                == (ROOT / "src/rededa/native" / argv[5]).read_bytes(),
+                == (ROOT / "src/rededa/native" / "compact.cpp").read_bytes(),
                 "router source differs",
             )
             events["compiler"] += 1
         else:
             required(
-                len(argv) == 1 and re.fullmatch(r"(channel|compact)-[0-9a-f]{20}", tool),
+                len(argv) == 1 and re.fullmatch(r"compact-[0-9a-f]{20}", tool),
                 "unexpected subprocess " + tool,
             )
             events[tool.split("-")[0]] += 1
@@ -171,7 +173,7 @@ def main():
     if os.environ.get("MINECHIP_PORTABLE_ROUTERS"):
         from rededa.toolchain import bundled_helper
 
-        for name in ("channel", "compact"):
+        for name in ("compact",):
             path = bundled_helper(name)
             required(path is not None, "missing native router")
             portable[name] = path, sha(path)

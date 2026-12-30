@@ -101,7 +101,7 @@ def route(chip, root, name, span):
 
 
 def clock(chip, root, span, line):
-    """A split is legal only at the original matrix fork, south of the receiver."""
+    """A split is legal only at the original perimeter fork, south of the receiver."""
     if line == "rail":
         _chain(chip, root, chip.clock, span, step=True)
         return

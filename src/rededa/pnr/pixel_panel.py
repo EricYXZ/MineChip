@@ -94,12 +94,12 @@ def switch_sites(pack, nx, nz):
     direct = getattr(pack.plan.c, "program", {}).get("direct")
     taken = {z // 2 for _, z in pack.sites.values()}
     if direct:
-        from .program_bus import DIRECT_ROWS
+        from .program_bus import direct_rows
 
-        taken.update(DIRECT_ROWS)
+        taken.update(direct_rows(pack.plan.c.program))
     lanes = [i for i in range(8, nz) if i not in taken]
-    if len(lanes) < len(inputs) or len(inputs) > 8:
-        raise ValueError("lamp panel requires at most eight data switches and free input rows")
+    if len(lanes) < len(inputs):
+        raise ValueError("insufficient independent switch rows")
     avoid = {t for x, z in pack.sites.values() for t in (x // 2, x // 2 + 1)}
     if direct:
         from . import forest, htree
@@ -330,8 +330,6 @@ def attach(p):
         color = {"run": "lime_concrete", "clock": "red_concrete", "input": "cyan_concrete"}[
             pin["kind"]
         ]
-        if pin["name"] in ("reset", "prog"):
-            color = "orange_concrete"
         p.blocks[pin["socket"]] = color
         for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (-1, 1), (1, 1), (-1, -1), (1, -1)):
             q = x + dx, y + dy, z

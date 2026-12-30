@@ -29,7 +29,10 @@ def test_same_grid_trial_budget_improves_the_bcd_fixture_and_keeps_the_program(t
     attempts = [
         json.loads((tmp_path / p / "candidates.json").read_bytes()) for p in ("before", "after")
     ]
-    assert len(attempts[0]) == len(attempts[1]) == 2
+    # A single fixed-frame schedule replaces the early/late pair.
+    assert len(attempts[0]) == len(attempts[1]) == 1
+    assert attempts[0][0]["grid"] == attempts[1][0]["grid"]
+    assert all(rows[0]["schedule"] == "weave3" for rows in attempts)
     for metric in ("area", "blocks", "volume", "delay_rt", "period_gt"):
         assert new[metric] < old[metric]
     assert new["cts"]["source"]["period_gt"] < old["cts"]["source"]["period_gt"]

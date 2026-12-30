@@ -1,4 +1,4 @@
-"""Characterize placed Weave 2 cells with real pads and independent proof.
+"""Characterize placed Weave 3 cells with real pads and independent proof.
 
 Every area, materials count and propagation path belongs to a complete test
 fixture. The measurements are not intrinsic delays or hard-macro abstracts.
@@ -154,7 +154,7 @@ def specifications(fanin=6):
         buf.equation,
         buf.body,
         "rail",
-        "matrix",
+        "grid",
     )
     yield Spec("INV", "primitive", "反相器", ("a",), ("y",), "y = ¬a", "assign y = ~a;")
     for n in range(2, fanin + 1):
@@ -217,7 +217,7 @@ def specifications(fanin=6):
     )
     for name, title, signals, eq, statement, topology in [
         ("DFF", "上升沿触发器", "d", "d", "q <= d;", "grid"),
-        ("DFF_WALL", "墙体返回触发器", "d", "d", "q <= d;", "matrix"),
+        ("DFF_WALL", "墙体返回触发器", "d", "d", "q <= d;", "grid"),
         ("DFFE", "带使能触发器", "d en", "en ? d : q", "if (en) q <= d;", "auto"),
         (
             "DFFR",
@@ -276,6 +276,7 @@ def _options(spec, *, native=False):
         effort="fast",
         seed=17,
         clock_source="ring" if spec.family == "oscillator" else "external",
+        clock_span=7 if spec.name == "DFF_WALL" else None,
     )
 
 
@@ -433,6 +434,18 @@ def _arcs(e, rows):
             record(("clock",e.clock),("state",name),rt,(*points,r["q"]))
             continue
         emit(("d", name), r["d"])
+        if r.get("storage") == "locked_repeater":
+            # A DFFE samples a single side lock. Trace the data qualifier
+            # through this lock as an input to the next-state function,
+            # and the pulse itself as the clock launch path.
+            lock = e.locks[r["slave"]]
+            for src, (rt, points) in sorted(reached[lock].items()):
+                role = "slave_lock" if src[0] == "clock" else "d"
+                record(src, (role, name), rt, points)
+                if src[0] == "clock":
+                    _check(rt == r["close_rt"], "write aperture close mismatch")
+                    record(src, ("state", name), rt + e.delay[r["q"]], (*points, r["q"]))
+            continue
         for role in ("master", "slave"):
             emit((role + "_lock", name), e.locks[r[role]])
         lock = e.locks[r["slave"]]
@@ -1013,7 +1026,7 @@ body.mc-book header .mc-logo{filter:drop-shadow(2px 2px #111518)}
 </style><link rel="icon" type="image/svg+xml" href="__MC_ICON__"></head><body class="mc-book">
 <header>
 <b>__MC_BRAND__</b>
-<span>Weave 2</span><span>/</span>标准单元图鉴
+<span>Weave 3</span><span>/</span>标准单元图鉴
 <span class="wide" id="scope"></span>
 <details><summary>导出数据 ⌄</summary><div class="menu">
 <a href="book.json" download>图鉴 JSON</a><a href="cells.csv" download>单元总表 CSV</a>
@@ -1231,6 +1244,9 @@ def verify(out=DEFAULT, *, proof_engine=None):
     book = _book(tech, records)
     from .skin import matches_saved_view
     for name, content in _catalog_files(book, projections).items():
+        if name == "index.html" and tech.get("process", "").startswith("Weave 2 /"):
+            # Historical books bind the original banner in their manifest.
+            content = content.replace("<span>Weave 3</span>", "<span>Weave 2</span>")
         archived = (out / name).read_bytes()
         _check(
             matches_saved_view(archived, content.encode()) if name == "index.html"

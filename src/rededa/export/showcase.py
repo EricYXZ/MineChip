@@ -904,9 +904,28 @@ def _views(stage, layout, box, spawn, rule):
     return targets
 
 
+def replay(out, layout):
+    """Reconstruct published passive labels and recheck the full exhibit."""
+    if (layout.get("lamp_panel") and "panel_labels" not in layout
+            and (out / "showcase.json").is_file()
+            and (out / "signoff.json").is_file()):
+        import json
+        from ..pnr.panel_stage import archived_labels
+        from ..verify.closure import digest
+
+        frozen = json.loads((out / "signoff.json").read_bytes())
+        path = out / "place.mcfunction"
+        if frozen["bindings"].get(path.name) != digest(path):
+            raise ValueError("altered signed panel commands")
+        scene = json.loads((out / "showcase.json").read_bytes())
+        commands = path.read_text(encoding="utf-8-sig").splitlines()[:layout["display"]["commands"]]
+        layout = dict(layout, panel_labels=archived_labels(scene, commands))
+    return design(layout)
+
+
 def design(layout: dict) -> dict:
     """Compile a freestanding exhibition from actual voxel and terminal positions."""
-    if layout.get("lamp_panel") in ("4x6","8x16","16x16"):
+    if layout.get("lamp_panel"):
         from ..pnr.panel_stage import design as panel_stage
         return panel_stage(layout)
     lo, hi = _bounds(tuple(v[:3]) for v in layout["blocks"])

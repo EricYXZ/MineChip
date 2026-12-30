@@ -16,7 +16,7 @@ from collections import Counter
 from pathlib import Path
 from types import SimpleNamespace
 
-from .. import lvs,formal,rom,sram,meminfer,die,padcheck
+from .. import lvs,formal,rom,sram,meminfer,padcheck
 from .die import Geometry
 from ..export import dump
 from .layout import LAMP
@@ -128,7 +128,11 @@ def rotate(text,turn=0,mirror=False):
 
 
 def pins_of(p):
-    return [dict(name=n,direction=k,use=die.use(n,clock=p.clock),position=q,socket=q,face=f)
+    from ..export.macro_export import _bus, _ports
+
+    spec = dict(kind=p.spec.kind, width=p.spec.width, address_bits=max(1, (p.spec.depth - 1).bit_length()))
+    roles = {name: role for port, width, _, role in _ports(spec) for name in _bus(port, width)}
+    return [dict(name=n,direction=k,use=roles[n],position=q,socket=q,face=f)
             for k,f,table in (('input','north',p.inputs),('output','south',p.outputs)) for n,q in table.items()]
 
 

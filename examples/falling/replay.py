@@ -174,7 +174,12 @@ def _capture(project, folder, closure, spec, run, pins):
     )
     words = _camera_samples(project, closure, spec, run, pins)
     full = any(v["name"] == "live-console" for v in views["views"])
-    expected = clocked_plan(_manifest(project / "showcase.json"), spec, full=full)
+    scene = _manifest(project / "showcase.json")
+    expected = clocked_plan(scene, spec, full=full)
+    # Archived albums predate explicit camera sizes in the showcase.
+    if views != expected and "capture_size" not in scene:
+        size = [960, 1080] if len(pins) == 128 else [1280, 800]
+        expected = clocked_plan(dict(scene, capture_size=size), spec, full=full)
     require(views == expected, "unexpected camera viewpoints, edge numbers or settings")
     saved = status["saved"]
     require(len(saved) == len(expected["views"]) == status["total_views"], "incomplete capture")

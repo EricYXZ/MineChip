@@ -17,7 +17,7 @@ from tempfile import TemporaryDirectory
 from zipfile import ZIP_DEFLATED, ZipFile, ZipInfo
 
 from examples.snake import victory
-from minechip import snake_play
+from examples.snake import console as snake_play
 
 FILES = (*snake_play.FILES, "snake.csv", "snake-audit.json")
 LIMIT = 4096 * 5000

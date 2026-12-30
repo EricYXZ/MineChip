@@ -18,7 +18,7 @@ from pathlib import Path
 
 from .. import qualify, runtime, showcase
 from .camera_plan import clocked_plan as clocked_plan
-from .camera_plan import snake_plan
+from minechip import extensions
 from ..export import dump
 
 ROOT = qualify.ROOT
@@ -159,7 +159,7 @@ def aerial_plan(layout):
                 timeoutSeconds=1200,maxRenderTicks=2400)
 
 
-def _check_clocked(cfg, check, spec, *, snake=False):
+def _check_clocked(cfg, check, spec, *, strict=False):
     """Bind each saved view to the actual server sample, including duplicate angles."""
     origin = None
     for shot, receipt in zip(cfg["views"], check["saved"], strict=True):
@@ -168,26 +168,26 @@ def _check_clocked(cfg, check, spec, *, snake=False):
             edge and receipt.get("lamps") != spec["expected"][edge - 1]["out"]
         ):
             raise ValueError("camera missed the expected board output")
-        if not snake:
+        if not strict:
             continue
         if (
             receipt.get("file", "").replace("\\", "/") != f"screenshots/{shot['name']}.png"
             or receipt.get("width") != cfg["width"]
             or receipt.get("height") != cfg["height"]
         ):
-            raise ValueError("wrong snake framebuffer receipt")
+            raise ValueError("wrong framebuffer receipt")
         if edge:
             gt = receipt.get("sample_gt")
             if type(gt) is not int or gt < 0:
-                raise ValueError("missing snake game time")
+                raise ValueError("missing game time")
             baseline = gt - spec["sampleDelay"] - (edge - 1) * spec["period_gt"]
             if origin is None:
                 origin = baseline
             if baseline < 0 or baseline != origin:
-                raise ValueError("snake camera left the sampled clock edge")
+                raise ValueError("camera left the sampled clock edge")
 
 
-def shoot(project,*,sample=None,full=False,out=None,clocked=False,aerial=False,snake=False):
+def shoot(project,*,sample=None,full=False,out=None,clocked=False,aerial=False,preset=None):
     from minechip import verify as verify_v2
     project=Path(project).resolve()
     key=uuid.uuid4().hex[:10]
@@ -195,22 +195,26 @@ def shoot(project,*,sample=None,full=False,out=None,clocked=False,aerial=False,s
     if dest.exists():raise ValueError("use a fresh photo directory")
     status=read(project/"closure.json")
     if status.get("status")!="CLOSED":raise ValueError("a released chip is required")
-    if snake and (status.get("top") != "vex_snake" or aerial or full or sample is not None):
-        raise ValueError("--snake needs a released vex_snake without --sample, --aerial or --full")
+    if preset and (aerial or full or sample is not None or not (project/"showcase.json").is_file()
+                  or not (project/"osc.json").is_file()):
+        raise ValueError("a camera preset needs a released panel without --sample, --aerial or --full")
     result=verify_v2.verify(project)
     # verify() has already audited the full layout and ROM. The square camera
     # only needs the signed display pins and trace, not a second 100+ MB parse.
-    layout=None if snake else read(project/"layout.json")
-    if snake:
+    layout=None if preset else read(project/"layout.json")
+    if preset:
         clocked=True
         spec=read(project/"osc.json")
-        cfg=snake_plan(read(project/"showcase.json"),spec)
+        recipe=extensions.handler("photos",preset)
+        if recipe is None:
+            raise ValueError("unknown camera preset")
+        cfg=recipe(read(project/"showcase.json"),spec)
     elif aerial:
         if clocked or full or sample is not None:
             raise ValueError("aerial views use the stopped board without other photo modes")
         cfg=aerial_plan(layout)
     elif clocked:
-        if sample is not None or layout.get("lamp_panel") not in ("4x6","8x16","16x16"):
+        if sample is not None or not layout.get("lamp_panel"):
             raise ValueError("clocked camera needs a clean panel board without --sample")
         spec=read(project/"osc.json")
         cfg=clocked_plan(read(project/"showcase.json"),spec,full=full)
@@ -237,7 +241,7 @@ def shoot(project,*,sample=None,full=False,out=None,clocked=False,aerial=False,s
     check=read(recorded/"shot-status.json")
     if check["status"]!="PASS":raise ValueError("incomplete capture")
     if clocked:
-        _check_clocked(cfg,check,spec,snake=snake)
+        _check_clocked(cfg,check,spec,strict=bool(preset))
     dest.mkdir(parents=True)
     dump(dest/"photo-views.json",cfg)
     images={}
@@ -257,7 +261,9 @@ def main(args=None):
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument("project",type=Path)
     p.add_argument("--clocked",action="store_true",help="photograph each changed lamp word from the free-running display board")
-    p.add_argument("--snake",action="store_true",help="photograph the 16x16 snake at startup, first move and visible growth using only RUN")
+    for preset in extensions.names("photos"):
+        p.add_argument("--"+preset, action="store_const", const=preset, dest="preset",
+                       help="use the installed clock-triggered camera preset")
     p.add_argument("--aerial",action="store_true",help="survey the parked register array, stack and wall driver")
     p.add_argument("--sample",type=int,help="replay through this 1-based manual vector before photography")
     p.add_argument("--full",action="store_true",help="include the clock, IO and macro close-ups")

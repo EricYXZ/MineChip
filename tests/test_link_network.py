@@ -31,7 +31,7 @@ def bank(tmp_path_factory):
                 "--clock-source",
                 "external",
                 "--topology",
-                "matrix",
+                "grid",
             ]
         )
         assert cli.main(
@@ -121,7 +121,7 @@ def test_twelve_parallel_wires_drive_all_lanes(tmp_path):
         EXAMPLES / "bus12.sv",
         out=src,
         display=False,
-        physical=dict(mapper="factor", effort="fast", topology="matrix"),
+        physical=dict(mapper="factor", effort="fast", topology="grid"),
     )
     out = tmp_path / "network"
     link.compile_link(src, src, out, send="result", receive="payload", span=8)

@@ -13,7 +13,7 @@ def add(p,dx=0,dy=0,dz=0):
 
 class Chip:
     """Only physical primitives are written here. Each voxel has a unique owner."""
-    # Hard-macro and display geometries also use sources() without a matrix initializer.
+    # Hard-macro and display geometries also use sources() without a routed core.
     input_span = clock_link = None
 
     def __init__(self,placement,pdk,io='local',base=64,half_rt=150,*,input_span=None,clock_link=None):
@@ -26,7 +26,7 @@ class Chip:
         self.plan=plan=placement.plan
         self.pack=placement
         self.distributed_io=bool(getattr(placement,'distributed_io',False))
-        self.packed=hasattr(placement,'sites')
+        self.packed=hasattr(placement,'sites') and not getattr(placement,'edge_contacts',False)
         self.front=getattr(placement,'front',False)
         self.half_rt=half_rt
         self.pads=[]
@@ -41,20 +41,10 @@ class Chip:
         self.panel=False
         self.clock=plan.c.clock
         if hasattr(placement,'lower_pins'):
-            from .near_place import DROP
-            if getattr(placement,'compact_decks',False):
-                from .near_place import ingress_drop
-                placement.switch_level=base-ingress_drop(placement)
-                # RUN/STEP share the walking deck with the data levers.
-                # Pass the ring below the switch support row while keeping
-                # the RUN lever within two blocks of the data contacts.
-                placement.clock_root_y=placement.switch_level-6
-                if getattr(placement,'stacked',False):
-                    from .near_place import bank_floor
-                    # A full pair of inversions must precede the lowest tap.
-                    placement.clock_root_y=base+bank_floor(placement)-4
-            else:
-                placement.switch_level=base-DROP
+            from .near_place import bank_floor, ingress_drop
+            placement.switch_level=base-ingress_drop(placement)
+            # Every bank must see a positive-phase tap above the shared root.
+            placement.clock_root_y=base+bank_floor(placement)-4
         self.depth=plan.depth
         self.shelf=min(plan.returns.values(),default=plan.depth)
         self.gaps=dict.fromkeys(sorted(set(plan.returns.values())),4)
@@ -88,6 +78,9 @@ class Chip:
         if hasattr(placement,'lower_pins'):
             from .near_emit import attach as attach_banks
             attach_banks(self)
+        if self.packed and hasattr(plan.c, 'physical_groups'):
+            from .free_route import route
+            self.local_routes = route(self)
         self.refresh()
 
     def refresh(self):
@@ -207,6 +200,9 @@ class Chip:
         gap=self.gaps.get(d-1,0)
         outs=set(self.plan.c.outputs.values())
         axis='z' if d%2 else 'x'
+        jogs=getattr(pack,'jogs',{})
+        if jogs:
+            from .local_jog import emit as emit_jog
         for n,gate in row.items():
             k=d,n
             a=2*pack.coord[k]
@@ -233,11 +229,14 @@ class Chip:
                     self.put(pt(u,-3),TORCH)
                     self.vias.append(dict(stage=d,src=v,dst=n,kind='vertical_inverter',
                                       start=pt(u,-4-gap),end=pt(u,-2)))
+                branch=jogs.get((k,0))
                 for u in range(min([c,*pins]),max([c,*pins])+1):
+                    if branch and 2*branch[0][0]<u<2*branch[-1][0]:continue
                     if u%2:
                         self.diode(pt(u,-2),direction(1 if u<c else -1))
                     else:
                         self.solid(pt(u,-2),'join' if u in pins else axis)
+                if branch:emit_jog(self,k,0,branch,y-2)
                 self.role='gate'
                 if gate.inv:
                     step=span.step
@@ -248,18 +247,24 @@ class Chip:
                     self.put(pt(s,-1),TORCH)
                 if d==self.depth and n in outs:
                     self.role='output'
-                    self.put(pt(s),LAMP)
+                    if self.distributed_io:
+                        self.solid(pt(s),'gate')
+                    else:
+                        self.put(pt(s),LAMP)
                     self.pins[n]=pt(s)
                 else:
                     self.solid(pt(s),'gate' if len(pins)>1 else axis)
                 self.cells.append(dict(stage=d,id=n,pins=gate.args,kind=gate.kind,
                                        pos=pt(s,-1),bypass=(gate.args==(n,))))
             self.role=axis
+            branch=jogs.get((k,1))
             for u in range(min([s,*sinks]),max([s,*sinks])+1):
                 if u==s:continue
+                if branch and 2*branch[0][0]<u<2*branch[-1][0]:continue
                 if u%2:
                     self.diode(pt(u),direction(1 if u>s else -1))
                 else:self.solid(pt(u),axis)
+            if branch:emit_jog(self,k,1,branch,y)
             if not d and not self.depth and n in outs:
                 self.role='output'
                 self.diode(pt(1),direction(1))

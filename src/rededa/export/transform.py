@@ -86,7 +86,7 @@ def transform(layout, blocks, entities, low, high, angle, colors):
         x, y, z = rotate(local, size, turns)
         return x + low[0], y + low[1], z + low[2]
 
-    extractable = layout.get("format") in ("weave/2", "minechip/hex-layout-1", "minechip/event-layout-1")
+    extractable = layout.get("format") in ("weave/2", "weave/3", "minechip/hex-layout-1", "minechip/event-layout-1")
     if colors and not extractable:
         raise ValueError("color replacement requires a Weave layout with extractable LVS")
     states = set(blocks.values())

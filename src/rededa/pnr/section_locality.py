@@ -72,7 +72,7 @@ def profile(layout, *, inputs=None, edges=40, min_y=-64, max_y=319):
     if type(edges) is not int or not 1 <= edges <= 256:
         raise ValueError("expected 1..256 sampled cycles")
     if (
-        layout.get("format") != "weave/2"
+        layout.get("format") not in ("weave/2", "weave/3")
         or not layout.get("oscillator")
         or layout.get("memories")
         or layout.get("sram")

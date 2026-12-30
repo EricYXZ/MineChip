@@ -15,6 +15,9 @@ The placed mask and its wiring still require block-level extraction.
 from __future__ import annotations
 
 from pathlib import Path
+import re
+
+from . import open_program
 
 from .. import (
     formal,
@@ -31,9 +34,7 @@ from .. import (
 )
 from ..verify.phase_proof import _proof, _require, _save, _sha
 
-_DATA = tuple(f"rom_data[{i}]" for i in range(32))
 _OPTIONS = dict(frontend="native", adder="prefix", case_style="parallel")
-_PARTITION = dict(reset="reset", phases=160, loop=82)
 
 
 def _read_open(files, top, defines, keep):
@@ -70,16 +71,39 @@ def _image(words):
     return "".join(f"{w:08x}\n" for w in words).encode("ascii")
 
 
+def _interface(program):
+    """Find a standalone, purely combinational one-port instruction table."""
+    modules = reference_rtl_parse.parse_modules([program])
+    if len(modules) != 1:
+        return None
+    name, child = next(iter(modules.items()))
+    if sorted(p.direction for p in child.ports) != ["input", "output"]:
+        return None
+    shape, _, sequential = reference_rtl_native._Design(modules, True).compile(name, None)
+    if sequential or sorted(shape) != [("input", 6), ("output", 32)]:
+        return None
+    return name, {p.direction: p.name for p in child.ports}
+
+
+def _table(files):
+    candidates = []
+    for path in files:
+        try:
+            if _interface(path) is not None:
+                candidates.append(path)
+        except (ValueError, KeyError):
+            continue
+    _require(len(candidates) == 1, "expected a unique instruction table compilation unit")
+    return candidates[0]
+
+
 def _check_rom(program, words):
     """Check even addresses and instruction bits unused by the running CPU."""
-    module = reference_rtl_native.compile_module([program], "program_rom")
+    interface = _interface(program)
+    _require(interface is not None, "expected a combinational instruction ROM")
+    module = reference_rtl_native.compile_module([program], interface[0])
     ref = gold.decode(module, (), tool=gold.SELF_REFERENCE)
-    inputs = [f"addr[{i}]" for i in range(6)]
-    outputs = [f"data[{i}]" for i in range(32)]
-    _require(
-        set(ref.inputs) == set(inputs) and set(ref.outputs) == set(outputs),
-        "expected a combinational instruction ROM with 6 address and 32 data bits",
-    )
+    inputs, outputs = list(ref.inputs), list(ref.outputs)
     try:
         for row, word in enumerate(words):
             values = {"0": False, "1": True}
@@ -87,7 +111,7 @@ def _check_rom(program, words):
             for key, gate, args in ref.gates:
                 values[key] = formal._gold_gate(redproof._Boolean, gate, [values[a] for a in args])
             actual = sum(int(values[ref.outputs[k]]) << i for i, k in enumerate(outputs))
-            _require(actual == word, f"program.sv and instruction image differ at word {row}")
+            _require(actual == word, f"instruction table and image differ at word {row}")
     except KeyError as exc:
         raise ValueError("undefined bit in instruction ROM") from exc
 
@@ -102,16 +126,13 @@ def _compose(core, words, address):
         len(address) == len(set(address)) == 6 and set(address) <= core.state_bits.keys(),
         "six distinct instruction address Qs are required",
     )
-    _require(
-        core.ports.get("rom_data") == ("In", list(_DATA)) and set(_DATA) <= core.inputs.keys(),
-        "expected a 32-bit rom_data input",
-    )
+    port, labels = open_program.data_port(core)
     graph = rtl.Graph()
     graph.clock = core.clock
-    graph.ports = {k: v for k, v in core.ports.items() if k != "rom_data"}
+    graph.ports = {k: v for k, v in core.ports.items() if k != port}
     mapping = {1: 1}
     for name, old in core.inputs.items():
-        if name not in _DATA:
+        if name not in labels:
             graph.inputs[name] = mapping[old] = graph.make("IN", name)
     for name, old in core.state_bits.items():
         graph.state_bits[name] = mapping[old] = graph.make("IN", name)
@@ -130,7 +151,7 @@ def _compose(core, words, address):
         append("OR", (-q if row & (1 << i) else q for i, q in enumerate(pc))) for row in range(64)
     ]
     data = {}
-    for i, name in enumerate(_DATA):
+    for i, name in enumerate(labels):
         taps = [-rows[j] for j, word in enumerate(words) if word & (1 << i)]
         data[name] = mapping[core.inputs[name]] = append("OR", taps or [-1])
     for k, (op, args) in core.nodes.items():
@@ -148,7 +169,7 @@ def _open(graph, rows, data, certificate, address):
     core = rtl.Graph()
     core.clock = graph.clock
     core.ports = {k: v for k, v in graph.ports.items() if v[0] == "In"}
-    core.ports["rom_data"] = ("In", list(_DATA))
+    core.ports[next(iter(data)).rsplit("[", 1)[0]] = ("In", list(data))
     core.ports.update({k: v for k, v in graph.ports.items() if v[0] == "Out"})
     core.inputs = {**graph.inputs, **data}
     core.outputs = graph.outputs.copy()
@@ -167,21 +188,23 @@ def _open(graph, rows, data, certificate, address):
     reduced = phase_reduce._project(core, certificate)
     for key in roots:
         del reduced.outputs[key]
-    _require(not set(_DATA) <= set(reduced.unused_inputs), "instruction data bus is bypassed")
+    _require(not set(data) <= set(reduced.unused_inputs), "instruction data bus is bypassed")
     return reduced
 
 
 def _close(raw, addresses, program):
-    port = ", input wire [31:0] rom_data"
     lines = raw.splitlines()
-    _require(
-        len(lines) >= 4 and lines[2].count(port) == 1 and "endmodule" in lines,
-        "missing structural instruction data port",
-    )
-    lines[2] = lines[2].replace(port, "")
-    lines.insert(3, "wire [31:0] rom_data;")
+    _require(len(lines) >= 4 and "endmodule" in lines, "missing structural instruction header")
+    matches = list(re.finditer(r", input wire \[31:0\] ([A-Za-z_][A-Za-z_0-9$]*)", lines[2]))
+    _require(len(matches) == 1, "missing structural instruction data port")
+    match = matches[0]
+    port = match[1]
+    lines[2] = lines[2][:match.start()] + lines[2][match.end():]
+    lines.insert(3, f"wire [31:0] {port};")
     bus = "{" + ",".join(reversed(addresses)) + "}"
-    lines.insert(lines.index("endmodule"), f"program_rom imem(.addr({bus}), .data(rom_data));")
+    module, pins = _interface(program)
+    lines.insert(lines.index("endmodule"),
+                 f"{module} imem(.{pins['input']}({bus}), .{pins['output']}({port}));")
     return ("\n".join(lines) + "\n").encode() + program.read_bytes()
 
 
@@ -232,9 +255,7 @@ def _validate_receipt(directory, top, report, correspondence):
         and report["status"] == "PROVED"
         and report["top"] == top
         and report["adder"] == "prefix"
-        and report["reset_partition"] == _PARTITION["reset"]
-        and report["phases"] == _PARTITION["phases"]
-        and report["loop"] == _PARTITION["loop"]
+        and open_program.bound_partition(directory, report)
         and not image.is_symlink()
         and not closed.is_symlink()
         and rom["core_sha256"] == _sha(directory / "core.sv")
@@ -246,7 +267,7 @@ def _validate_receipt(directory, top, report, correspondence):
         "instruction core binding differs",
     )
     _require(
-        rom["data"] == list(_DATA)
+        len(rom["data"]) == len(set(rom["data"])) == 32
         and type(rom["address"]) is list
         and all(type(name) is str for name in rom["address"])
         and len(rom["address"]) == len(set(rom["address"])) == 6
@@ -261,8 +282,7 @@ def audit(folder, roots, opened, report, *, replay):
     """Check ROM-specific material after the shared phase project checks."""
     rom = report["rom"]
     _validate_receipt(folder, report["top"], report, redproof._read(folder / "state-map.json"))
-    program = next((p for p in roots if p.name == "program.sv"), None)
-    _require(program is not None, "missing archived program.sv")
+    program = _table(roots)
     raw = (folder / "core.sv").read_bytes().decode("utf8")
     _require(
         _close(raw, rom["projected_address"], program) == (folder / "projected.sv").read_bytes(),
@@ -304,10 +324,10 @@ def read_core(phase_dir, top):
         and len(correspondence) == len(graph.state_bits),
         "open core lost a retained state",
     )
+    _, data = open_program.data_port(graph)
     _require(
-        list(graph.inputs)[-32:] == list(_DATA)
-        and graph.ports.get("rom_data") == ("In", list(_DATA))
-        and not set(_DATA) <= set(graph.unused_inputs),
+        (not summary.exists() or data == redproof._read(summary)["rom"]["data"])
+        and not set(data) <= set(graph.unused_inputs),
         "open core lost its instruction terminals",
     )
     return graph
@@ -319,17 +339,15 @@ def certify(
     """Prove the full ROM-connected design and its zero-start specialization.
 
     Supply 64 unsigned words and six Q names in ascending address-bit order.
-    The closed source set includes program.sv with a program_rom(addr, data)
-    module. The open set has the same top and replaces that module with a
-    32-bit rom_data input. Returns (projected.sv path, phase receipt).
+    The closed source set includes a standalone combinational table.
+    The open set replaces it with one independent 32-bit input. Returns (projected.sv path, phase receipt).
     """
     directory = Path(out)
     files, open_files = list(map(Path, files)), list(map(Path, open_files))
     words, address, defines = list(words), list(address), list(defines)
     image = _image(words)
     sources, open_sources = _sources(files), _sources(open_files)
-    program = next((f for f in files if f.name == "program.sv"), None)
-    _require(program is not None, "missing program.sv")
+    program = _table(files)
     _check_rom(program, words)
     summary = directory / "binding.json"
     cert = directory / "cover.json"
@@ -349,14 +367,15 @@ def certify(
     graph, rows, data = _compose(design, words, address)
     del design
     protected = {*rows, *data.values(), *(graph.state_bits[k] for k in address)}
+    partition = open_program.partition(directory, graph=None if replay else graph)
     if replay:
         certificate = redproof._read(cert)
         _require(
-            all(certificate[k] == v for k, v in _PARTITION.items()),
+            open_program.bound_partition(directory, claimed),
             "instruction phase partition differs",
         )
     else:
-        certificate = phase_reduce.cover(graph, **_PARTITION)
+        certificate = phase_reduce.cover(graph, **partition)
         for k in protected:
             certificate["constants"].pop(str(k), None)
             certificate["aliases"].pop(str(k), None)
@@ -407,9 +426,9 @@ def certify(
         top=top,
         defines=defines,
         adder="prefix",
-        reset_partition=_PARTITION["reset"],
-        phases=_PARTITION["phases"],
-        loop=_PARTITION["loop"],
+        reset_partition=partition["reset"],
+        phases=partition["phases"],
+        loop=partition["loop"],
         sources=sources,
         projected_sha256=_sha(source),
         state_map_sha256=_sha(pins),
@@ -426,7 +445,7 @@ def certify(
             words=words,
             address=address,
             projected_address=projected_address,
-            data=list(_DATA),
+            data=list(data),
             open_sources=open_sources,
             core_sha256=_sha(core),
             program_sha256=_sha(hexfile),

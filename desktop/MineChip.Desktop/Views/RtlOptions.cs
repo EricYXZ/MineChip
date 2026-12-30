@@ -83,20 +83,18 @@ internal sealed class RtlOptions : Grid
         TextField(1,"--library","存储宏库","选择存储器规格清单、library.json 或单个主单元的 manifest.json。",browse:()=>ChooseJson("--library","选择存储宏清单"));
         TextField(1,"--reuse-macros","复用存储宏","选择已签核的工程目录，保留相同存储宏的引脚、坐标和证明。留空重新布局。",browse:ChooseParent);
         Check(1,"--clock-gating","局部写入门控","提取稳定的写使能，控制一个或多个寄存器。单比特外部时钟仍可使用紧凑铜灯单元。");
-        Choice(1,"--topology","布局拓扑","矩阵或折叠网格。指定网格尺寸时将采用网格布局。",
-            ("auto","自动"),("matrix","矩阵"),("grid","折叠网格"));
-        Choice(1,"--router","布线器","在红石网格上搜索无碰撞连线，可继续压缩已有合法网格。",
-            ("adaptive","自适应"),("classic","经典"),("continuation","连续压缩"));
+        Choice(1,"--topology","布局拓扑","根据电路需求规划固定外框，按层分配布线空间。",
+            ("auto","自动"),("grid","折叠网格"));
         Choice(1,"--return-path","垂直回送","侦测器列或墙柱回传。关键路径模式仅适用于折叠寄存器网格。",
             ("auto","自动"),("column","侦测器列"),("wall","墙柱"),("critical","关键路径墙柱"));
-        Choice(1,"--io","输入输出","动力铁轨输入接入矩阵边缘。使用板载环振时请选择周边引脚，在约束页单独设置时钟主干。",
+        Choice(1,"--io","输入输出","动力铁轨输入接入外框边缘。使用板载环振时请选择周边引脚，在约束页单独设置时钟主干。",
             ("pads","周边引脚"),("local","本地端子"),("rail","动力铁轨"));
         Choice(1,"--schedule","层级调度","分层回传允许短路径在中间层结束。含两组可抽离阵列和 64×32 ROM 的工程可使用近存分簇，配合紧凑映射和 H 树。默认直接引出分布式接口。",
             ("auto","自动"),("early","前置"),("late","后置"),("alap","尽量后置"),("balanced","均衡"),("banked","寄存器组"),("compact","分层回传"),("clustered","近存分簇"));
         Choice(1,"--lamp-panel","输出灯阵","按顶层端口位序排列直接寄存器输出，最多支持八个数据拨杆。需要板载环振和周边引脚。",
             ("","普通引脚"),("4x6","4 × 6"),("8x16","8 × 16"),("16x16","16 × 16"));
         TextField(1,"--activity-edges","活动采样拍数","用指定拍数的稳定翻转数据优化寄存器网格走线。留空关闭。",min:0,max:65536);
-        TextField(1,"--input-span","输入距离","外部拉杆到矩阵入口的距离，7 至 256 格。周边引脚使用中继器，动力铁轨使用侦测器链。留空使用默认走线。",min:7,max:256);
+        TextField(1,"--input-span","输入距离","外部拉杆到引脚面的距离，7 至 256 格。周边引脚使用中继器，动力铁轨使用侦测器链。留空使用默认走线。",min:7,max:256);
         TextField(1,"--grid","网格尺寸","例如 16x12 或 16x12x2，依次为 X、Z、寄存器列数。留空自动搜索。");
         TextField(1,"--wall-budget","墙柱上限","仅适用于关键路径墙柱。允许零条。",min:0);
         TextField(1,"--seed","布局种子","固定伪随机种子以复现实验。","17",0);
@@ -126,7 +124,7 @@ internal sealed class RtlOptions : Grid
         {
             clockHint.Text=Get("--clock-source")=="ring"
                 ?"板载环振使用周边引脚。时钟主干可以单独选动力铁轨。"
-                :"指定 7 至 256 格距离时，自动模式使用外部时钟和矩阵。";
+                :"指定 7 至 256 格距离时，自动模式使用外部时钟和周边引脚。";
         }
         ((ComboBox)_fields["--clock-source"].Editor).SelectionChanged+=(_,_)=>UpdateClockHint();
         UpdateClockHint();
@@ -395,8 +393,6 @@ internal sealed class RtlOptions : Grid
             throw Error("--io","长距离时钟需要外部引脚。请将输入输出改为周边引脚。");
         if(ring)
         {
-            if(Get("--topology")=="matrix")
-                throw Error("--topology","长距离板钟使用单列寄存器网格。请选择自动或折叠网格。");
             if(Get("--cts") is not ("auto" or "tree"))
                 throw Error("--cts","长距离板钟需要平衡树。请将时钟分配改为自动或平衡树。");
             if(Get("--grid") is {Length:>0} grid)
@@ -408,8 +404,8 @@ internal sealed class RtlOptions : Grid
         }
         else
         {
-            if(Get("--topology")=="grid"||Get("--grid")!="")
-                throw Error("--topology","长距离外部时钟使用矩阵。请清空网格尺寸并选择自动或矩阵布局。");
+            if(Get("--grid")!="")
+                throw Error("--grid","长距离外部时钟需要自动规划引脚面。请清空网格尺寸。");
             if(Get("--return-path") is not ("auto" or "wall"))
                 throw Error("--return-path","长距离外部时钟需要墙柱回送。请选择自动或墙柱。");
             if(Get("--cts") is not ("auto" or "trunk"))
@@ -493,9 +489,9 @@ internal sealed class RtlOptions : Grid
         ValidateClockLine();
         if(Get("--mapper")=="bulb"||Get("--clock-gating")=="true")
         {
-            if(Get("--mapper") is not ("auto" or "bulb")||Get("--topology") is not ("auto" or "matrix")||
+            if(Get("--mapper") is not ("auto" or "bulb")||
                 Get("--io")!="pads"||Get("--grid")!=""||Get("--pipeline-stages")!="")
-                throw Error("--clock-gating","铜灯与局部门控使用自动或矩阵拓扑和周边引脚。请关闭流水线。");
+                throw Error("--clock-gating","铜灯与局部门控需要自动尺寸和周边引脚。请关闭流水线。");
         }
         if(Get("--pipeline-stages")!=""&&(Get("--cell")!=""||Get("--reuse-macros")!=""||Get("--mapper")=="compound"))
             throw Error("--pipeline-stages","流水线会改变寄存器布局。请关闭固定单元与原位复用。");
@@ -514,14 +510,12 @@ internal sealed class RtlOptions : Grid
             throw Error("--return-path","设置墙柱上限时，请选择“关键路径墙柱”回送。");
         if(Get("--max-period-gt")!=""&&Get("--clock-source")=="external")
             throw Error("--clock-source","外部时钟没有可测的板载环振周期。请选择板载红石环振，或清空周期上限。");
-        if(Get("--topology")=="matrix"&&Get("--grid")!="")
-            throw Error("--grid","矩阵布局不能指定折叠网格尺寸。请清空尺寸或切换到网格布局。");
-        if(Get("--input-span")!=""&&(Get("--io")=="local"||Get("--topology")=="grid"||Get("--grid")!=""||
+        if(Get("--input-span")!=""&&(Get("--io")=="local"||Get("--grid")!=""||
             Get("--clock-source")=="ring"||Get("--mapper") is "bulb" or "compound"||Get("--clock-gating")=="true"||
             Get("--macro") is not ("auto" or "logic")||Get("--cell")!=""||Get("--library")!=""||Get("--reuse-macros")!=""))
-            throw Error("--input-span","指定距离时请选择矩阵布局、周边引脚或动力铁轨和外部时钟，并清空固定单元和存储宏。");
-        if(Get("--io")=="rail"&&(Get("--topology")=="grid"||Get("--grid")!=""))
-            throw Error("--io","动力铁轨输入需要矩阵布局。折叠网格可使用周边引脚或本地端子。");
+            throw Error("--input-span","指定距离时请选择周边引脚或动力铁轨和外部时钟，并清空网格尺寸、固定单元和存储宏。");
+        if(Get("--io")=="rail"&&Get("--grid")!="")
+            throw Error("--io","动力铁轨输入需要自动规划引脚面。请清空网格尺寸。");
         if(Get("--macro") is "rom" or "sram" && (Get("--clock-source")=="ring"||Get("--grid")!=""||_tracePath!=null))
             throw Error("--macro","专用 ROM 和 SRAM 采用独立阵列和内建测试，不能指定环振、网格尺寸或 CSV 激励。");
         if(_tracePath!=null&&TraceContent==null&&(!File.Exists(_tracePath)||!Path.GetExtension(_tracePath).Equals(".csv",StringComparison.OrdinalIgnoreCase)))

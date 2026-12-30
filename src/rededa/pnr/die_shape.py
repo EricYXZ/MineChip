@@ -88,7 +88,15 @@ def _rectangles(modules):
     return rows, _fraction(sum(r["footprint"] for r in rows), sum(r["box_area"] for r in rows))
 
 
-def measure(blocks, low, high, registers, pads, clusters):
+def _owners(banks, rom):
+    """Map emitted tag namespaces to their actual placed memory instances."""
+    owners = {desc.get("tag_prefix", name + "."): name for name, desc in banks.items()}
+    if rom and rom.get("tag_prefix"):
+        owners[rom["tag_prefix"]] = rom.get("instance", "program_rom")
+    return owners
+
+
+def measure(blocks, low, high, registers, pads, clusters, *, owners=None):
     """Measure the complete physical package. Include clock and pad geometry."""
     x0, y0, z0 = low
     x1, y1, z1 = high
@@ -99,6 +107,8 @@ def measure(blocks, low, high, registers, pads, clusters):
     projected = set()
     slices = [set() for _ in range((size[1] + 15) // 16)]
     modules = defaultdict(set)
+    # Longest namespace first so a child cannot be absorbed by its parent.
+    prefixes = tuple(sorted((owners or {}).items(), key=lambda pair: -len(pair[0])))
     modules_by_word = {w: r["name"] for r in clusters.get("groups", []) for w in r["words"]}
     returns = Counter()
     count = 0
@@ -111,9 +121,10 @@ def measure(blocks, low, high, registers, pads, clusters):
         slices[(y - y0) // 16].add((a, b))
         if role == "return":
             returns[x, z] += 1
-        if tag.startswith(("ROM.", "ram.", "cpu.cpuregs.")):
-            family = "ROM" if tag.startswith("ROM.") else "RAM" if tag.startswith("ram.") else "RF"
-            modules[family].add((a, b))
+        for prefix, family in prefixes:
+            if tag.startswith(prefix):
+                modules[family].add((a, b))
+                break
         count += 1
     if not count:
         raise ValueError("cannot score an empty die")
@@ -185,7 +196,9 @@ def from_chip(chip):
         (*pos, block, chip.tags[pos], chip.classes[pos]) for pos, block in chip.blocks.items()
     )
     return measure(
-        entries, chip.low, chip.high, chip.registers, chip.pads, chip.plan.c.cluster_report
+        entries, chip.low, chip.high, chip.registers, chip.pads,
+        getattr(chip.plan.c, "cluster_report", {}),
+        owners=_owners(getattr(chip, "near_banks", {}), getattr(chip, "program_rom", None)),
     )
 
 
@@ -197,6 +210,7 @@ def from_layout(layout):
         layout["registers"],
         layout.get("pads", ()),
         layout.get("clusters", {}),
+        owners=_owners(layout.get("near_banks", {}), layout.get("program_rom")),
     )
 
 

@@ -99,7 +99,7 @@ def _paths(cost, pack, paths, axis, variables, left, margin, strength):
         if not k[0] or min(arrival, tail) < 0 or arrival + tail < peak - margin:
             continue
         if not axis and k in paths.endpoints:
-            w = weight(arrival + abs(paths.seam[k] - paths.endpoints[k]) + 2)
+            w = weight(arrival + abs(paths.seam[k] - paths.endpoints[k]) + paths.capture[k])
             if w:
                 cost.pair(variables[k], left[k], w)
         for u in pack.sources[k]:

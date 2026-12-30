@@ -32,6 +32,9 @@ def encode(pack,mapper,schedule,padding):
         **({'tight_spine':True} if getattr(pack,'tight_spine',False) else {}),
         sites=pack.sites,keys=[[d,n,pack.coord[d,n],pack.spans[d,n].launch,pack.spans[d,n].step]
                            for d,n in pack.keys])
+    if getattr(pack, 'jogs', None):
+        from .local_jog import encode as jog_record
+        record['jogs'] = jog_record(pack)
     if hasattr(pack,'ingress'):
         record.update(ingress=encode(pack.ingress,'compact','balanced',0),fast_trunk=pack.fast_trunk,
                       toggles=list(pack.plan.c.partition.toggles))
@@ -57,14 +60,14 @@ def settings(path):
     from ..synth.abcmap import MODES
     raw=json.loads(Path(path).read_text(encoding='utf-8-sig'))
     if raw.get('format')!='weave/channel-1':raise ValueError('invalid routing checkpoint')
-    if raw.get('schedule') not in ('balanced','banked','compact','clustered','late','early','all'):raise ValueError('invalid schedule')
+    if raw.get('schedule') not in ('weave3','balanced','banked','compact','clustered','late','early','all'):raise ValueError('invalid schedule')
     if ('stacked' in raw or 'fold_ingress' in raw) and raw.get('schedule')!='clustered':
         raise ValueError('stacked decks require a clustered memory checkpoint')
     if raw.get('schedule')=='clustered':
         from ..synth.storage_cut import CLUSTER_COVERS
         sub=raw.get('ingress')
         toggles=raw.get('toggles',[])
-        if (not isinstance(toggles,list) or len(toggles)>6
+        if (not isinstance(toggles,list) or len(toggles)>raw["grid"][0]
                 or any(not isinstance(name,str) or not name for name in toggles)
                 or len(set(toggles))!=len(toggles)):
             raise ValueError('invalid clustered memory checkpoint toggles')
@@ -137,6 +140,10 @@ def restore(pack,raw):
         pack.fixed[a]=pack.fixed[b]=z//2
         pack.left[a]=x//2+2;pack.left[b]=x//2
         pack.sites[name]=x,z
+        if name in getattr(c, "write_enable", {}):
+            if z+4>=2*nz:raise ValueError('write-enable contact outside grid')
+            k=pack.plan.end(name),c.write_enable[name]
+            pack.fixed[k],pack.left[k]=z//2+2,x//2+2
     pack.coord={};pack.spans={}
     if len(raw['keys'])!=len(pack.keys):raise ValueError('incorrect checkpoint cardinality')
     for key,row in zip(pack.keys,raw['keys'],strict=True):
@@ -169,5 +176,10 @@ def restore(pack,raw):
             pack.left[k]=pack.spans[k].launch
     pack.collisions=0
     pack.length=sum(s.hi-s.lo+1 for s in pack.spans.values())
+    if 'jogs' in raw:
+        from .local_jog import restore as restore_jogs
+        restore_jogs(pack, raw['jogs'])
+        pack.length += sum(len(path) - 1 - (path[-1][0] - path[0][0])
+                           for path in pack.jogs.values())
     pack.validate()
     return pack

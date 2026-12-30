@@ -245,7 +245,9 @@ def test_mixed_preflight_and_long_run_verify_every_state(trial):
     checker = lvs.Extractor(layout)
     phy = checker.extract()
     report = _load(trial / "report.json")
-    clock_preflight.verify(trial, layout, report, {}, checker, json.loads(json.dumps(phy.stats)))
+    spec = _load(trial / "osc.json")
+    recipe = dict(auto_inputs=spec["inputs"][:-1], reset_input=None)
+    clock_preflight.verify(trial, layout, report, recipe, checker, json.loads(json.dumps(phy.stats)))
     actual = clockaudit.verify(trial)
     assert actual["lock_pairs"] == 8 and actual["gated_observations"] == 20
     assert actual["gated_openings"] == 12 and actual["gated_changes"] == 6

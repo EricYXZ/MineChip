@@ -32,7 +32,7 @@ def oscillator(tmp_path_factory):
     src.write_text(
         """module flops(input clk, reset, en, output reg [1:0] q);
        always @(posedge clk) begin
-          if (reset) q<=2'b01;
+          if (reset) q<=2'b00;
           else if(en) q<={q[0],~q[1]};
        end
     endmodule
@@ -131,7 +131,7 @@ def test_first_oscillator_plan_requires_bound_complete_replay(trial, failure):
         row = s["expected"][s["pauseAfter"]]
         row["q"] = row["out"] = "00" if row["q"] != "00" else "11"
     if failure == "reset":
-        s["resetQ"] = "00"
+        s["resetQ"] = "11"
     if failure == "omit_reset":
         s.pop("reset")
     if failure == "changed_start":

@@ -40,11 +40,21 @@ class _Paths:
         self.delay = {k: 2 + abs(s.step) + 2 * (k[0] == cut + 1) for k, s in pack.spans.items()}
         self.starts, self.endpoints = {}, {}
         c = pack.plan.c
+        enables = getattr(c, "write_enable", {})
+        self.capture = {}
         for name, q in c.state.items():
             d = pack.plan.end(name)
             self.starts[0, q] = 7 if fast else 4 * d + 12 + 4 * (d > cut)
             k = d, c.next[name]
             self.endpoints[k] = pack.left[k]
+            self.capture[k] = 2
+            if name in enables:
+                # The latest launch is at aperture close. Both the data
+                # and inhibit must settle before the next opening.
+                self.starts[0, q] += 4
+                we = d, enables[name]
+                self.endpoints[we] = pack.left[we]
+                self.capture[k] = self.capture[we] = 5
         self.arr, self.tail = {}, {}
         self.parameters()
 
@@ -63,7 +73,7 @@ class _Paths:
 
     def suffix(self, k):
         target = self.endpoints.get(k)
-        fixed = abs(self.seam[k] - target) + 2 if target is not None else _ABSENT
+        fixed = abs(self.seam[k] - target) + self.capture[k] if target is not None else _ABSENT
         return max(
             fixed, max((self.arc(k, v) + self.tail[v] for v in self.p.sinks[k]), default=_ABSENT)
         )
@@ -77,7 +87,7 @@ class _Paths:
     def worst(self):
         return max(
             (
-                self.arr[k] + abs(self.seam[k] - t) + 2
+                self.arr[k] + abs(self.seam[k] - t) + self.capture[k]
                 for k, t in self.endpoints.items()
                 if self.arr[k] >= 0
             ),
@@ -174,7 +184,7 @@ class _Moves(_Paths):
                 for v in p.sinks[k]
             ]
             if k in self.endpoints:
-                outgoing.append((2, self.endpoints[k]))
+                outgoing.append((self.capture[k], self.endpoints[k]))
             up = max(t - y for t, y in incoming)
             down = max(t + y for t, y in incoming)
             out_up = max(t - y for t, y in outgoing)

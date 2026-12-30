@@ -1,4 +1,4 @@
-"""Assign independent, registered output contacts to one or two ordered rows."""
+"""Assign independent, registered output contacts to ordered rectangular rows."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ def anchors(c, grid, rows):
     """Place the first output at the eastern edge and run each row west."""
     count = len(c.outputs)
     columns = grid[2]
-    if type(rows) is not int or rows not in (1, 2) or not count or count % rows:
-        raise ValueError("expected one or two complete output rows")
+    if type(rows) is not int or rows < 1 or not count or count % rows:
+        raise ValueError("expected complete output rows")
     width = count // rows
     if width > columns or rows * columns > len(c.state):
         raise ValueError("register lattice too small for the requested output face")
