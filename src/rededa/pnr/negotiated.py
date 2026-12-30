@@ -46,6 +46,10 @@ def prepare_plan(p, padding=1, lamp_panel=None):
         if not lamp_panel:
             return landings(p, padding)
         p = landings(p, adjacent=True)
+    elif (getattr(p, "folded", False) and p.banked and p.compact and p.c.next
+          and not lamp_panel and not getattr(p.c, "partition", None)):
+        from .clustered import compute_mesh
+        return compute_mesh(p, padding)
     plan=pad(p,padding) if p.c.next else p
     if p.banked or lamp_panel == "16x16":
         from .panel_distribution import distribute

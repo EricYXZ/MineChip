@@ -420,6 +420,27 @@ def _balance(c, earliest, uses, limits, depth, times):
     return times
 
 
+def compute_mesh(plan, padding):
+    """Schedule a standalone register bank on the same branched XYZ fabric.
+
+    The compact bank decides the capture heights. Per-row fanout caps and
+    fixed wordline turns are constraints of a planar register array. In a
+    mesh they force many independent cones into the same few early planes.
+    Keep every D/WE deadline and spread real drivers over their legal ranges.
+    """
+    c, uses, depth = plan.c, plan.uses, plan.depth
+    earliest = dict.fromkeys(c.sources, 0)
+    for n, gate in c.gates.items():
+        earliest[n] = 1 + max(earliest[u] for u in gate.args)
+    limits = {n: plan.end(k) for k, n in c.next.items()}
+    limits.update({n: plan.end(k) for k, n in getattr(c, "write_enable", {}).items()})
+    limits.update({n: depth for n in c.outputs.values() if n in c.gates})
+    times = spread(c, earliest, uses, depth, deadlines=limits, proportional=True)
+    logical = copy(plan)
+    logical.level = _balance(c, earliest, uses, limits, depth, times)
+    return landings(logical, padding)
+
+
 def schedule(c, *, launch_fraction=None):
     """Generate separate D landings for each cluster, retaining every Q."""
     earliest, uses = dependencies(c)

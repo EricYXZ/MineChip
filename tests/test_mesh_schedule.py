@@ -5,7 +5,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from rededa.pnr import clustered, gated_word, mesh_route, negotiated
+from rededa.pnr import clustered, gated_word, mesh_route, negotiated, weave3
 from rededa.synth import fabric
 
 
@@ -75,3 +75,20 @@ def test_buried_clock_clearance_is_not_charged_twice_on_long_mesh_intervals():
     p.returns["b"] = 13
     with pytest.raises(ValueError, match="clock heights"):
         clustered.clearances(p)
+
+
+def test_standalone_bank_branches_at_the_real_loads_without_cloning_control_rows():
+    states = {f"bit[{i}]": 10 + i for i in range(24)}
+    inputs = {"enable": 2}
+    gates = {100 + i: fabric.Gate((2, node), True) for i, node in enumerate(states.values())}
+    c = fabric.Circuit(inputs, states, "clk", gates=gates,
+                       outputs={"visible": 10}, next={k: 100 + i for i, k in enumerate(states)})
+    plan = weave3.schedule(c)
+    plan.folded = True
+    physical = negotiated.prepare_plan(plan)
+    assert physical.direct_schedule and physical.distribution["copies"] == 0
+    assert all((0, 2) in parents for (d, n), parents in mesh_route.predecessors(physical).items()
+               if n in gates and physical.level[n] == d)
+    assert sum(2 in row for row in physical.rows) == 1
+    assert sum(len(row) for row in physical.rows) <= len(c.sources) + len(gates) + len(c.next)
+    assert all(n in physical.rows[physical.end(k)] for k, n in c.next.items())
