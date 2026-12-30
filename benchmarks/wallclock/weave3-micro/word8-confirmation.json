@@ -1,0 +1,1034 @@
+{
+  "format": "minechip/weave3-micro-summary-1",
+  "game": "Java 26.4",
+  "cases": {
+    "word8": {
+      "status": "ADMIT",
+      "boards": {
+        "A": {
+          "blocks": 756,
+          "size": [
+            33,
+            26,
+            20
+          ],
+          "volume": 17160,
+          "chunks": 6,
+          "details": {
+            "width": 8,
+            "bits_per_pulse": 2,
+            "pulse_sources": 4,
+            "enable_sockets": 4,
+            "control_sockets": 8,
+            "external_control_levers": 2,
+            "clock_devices": 109,
+            "delay_rt": 36,
+            "insertion_rt": 25,
+            "skew_rt": 0,
+            "aperture_rt": 4,
+            "lvs": "PASS",
+            "redproof": {
+              "status": "PROVED",
+              "checked_bits": 16,
+              "physical_graph_sha256": "82c9d7f4ce69453aa4364e20aac087e01efe96e8319f96b1d5d847900e26c24e",
+              "miter_sha256": "e6dcd5d50fac8fa7b08502fe061c78dacf0cf4fabf0e661dfce0f5fa11c196d0",
+              "reference_sha256": "c848bc62958d13232e4438520c3be1244966e5c45d29a9464fc54659828fc010",
+              "evidence_sha256": "c44759468b154f83af8033c153a16c9c90f2c21d2c491ecc554c0ec65f21a492"
+            },
+            "enabled_cycles": 305
+          },
+          "cycles": 4096,
+          "measured_delay_rt": 32.0,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "extra_edge_pairs": 0,
+          "calls_per_cycle": 4166.53125,
+          "gt_per_s": 29742.933108198882,
+          "hz": 253.4346583577058,
+          "worst_set_jitter": 0.026403284348566345
+        },
+        "B": {
+          "blocks": 472,
+          "size": [
+            29,
+            26,
+            20
+          ],
+          "volume": 15080,
+          "chunks": 4,
+          "details": {
+            "width": 8,
+            "bits_per_pulse": 8,
+            "pulse_sources": 1,
+            "enable_sockets": 1,
+            "control_sockets": 2,
+            "external_control_levers": 2,
+            "clock_devices": 58,
+            "delay_rt": 36,
+            "insertion_rt": 25,
+            "skew_rt": 0,
+            "aperture_rt": 4,
+            "lvs": "PASS",
+            "redproof": {
+              "status": "PROVED",
+              "checked_bits": 16,
+              "physical_graph_sha256": "0cd0489d8fdfc172fe6b87a9d73e8a4a8d12e06f4b5a9067be0ca3fcd083792a",
+              "miter_sha256": "07df91e1ca490a3157d8242ee4ee8a48edf18231252646806d3afbbee7291824",
+              "reference_sha256": "c848bc62958d13232e4438520c3be1244966e5c45d29a9464fc54659828fc010",
+              "evidence_sha256": "57323ce75f13fb15b36d4ffa933f00d6e452d638f9523643ba40fee59eea6173"
+            },
+            "enabled_cycles": 305
+          },
+          "cycles": 4096,
+          "measured_delay_rt": 32.0,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "extra_edge_pairs": 0,
+          "calls_per_cycle": 1846.03125,
+          "gt_per_s": 27464.991545504574,
+          "hz": 307.35433798081704,
+          "worst_set_jitter": 0.035413091158788955
+        }
+      },
+      "paired_gains": [
+        0.17725869072162825,
+        0.19244421826765756,
+        0.20386434970723366,
+        0.2794085199589522
+      ],
+      "gates": [
+        {
+          "order": "ABBA",
+          "clean_stable": true,
+          "faster_pairs": true,
+          "fewer_calls": true,
+          "no_extra_transitions": true,
+          "no_delay_penalty": true,
+          "shared_word": true
+        },
+        {
+          "order": "BAAB",
+          "clean_stable": true,
+          "faster_pairs": true,
+          "fewer_calls": true,
+          "no_extra_transitions": true,
+          "no_delay_penalty": true,
+          "shared_word": true
+        }
+      ],
+      "takes": [
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 120176,
+          "elapsed_ns": 3933813800,
+          "neighbor_calls": 4266528,
+          "calls_per_cycle": 4166.53125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 30549.488641277327,
+          "hz": 260.307185866296,
+          "gt_per_cycle": 117.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "0a7a6af44522e77a0dddecaddfc32833fd631145e8c5bef7eb324cd63223e68e",
+            "inspect.mcfunction": "6eb7e29a4b45549b0b6266d4a22e0b0ee85b4287174c000d2e53082a45e3374a",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "195df51130efeb8558ebbf6b69154498cd60137bc1ed3e1e70bbf1d604c82437",
+            "samples.csv": "457297e45fbb70749ee14f79f97e4b915d5a71c8e353e292da146ad069bacfcc",
+            "timing.csv": "0b7f23e89fb85a9278e408d6bcb8a40754fc2b9656fb3799b30ea1b31ba8624f",
+            "events.csv": "c2fdf2875b0ec74ea598a71e0c6d0d647199407dbc5eaaf947a638925a479ae9",
+            "activity.csv": "a1cab6352c0df860e925a8704f2fc9dccbef41d28413ea9786d53764e8d22c4f",
+            "wallclock.csv": "f809b2f506f8bf2809b1c8eaac01c56b646d18dd026b40eb957577f32172457d",
+            "readback.txt": "8c2aebe3c98d928ad1f82aa796e718d9f30e0f822e9b147d4047797b2b733d48"
+          },
+          "take": "w3_word8_ABBA_0_0A_77a79346bf",
+          "label": "ABBA_0_0A",
+          "board": "A",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "055ee0c032a9b79dada8cb419f4d5e90fa27c6544b67ffeb1a8a1f8402940a05",
+          "host": {
+            "samples": [
+              [
+                0.231,
+                1.232,
+                3538,
+                {}
+              ],
+              [
+                0.679,
+                1.095,
+                3510,
+                {}
+              ],
+              [
+                0.303,
+                0.867,
+                3551,
+                {}
+              ],
+              [
+                0.226,
+                1.095,
+                3490,
+                {}
+              ],
+              [
+                0.38,
+                0.745,
+                3399,
+                {}
+              ],
+              [
+                0.303,
+                0.769,
+                3191,
+                {}
+              ],
+              [
+                0.082,
+                0.497,
+                3067,
+                {}
+              ],
+              [
+                0.097,
+                0.477,
+                2869,
+                {}
+              ],
+              [
+                0.169,
+                0.729,
+                2707,
+                {}
+              ],
+              [
+                0.21,
+                0.98,
+                2295,
+                {}
+              ],
+              [
+                0.123,
+                0.604,
+                2487,
+                {}
+              ],
+              [
+                0.366,
+                0.918,
+                2526,
+                {}
+              ],
+              [
+                0.534,
+                0.914,
+                2671,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:53:02.276272+00:00",
+            "preflight": [
+              0.134,
+              0.621,
+              3588
+            ],
+            "end_utc": "2026-12-30T12:53:44.929311+00:00"
+          }
+        },
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 91504,
+          "elapsed_ns": 3341503300,
+          "neighbor_calls": 1890336,
+          "calls_per_cycle": 1846.03125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 27384.08188913056,
+          "hz": 306.4488968183871,
+          "gt_per_cycle": 89.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "62d6f35a356bc3d50dc52db7d9286e88177bb95e56ccd9d528d3963e390c13cd",
+            "inspect.mcfunction": "2859b69052bbf9478691ae79f3e787de67a82454ad8435d6e57f771ef83c49a0",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "1e9a66da41775a770f9b307b57e379a1ea199a9fb1c49ae061177cccef5bdf5c",
+            "samples.csv": "b3b85375106e90528b0b087e4a40eb52248b17761ffaebe938982d270ea5f685",
+            "timing.csv": "1fc354ad6b5128a70f9059f98163862712f92fd76825f18eac6193a81551c67e",
+            "events.csv": "99a6f91b99ed83369498f9f58b09d1c13dddb714b027703ab10c17d0f8df6d35",
+            "activity.csv": "e627aa86b4029f7760efbe8126abcf34c8d607cc1793cf01a7b35b873f1da37a",
+            "wallclock.csv": "bfa1fda62e59ef6d57b91b639a9da52611cc8f2a7e67aa1a6f41094ee7f22893",
+            "readback.txt": "16a6bff093c5c4ed418aa4e98beb99a6126e4661417f4d730aa10930e3dd0f10"
+          },
+          "take": "w3_word8_ABBA_0_1B_82b46b46ca",
+          "label": "ABBA_0_1B",
+          "board": "B",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "9bcb63f4e2959bb6608ed6de2ef3b9e1f34a82e05c3ca4510dcc53144c78cea5",
+          "host": {
+            "samples": [
+              [
+                0.604,
+                2.61,
+                3845,
+                {}
+              ],
+              [
+                0.295,
+                0.57,
+                3682,
+                {}
+              ],
+              [
+                0.2,
+                1.198,
+                3709,
+                {}
+              ],
+              [
+                0.375,
+                1.231,
+                3445,
+                {}
+              ],
+              [
+                0.108,
+                0.353,
+                3297,
+                {}
+              ],
+              [
+                0.095,
+                0.236,
+                3109,
+                {}
+              ],
+              [
+                0.985,
+                1.776,
+                3032,
+                {}
+              ],
+              [
+                0.072,
+                0.293,
+                2855,
+                {}
+              ],
+              [
+                0.061,
+                0.383,
+                2843,
+                {}
+              ],
+              [
+                0.287,
+                0.76,
+                2932,
+                {}
+              ],
+              [
+                0.353,
+                0.87,
+                2812,
+                {}
+              ],
+              [
+                0.067,
+                0.343,
+                2795,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:53:51.570510+00:00",
+            "preflight": [
+              0.087,
+              0.535,
+              3970
+            ],
+            "end_utc": "2026-12-30T12:54:29.467332+00:00"
+          }
+        },
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 91504,
+          "elapsed_ns": 3362561400,
+          "neighbor_calls": 1890336,
+          "calls_per_cycle": 1846.03125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 27212.58859392129,
+          "hz": 304.52975520387525,
+          "gt_per_cycle": 89.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "62d6f35a356bc3d50dc52db7d9286e88177bb95e56ccd9d528d3963e390c13cd",
+            "inspect.mcfunction": "2859b69052bbf9478691ae79f3e787de67a82454ad8435d6e57f771ef83c49a0",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "1e9a66da41775a770f9b307b57e379a1ea199a9fb1c49ae061177cccef5bdf5c",
+            "samples.csv": "b3b85375106e90528b0b087e4a40eb52248b17761ffaebe938982d270ea5f685",
+            "timing.csv": "1fc354ad6b5128a70f9059f98163862712f92fd76825f18eac6193a81551c67e",
+            "events.csv": "99a6f91b99ed83369498f9f58b09d1c13dddb714b027703ab10c17d0f8df6d35",
+            "activity.csv": "38d62afbb5a7bd79cf6a1f2a9eb7763b81da11f3f341465b7f25dcc976c283cc",
+            "wallclock.csv": "1f0b5eaaed15e58eab6e5257ebba3994f6cd2ff44e7207c413ab49630599deb6",
+            "readback.txt": "16a6bff093c5c4ed418aa4e98beb99a6126e4661417f4d730aa10930e3dd0f10"
+          },
+          "take": "w3_word8_ABBA_0_2B_c5f1163dc7",
+          "label": "ABBA_0_2B",
+          "board": "B",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "db1f3c762a16bf85c121cf34630276dc2237290f8dccd78ac57556f5f90af4c7",
+          "host": {
+            "samples": [
+              [
+                0.251,
+                0.995,
+                3928,
+                {}
+              ],
+              [
+                0.21,
+                0.84,
+                4063,
+                {}
+              ],
+              [
+                0.395,
+                1.058,
+                3855,
+                {}
+              ],
+              [
+                0.098,
+                0.375,
+                3539,
+                {}
+              ],
+              [
+                0.379,
+                1.056,
+                3411,
+                {}
+              ],
+              [
+                0.149,
+                0.769,
+                3211,
+                {}
+              ],
+              [
+                0.082,
+                0.307,
+                2853,
+                {}
+              ],
+              [
+                0.153,
+                0.932,
+                2888,
+                {}
+              ],
+              [
+                0.082,
+                0.339,
+                2868,
+                {}
+              ],
+              [
+                0.072,
+                0.41,
+                2662,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:54:35.986281+00:00",
+            "preflight": [
+              0.19,
+              0.823,
+              4128
+            ],
+            "end_utc": "2026-12-30T12:55:07.347158+00:00"
+          }
+        },
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 120176,
+          "elapsed_ns": 4009666900,
+          "neighbor_calls": 4266528,
+          "calls_per_cycle": 4166.53125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 29971.56696482693,
+          "hz": 255.38280997855458,
+          "gt_per_cycle": 117.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "0a7a6af44522e77a0dddecaddfc32833fd631145e8c5bef7eb324cd63223e68e",
+            "inspect.mcfunction": "6eb7e29a4b45549b0b6266d4a22e0b0ee85b4287174c000d2e53082a45e3374a",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "195df51130efeb8558ebbf6b69154498cd60137bc1ed3e1e70bbf1d604c82437",
+            "samples.csv": "457297e45fbb70749ee14f79f97e4b915d5a71c8e353e292da146ad069bacfcc",
+            "timing.csv": "0b7f23e89fb85a9278e408d6bcb8a40754fc2b9656fb3799b30ea1b31ba8624f",
+            "events.csv": "c2fdf2875b0ec74ea598a71e0c6d0d647199407dbc5eaaf947a638925a479ae9",
+            "activity.csv": "c4cf9594eb00cb857cdcd90875a5e6d5ae4224c6d3a929e08c4e08463c05b8b4",
+            "wallclock.csv": "b8aa5863756fac63e48b2e7e5f993427b1091d1218cf2d780dae2c4815234eed",
+            "readback.txt": "8c2aebe3c98d928ad1f82aa796e718d9f30e0f822e9b147d4047797b2b733d48"
+          },
+          "take": "w3_word8_ABBA_0_3A_e7ddf1d519",
+          "label": "ABBA_0_3A",
+          "board": "A",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "8f8dd256e0f627505c96539ea3f8cbfaf50efe59e55e1902e0cda0ebe03a6643",
+          "host": {
+            "samples": [
+              [
+                0.257,
+                1.227,
+                3982,
+                {}
+              ],
+              [
+                0.226,
+                1.231,
+                3750,
+                {}
+              ],
+              [
+                0.375,
+                0.863,
+                3711,
+                {}
+              ],
+              [
+                0.092,
+                0.358,
+                3420,
+                {}
+              ],
+              [
+                0.087,
+                0.333,
+                3171,
+                {}
+              ],
+              [
+                0.108,
+                0.667,
+                2751,
+                {}
+              ],
+              [
+                0.087,
+                0.374,
+                2544,
+                {}
+              ],
+              [
+                0.318,
+                0.914,
+                2655,
+                {}
+              ],
+              [
+                0.272,
+                0.743,
+                2784,
+                {}
+              ],
+              [
+                0.051,
+                0.246,
+                2775,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:55:13.845466+00:00",
+            "preflight": [
+              0.118,
+              0.617,
+              4114
+            ],
+            "end_utc": "2026-12-30T12:55:46.912772+00:00"
+          }
+        },
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 91504,
+          "elapsed_ns": 3368898000,
+          "neighbor_calls": 1890336,
+          "calls_per_cycle": 1846.03125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 27161.4041149361,
+          "hz": 303.9569615939693,
+          "gt_per_cycle": 89.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "62d6f35a356bc3d50dc52db7d9286e88177bb95e56ccd9d528d3963e390c13cd",
+            "inspect.mcfunction": "2859b69052bbf9478691ae79f3e787de67a82454ad8435d6e57f771ef83c49a0",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "1e9a66da41775a770f9b307b57e379a1ea199a9fb1c49ae061177cccef5bdf5c",
+            "samples.csv": "b3b85375106e90528b0b087e4a40eb52248b17761ffaebe938982d270ea5f685",
+            "timing.csv": "1fc354ad6b5128a70f9059f98163862712f92fd76825f18eac6193a81551c67e",
+            "events.csv": "99a6f91b99ed83369498f9f58b09d1c13dddb714b027703ab10c17d0f8df6d35",
+            "activity.csv": "c740af8dd7e42b81353d4efb67a1c6cb32ed2b746ade478b8c8006fc286f06d7",
+            "wallclock.csv": "416a0d83ae07a7448c8626f24fa7f47ac5a89d69e16cadd339fa3c390e02d859",
+            "readback.txt": "16a6bff093c5c4ed418aa4e98beb99a6126e4661417f4d730aa10930e3dd0f10"
+          },
+          "take": "w3_word8_BAAB_0_0B_c2e9ff6174",
+          "label": "BAAB_0_0B",
+          "board": "B",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "121288b71a5cb148f0eb07b9f89e050dcdfbfacc56ff04a5bddcbd82c46a7382",
+          "host": {
+            "samples": [
+              [
+                0.461,
+                2.06,
+                3996,
+                {}
+              ],
+              [
+                0.363,
+                1.545,
+                4094,
+                {}
+              ],
+              [
+                0.293,
+                0.704,
+                3775,
+                {}
+              ],
+              [
+                0.046,
+                0.328,
+                3481,
+                {}
+              ],
+              [
+                0.046,
+                0.348,
+                3398,
+                {}
+              ],
+              [
+                0.149,
+                0.824,
+                3137,
+                {}
+              ],
+              [
+                0.061,
+                0.363,
+                2990,
+                {}
+              ],
+              [
+                0.077,
+                0.425,
+                3037,
+                {}
+              ],
+              [
+                0.149,
+                0.524,
+                2862,
+                {}
+              ],
+              [
+                0.046,
+                0.414,
+                2784,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:55:53.537518+00:00",
+            "preflight": [
+              0.195,
+              0.512,
+              4096
+            ],
+            "end_utc": "2026-12-30T12:56:25.296838+00:00"
+          }
+        },
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 120176,
+          "elapsed_ns": 4055696200,
+          "neighbor_calls": 4266528,
+          "calls_per_cycle": 4166.53125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 29631.410755075787,
+          "hz": 252.48439466447215,
+          "gt_per_cycle": 117.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "0a7a6af44522e77a0dddecaddfc32833fd631145e8c5bef7eb324cd63223e68e",
+            "inspect.mcfunction": "6eb7e29a4b45549b0b6266d4a22e0b0ee85b4287174c000d2e53082a45e3374a",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "195df51130efeb8558ebbf6b69154498cd60137bc1ed3e1e70bbf1d604c82437",
+            "samples.csv": "457297e45fbb70749ee14f79f97e4b915d5a71c8e353e292da146ad069bacfcc",
+            "timing.csv": "0b7f23e89fb85a9278e408d6bcb8a40754fc2b9656fb3799b30ea1b31ba8624f",
+            "events.csv": "c2fdf2875b0ec74ea598a71e0c6d0d647199407dbc5eaaf947a638925a479ae9",
+            "activity.csv": "cd48e0e199d6e94fa40588257ff2f6608bde348e360943d2aa7368c4cb6ba490",
+            "wallclock.csv": "e7e7ad50c9411c1ee8ad57d95bf893e2204171f0e6a57b2fd7cd9eceebdafdb5",
+            "readback.txt": "8c2aebe3c98d928ad1f82aa796e718d9f30e0f822e9b147d4047797b2b733d48"
+          },
+          "take": "w3_word8_BAAB_0_1A_292ddb0066",
+          "label": "BAAB_0_1A",
+          "board": "A",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "e9d96dcc145b0a49fec922024acd342128d2efd6d75c9587d085be09b5c90584",
+          "host": {
+            "samples": [
+              [
+                0.308,
+                1.374,
+                3878,
+                {}
+              ],
+              [
+                0.246,
+                1.131,
+                3978,
+                {}
+              ],
+              [
+                0.328,
+                0.63,
+                3835,
+                {}
+              ],
+              [
+                0.133,
+                0.676,
+                3452,
+                {}
+              ],
+              [
+                0.665,
+                1.295,
+                3141,
+                {}
+              ],
+              [
+                0.108,
+                0.74,
+                2779,
+                {}
+              ],
+              [
+                0.062,
+                0.523,
+                2453,
+                {}
+              ],
+              [
+                0.216,
+                0.765,
+                2536,
+                {}
+              ],
+              [
+                0.286,
+                0.741,
+                2649,
+                {}
+              ],
+              [
+                0.103,
+                0.539,
+                2658,
+                {}
+              ],
+              [
+                0.051,
+                0.297,
+                2680,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:56:31.819094+00:00",
+            "preflight": [
+              0.103,
+              0.508,
+              3979
+            ],
+            "end_utc": "2026-12-30T12:57:05.773187+00:00"
+          }
+        },
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 120176,
+          "elapsed_ns": 4162779900,
+          "neighbor_calls": 4266528,
+          "calls_per_cycle": 4166.53125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 28869.169854500353,
+          "hz": 245.98946487658404,
+          "gt_per_cycle": 117.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "0a7a6af44522e77a0dddecaddfc32833fd631145e8c5bef7eb324cd63223e68e",
+            "inspect.mcfunction": "6eb7e29a4b45549b0b6266d4a22e0b0ee85b4287174c000d2e53082a45e3374a",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "195df51130efeb8558ebbf6b69154498cd60137bc1ed3e1e70bbf1d604c82437",
+            "samples.csv": "457297e45fbb70749ee14f79f97e4b915d5a71c8e353e292da146ad069bacfcc",
+            "timing.csv": "0b7f23e89fb85a9278e408d6bcb8a40754fc2b9656fb3799b30ea1b31ba8624f",
+            "events.csv": "c2fdf2875b0ec74ea598a71e0c6d0d647199407dbc5eaaf947a638925a479ae9",
+            "activity.csv": "50bbe03bf2703ed446691b52c1fe095fa09508931436129a3f37a93418b59e9a",
+            "wallclock.csv": "b1f243abccb88a98b5eecaf653707c6b5b037bd484d68850afd77d2ef651ca77",
+            "readback.txt": "8c2aebe3c98d928ad1f82aa796e718d9f30e0f822e9b147d4047797b2b733d48"
+          },
+          "take": "w3_word8_BAAB_0_2A_6bf05b1ae1",
+          "label": "BAAB_0_2A",
+          "board": "A",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "c2b6cecc4f03353fa3334793323b634d221ac019965de921f133d9eebb77836c",
+          "host": {
+            "samples": [
+              [
+                0.266,
+                1.248,
+                3762,
+                {}
+              ],
+              [
+                0.185,
+                1.202,
+                3906,
+                {}
+              ],
+              [
+                0.365,
+                0.745,
+                3742,
+                {}
+              ],
+              [
+                0.051,
+                0.298,
+                3418,
+                {}
+              ],
+              [
+                0.077,
+                0.313,
+                3141,
+                {}
+              ],
+              [
+                0.113,
+                0.615,
+                2910,
+                {}
+              ],
+              [
+                0.051,
+                0.287,
+                2697,
+                {}
+              ],
+              [
+                0.103,
+                0.492,
+                2719,
+                {}
+              ],
+              [
+                0.148,
+                0.726,
+                2219,
+                {}
+              ],
+              [
+                0.148,
+                0.46,
+                2424,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:57:12.395467+00:00",
+            "preflight": [
+              0.108,
+              0.638,
+              3907
+            ],
+            "end_utc": "2026-12-30T12:57:45.624688+00:00"
+          }
+        },
+        {
+          "output_edges": 1176,
+          "extra_edge_pairs": 0,
+          "observed_delay_rt": 32.0,
+          "cycles": 1024,
+          "warmup": 192,
+          "ticks": 91504,
+          "elapsed_ns": 3253675300,
+          "neighbor_calls": 1890336,
+          "calls_per_cycle": 1846.03125,
+          "peak_per_gt": 24,
+          "peak_neighbors_per_gt": 504,
+          "gt_per_s": 28123.27339485904,
+          "hz": 314.72101718324507,
+          "gt_per_cycle": 89.359375,
+          "hashes": {
+            "lab.json": "399f9da02407a83b6e0711cf82124c9aae22fe092cc3ddcf427e3a142fafdee2",
+            "status.json": "62d6f35a356bc3d50dc52db7d9286e88177bb95e56ccd9d528d3963e390c13cd",
+            "inspect.mcfunction": "2859b69052bbf9478691ae79f3e787de67a82454ad8435d6e57f771ef83c49a0",
+            "test.txt": "14fdbb0d7b7a35d60b1116c385306def3c2e9b1d6933d91500fa10778992f669",
+            "initial.csv": "1e9a66da41775a770f9b307b57e379a1ea199a9fb1c49ae061177cccef5bdf5c",
+            "samples.csv": "b3b85375106e90528b0b087e4a40eb52248b17761ffaebe938982d270ea5f685",
+            "timing.csv": "1fc354ad6b5128a70f9059f98163862712f92fd76825f18eac6193a81551c67e",
+            "events.csv": "99a6f91b99ed83369498f9f58b09d1c13dddb714b027703ab10c17d0f8df6d35",
+            "activity.csv": "4db9f3f25440ad455f576b790dda9fa5f639e99cd578a092835cb20b6e597e08",
+            "wallclock.csv": "82430b683445fec0d06a58dfcaa6bf2b43d7bb88b224bc860900573ae3b49241",
+            "readback.txt": "16a6bff093c5c4ed418aa4e98beb99a6126e4661417f4d730aa10930e3dd0f10"
+          },
+          "take": "w3_word8_BAAB_0_3B_b0d79d6055",
+          "label": "BAAB_0_3B",
+          "board": "B",
+          "counted": true,
+          "host_valid": true,
+          "host_sha256": "1c999e0b3f455cd90562452a1a6908787fad78925616847fb9f1a74e96405c6e",
+          "host": {
+            "samples": [
+              [
+                0.257,
+                1.443,
+                3579,
+                {}
+              ],
+              [
+                0.455,
+                1.395,
+                3751,
+                {}
+              ],
+              [
+                0.348,
+                0.798,
+                3617,
+                {}
+              ],
+              [
+                0.091,
+                0.523,
+                3322,
+                {}
+              ],
+              [
+                0.077,
+                0.466,
+                3079,
+                {}
+              ],
+              [
+                0.123,
+                0.473,
+                2768,
+                {}
+              ],
+              [
+                0.087,
+                0.481,
+                2727,
+                {}
+              ],
+              [
+                0.374,
+                1.01,
+                2786,
+                {}
+              ],
+              [
+                0.307,
+                0.676,
+                2844,
+                {}
+              ],
+              [
+                0.041,
+                0.252,
+                2822,
+                {}
+              ]
+            ],
+            "valid": true,
+            "interval_s": 3,
+            "start_utc": "2026-12-30T12:57:52.242001+00:00",
+            "preflight": [
+              0.143,
+              0.569,
+              3853
+            ],
+            "end_utc": "2026-12-30T12:58:24.001327+00:00"
+          }
+        }
+      ]
+    }
+  },
+  "archive_sha256": "12942e3df78fb94313e5af191efba1fc4f6b8f8ae6d0e2a26c19ca38f51d88d5",
+  "qualification": {
+    "min_available_mib": 2304,
+    "minimum_observed_mib": 3588,
+    "selected": 8,
+    "counted_cycles": 8192,
+    "unaffected_original_takes": 44,
+    "supersedes": "word8",
+    "previous_first_preflight_mib": 2142,
+    "reused_takes": 0
+  }
+}
