@@ -46,6 +46,12 @@
 
 铁轨的前 7 组和墙柱的前 5 组因主机负载或频率波动失效。一次压缩负载干扰时中断了墙柱采集，另一次铁轨采集中启动器遇到内存不足，两次均从一整组新 ABBA 重开。未拼接中断前后的单轮，也未将试跑或失败组计入上表。
 
+## 补测斜向传输
+
+三维布线时又发现一类可以压缩的路径。把两个水平中继步和两个竖直反相步改为四次连续侧向反相，起终点相同，水平与竖直均跨四格。[独立试板](../tools/weave3_micro/diagonal.py)覆盖 28 条通道、六种原始走法以及零到三次转向的阶梯。两端隔离与读出计入后，延迟同为 6 RT，每 GT 的状态变化峰值同为 56。
+
+[Java 26.4 补测记录](../benchmarks/wallclock/weave3-micro/diagonal.json)包含一次有效 ABBA，每轮预热 384 拍、计时 2,048 拍，最大同板波动 7.14%。用量从 504 块降至 448 块，但每拍邻居调用从 1,988.81 升至 3,125.27，吞吐从 14,168 降至 13,839 GT/s，等效频率从 494.88 降至 483.39 Hz。该候选判为 `REJECT`，不进入布线器。原始观测归档 `diagonal.zip` 的 SHA-256 为 `0b66b2d1f7ba8048504689a73f9f19b3a5d1ab09be43a57cb53c91d0c781acf1`。
+
 ## 复现
 
 从源码根目录执行。完整实测需要已准备的[本地 Java 环境](runtime.md)和独占的实验时间。重放读取本机各次原始 CSV、读回文件、建造命令和负载日志，不启动游戏。每次新实验使用独立输出目录，原目录用于中断续测或重放。
@@ -56,4 +62,6 @@ $py = '.venv/Scripts/python.exe'
 & $py -m tools.weave3_micro --out "$p/campaign" --attempts 16
 & $py -m tools.weave3_micro --out "$p/campaign" --attempts 16 --replay
 & $py -m tools.weave3_micro.evidence "$p/campaign" --attempts 16 --out "$p/summary.json" --archive "$p/observations.zip"
+& $py -m tools.weave3_micro --out "$p/supplement" --case diagonal --attempts 6
+& $py -m tools.weave3_micro.evidence "$p/supplement" --case diagonal --out "$p/diagonal.json" --archive "$p/diagonal.zip"
 ~~~

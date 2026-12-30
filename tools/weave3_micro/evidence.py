@@ -10,7 +10,7 @@ import zipfile
 
 from minechip.paths import ROOT
 
-from .__main__ import CASES, campaign
+from .__main__ import CASES, PRIMARY, campaign
 from .meter import digest, require, save
 
 
@@ -52,9 +52,10 @@ def combine(result, directory):
                 gates=[dict(order=r["order"], **r["gates"]) for r in result["sets"]], takes=records)
 
 
-def export(root, *, attempts=4, archive=None):
+def export(root, *, attempts=4, archive=None, cases=PRIMARY):
     data = {}
-    for name in CASES:
+    for name in cases:
+        require(name in CASES and name not in data, "unrecognized or repeated case")
         result = campaign(root, name, attempts=attempts, replay=True)
         require(result["status"] != "INVALID", f"no valid classification for {name}")
         data[name] = combine(result, root / name)
@@ -84,8 +85,9 @@ def main(argv=None):
     parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--attempts", type=int, default=4)
     parser.add_argument("--archive", type=Path)
+    parser.add_argument("--case", action="append", choices=list(CASES))
     args = parser.parse_args(argv)
-    data = export(args.campaign, attempts=args.attempts, archive=args.archive)
+    data = export(args.campaign, attempts=args.attempts, archive=args.archive, cases=args.case or PRIMARY)
     args.out.parent.mkdir(parents=True, exist_ok=True)
     save(args.out, data)
 

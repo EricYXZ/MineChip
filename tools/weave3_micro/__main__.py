@@ -26,6 +26,11 @@ CASES = {
     "dust12": ("dust", 1536, 256), "rail": ("trunks", 1792, 384),
     "wall": ("trunks", 1536, 384), "hex32": ("hexbus", 1024, 192),
 }
+PRIMARY = tuple(CASES)
+# Additional candidates use the same independent timing and replay rules.
+# A replay of the original qualification must still address exactly its
+# original fixtures. Select an extension with an explicit --case.
+CASES["diagonal"] = ("diagonal", 2048, 384)
 
 
 def fixtures(name, cycles, warmup):
@@ -185,7 +190,7 @@ def main(argv=None):
     if not args.replay:
         require(runtime.load()["version"] == "26.4", "wrong Java test installation")
     invalid = []
-    for name in args.case or CASES:
+    for name in args.case or PRIMARY:
         result = campaign(args.out, name, attempts=args.attempts, replay=args.replay)
         print(f"{name}: {result['status']}", flush=True)
         if result["status"] == "INVALID":
