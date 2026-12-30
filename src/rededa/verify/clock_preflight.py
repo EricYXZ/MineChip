@@ -71,6 +71,14 @@ def _bindings(layout, extractor, stats):
         len(by_destination) == len(events), "duplicate register feedback destination"
     )
     copies = getattr(extractor, "toggle_copies", {})
+    clock_walls = getattr(extractor, "clock_walls", {})
+    _require(sum(bool(ev.get("clock")) for ev in events) == len(clock_walls),
+             "missing or extra clock descent")
+    for link in clock_walls.values():
+        event = by_destination.get(link["destination"])
+        _require(mixed and event is not None, "unbound lower clock tap")
+        _match(event, "storage clock", kind="wall", folded=True, clock=True,
+               source=list(link["source"]), receiver=list(link["receiver"]))
     auxiliaries = [ev for ev in events if ev.get("auxiliary")]
     _require(len(auxiliaries) == len(copies), "missing or extra auxiliary copper column")
     if copies:
@@ -79,7 +87,10 @@ def _bindings(layout, extractor, stats):
         for name, link in copies.items():
             event = by_destination.get(link["destination"])
             _require(event is not None, f"missing auxiliary column for {name}")
-            _match(event, name + " auxiliary", kind="column", state=name, auxiliary=True,
+            _require(event.get("folded", False) == bool(link.get("wall_height")),
+                     f"{name} auxiliary descent does not match the blocks")
+            _match(event, name + " auxiliary", kind="wall" if "wall_height" in link else "column",
+                   state=name, auxiliary=True,
                    source=list(link["source"]), receiver=list(link["receiver"]))
             for key in ("receiver", "reader", "relay"):
                 _require(probes.count(link[key]) == 1, f"missing or duplicate {name} copy probe")
@@ -116,7 +127,7 @@ def _bindings(layout, extractor, stats):
         gated = sum("column_height" in r and "master" not in r
                     for r in stats["clock_paths"].values())
         _require(
-            len(events) == paired + gated + len(copies)
+            len(events) == paired + gated + len(copies) + len(clock_walls)
             and (mixed or paired == len(layout["registers"])),
             "unbound register feedback event",
         )

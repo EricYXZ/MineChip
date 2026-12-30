@@ -104,6 +104,7 @@ def _cut(e):
         qualify(e)
     doors = {r["tap"] for r in e.reg.values() if "tap" in r}
     doors.update(link["source"] for link in e.toggle_copies.values())
+    doors.update(link["source"] for link in getattr(e, "clock_walls", {}).values())
     for kind, sites in (
         ("observer", e.observers),
         (lvs.TRAP, doors),
@@ -361,6 +362,11 @@ def _timing(e, wave):
             for p in sorted(wave.pulses)
         ],
     )
+    if getattr(e, "clock_walls", None):
+        tree["clock_walls"] = [
+            dict(**link, reader=reader, arrival_rt=wave.time[reader] - wave.origin)
+            for reader, link in sorted(e.clock_walls.items())
+        ]
     if e.oscillator:
         minimum = max(36, worst + _GUARD, readout + _GUARD, 2 * (insertion + 6))
         tree.update(
@@ -504,6 +510,10 @@ def extract(e):
     """Entry after the standard Extractor has indexed and traced every device."""
     _cut(e)
     wave = _Clock(e)
+    if getattr(e, "clock_walls", None):
+        from ..verify.clock_wall import qualify
+
+        qualify(e, wave)
     tree = _timing(e, wave)
     if e.rail_links:
         from ..verify.fast_trunk import qualify
@@ -514,11 +524,17 @@ def extract(e):
 
 def _probe(master):
     """Cut at real conductive sockets without a package or an IO delay."""
-    pins = {n: shift(p, lvs.SIDE["north"]) for n, p in master.inputs.items()}
+    pins = {}
     blocks = master.blocks.copy()
-    for p in pins.values():
+    low = min(p[2] for p in blocks)
+    high = max(p[2] for p in blocks)
+    for name, socket in master.inputs.items():
+        expect(socket[2] in {low, high}, "BANK.PIN", socket, "socket not on an external face")
+        face = "north" if socket[2] == low else "south"
+        p = shift(socket, lvs.SIDE[face])
         expect(p not in blocks, "BANK.PIN", p, "input face blocked")
-        blocks[p] = "lever[face=wall,facing=north]"
+        pins[name] = p
+        blocks[p] = f"lever[face=wall,facing={face}]"
     layout = dict(inputs=pins, clock=master.clock, outputs={}, registers=master.registers)
     e = lvs.Extractor(layout, blocks)
     e.trace_devices()

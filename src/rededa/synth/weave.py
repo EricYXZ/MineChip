@@ -67,9 +67,6 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         opts=clock_options(opts,replay)
         if replay.get('schedule')=='clustered' and replay.get('distributed_io'):
             macro='logic'
-            if replay.get('fast_trunk') and opts.objective=='balanced':
-                opts=replace(opts, objective='wallclock', max_peak_per_gt=opts.max_peak_per_gt or 8192,
-                             cycle='capture', clock_source='ring')
             power_on=True
             timeout_ms=max(timeout_ms, 600_000)
         if frontend=='native' and replay.get('mapper','').startswith('abc-'):
@@ -326,6 +323,8 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         volume=chip.volume,size=chip.size,vias=len(chip.vias),registers=len(c.state),core=row,
         objective=opts.objective,period_gt=period,formal=proof,drc_errors=0,
         timing_scope='stable binary levels, inputs held to quiescence',game={'status':'NOT_RUN'})
+    if row.get('local_routes', {}).get('topology') == 'mesh':
+        report['interconnect'] = physical.interconnect
     dump(out/'report.json',report)
     if proof['status']!='PROVED':
         if proof['status']=='COUNTEREXAMPLE':debug_map.failed_layout(out,top,chip)
@@ -663,7 +662,7 @@ def main(argv=None):
             'select-parity','select-guard','select-outer','select-unate','select-kernel','select-kernel-care',
             'select-cut','select-binary','select-exclusive','select-sop','select-factor','select-dual',*abc_modes],default='auto')
     a.add_argument('--topology',choices=['auto','grid'],default='auto')
-    a.add_argument('--objective',choices=optimize.WEIGHTS,default='balanced')
+    a.add_argument('--objective',choices=optimize.WEIGHTS,default=optimize.Options.objective)
     a.add_argument('--input-span',type=int,help='external data lever distance in blocks (7..256) with --io rail or pads')
     a.add_argument('--clock-span',type=int,help='external STEP or ring root distance to the clock tree in blocks (7..256)')
     a.add_argument('--clock-line',choices=['pads','rail'],help='clock trunk technology for --clock-span (wallclock compares both if omitted)')
@@ -674,7 +673,7 @@ def main(argv=None):
     a.add_argument('--schedule',choices=['early','late','alap','balanced','banked','compact','clustered','auto'],default='auto')
     a.add_argument('--clock-source',choices=['auto','ring','external'],default='auto')
     a.add_argument('--cts',choices=['auto','tree','trunk','buried','htree'],default='auto')
-    a.add_argument('--cycle',choices=['settled','capture'],default='settled',
+    a.add_argument('--cycle',choices=['settled','capture'],default=optimize.Options.cycle,
                    help='budget to full quiescence or next physical capture with static controls')
     a.add_argument('--auto-edges',type=int,default=24)
     a.add_argument('--auto-inputs',help='constant data switches during a free-running test, excluding CLK')

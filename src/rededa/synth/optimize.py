@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 from collections import Counter
 from dataclasses import dataclass
+from enum import StrEnum
 from .. import fabric, negotiated, legalize, sat_route, lvs
 from ..pnr.voxel import Chip
 
@@ -21,11 +22,18 @@ WEIGHTS={
 }
 
 
+class DefaultPolicy(StrEnum):
+    """String-compatible defaults whose omission survives dataclasses.replace."""
+
+    OBJECTIVE = "balanced"
+    CYCLE = "settled"
+
+
 @dataclass
 class Options:
     mapper:str='auto'
     topology:str='auto'
-    objective:str='balanced'
+    objective:str=DefaultPolicy.OBJECTIVE
     io:str='pads'
     base:int=68
     seed:int=17
@@ -57,7 +65,7 @@ class Options:
     floorplan:str|None=None
     console:bool=False
     console_depth:int=10
-    cycle:str='settled'
+    cycle:str=DefaultPolicy.CYCLE
     clock_gating:bool=False
     input_span:int|None=None
     clock_span:int|None=None
@@ -177,6 +185,11 @@ def run_grid(plan,grid,opt,front=False,*,fast_returns=False):
         diagnose=True,escape=opt.escape or ((3 if plan.compact else 2 if dense else 1) if (auto_bank or plan.banked) and opt.padding>0 else 0),
         spread=opt.spread or auto_bank or bool(opt.lamp_panel) or opt.cts=='htree',permutation=names,front=front,checkpoint=replay,
         lamp_panel=opt.lamp_panel)
+    if getattr(p, "sparse", False):
+        # A simultaneous X/Y/Z result has no axis-specific lane interval
+        # which the old single-plane optimizers can move independently.
+        p.validate()
+        return p
     fixed_frame = hasattr(plan.c, 'physical_groups')
     if fixed_frame and not replay:
         from ..pnr.weave3 import legalize as in_frame
@@ -245,7 +258,12 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
         from ..pnr.breakout import base_height
         base=max(74 if ring else 68,base_height(place)) if opt.io=='pads' and not front else 72 if front else opt.base
         if opt.lamp_panel:base=max(110 if opt.lamp_panel in ('8x16','16x16') else 78,base)
-        if hasattr(place,'ingress'):base=max(base,104)
+        if hasattr(place,'ingress'):
+            from ..pnr import near_place
+            # Leave room for the lowest copies and their support pads,
+            # preserving the common phase of all physical clocks.
+            low = pdk["min_y"] + near_place.ingress_drop(place) + 8
+            base = max(base, 4 * math.ceil(low / 4))
         clock_link=dict(span=opt.clock_span,line=opt.clock_line or opt.io) if opt.clock_span else None
         base = max(base, opt.base)
         if hasattr(place.plan.c, "physical_groups") and opt.base == Options.base:
@@ -254,14 +272,23 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
             from ..pnr import clustered
             gap = sum(clustered.clearances(place.plan).values()) if hasattr(place.plan.c, "partition") else (
                 4 * len(set(place.plan.returns.values())))
-            ceiling = pdk["max_y"] - 4 * place.plan.depth - gap - 12
+            extra = 8 if getattr(place.plan.c, "word_strips", None) else 0
+            ceiling = pdk["max_y"] - 4 * place.plan.depth - gap - 12 - extra
             base -= 4 * max(0, math.ceil((base - ceiling) / 4))
         p=Chip(place,pdk,opt.io,base,half,input_span=opt.input_span,clock_link=clock_link)
         if hasattr(p, 'local_routes'):
             row['local_routes'] = p.local_routes
-        if hasattr(place, 'native_turns') or hasattr(place, 'ingress'):
+        if (not getattr(place, "sparse", False)
+                and (hasattr(place, 'native_turns') or hasattr(place, 'ingress'))):
             from ..pnr import compact_compound
             row['compound']=compact_compound.apply(p,min_shared=1,max_extra_rt=3)
+        if getattr(place, "sparse", False):
+            from . import native_cells, word_gate
+            row["compound"] = dict(
+                model="folded-mesh-1", write_gating=word_gate.report(place.plan.c),
+                mapped_primitives=native_cells.stats(getattr(place.plan.c, "native_cells", ())),
+                **place.plan.folding,
+            )
         if p.packed and p.clock and return_path in ('wall','critical'):
             from .. import wallgrid
             selected=None
@@ -462,6 +489,7 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         return near_flow.search(g,pdk,opt,rows,replay,return_path,wall_budget,workdir=workdir)
     write_gating = bool(
         g.next_bits and opt.schedule in ("auto", "weave3")
+        and not opt.lamp_panel and (not opt.grid or opt.grid[2] >= 8)
         and not edge_contacts
         and opt.cts in ("auto", "htree") and not opt.clock_span
         and opt.mapper not in ("bulb", "compound") and not getattr(opt, "submitted_cell", None)
@@ -558,6 +586,18 @@ def search(g,pdk,opt,rows,*,workdir=None,return_path='auto',wall_budget=None):
         for late in schedules:
             if late == "weave3":
                 plan = weave3.schedule(c, perimeter=edge_contacts)
+                # A fixed edge wall, panel or external line comes with a
+                # specified pin escape. Unconstrained pad boards share
+                # the same three-dimensional router as the storage decks.
+                if replay:
+                    plan.folded = "mesh" in replay
+                elif (not edge_contacts and not front and opt.io == "pads" and not opt.grid
+                      and not opt.lamp_panel and not opt.clock_span and not opt.input_span
+                      and not opt.activity_edges and opt.cts in ("auto", "htree")):
+                    plan.folded = True
+                if (getattr(c, "word_strips", None) and not getattr(c, "program", None)
+                        and not plan.returns):
+                    c.register_pitch = replay.get("register_pitch", 8) if replay else 6
             else:
                 plan=fabric.plan(c,late)
             key=tuple(tuple(row.items()) for row in plan.rows)

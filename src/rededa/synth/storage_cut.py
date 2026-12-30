@@ -448,6 +448,10 @@ def split(original, *, toggles=True, toggle_count=1):
     outputs.update({enable(k): v for k, v in selected.items()})
     substitutions.update({states[k]: sense(k) for k in selected})
     main = _slice(g, g.outputs, ds, compute, substitutions, all_inputs=True)
+    # The distributed external face fixes its Q contacts independently of
+    # the write deck. They must remain free to occupy those exact slots.
+    visible = set(map(abs, main.outputs.values()))
+    main.fixed_registers = tuple(k for k, q in main.state_bits.items() if q in visible)
     ingress = _slice(g, outputs, {}, states, {}, all_inputs=False)
     if program := getattr(g, "program_rom", None):
         main.program_rom = program
@@ -507,13 +511,15 @@ def independent_contacts(c):
     return c
 
 
-def map_partition(partition, fanin=6, *, cover="compact"):
+def map_partition(partition, fanin=6, *, cover="compact", write_gating=True, register_pitch=6):
     from . import word_gate
     from .native_cells import bind
 
     if cover not in CLUSTER_COVERS:
         raise ValueError("unknown clustered logic cover")
-    projected, ports = word_gate.project(partition.main)
+    if type(register_pitch) is not int or register_pitch not in (6, 8):
+        raise ValueError("unsupported register pitch")
+    projected, ports = word_gate.project(partition.main) if write_gating else (partition.main, {})
     if cover != "compact":
         from . import cluster_logic
 
@@ -537,5 +543,6 @@ def map_partition(partition, fanin=6, *, cover="compact"):
     core.boundary_nodes = raw.boundary_nodes
     core.partition = partition
     core.cluster_cover = cover
+    core.register_pitch = register_pitch
     core.ingress = bind(independent_contacts(compact_logic.cover(partition.ingress, fanin)))
-    return bind(core, ports=ports)
+    return bind(core, ports=ports, write_gating=write_gating)

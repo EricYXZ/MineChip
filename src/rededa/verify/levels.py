@@ -29,6 +29,13 @@ def settled(e, inputs, state):
 def wall_taps(e):
     """Return each recognized shaft's actuator contact, in physical coordinates."""
     taps = {}
+    for link in getattr(e, "toggle_copies", {}).values():
+        for j in range(link.get("wall_height", 0)):
+            taps[lvs.shift(link["receiver"], lvs.UP, j + 2)] = link["source"]
+    for link in getattr(e, "clock_walls", {}).values():
+        p = lvs.shift(link["receiver"], lvs.UP, 2)
+        for i in range(link["height"]):
+            taps[lvs.shift(p, lvs.UP, i)] = link["source"]
     for reg in e.reg.values():
         if "observer" not in reg:
             continue
@@ -54,6 +61,8 @@ def rail_sources(e, p):
 
 
 def passive_levels(e, values):
+    for link in getattr(e, "clock_walls", {}).values():
+        values[link["source"]] = values[link["launch"]]
     for receiver, (lamp, _) in e.rec.items():
         values[lamp] = values[receiver]
     for reg in e.reg.values():

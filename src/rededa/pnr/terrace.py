@@ -100,8 +100,8 @@ def distribute(p):
     """Emit the matched master/slave network for all physical heights."""
     if not p.pack.htree or p.front:
         raise ValueError("interior register shelves require a folded H-tree")
-    plan, sites = p.plan, p.pack.sites
-    heights, ax, az, order, plane = _trees(plan, sites)
+    plan, sites = p.plan, getattr(p, "clock_sites", p.pack.sites)
+    heights, ax, az, order, plane = _trees(plan, p.pack.sites)
     north = -4 if p.pack.console and p.pack.console_depth in (6, 8) else -6
     inlet = forest.plan(ax.leaves).location if p.pack.lamp_panel else ax.location
     p.tag, p.role = "CLK.H", "clock"
@@ -138,6 +138,9 @@ def distribute(p):
         if not selected:
             raise ValueError("unused clock tier")
         delay = (p.top - top) // 2
+        if top != p.top and getattr(p, "strip_roots", None):
+            from .gated_word import EXTRA_RT
+            delay += EXTRA_RT
         p.tag, p.role = "CLK.H", "clock"
         steps = (top + plane - stem[1]) // 2
         if steps < 0:

@@ -14,9 +14,13 @@ from ..synth.fabric import Gate,Plan
 def pad(p:Plan,k=1):
     """Add symmetric landing stages where several registers share a row."""
     if not k:return p
+    if getattr(p, "direct_schedule", False):
+        from .clustered import landings
+        return landings(p, k)
     c=p.c
     first=[{v:Gate((v,)) for v in p.rows[0] if p.uses.get(v) or v in c.terminals} for _ in range(k)]
-    enable=getattr(c,'write_enable',{})
+    from ..synth.word_gate import anchors
+    enable=anchors(c)
     early={c.next[name] for name in p.returns}
     early.update(enable[name] for name in p.returns if name in enable)
     last=[{v:Gate((v,)) for v in c.terminals if v not in early} for _ in range(k)]
@@ -37,10 +41,20 @@ def pad(p:Plan,k=1):
 
 def prepare_plan(p, padding=1, lamp_panel=None):
     """Replayable landing and distribution pass shared with layout analysis."""
+    if getattr(p, "direct_schedule", False):
+        from .clustered import landings
+        if not lamp_panel:
+            return landings(p, padding)
+        p = landings(p, adjacent=True)
     plan=pad(p,padding) if p.c.next else p
     if p.banked or lamp_panel == "16x16":
         from .panel_distribution import distribute
         plan=distribute(plan,limit=8 if p.banked else 16)
+    if getattr(p, "folded", False) and not lamp_panel:
+        # Replication runs against the logical layers.  Only afterwards can
+        # a run of unused crossings become a single reserved vertical link.
+        from .clustered import compress
+        plan = compress(plan)
     return plan
 
 
@@ -58,8 +72,13 @@ class Packed(RouteGeometry):
         self.grid=(nx,nz)
         self.seed=seed;self.diagnose=diagnose
         self.keys=[(d,n) for d,row in enumerate(plan.rows) for n in row]
-        self.sources={k:tuple((k[0]-1,u) for u in g.args) if g else ()
-                      for k in self.keys for g in (plan.rows[k[0]][k[1]],)}
+        self.sparse = bool(getattr(plan, "folded", False))
+        if self.sparse:
+            from .mesh_route import predecessors
+            self.sources = predecessors(plan)
+        else:
+            self.sources={k:tuple((k[0]-1,u) for u in g.args) if g else ()
+                          for k in self.keys for g in (plan.rows[k[0]][k[1]],)}
         self.sinks=defaultdict(list)
         for k in self.keys:
             for v in self.sources[k]:self.sinks[v].append(k)
@@ -83,7 +102,9 @@ class Packed(RouteGeometry):
                     raise ValueError("invalid west-edge return rows")
                 self.fixed[plan.depth, v], self.left[plan.depth, v] = 2 * j, 0
         elif plan.c.next:
-            if not columns or columns*4>nx or math.ceil(len(plan.c.state)/columns)*2>nz:
+            from ..synth.word_gate import pitch
+            spacing = pitch(plan.c) // 2 if p.compact and hasattr(plan.c, 'partition') else 4
+            if not columns or (columns-1)*spacing+4>nx or math.ceil(len(plan.c.state)/columns)*2>nz:
                 raise ValueError('bank exceeds grid')
             names=permutation or list(plan.c.state)
             if sorted(names)!=sorted(plan.c.state):raise ValueError('register permutation')
@@ -94,6 +115,11 @@ class Packed(RouteGeometry):
             elif p.compact and not checkpoint and not front:
                 from .compact_schedule import sites
                 locations=sites(names,columns,nx,nz,enable=bool(getattr(plan.c,'write_enable',{})))
+                if getattr(plan.c, "word_strips", None):
+                    from .gated_word import arrange
+                    names,locations=arrange(plan.c,(nx,nz,columns),names,locations)
+            from ..synth.word_gate import anchors, control_offset, data_offset
+            controls=anchors(plan.c)
             for j,name in enumerate(names):
                 col,row=j%columns,j//columns
                 x=4*col;z=2*row
@@ -101,16 +127,20 @@ class Packed(RouteGeometry):
                     x+=round((nx-4*columns)*col/max(columns-1,1))
                     z+=round((nz-2*math.ceil(len(names)/columns))*row/max(math.ceil(len(names)/columns)-1,1))
                 if locations is not None:x,z=locations[0][col],locations[1][row]
-                a,b=(0,plan.c.state[name]),(plan.end(name),plan.c.next[name])
+                q=plan.c.state[name]
+                a,b=(getattr(plan,"state_layers",{}).get(q,0),q),(plan.end(name),plan.c.next[name])
                 self.fixed[a]=self.fixed[b]=z
                 self.left[a]=x+2
-                self.left[b]=x
+                self.left[b]=x+data_offset(plan.c,name)//2
                 self.sites[name]=(x*2,z*2)
-                if name in getattr(plan.c, 'write_enable', {}):
-                    k = plan.end(name), plan.c.write_enable[name]
+                if name in controls:
+                    k = plan.end(name), controls[name]
                     if not checkpoint and z + 2 >= nz:
                         raise ValueError("write-enable landing outside the fixed register grid")
-                    self.fixed[k], self.left[k] = z + 2, x + 2
+                    self.fixed[k], self.left[k] = z + 2, x + control_offset(plan.c)//2
+            if not checkpoint and getattr(plan.c, "word_strips", None):
+                from .gated_word import validate
+                validate(plan.c,self.sites)
         if front:
             if not plan.c.clock or columns!=1 or spread:raise ValueError('front bank requires a single regular column')
             for j,v in enumerate(plan.c.inputs.values()):
@@ -157,6 +187,11 @@ class Packed(RouteGeometry):
         return Span(min(out),max(out),s,s)
 
     def validate(self):
+        if hasattr(self, "mesh"):
+            from .mesh_route import validate
+            return validate(self)
+        if getattr(self, "sparse", False):
+            raise ValueError("folded routes require a complete physical mesh")
         if getattr(self, 'jogs', None):
             from .local_jog import verify
             return verify(self)

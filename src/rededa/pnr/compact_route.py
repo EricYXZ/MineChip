@@ -105,16 +105,24 @@ def _anchors(pack, axis, order, variables):
     # One row variable for every group of fixed contacts sharing Z.
     # One column variable for every D in a stack, with Q exactly X+2.
     columns = sorted({site[axis] // 2 for site in pack.sites.values()})
-    enables = getattr(pack.plan.c, "write_enable", {})
+    from ..synth.word_gate import anchors as write_anchors, control_offset, data_offset, pitch
+    enables = write_anchors(pack.plan.c)
+    step = pitch(pack.plan.c) // 2
     gated_rows = {pack.sites[name][1] // 2 for name in enables}
     anchors = {x: order.var(x, tail=(2 if x in gated_rows else 1) if axis else 3)
                for x in columns}
     for a, b in zip(columns, columns[1:]):
-        order.gap(anchors[a], anchors[b], 3 if axis else 4)
+        order.gap(anchors[a], anchors[b], 3 if axis else step)
+    if not axis:
+        for strip in getattr(pack.plan.c, "word_strips", {}).values():
+            lane = [anchors[pack.sites[k][0] // 2] for k in strip]
+            for a, b in zip(lane, lane[1:]):
+                order.gap(b, a, -step)
     left = {}
     state = set()
     for name, site in pack.sites.items():
-        a = (0, pack.plan.c.state[name])
+        q = pack.plan.c.state[name]
+        a = getattr(pack.plan, "state_layers", {}).get(q, 0), q
         b = (pack.plan.end(name), pack.plan.c.next[name])
         state.update((a, b))
         u = anchors[site[axis] // 2]
@@ -124,12 +132,12 @@ def _anchors(pack, axis, order, variables):
             if axis:
                 variables[we] = (u, 2)
             else:
-                left[we] = (u, 2)
+                left[we] = (u, control_offset(pack.plan.c) // 2)
         if axis:
             variables[a] = variables[b] = (u, 0)
         else:
             variables[a] = left[a] = (u, 2)
-            left[b] = (u, 0)
+            left[b] = (u, data_offset(pack.plan.c, name) // 2)
 
     # Keep external switches between the same bank lanes and preserve
     # their ordered two-track X pitch. Their contact rows begin at Z=8.
@@ -337,6 +345,9 @@ def _target(pack, remove, directory):
 
 def _steps(pack):
     """Count actual collector and drive distances separately in track units."""
+    if hasattr(pack, "mesh"):
+        from .mesh_route import steps
+        return steps(pack)
     total = sum(len(path) - 1 - (path[-1][0] - path[0][0])
                 for path in getattr(pack, "jogs", {}).values())
     for k, span in pack.spans.items():
@@ -540,6 +551,9 @@ def route(pack, iters, *, directory=None):
     directory = directory or refine.ROOT / "build/bin"
     from .weave3 import channel_window, guides
 
+    if getattr(pack, "sparse", False):
+        from .mesh_route import route as mesh_route
+        return mesh_route(pack, iters, directory=directory)
     pack.coord = banked.seed(pack)
     placed = hasattr(pack.plan.c, "physical_groups")
     if placed:

@@ -72,6 +72,9 @@ class Result:
     order:tuple
     deps:dict
     ids:dict
+    # A routing census is separate from the timing schema of earlier
+    # cell-library and panel certificates. Extraction always computes it.
+    interconnect:dict | None = None
 
     def values(self,inputs,state=None):
         """Evaluate the extracted boolean DAG, preserving named correspondence."""
@@ -259,7 +262,8 @@ class Extractor:
         expect(self.driven[pin]==[p],'EDGE.SHORT',pin,'receiver has another driver')
         self.rec[p]=(b,obs)
         if (self.layout.get('near_banks') and self.dirs[p]==SIDE['west']
-                and self.facing(obs)==UP and self.kind(target) in ('observer',TRAP)):
+                and self.facing(obs)==UP and (self.kind(target) in ('observer',TRAP)
+                    or (self.kind(target)==WALL and self.kind(pin)=='repeater'))):
             from ..pnr.toggle_copy import decode
             return decode(self,p,obs,pin)
         if self.kind(target)==RAIL:
@@ -300,6 +304,10 @@ class Extractor:
             self.column(p,obs,pin)
             return
         self.require(target,WALL)
+        if (self.oscillator and self.layout.get('near_banks') and self.facing(obs)==UP
+                and conductor(self.kind(pin)) and pin not in self.qpins):
+            from .clock_wall import decode
+            return decode(self,p,obs,pin)
         if self.kind(pin)=='repeater':
             self.column(p,obs,pin,wall=True)
             return
@@ -364,17 +372,33 @@ class Extractor:
         def at(i):return shift(cap,SIDE['west'],i)
         expect(self.power(v)==(at(1),) and conductor(self.kind(cap)),
                'EDGE.TRAP',v,'trapdoor is shorted or floating')
-        for i in (1,2,4,6):
+        # Distinguish the consecutive master/relay/slave and direct gated
+        # data riser from legacy long cells. No pitch or timing metadata is
+        # supplied to extraction. Every path below has its own full check.
+        slave = at(2)
+        lift = shift(at(3), DOWN)
+        direct = (slave in self.qpins and self.kind(lift) == 'redstone_torch'
+                  and self.driven[at(3)] == [lift])
+        compact = self.kind(at(3)) == 'repeater'
+        chain = (1, 2) if direct else (1, 2, 3, 4) if compact else (1, 2, 4, 6)
+        for i in chain:
             self.require(at(i),'repeater')
             # Only the repeater after a folded wall's slave may be
             # retimed. Derive that delay from the block itself.
             expect(self.dirs[at(i)]==SIDE['west'] and (self.delay[at(i)]==1 or (wall and i==1)),
                    'FF.PATH',at(i),'wrong direction or delay in register')
-        for i in (1,2,4,6):
-            expect(self.driven[at(i-1)]==[at(i)],'FF.SHORT',at(i-1),'register path has another driver')
-        for i in (3,5,7):
+        for i in chain:
+            if compact and i == 3:
+                expect(self.pin(slave) == (at(3),), 'FF.SHORT', slave, 'unexpected slave data')
+            else:
+                expect(self.driven[at(i-1)]==[at(i)],'FF.SHORT',at(i-1),'register path has another driver')
+        for i in ((3,) if direct else (5,) if compact else (3,5,7)):
             expect(conductor(self.kind(at(i))),'FF.SPACER',at(i),'missing conductor')
-        master,slave=at(6),at(2)
+        master=at(4) if compact else at(6)
+        if compact:
+            expect(slave not in self.qpins and at(3) not in self.locks,
+                   'FF.RELAY', at(3), 'a relay cannot be state or have a side lock')
+            expect(self.pin(at(3)) == (master,), 'FF.RELAY', at(3), 'missing master relay')
         if slave in self.qpins:
             # A single-lock word bit is sampled at the upper repeater.
             # Its comparator is a delayed copy, never a second state pin.
@@ -428,8 +452,74 @@ class Extractor:
                 self.inputs_by_device[p]=()
                 if b==TIE:self.delay[p]=0
 
+    def interconnect(self):
+        """Recover turns and through columns from the energized contacts.
+
+        A column continues only if the next torch is mounted on the
+        conductor driven by the previous one and that net has a single
+        physical load. A second driver is a reduction and a second consumer
+        is a tap. Neither may disappear inside a pass-through segment. Keep
+        every device and every delay in the proof graph.
+        """
+        loads = Counter()
+        for sources in self.inputs_by_device.values():
+            loads.update(sources)
+        columns = Counter()
+        turns = 0
+        fanins = 0
+        branches = 0
+        through = 0
+        for point, sources in self.inputs_by_device.items():
+            kind = self.kinds[point]
+            if kind not in TORCH and kind not in DIODES:
+                continue
+            if len(sources) > 1:
+                fanins += 1
+            if loads[point] > 1:
+                branches += 1
+            if kind == "repeater" and point not in self.locks:
+                for driver in sources:
+                    if self.kind(driver) in DIODES and self.dirs[driver][0] != self.dirs[point][0]:
+                        if self.dirs[driver][2] != self.dirs[point][2]:
+                            turns += 1
+                continue
+            if kind != "redstone_torch":
+                continue
+            x, y, z = point
+            lower = x, y - 2, z
+            if (sources == (lower,) and self.kind(lower) == "redstone_torch"
+                    and loads[lower] == 1):
+                continue
+            count = 1
+            current = point
+            while loads[current] == 1:
+                above = x, current[1] + 2, z
+                if (self.kind(above) != "redstone_torch"
+                        or self.inputs_by_device.get(above) != (current,)):
+                    break
+                expect(self.driven[shift(current, UP)] == [current],
+                       "SIG.COLUMN", current, "multiple drivers inside isolated inverter stack")
+                count += 1
+                current = above
+            columns[count] += 1
+            through += count
+        standing = sum(1 for b in self.kinds.values() if b == "redstone_torch")
+        expect(through == standing, "SIG.COLUMN", None, "unaccounted vertical inverter")
+        return dict(standing_torches=standing, horizontal_turns=turns, branches=branches,
+                    multiple_inputs=fanins, longest_column_rt=max(columns, default=0),
+                    level_columns=sum(n for size, n in columns.items() if size >= 3),
+                    column_inverters={str(k): columns[k] for k in sorted(columns)},
+                    wall_blocks=len(self.wall_uses), rail_blocks=len(self.rails))
+
     def extract(self):
         self.trace_devices()
+        # Observe the physical fanout before a clock cut changes the DAG.
+        routes = self.interconnect()
+        result = self._finish()
+        result.interconnect = routes
+        return result
+
+    def _finish(self):
         if self.layout.get('near_banks') or any(r.get('storage') == 'locked_repeater'
                                                 for r in self.reg.values()):
             from ..pnr.near_bank_lvs import extract

@@ -277,14 +277,14 @@ def _turn_up(chip, point):
 
 def _geometry(p):
     """One axis plan, pruned separately at every physical register height."""
-    sites = p.pack.sites
+    sites = getattr(p, "clock_sites", p.pack.sites)
     groups = {}
     for name, xy in sites.items():
         layer = p.plan.returns.get(name, p.depth)
         groups.setdefault(layer, []).append(xy)
     tiers = [(k, p.stages[k]["y"], groups[k]) for k in sorted(groups)]
-    raw = tuple(sites.values())
-    pins = [(x + 1, z + 2) for x, z in raw]
+    raw = tuple(p.pack.sites.values())
+    pins = [(x + 1, z + 2) for x, z in sites.values()]
     ax = htree.plan_axis((x for x, _ in pins), {x + 7 for x, _ in raw})
     az = htree.plan_axis((z for _, z in pins), {z + 1 for _, z in raw}, surface=True)
     last = p.base
@@ -334,12 +334,35 @@ def _shaft(p, tiers, ax, az, order, available):
         n = abs(u - x) + abs(v - z)
         dx, dz = (u - x) // max(n, 1), (v - z) // max(n, 1)
         used.update((x + m * dx, z + m * dz) for m in range(int(k == 0), n + 1))
+    if getattr(p, "clock_shift", 0):
+        # An early gated shelf carries a second fanout one lane behind
+        # the leaf taps. Include the actual projections of those arms,
+        # the one-shot and the local supports before selecting a shaft.
+        from . import gated_word
+        from .die import Geometry
+
+        preview = Geometry(clock=p.clock, base=p.base)
+        preview.plan, preview.pack = p.plan, p.pack
+        preview.clock_shift, preview.strip_roots = p.clock_shift, p.strip_roots
+        for site, top in p.strip_tops.items():
+            if top < tiers[-1][1]:
+                gated_word.control(preview, site, top + 4)
+        used.update((x, z) for x, _, z in preview.blocks)
+        if getattr(p.pack, "sparse", False):
+            for _, _, sites in tiers[:-1]:
+                for x, z in sites:
+                    if (x, z) not in p.strip_roots:
+                        used.update((x + i, z + 3) for i in (1, 2, 3))
     first = order[0][1]
     if (cx, cz) not in used and cx not in skip_x:
         return cx, cz, first
     for step in range(2, max(az.leaves + ax.leaves) + 10, 2):
         for axis in ("X", "Z"):
-            inlet = htree._next_plane(first - 2, axis)
+            # The mesh reserves both directions in block coordinates. Stay
+            # above the preceding lock shelf even when the approach bends
+            # on the other axis. Older planes retain their parity contract.
+            inlet = (first - 2 if getattr(p.pack, "sparse", False)
+                     else htree._next_plane(first - 2, axis))
             if inlet < 2 - 4 * available:
                 continue
             for d in (step, -step):
@@ -350,15 +373,20 @@ def _shaft(p, tiers, ax, az, order, available):
     raise ValueError("no safe rising clock shaft through the intermediate tiers")
 
 
-def _source(p, ax, north):
+def _inlet(p, ax):
     shared = getattr(p.pack, "lamp_panel", None) or getattr(p.pack, "distributed_io", False)
-    inlet = forest.plan(ax.leaves).location if shared else ax.location
-    y = getattr(p.pack, "clock_root_y", p.base - 88)
+    return forest.plan(ax.leaves).location if shared else ax.location
+
+
+def _source(p, ax, north, *, height=None, step_lane=None):
+    inlet = _inlet(p, ax)
+    y = getattr(p.pack, "clock_root_y", p.base - 88) if height is None else height
     if p.pack.ring:
         p.pad_x = min(-3, inlet - 5)
         ring(
             p, inlet, y, north, p.pad_x, p.half_rt, north=p.pack.console,
             direct_enable=getattr(p.pack, "console_depth", 10) == 6,
+            step_lane=step_lane,
         )
     else:
         switch = inlet, y, north - 1
@@ -366,6 +394,191 @@ def _source(p, ax, north):
         p.put(switch, "lever[face=wall,facing=north]")
         p.solid((inlet, y, north), "clock")
     return inlet, y, north
+
+
+def _bank_minimum(p, root, rail):
+    """Earliest common aperture, before any descent between the two branches."""
+    from .near_place import macro_lift
+
+    earliest = 0
+    for area in p.pack.areas.values():
+        x, y, z = area.input("clk")
+        socket = (x, p.base + y + macro_lift(p.pack, area), z)
+        earliest = max(earliest, port_delay(root, socket, rail=rail) + area.spec.clock_delay_rt)
+    return earliest
+
+
+_DESCENT_RT = 2 + 2 + 3 + 2 + 2 + 2
+
+
+def _tier_delays(p, tiers):
+    """Equalize lock arrivals including the actual one-shot on each shelf."""
+    from .gated_word import extra_rt
+
+    gated = getattr(p, "gated_tops", ())
+    topmost = tiers[-1][1]
+    # Costs are relative to an ordinary FF at the last capture plane.
+    # A lower gated shelf can be slower than an ungated final plane.
+    costs = {top: (extra_rt(p.plan.c) if top in gated else 0) - (topmost - top) // 2
+             for _, top, _ in tiers}
+    target = max(costs.values())
+    return target, {top: target - delay for top, delay in costs.items()}
+
+
+def _inboard(p, inlet, north, shaft_z, source, slack):
+    """Share the north approach between the upper and lower clock trees.
+
+    A two-block displacement saves one RT on the compute side and costs
+    one RT on the storage side. Keep the external controls fixed and
+    use only the clear service strip in front of the first array.
+    """
+    from .near_place import toggle_lift
+
+    pack = p.pack
+    program = getattr(p.plan.c, "program", None)
+    if (not getattr(pack, "sparse", False) or not getattr(p, "clock_shift", 0)
+            or not pack.console or (program and not program.get("direct"))):
+        return north, None
+    shafts = set()
+    branches = getattr(pack, "branch_names", ())
+    for name, (x, z) in pack.sites.items():
+        if name in pack.lower_pins:
+            shafts.add((x + (3 if name in branches else 7), z + 1))
+    for x, y, z in getattr(pack, "toggle_sites", ()):
+        # A copper output can rise through this area even though the
+        # write decoder lies entirely below it.
+        if p.base + y + toggle_lift(pack) + 4 >= source - 1:
+            return north, None
+        shafts.update(((x + 1, z + 10), (x + 5, z + 10)))
+    limit = min(shaft_z - 6, min(a.z for a in pack.areas.values()) - 6, north + slack)
+    for shift in range((limit - north) // 2 * 2, 0, -2):
+        front = north + shift
+        # The east hairpin moves with the final oscillator period. Its
+        # short crossing must clear *every* possible column on this row.
+        if any(z == front + 3 for _, z in shafts):
+            continue
+        blocked = {x for x, z in shafts if z <= front + 3}
+        if inlet in blocked or inlet + 3 in blocked:
+            continue
+        for lane in range(inlet - 2, 0, -2):
+            if lane not in blocked:
+                return front, lane
+    return north, None
+
+
+def _wall_plan(p, floor, geometry, north, sx, sz, approach, word_rt, balancing):
+    """Move the ring next to the compute inlet when the lower phase can be restored."""
+    if (not getattr(p.pack, "read_turns", None) or not p.pack.ring
+            or not getattr(p.pack, "distributed_io", False) or p.pack.fast_trunk):
+        return None
+    from .near_place import macro_lift
+
+    low = p.pack.clock_root_y
+    high = max(p.base + a.input("clk")[1] + macro_lift(p.pack, a) for a in p.pack.areas.values())
+    source = floor - 6
+    # Small register clouds may have too few H-tree repeaters to absorb
+    # the farthest SRAM's delay. Lower the launch *and its branch* in
+    # pairs of inversions. Each pair adds two RT to the compute path only.
+    tiers, ax, az, _, _, _ = geometry
+    inlet = _inlet(p, ax)
+    top = tiers[-1][1]
+    lead = span_delay(abs(sx - inlet), rail=False) + span_delay(abs(sz - north - 4), rail=False)
+    logic = (2 + 4 + lead + (top - floor) // 2 + approach
+             + ax.cost + az.cost + 5 + word_rt)
+    room = _room(ax) + _room(az) - max(balancing.values())
+    storage = _bank_minimum(p, (inlet, low, north), False) + _DESCENT_RT
+    source -= 4 * ((max(0, storage - logic - room) + 1) // 2)
+    if source - low < 24 or (source - low) % 4 or high + 8 > source:
+        return None
+    launch, step = _inboard(p, inlet, north, sz, source, logic - storage)
+    return source, low, high, launch, step
+
+
+def _storage_clock(p, tap, low, high, north):
+    """One isolated level-to-edge-to-level link shared by every lower tap.
+
+    Launch above the parked ring, bend into its unused north corridor and
+    restore the original inlet coordinates. Two stable input inversions
+    preserve phase. The door is driven by an isolated repeater, never WE.
+    """
+    from .clocktree import WEST
+    from .wallgrid import BRACE, POST
+
+    x, y, z = tap
+    p.tag, p.role = "CLK.DESCEND", "clock"
+    return_rt = (z - north) // 2
+    if return_rt:
+        htree._line(p, tap, (x, y, north), return_rt)
+        z, tap = north, (x, y, north)
+    corner = x, y, z - 4
+    cap = x + 6, y, z - 4
+    htree._line(p, tap, corner, 2)
+    htree._line(p, corner, cap, 3)
+    door = cap[0], y + 1, cap[2]
+    p.put(door, "iron_trapdoor[half=bottom,facing=north]")
+    u, w = cap[0], cap[2] + 1
+    for level in range(low + 2, y + 2):
+        p.put((u - 1, level, w), BRACE)
+        p.put((u + 1, level, w), BRACE)
+        arms = "east=low,west=low"
+        if level == y:
+            p.put((u, level, w + 1), BRACE)
+            arms += ",north=low,south=low"
+        p.put((u, level, w), f"{POST}[{arms},up=false]")
+    bulb = u, low, w
+    p.put((u, low + 1, w), "observer[facing=up]")
+    p.put(bulb, "waxed_copper_bulb")
+    p.diode((u - 1, low, w), WEST, "support_clock", comparator=True)
+    pin = u - 2, low, w
+    p.solid(pin, "clock")
+    p.events.append(dict(kind="wall", source=door, receiver=bulb, destination=pin,
+                         folded=True, clock=True))
+    # Real comparator and isolated contacts. A three-block approach has
+    # two level diodes, including the one adjacent to the final socket.
+    bend = x, low, w
+    root = x, low, z
+    htree._line(p, pin, bend, 2)
+    htree._line(p, bend, root, 2)
+    p.clock_stem = root, forest.rise(p, root, (high - low) // 2)
+    p.clock_down_rt = _DESCENT_RT + return_rt
+
+
+def emit_tiers(p, geometry, stem, branch_plane, approach, *, balance_rt=0):
+    """Use the same occupied sites before routing and during final clock emission."""
+    from . import clock_planes
+
+    tiers, ax, az, order, _, _ = geometry
+    _, balancing = _tier_delays(p, tiers)
+    summary = []
+    compact = bool(not approach and getattr(p.pack, "sparse", False)
+                   and getattr(p, "clock_shift", 0))
+    planar = compact and clock_planes.enabled(p.pack)
+    room = _room(ax) + _room(az) - max(balancing.values()) if planar else 0
+    if planar and hasattr(p, "clock_corridors"):
+        room = clock_planes.adjustment_limit(p, geometry, room)
+    for layer, top, sites in tiers:
+        p.tag, p.role = "CLK.H", "clock"
+        extra = balancing[top] + balance_rt
+        a, b = balanced_axes(ax, az, extra)
+        first = top + branch_plane
+        if first < stem[1] or (first - stem[1]) % 2:
+            raise ValueError("overlapping clock tiers")
+        stem = forest.rise(p, stem, (first - stem[1]) // 2)
+        pins = [(x + 1, z + 2) for x, z in sites]
+        fork = ax.location, first, az.location
+        htree._line(p, stem, fork, approach)
+        item = dict(layer=layer, registers=len(sites), balance_rt=extra)
+        folded = None
+        if planar:
+            x, z = balanced_axes(ax, az, balancing[top])
+            folded = clock_planes.emit(p, fork, x, z, order, pins, sites, top, balance_rt, room)
+        if folded is None:
+            taps = htree.branches(p, fork, a, b, order, pins, top, compact=compact)
+        else:
+            stem, taps, item["folded"] = folded
+        forest.phases(p, taps, top=top + 4, sites=sites)
+        summary.append(item)
+    return summary
 
 
 def distribute(chip, *, floor=None, root=None, balance_rt=0):
@@ -381,21 +594,30 @@ def distribute(chip, *, floor=None, root=None, balance_rt=0):
     p = chip
     if type(balance_rt) is not int or balance_rt < 0:
         raise ValueError("additional clock balance must be non-negative RT")
-    tiers, ax, az, order, plane, available = _geometry(p)
+    geometry = _geometry(p)
+    tiers, ax, az, order, plane, available = geometry
     sx, sz, branch_plane = _shaft(p, tiers, ax, az, order, available)
     floor = p.base - 6 if floor is None else floor
     north = -4 if p.pack.console and getattr(p.pack, "console_depth", 10) in (6, 8) else -6
     rail = getattr(p.pack, "fast_trunk", False)
     p.bank_top = p.top + 4
     p.tag, p.role = "CLK.H", "clock"
+    word_rt, balancing = _tier_delays(p, tiers)
+    approach = htree.stages(abs(sx - ax.location) + abs(sz - az.location))
+    wall = (_wall_plan(p, floor, geometry, north, sx, sz, approach, word_rt, balancing)
+            if root is None else None)
     if root is None:
-        root = _source(p, ax, north)
+        root = (_source(p, ax, wall[3], height=wall[0], step_lane=wall[4])
+                if wall else _source(p, ax, north))
     p.tag, p.role = "CLK.H", "clock"
     rise = floor - 2 - root[1]
     if rise < 4 or rise % 4 or (p.base - floor) % 4 != 2:
         raise ValueError("ring, trunk and register phases are incompatible")
     stem = forest.rise(p, root, rise // 2)
     p.clock_stem = root, stem
+    if wall:
+        _storage_clock(p, (root[0], root[1] + 4, root[2]), wall[1], wall[2], north)
+        p.tag, p.role = "CLK.H", "clock"
     lead = _turn_up(p, stem)
     turn = sx, floor, lead[2]
     dogleg = connect(p, lead, turn, rail=rail)
@@ -406,35 +628,15 @@ def distribute(chip, *, floor=None, root=None, balance_rt=0):
         raise ValueError("center too close to the front of the clock trunk")
     line = connect(p, turn, end, rail=rail)
     stem = _turn_up(p, end)
-    approach = htree.stages(abs(sx - ax.location) + abs(sz - az.location))
     topmost = tiers[-1][1]
     base_delay = (rise // 2 + 4 + dogleg + line + (topmost - floor) // 2
-                  + approach + ax.cost + az.cost + 5)
+                  + approach + ax.cost + az.cost + 5 + word_rt)
     if getattr(p.pack, "areas", None):
         # A slower conventional clock must still reach *every* storage
         # element on the same aperture. Balance against the real sockets.
-        from .near_place import macro_lift
-        for area in p.pack.areas.values():
-            lift = macro_lift(p.pack, area)
-            x, y, z = area.input("clk")
-            socket = (x, p.base + y + lift, z)
-            minimum = port_delay(root, socket, rail=rail) + area.spec.clock_delay_rt
-            balance_rt = max(balance_rt, minimum - base_delay)
-    summary = []
-    for layer, top, sites in tiers:
-        p.tag, p.role = "CLK.H", "clock"
-        extra = (topmost - top) // 2 + balance_rt
-        a, b = balanced_axes(ax, az, extra)
-        first = top + branch_plane
-        if first < stem[1] or (first - stem[1]) % 2:
-            raise ValueError("overlapping clock tiers")
-        stem = forest.rise(p, stem, (first - stem[1]) // 2)
-        pins = [(x + 1, z + 2) for x, z in sites]
-        fork = ax.location, first, az.location
-        htree._line(p, stem, fork, approach)
-        taps = htree.branches(p, fork, a, b, order, pins, top)
-        forest.phases(p, taps, top=top + 4, sites=sites)
-        summary.append(dict(layer=layer, registers=len(sites), balance_rt=extra))
+        minimum = _bank_minimum(p, p.clock_stem[0], rail) + getattr(p, "clock_down_rt", 0)
+        balance_rt = max(balance_rt, minimum - base_delay)
+    summary = emit_tiers(p, geometry, stem, branch_plane, approach, balance_rt=balance_rt)
     insertion = base_delay + balance_rt
     p.clock_schedule = dict(
         axes="".join(a for a, _ in order), planes=[y for _, y in order],
@@ -442,4 +644,6 @@ def distribute(chip, *, floor=None, root=None, balance_rt=0):
         shaft=[sx, sz], branch_plane=branch_plane, approach_rt=approach,
         tiers=summary, floor=floor, lead_rt=dogleg + line, insertion_rt=insertion,
     )
+    if wall:
+        p.clock_schedule["storage_wall_rt"] = p.clock_down_rt
     return insertion

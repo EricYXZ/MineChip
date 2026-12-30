@@ -35,6 +35,20 @@ def test_turn_requires_two_shared_arms():
     assert wallgrid.path({}, (0, 296, 0), 319) is None
 
 
+@pytest.mark.parametrize("side", ["north", "east"])
+def test_a_raised_wall_hinge_cannot_share_an_energized_neighbor(side):
+    base = (0, 0, 0)
+    x, _, z = lvs.SIDE[side]
+    assert wallgrid.path({}, base, 8, actuator=side)
+    for point, block in (
+        ((x, 10, z), "redstone_wall_torch[facing=west]"),
+        ((2*x, 9, 2*z), "magenta_concrete"),
+        ((2*x, 9, 2*z), f"repeater[facing={side},delay=1]"),
+    ):
+        assert wallgrid.path({point: block}, base, 8, actuator=side) is None
+    assert wallgrid.path({(x, 10, z): "gray_stained_glass"}, base, 8, actuator=side)
+
+
 def test_does_not_place_through_an_occupied_output_lift():
     assert wallgrid.path({(0, 15, -1): "redstone_torch"}, (0, 0, 0), 14) is None
 

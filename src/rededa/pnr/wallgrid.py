@@ -32,24 +32,34 @@ def _support(kind):
     return lvs.conductor(kind) or lvs.glass(kind)
 
 
-def path(blocks, base, cap_y):
+def path(blocks, base, cap_y, *, actuator="north"):
     """Return the minimum number of new braces, with deterministic tie breaks."""
     x, y0, z = base
-    anchor = (x, cap_y + 1, z - 1)
-    # A tall DC bypass at the edge of a buried register can also
-    # power a raised trapdoor. Keep the ordinary observer shaft there.
-    if any(_kind(blocks, (x + dx, cap_y + 1, z - 1)) in lvs.TORCH for dx in (-1, 1)):
-        return None
+    vector = lvs.SIDE[actuator]
+    top = (x, cap_y + 1, z)
+    anchor = lvs.shift(top, vector)
+    axis_mask = 2 if vector[0] else 1
+    # The intended electrode is immediately below the raised trapdoor.
+    # Check above it too. A wall torch on a passing inverter can weakly
+    # power the hinge from above even with both horizontal sides empty.
+    for direction in (*lvs.SIDE.values(), lvs.UP):
+        neighbor = lvs.shift(anchor, direction)
+        kind, props = lvs.parse(blocks.get(neighbor, "air"))
+        if kind in lvs.TORCH or kind == "lever" or lvs.conductor(kind):
+            return None
+        if (kind in lvs.DIODES | {"observer"}
+                and lvs.FACING.get(props.get("facing", "north")) == direction):
+            return None
     if cap_y + 1 > 319 or any(
         q in blocks
-        for q in [anchor, (x, cap_y + 1, z), (x, cap_y + 2, z), (x, cap_y + 1, z + 1)]
+        for q in [anchor, top, (x, cap_y + 2, z), lvs.shift(top, vector, -1)]
     ):
         return None
     choices = {0: (0, 0, ())}
     for h in range(cap_y + 1, y0 + 1, -1):
         pos = x, h, z
         allowed = []
-        for mask in (1,) if h == cap_y + 1 else (1, 2, 3):
+        for mask in (axis_mask,) if h == cap_y + 1 else (1, 2, 3):
             missing = 0
             for axis, pair in PAIRS:
                 for direction in pair:
@@ -140,7 +150,7 @@ def retrofit(chip, include=None):
     return dict(changes)
 
 
-def recover(e, v):
+def recover(e, v, *, actuator="north"):
     """Independently reconstruct the braced shaft from unlabelled voxels.
 
     Return the trapdoor, its driving cap and the number of intermediate walls.
@@ -162,7 +172,7 @@ def recover(e, v):
                 q = shift(v, SIDE[side])
                 kind = e.kind(q)
                 prop = e.prop(v, side, "none")
-                if top and side == "north":
+                if top and side == actuator:
                     e.require(q, lvs.TRAP)
                     expect(
                         prop in ("none", "low"), "EDGE.ACTUATOR", v, "wrong moving arm"
@@ -194,14 +204,14 @@ def recover(e, v):
         count += 1
         if top:
             expect(
-                mask == 1 and e.kind(above) == "air",
+                mask == (2 if SIDE[actuator][0] else 1) and e.kind(above) == "air",
                 "EDGE.CAP",
                 v,
                 "invalid top wall or obstruction",
             )
-            door = shift(v, SIDE["north"])
+            door = shift(v, SIDE[actuator])
             expect(
-                e.facing(door) == SIDE["north"]
+                e.facing(door) == SIDE[actuator]
                 and e.prop(door, "half", "bottom") == "bottom",
                 "EDGE.TRAP",
                 door,
@@ -253,9 +263,16 @@ def select_critical(chip, cycle="settled", budget=None, half_rt=0, *, margins=No
                 tail[gate] = max(tail[gate], guard - r["open_rt"])
                 if "d" in r:
                     tail[r["d"]] = max(tail[r["d"]], guard + 1 - r["open_rt"])
-        for endpoint in [*e.outputs.values(), *[r["q"] for r in e.reg.values()]]:
+        for endpoint in [*e.outputs.values(), *[r["q"] for r in e.reg.values()],
+                         *[link["relay"] for link in e.toggle_copies.values()]]:
             tail[endpoint] = max(tail[endpoint], guard - insertion)
     starts = {r["q"]: r for r in e.reg.values()}
+    # A shared word is cut at its real storage repeater. The downstream
+    # comparator is a separate timing origin for its return leg. Preserve
+    # direct reads of the slave at their original (unshortened) arrival.
+    for reg in e.reg.values():
+        if "receiver" in reg and "column_height" in reg:
+            starts[reg["receiver"]] = reg
     for q in reversed(e.order):
         if q in starts:
             continue
@@ -271,7 +288,10 @@ def select_critical(chip, cycle="settled", budget=None, half_rt=0, *, margins=No
         saving = r.get("column_height", 1) - 1
         if saving and q in e.rec and "wall_height" not in r:
             base = e.rec[q][0]
-            if path(chip.blocks, base, r["tap"][1]) is not None:
+            x, height, z = r["tap"]
+            hinge = x, height + 1, z - 1
+            if (e.power(hinge) == ((x - 1, height, z - 1),)
+                    and path(chip.blocks, base, height) is not None):
                 demands[base] = need
                 fast[base] = need - saving
                 floor = max(floor, need - saving)

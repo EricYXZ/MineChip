@@ -172,6 +172,8 @@ def rescale(p, step):
 
 def encode(p, step, limits=None):
     """Pass only the logical dependencies, constraints and initial lane order."""
+    if getattr(p, "sparse", False):
+        raise ValueError("a mesh requires the three-dimensional routing interface")
     nx, nz = p.grid
     extra = (step.relay_radius, int(step.preserve_launch)) if step.relay_radius else ()
     guarded = bool(extra and getattr(p.plan.c, "partition", None) and p.plan.returns)

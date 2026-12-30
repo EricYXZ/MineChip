@@ -278,6 +278,77 @@ def _isolation(blocks, local, low, high):
             raise ValueError(f"program ROM external short at {(a, b, c)} from {feeds}")
 
 
+def _feedthroughs(blocks, x, y, first, last, span):
+    """Recognize complete, insulated vertical columns crossing the mask.
+
+    The address and data lines run along X at even relative Z. Word lines
+    run along Z at even relative X. Only the odd/odd holes are available,
+    and no horizontal input, observer tap or unspecified filler is legal.
+    Read one layer beyond each face so a mechanism ending inside the mask
+    cannot be mistaken for a crossing. The full-chip LVS additionally
+    follows both ends of every column back to their real drivers.
+    """
+    excluded = set()
+    sides = (("west", -1, 0), ("east", 1, 0), ("north", 0, -1), ("south", 0, 1))
+
+    def read(q):
+        raw = blocks.get(q, "air")
+        if not isinstance(raw, str):
+            raise ValueError(f"invalid ROM feedthrough state at {q}")
+        return _parts(raw)
+
+    for a in range(x - span + 1, x, 2):
+        for z in range(first + 1, last, 2):
+            if (a, y, z) not in blocks:
+                continue
+            points = [(a, h, z) for h in range(y - 1, y + 8)]
+            line = [read(q) for q in points]
+            kinds = tuple(name for name, _ in line)
+            if kinds == ("observer",) * 9:
+                for _, props in line:
+                    if (props.keys() - {"powered", "facing"} or props.get("facing") != "up"
+                            or props.get("powered", "false") not in ("true", "false")):
+                        raise ValueError(f"invalid ROM observer feedthrough at {(a, y, z)}")
+            elif kinds == ("deepslate_brick_wall",) * 9:
+                previous = 0
+                for h, (_, props) in enumerate(line, y - 1):
+                    if (props.keys() - {"north", "south", "east", "west", "up", "waterlogged"}
+                            or props.get("waterlogged", "false") != "false"
+                            or props.get("up", "true") not in ("true", "false")):
+                        raise ValueError(f"invalid ROM wall feedthrough at {(a, h, z)}")
+                    mask = 0
+                    for i, (side, dx, dz) in enumerate(sides):
+                        q = a + dx, h, z + dz
+                        kind, state = read(q)
+                        arm = props.get(side, "none")
+                        brace = kind.endswith(("_concrete", "_terracotta", "_stained_glass"))
+                        if (arm not in ("none", "tall", "low") or (arm != "none") != brace
+                                or (not brace and kind not in ("air", "cave_air", "void_air",
+                                                               "redstone_torch", "redstone_wall_torch",
+                                                               "repeater"))):
+                            raise ValueError(f"obstructed ROM wall arm at {q}")
+                        if brace:
+                            mask |= 1 << i
+                        if kind == "gray_stained_glass" and not state:
+                            excluded.add(q)
+                    if mask not in (3, 12, 15) or (previous and not mask & previous):
+                        raise ValueError(f"broken ROM wall brace at {(a, h, z)}")
+                    previous = mask
+            elif set(kinds) == {"red_concrete", "redstone_torch"}:
+                if (any(i == j for i, j in zip(kinds, kinds[1:]))
+                        or any(_component(blocks[q]) != kind for q, kind in zip(points, kinds, strict=True))):
+                    raise ValueError(f"broken ROM clock feedthrough at {(a, y, z)}")
+                for h in range(y, y + 7):
+                    for side, dx, dz in sides:
+                        q = a + dx, h, z + dz
+                        if q in blocks and _incoming(blocks[q], side):
+                            raise ValueError(f"side input on ROM clock feedthrough at {q}")
+            else:
+                continue
+            excluded.update(points[1:-1])
+    return excluded
+
+
 def decode(blocks, *, x, y, address_z, data_z):
     """Recover the words from coordinates and vanilla states alone.
 
@@ -291,6 +362,7 @@ def decode(blocks, *, x, y, address_z, data_z):
     depth, span = shape.depth, shape.span
     if not hasattr(blocks, "items") or not hasattr(blocks, "get"):
         raise ValueError("program ROM readback requires a coordinate-to-state mapping")
+    holes = _feedthroughs(blocks, x, y, address[0], data[-1], span)
     local = {}
     for pos, state in blocks.items():
         if not isinstance(pos, tuple) or len(pos) != 3:
@@ -298,7 +370,7 @@ def decode(blocks, *, x, y, address_z, data_z):
         a, b, c = pos
         if type(a) is not int or type(b) is not int or type(c) is not int:
             raise ValueError("expected integer block coordinates")
-        if x - span <= a <= x and y <= b <= y + 6 and address[0] <= c <= data[-1]:
+        if x - span <= a <= x and y <= b <= y + 6 and address[0] <= c <= data[-1] and pos not in holes:
             if not isinstance(state, str):
                 raise ValueError("invalid program ROM coordinate or block state")
             kind = _component(state)

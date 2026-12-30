@@ -87,7 +87,9 @@ def register_pickup(p,name):
     if p.packed:
         # Read the cap strongly driven by the registered output, never D.
         u,t,w=r['slave']
-        return u+2,t,w
+        if (p.bank_top - t) % 4:
+            raise ValueError("registered output face would invert the captured value")
+        return lift(p, (u+2,t,w), p.bank_top, 'register')
     # The wall receiver exposes a strong tap. Lift beside its footprint.
     p.wall_torch((x,y,z+1),SOUTH)
     p.solid((x,y+1,z+1),'register')

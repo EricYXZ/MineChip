@@ -294,12 +294,9 @@ def apply(chip, *, min_shared=3, max_width=8, max_extra_rt=1):
         summary["mapped_primitives"] = stats(pack.plan.c.native_cells)
         summary["proposed_turns"] = sum(len(f) for f in prepared.values())
         if pack.plan.c.state:
-            groups = getattr(pack.plan.c, "write_groups", {})
-            summary["write_gating"] = dict(
-                bits=sum(map(len, groups.values())),
-                shared_enables=len(groups),
-                widths=[len(names) for names in groups.values()],
-            )
+            from ..synth.word_gate import report
+
+            summary["write_gating"] = report(pack.plan.c)
     return dict(
         **summary,
         model="shared-tail-subtract-1",

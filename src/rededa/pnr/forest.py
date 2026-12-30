@@ -58,11 +58,11 @@ def plan(points):
     return tree
 
 
-def segment(p,a,b,delay):
+def segment(p,a,b,delay,*,max_delay=4):
     x,y,z=a
     dx=b[0]-x;dz=b[2]-z
     d=abs(dx+dz)
-    if dx*dz or d%2 or y!=b[1] or not d//2<=delay<=2*d:
+    if dx*dz or d%2 or y!=b[1] or not d//2<=delay<=max_delay*d//2:
         raise ValueError(f'bad clock route {a} -> {b}')
     if not d:return
     unit=dx//d,dz//d
@@ -70,7 +70,7 @@ def segment(p,a,b,delay):
     for k in range(1,d+1):
         loc=x+k*unit[0],y,z+k*unit[1]
         if k%2:
-            up=min(3,extra)
+            up=min(max_delay-1,extra)
             p.diode(loc,unit,'support_clock',delay=up+1)
             extra-=up
         else:p.solid(loc,'clock')
@@ -85,7 +85,7 @@ def rise(p,point,steps=1):
     return x,y,z
 
 
-def fan(p,axis,point,node,selected,planes=None):
+def fan(p,axis,point,node,selected,planes=None,*,max_delay=4):
     """Project nested noncrossing intervals on successive 2-block planes."""
     if not node.routes:
         return {node.location:point}
@@ -93,11 +93,11 @@ def fan(p,axis,point,node,selected,planes=None):
     for child,delay in node.routes:
         if selected.isdisjoint(child.leaves):continue
         pos=list(point);pos[axis]=child.location;pos=tuple(pos)
-        segment(p,point,pos,delay)
+        segment(p,point,pos,delay,max_delay=max_delay)
         if node.height>1:
             steps=(planes[child.height]-point[1])//2 if planes else 1
             pos=rise(p,pos,steps)
-        outputs.update(fan(p,axis,pos,child,selected,planes))
+        outputs.update(fan(p,axis,pos,child,selected,planes,max_delay=max_delay))
     return outputs
 
 
@@ -179,17 +179,68 @@ def parallel(p):
     return taps
 
 
+def _local_pair(p, x, z, t, *, shared, raised=False):
+    """Two physically independent five-RT paths to opposite lock phases."""
+    k = z + 2
+    if shared:
+        # The standing lift is common. The master takes an extra diode
+        # and the slave takes one wall inverter. This saves one free-
+        # running torch, without moving either latch or its side lock.
+        if not raised:
+            rise(p, (x + 1, t - 2, k + 1))
+        p.diode((x + 1, t, k), NORTH, "support_clock")
+        p.diode((x + 1, t, z + 1), NORTH, "support_clock", delay=3)
+        p.diode((x + 2, t, k + 1), EAST, "support_clock")
+        p.solid((x + 3, t, k + 1), "clock")
+        p.wall_torch((x + 3, t, k), NORTH)
+        p.diode((x + 3, t, z + 1), NORTH, "support_clock", delay=2)
+        return
+    p.wall_torch((x + 2, t - 2, k), EAST)
+    p.solid((x + 2, t - 1, k), "clock")
+    p.wall_torch((x + 3, t - 1, k), EAST)
+    p.solid((x + 3, t, k), "clock")
+    rise(p, (x + 1, t - 2, k))
+    p.diode((x + 1, t, z + 1), NORTH, "support_clock", delay=4)
+    p.diode((x + 3, t, z + 1), NORTH, "support_clock", delay=3)
+
+
 def phases(p,taps,*,top=None,sites=None):
-    t=p.bank_top if top is None else top
-    yt=t-2
-    for x,z in (p.pack.sites.values() if sites is None else sites):
+    from . import gated_word
+
+    level=p.bank_top if top is None else top
+    reserve = None
+    if hasattr(p, "clock_corridors") and getattr(p, "clock_shift", 0):
+        from .die import Geometry
+        reserve = Geometry(clock=p.clock, base=p.base)
+    if sites is None:
+        sites=getattr(p, "clock_sites", p.pack.sites).values()
+    for x,z in sites:
+        t=level
+        yt=t-2
         k=z+2
+        raised = taps[x+1,k] == (x+1,t,k+1)
+        shared = raised or taps[x+1,k] == (x+1,yt,k+1)
+        if shared:
+            if not getattr(p, "clock_shift", 0) or (x,z) in getattr(p, "strip_roots", {}):
+                raise ValueError("unexpected shifted clock terminal")
+            p.tag = "CLK.PHASE"
+            p.phase_heights[x,z] = 0
+            _local_pair(p, x, z, t, shared=True, raised=raised)
+            if reserve is not None:
+                _local_pair(reserve, x, z, t, shared=False)
+            continue
         if taps[x+1,k]!=(x+1,yt,k):raise ValueError('misplaced clock terminal')
-        if (x,z) in getattr(p,'write_sites',{}):
-            from .gated_word import control
-            control(p,(x,z),t)
+        if (x,z) in getattr(p,'strip_roots',{}):
+            gated_word.control(p,(x,z),t)
             continue
         p.tag='CLK.PHASE'
+        if t - 4 in getattr(p, "gated_tops", ()):
+            height = p.phase_heights[x,z] = gated_word.compensate(p,(x,z),t)
+            t+=height
+            yt=t-2
+        if getattr(p, "clock_shift", 0):
+            _local_pair(p, x, z, t, shared=False)
+            continue
         p.wall_torch((x+2,yt,k),EAST)
         p.diode((x+3,yt,k),EAST,'support_clock')
         p.diode((x+4,yt,k),EAST,'support_clock')
@@ -197,3 +248,5 @@ def phases(p,taps,*,top=None,sites=None):
         for a,delay in ((x+1,4),(x+5,1)):
             rise(p,(a,yt,k))
             p.diode((a,t,z+1),NORTH,'support_clock',delay=delay)
+    if reserve is not None:
+        p.clock_corridors.update(reserve.blocks)

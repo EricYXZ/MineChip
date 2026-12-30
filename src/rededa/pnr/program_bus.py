@@ -27,6 +27,7 @@ def standalone_sites(pack):
     flops keep declaration order. Reserve data and address contacts before
     negotiating any ordinary wire, including the write-enable landings.
     """
+    from ..synth import word_gate
     from .pixel_panel import switch_sites
 
     c = pack.plan.c
@@ -42,6 +43,7 @@ def standalone_sites(pack):
         raise ValueError("insufficient rows for the complete address column")
     remaining = iter(name for name in c.state if name not in address)
     pack.sites.clear()
+    anchors = word_gate.anchors(c)
     for i in range(len(c.state)):
         name = slots[i] if i in slots else next(remaining)
         row, column = divmod(i, columns)
@@ -53,7 +55,7 @@ def standalone_sites(pack):
         pack.fixed[q] = pack.fixed[d] = z
         pack.left[q], pack.left[d] = x + 2, x
         pack.sites[name] = (2 * x, 2 * z)
-        if name in getattr(c, "write_enable", {}):
+        if name in anchors:
             key = pack.plan.end(name), c.write_enable[name]
             pack.fixed[key], pack.left[key] = z + 2, x + 2
     switch_sites(pack, nx, nz)
@@ -214,6 +216,26 @@ def attach(p):
         tap = reg.get("feedback", reg["q"])
         if direct:
             tap = reg.get("branch", tap)
+            extra = getattr(pack, "address_branch_drop", 0)
+            if extra:
+                # Leave the lower copy's trapdoor on its own elevation.
+                # Two real inversions preserve the signed address at the
+                # original horizontal mask socket and the same burn grid.
+                from .breakout import lift
+
+                if extra != 4 or tap[1] + extra != y:
+                    raise ValueError("misaligned address copy and mask")
+                p.tag, p.role = f"PC.addr[{i}]", "input"
+                if name in getattr(p, "reserved_copies", ()):
+                    # Share the first inversion on the protected Q elbow.
+                    # An independent standing torch returns the address to
+                    # its original polarity two blocks north of the hinge.
+                    u, _, v = tap
+                    p.put((u, y - 1, v - 2), TORCH)
+                    tap = u, y, v - 2
+                    p.solid(tap, "input")
+                else:
+                    tap = lift(p, tap, y, "input")
         if direct:
             if tap[0] != site+4 or tap[1] != y or tap[2] < z+3:
                 raise ValueError("misaligned direct instruction address tap")

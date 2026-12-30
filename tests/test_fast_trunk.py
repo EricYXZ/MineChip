@@ -78,6 +78,37 @@ def test_full_tuning_range_and_bounded_sections():
     assert trunk.span_delay(229, rail=False) == 115
 
 
+def test_interior_step_avoids_the_copy_and_preserves_north_controls(monkeypatch):
+    pack = SimpleNamespace(
+        sparse=True, console=True, sites={"local": (32, 24)}, lower_pins={"local": (38, 24)},
+        branch_names={"local"}, areas={"bank": SimpleNamespace(z=44)},
+    )
+    planning = SimpleNamespace(pack=pack, clock_shift=2, plan=SimpleNamespace(c=SimpleNamespace()))
+    assert trunk._inboard(planning, 37, -6, 81, 44, 54) == (38, 33)
+    assert trunk._inboard(planning, 37, -6, 81, 44, 0) == (-6, None)
+    # Exercise the real STEP bend, fixed north pads, oscillator and locks.
+    source = trunk._source
+
+    def inboard(p, ax, north, **kwargs):
+        p.pack.console = p.pack.distributed_io = True
+        kwargs["step_lane"] = ax.location - 4
+        return source(p, ax, north + 10, **kwargs)
+
+    monkeypatch.setattr(trunk, "_source", inboard)
+    chip = _chip(fast=False)
+    x, y, _ = chip.oscillator["root"]
+    assert chip.oscillator["clock"] == (x - 2, y, -18)
+    assert chip.oscillator["run"] == (x + 3, y, -18)
+    assert (x - 2, y, -8) not in chip.blocks
+    layout = _layout(chip)
+    actual = lvs.extract(layout)
+    assert actual.stats["cts"]["skew_rt"] == 0
+    blocks = lvs.layout_blocks(layout)
+    del blocks[x - 3, y, -15]
+    with pytest.raises(lvs.RuleError):
+        lvs.extract(layout, blocks)
+
+
 @pytest.mark.parametrize("idle", [0, 1])
 @pytest.mark.parametrize("ring", [False, True])
 def test_frozen_tiers_timing_and_arbitrary_q_equivalence(idle, ring, tmp_path):
@@ -197,3 +228,100 @@ def test_feed_lower_copper_bank_and_restore_captured_data():
     for n in (1, 2):
         run = preview.preview(layout, inputs={"toggle": 1}, steps=n)
         assert run["final_outputs"]["toggle_out"] == n % 2
+
+
+def _folded_shelves(*, archived=False, balance=0, reserve=False):
+    """Interleave the two shelf populations so each tree is genuinely pruned."""
+    from rededa.pnr import gated_word
+
+    p = Geometry(clock="clk", base=30)
+    p.depth, p.half_rt, p.front, p.pins = 12, 180, False, {}
+    p.pack = SimpleNamespace(
+        plan=p.plan, sites={}, ring=False, console=False, lamp_panel=None, fast_trunk=False,
+        sparse=True, clock_root_y=10,
+    )
+    if archived:
+        p.pack.planar_clock = False
+    p.plan.returns = {}
+    c = p.plan.c
+    c.register_pitch, c.cluster_cover = 6, "native"
+    c.partition = SimpleNamespace(banks=())
+    c.ingress = SimpleNamespace(inputs={}, outputs={}, gates={})
+    p.stages = [dict(y=p.base + 4 * d + 4 * (d > 6)) for d in range(p.depth + 1)]
+    p.top = p.stages[-1]["y"]
+    for i in range(16):
+        row, col = divmod(i, 4)
+        name = f"q[{i}]"
+        c.outputs[name] = c.state[name] = i
+        x, z = p.pack.sites[name] = 8 + 6 * col, 12 + 6 * row
+        layer = p.plan.returns[name] = 6 if (col + row) % 2 else p.depth
+        y = p.stages[layer]["y"]
+        p.solid((x + 2, y, z), "input")
+        p.inputs[f"d[{i}]"] = (x + 2, y - 1, z)
+        p.put(p.inputs[f"d[{i}]"], "lever[face=ceiling,facing=north]")
+    gated_word.prepare(p)
+    if reserve:
+        p.clock_corridors = set()
+    trunk.distribute(p, balance_rt=balance)
+    registers.bank_tiles(p)
+    p.outputs = {name: p.pins[v] for name, v in c.outputs.items()}
+    return p
+
+
+def test_fork_packing_preserves_timing_tuning_and_two_physical_phases():
+    from rededa.pnr import clock_planes
+
+    original = _folded_shelves(archived=True)
+    folded = _folded_shelves(reserve=True)
+    assert not clock_planes.enabled(original.pack) and clock_planes.enabled(folded.pack)
+    assert all("folded" in t for t in folded.clock_schedule["tiers"])
+    assert folded.registers == original.registers
+    assert len(folded.blocks) < len(original.blocks)
+    old = lvs.extract(_layout(original))
+    occupied = folded.blocks.keys() | folded.clock_corridors
+    for balance in (0, 1, 7, 12):
+        chip = _folded_shelves(balance=balance)
+        assert chip.blocks.keys() <= occupied
+        layout = _layout(chip)
+        actual = lvs.extract(layout)
+        cts = actual.stats["cts"]
+        assert cts["skew_rt"] == 0 and cts["sinks"] == 32
+        assert cts["insertion_rt"] == old.stats["cts"]["insertion_rt"] + balance
+        bits = {f"d[{i}]": i % 2 for i in range(16)}
+        assert actual.values(bits, dict.fromkeys(layout["registers"], 0))["next"] == {
+            f"q[{i}]": i % 2 for i in range(16)
+        }
+    with pytest.raises(ValueError, match="tuning range"):
+        _folded_shelves(balance=13)
+    pos = next(pt for pt, raw in folded.blocks.items()
+               if folded.tags[pt] == "CLK.H" and pt[1] == folded.top + 2
+               and raw.startswith("repeater[delay=1"))
+    layout = _layout(folded)
+    broken = lvs.layout_blocks(layout)
+    broken[pos] = broken[pos].replace("delay=1", "delay=2")
+    assert lvs.extract(layout, broken).stats["cts"]["skew_rt"] == 1
+    del broken[pos]
+    with pytest.raises(lvs.RuleError):
+        lvs.extract(layout, broken)
+
+
+def test_clock_budget_bounds_real_bank_skew_before_and_after_read_placement(monkeypatch):
+    from rededa.pnr import clock_planes, near_place
+
+    p = _folded_shelves()
+    geometry = trunk._geometry(p)
+    assert clock_planes.adjustment_limit(p, geometry, 12) == 12
+    p.plan.c.partition.banks = (object(),)
+    p.pack.grid, p.pack.columns = (24, 24), 4
+    area = SimpleNamespace(plane=-16, y=0, input=lambda pin: (35, 0, 36),
+                           spec=SimpleNamespace(clock_delay_rt=0))
+    banks = {"arbitrary": area}
+    monkeypatch.setattr(near_place, "regions", lambda c, grid: banks)
+    for expected, delay in ((0, 0), (0, 19), (1, 20), (7, 26), (12, 31), (12, 40)):
+        area.spec.clock_delay_rt = delay
+        # Pre-attachment replay uses the same immutable clock socket.
+        assert not hasattr(p.pack, "areas")
+        assert clock_planes.adjustment_limit(p, geometry, 12) == expected
+        p.pack.areas = banks
+        assert clock_planes.adjustment_limit(p, geometry, 12) == expected
+        del p.pack.areas

@@ -147,6 +147,14 @@ def _partition(nx, nz, sizes, centers=None):
 
 def _demand(plan):
     """Peak collector demand and simultaneous unsplittable launch load."""
+    if getattr(plan, "folded", False) and not getattr(plan, "folded_routes", False):
+        # Live-through values are columns. They neither own horizontal lanes
+        # nor need a separate relaunch contact at each intermediate level.
+        from .negotiated import prepare_plan
+        if not hasattr(plan, "contact_demand"):
+            physical = prepare_plan(plan)
+            plan.contact_demand = _demand(physical)
+        return plan.contact_demand
     degree = max(
         (max(Counter(v for g in row.values() if g for v in g.args).values(), default=0)
          for row in plan.rows),
@@ -172,14 +180,16 @@ def _limits(plan, front, panel):
     north = 18 if near else 10 if n else 0
     if front:
         west = max(west, 9 + 2 * max(1, (n - 1).bit_length()))
-    pitch = 3.7 if near else 3.25 if total >= 1000 else 2.25 if n else 1.95
+    pitch = 3.25 if near or total >= 1000 else 2.25 if n else 1.95
     if n and not near and total >= 1000:
         # Wide independent output plates and write ports increase the
         # demand for fixed, mutually disjoint escape intervals.
-        external = len(c.outputs) + len(getattr(c, "write_enable", ()))
+        external = len(c.outputs) + len(set(getattr(c, "write_enable", {}).values()))
         pitch += min(1.8, 1.6 * sqrt(external / n))
     side = max(4, ceil(sqrt(peak) * pitch), ceil(sqrt(n * 12)), degree + 1)
     nx = nz = side
+    if getattr(c, "word_strips", None):
+        nx = max(nx, 4 * max(map(len, c.word_strips.values())))
     if near:
         from .near_place import minimum_grid
 
@@ -213,9 +223,21 @@ def _columns(plan, nx, nz, front, panel):
     if not n or front:
         return int(bool(n))
     lo = ceil(n / (nz // 3))
-    hi = min(n, nx // 4)
+    from ..synth.word_gate import pitch
+    spacing = pitch(c) // 2 if getattr(c, "partition", None) and not panel else 4
+    # The final receiver still extends to x+7 on a six-block pitch.
+    hi = min(n, 1 + (nx - 4) // spacing)
     if lo > hi:
         return None
+    if getattr(c, "word_strips", None) and not panel:
+        width = max(map(len, c.word_strips.values()))
+        strips = len(c.word_strips)
+        choices = [nc for nc in range(max(width, lo), hi + 1)
+                   if (nc // width) * ceil(n / nc) >= strips]
+        if not choices:
+            return None
+        target = sqrt(n * nx / nz * (1.3 if getattr(c, "partition", None) else .75))
+        return min(choices, key=lambda nc: (nc % width != 0, abs(nc - target), nc))
     if panel:
         from .pixel_panel import DEEP, SIZES
 
@@ -442,8 +464,10 @@ def guides(pack, seed):
             # pulling live ports across unrelated module boundaries.
             xs = [seed[k] for k in keys if k[0] % 2]
             zs = [seed[k] for k in keys if not k[0] % 2]
-            x = min(nx - 1, max(0, 8 * round((sum(xs) / len(xs) - 4) / 8) + 4))
-            z = round(sum(zs) / len(zs))
+            if xs:
+                x = min(nx - 1, max(0, 8 * round((sum(xs) / len(xs) - 4) / 8) + 4))
+            if zs:
+                z = round(sum(zs) / len(zs))
         for k in keys:
             if k not in pack.fixed:
                 pack.spines[k] = x, z

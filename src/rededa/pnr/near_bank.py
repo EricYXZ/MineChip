@@ -1,7 +1,8 @@
 """A folded, single-copy 1R1W array with balanced, gated write trees.
 
-The four-block bit and row pitch follows the native static word cell. One
-short positive-edge pulse fans out in Z. Each row admits it only at the
+The four-block bit and row pitch follows the native static word cell. A
+common write enable can suppress the entire Z pulse tree before its first
+fork. Each row admits a short positive-edge pulse only at the
 address match. Optional byte gates split the row tree before its final
 forks. Every path to a physical side lock has the same integer delay.
 Unselected rows keep the entire local clock tree at rest.
@@ -14,6 +15,7 @@ the mixed compute/array extractor.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import lru_cache
 
 from . import forest
 from .clocktree import EAST, NORTH, SOUTH, WEST, pad, straight
@@ -38,12 +40,98 @@ def _bit_lifts(tree):
     return (tree.height + 1) // 2 * 2
 
 
-def _fan(p, axis, start, tree):
+def _fan(p, axis, start, tree, *, max_delay=4):
     # The first level absorbs any extra inversion. Every later level has
     # one inversion and each leaf ends on a conductor, ready for a via.
     end = start[1] + 2 * _lifts(tree)
     planes = {h: end - 2 * (h - 1) for h in range(1, tree.height)}
-    return forest.fan(p, axis, start, tree, set(tree.leaves), planes)
+    return forest.fan(p, axis, start, tree, set(tree.leaves), planes, max_delay=max_delay)
+
+
+@lru_cache(maxsize=128)
+def _pulse_trees(tree):
+    """Shortest physical forks for every realizable root and arrival.
+
+    Preserve the binary partitions and vertical levels of a word. A four-RT
+    opening must cross repeaters set to at most three RT. Off-centre forks
+    can then shorten the wire on the level directly above each split.
+    """
+    if not tree.routes:
+        return ((0, tree),)
+    (left, _), (right, _) = tree.routes
+    choices = {}
+    for wa, a in _pulse_trees(left):
+        for wb, b in _pulse_trees(right):
+            wire = wa + wb + b.location - a.location
+            for root in range(a.location + 2, b.location, 2):
+                l, r = (root - a.location) // 2, (b.location - root) // 2
+                cost = max(a.cost + l, b.cost + r)
+                if cost > min(a.cost + 3 * l, b.cost + 3 * r):
+                    continue
+                key = root, cost
+                if key in choices and choices[key][0] <= wire:
+                    continue
+                routes = ((a, cost - a.cost), (b, cost - b.cost))
+                choices[key] = wire, forest.Fork(root, tree.leaves, tree.height, cost, routes)
+    return tuple(choices.values())
+
+
+def _short_pulse(tree):
+    """Keep the existing strobe and the exact opening time on every Q."""
+    return next(t for _, t in _pulse_trees(tree)
+                if (t.location, t.cost) == (tree.location, tree.cost))
+
+
+def _turn(p, point, direction):
+    x, y, z = point
+    x, z = x + direction[0], z + direction[1]
+    p.wall_torch((x, y, z), direction)
+    p.solid((x, y + 1, z), "clock")
+    return x, y + 1, z
+
+
+def _two_forks(p, start, tree, *, sections):
+    """Run the two X splits on neighbouring rows of the same cell.
+
+    Keep one clear Z channel for each level. The first turn moves west.
+    Bring both children one block inward to keep their return torches
+    beyond the last diode of the first fork. All leaf sockets stay fixed.
+    """
+    outward, back = (NORTH, SOUTH) if sections else (SOUTH, NORTH)
+    lead = _turn(p, _turn(p, start, WEST), outward)
+    points = {}
+    for node, delay in tree.routes:
+        sign = 1 if node.location < tree.location else -1
+        child = node.location + sign, lead[1], lead[2]
+        forest.segment(p, lead, child, delay, max_delay=3)
+        fan = child if sections else forest.rise(p, child)
+        end = _turn(p, _turn(p, fan, (-sign, 0)), back)
+        for leaf, cost in node.routes:
+            pos = leaf.location, end[1], end[2]
+            forest.segment(p, end, pos, cost, max_delay=3)
+            points[leaf.location] = pos
+    return points
+
+
+def _four_forks(p, start, tree):
+    """Fold the first two splits below the word and the last two above them.
+
+    Only the four quarter-word drivers cross between the two pairs. Their
+    five vertical inversions plus four side inverters give the same phase
+    at the existing paired locks. Every path has four extra RT.
+    """
+    def connect(point, node):
+        if node.height == 2:
+            point = forest.rise(p, point, 5)
+        direction = NORTH if node.height in (4, 1) else SOUTH
+        root = _turn(p, point, direction)
+        for child, cost in node.routes:
+            pos = child.location, root[1], root[2]
+            forest.segment(p, root, pos, cost, max_delay=3)
+            if child.routes:
+                connect(pos, child)
+
+    connect(start, tree)
 
 
 @dataclass(frozen=True)
@@ -56,14 +144,52 @@ class Plan:
     words: forest.Fork
     sections: forest.Fork
     bits: tuple[forest.Fork, ...]
+    south_read: bool = False
+    south_data: bool = False
+    read_taps: tuple[int | None, ...] = ()
 
     @property
     def addr_bits(self):
         return max(self.rows).bit_length()
 
     @property
+    def early_strobe(self):
+        """Fit an isolated mask before the Z fork on a common write port.
+
+        Keep the second row for the shared mask and a complete buffered
+        segment to the fork. A folded clock-compensation lead already uses
+        the approach needed by this socket.
+        """
+        return (self.south_read and self.groups == 1 and self.clock_pad_rt < 4
+                and len(self.rows) > 1 and self.words.location >= self.words.leaves[1] + 2)
+
+    @property
+    def write_offset(self):
+        """Place write literals next to the gated row root on a folded tile."""
+        if not self.south_read:
+            return 0
+        # A common strobe ends at x=28. A grouped strobe instead gates
+        # the leaf section, leaving the high literal rail at x=18.
+        last = 28 if self.groups == 1 and not self.early_strobe else 18
+        return max(0, (self.sections.location - last - 2) // 4 * 4)
+
+    @property
+    def folded_bits(self):
+        """Number of fork levels supported by a complete row-folding cell."""
+        height = self.bits[0].height
+        return height if self.south_read and height in (2, 4) else 0
+
+    @property
+    def folded_sections(self):
+        return self.south_read and self.sections.height == 2
+
+    @property
+    def channel_drop(self):
+        return 4 if self.folded_bits == 4 else 0
+
+    @property
     def section_y(self):
-        return self.q_y - 6 - 2 * _bit_lifts(self.bits[0])
+        return self.q_y - 6 - 2 * _bit_lifts(self.bits[0]) - self.channel_drop
 
     @property
     def row_y(self):
@@ -76,10 +202,12 @@ class Plan:
     @property
     def clock_delay_rt(self):
         # One-shot, approach, two risers, Z, row gate, optional group
-        # gates, last X forks, three vertical inverters and one side lock.
+        # gates, last X forks, one shared and two local inverters, side lock.
         bits = self.bits[0]
         return (
             self.clock_pad_rt
+            + self.folded_bits
+            + 2 * int(self.folded_sections)
             + 3
             + (self.words.location - 3) // 2
             + 1  # offset from the clock pin to the paired leaf-tree centre
@@ -96,15 +224,18 @@ class Plan:
     @property
     def inputs(self):
         p = {}
-        if self.groups == 1:
-            p["we"] = (26, self.row_y - 6, 0)
+        if self.early_strobe:
+            p["we"] = (self.sections.location - 4, self.spine_y - 6, 0)
+        elif self.groups == 1:
+            p["we"] = (26 + self.write_offset, self.row_y - 6, 0)
         else:
             for i, section in enumerate(self.bits):
                 p[port("we", i, self.groups)] = (section.location + 4, self.section_y - 6, 0)
         for i in range(self.addr_bits):
-            p[port("waddr", i, self.addr_bits)] = (16 - 4 * i, self.row_y - 6, 0)
+            p[port("waddr", i, self.addr_bits)] = (16 + self.write_offset - 4 * i, self.row_y - 6, 0)
+        data_z = self.words.leaves[-1] + 3 if self.south_data else 0
         for b in range(self.width):
-            p[port("din", b, self.width)] = (32 + 4 * b, self.q_y - 4, 0)
+            p[port("din", b, self.width)] = (32 + 4 * b, self.q_y - 4, data_z)
         for i in range(self.addr_bits):
             p[port("raddr", i, self.addr_bits)] = (18 - 4 * i, self.q_y - 4, 0)
         pad = 4 if self.clock_pad_rt >= 4 else 0
@@ -113,12 +244,17 @@ class Plan:
 
     @property
     def outputs(self):
-        return {
-            port("dout", b, self.width): (32 + 4 * b, self.q_y + 4, 4) for b in range(self.width)
-        }
+        z = self.words.leaves[-1] + 3 if self.south_read else 4
+        outputs = {}
+        for b in range(self.width):
+            tap = self.read_taps[b] if self.read_taps else None
+            y, end = (self.q_y + 8, tap) if tap is not None else (self.q_y + 4, z)
+            outputs[port("dout", b, self.width)] = 32 + 4 * b, y, end
+        return outputs
 
 
-def plan(rows, width=32, groups=1, q_y=40, clock_pad_rt=0):
+def plan(rows, width=32, groups=1, q_y=40, clock_pad_rt=0, *, south_read=False,
+         south_data=False, read_taps=()):
     """Plan the real contact positions and clock delay without emitting blocks.
 
     Rows are *logical addresses* in their physical Z order. For example,
@@ -142,11 +278,22 @@ def plan(rows, width=32, groups=1, q_y=40, clock_pad_rt=0):
     bits = tuple(
         forest.plan(34 + 4 * (g * size + j) for j in range(0, size, 2)) for g in range(groups)
     )
+    if south_read:
+        bits = tuple(_short_pulse(t) for t in bits)
     sections = forest.plan(b.location for b in bits)
     words = forest.plan(9 + 4 * i for i in range(len(rows)))
     if clock_pad_rt > 2 + 4 * (sections.location + 2):
         raise ValueError("clock compensation exceeds the available folded approach")
-    return Plan(rows, width, groups, q_y, clock_pad_rt, words, sections, bits)
+    if type(south_read) is not bool or type(south_data) is not bool:
+        raise ValueError("expected directed memory-port selections")
+    read_taps = tuple(read_taps)
+    if read_taps and (len(read_taps) != width or any(
+        t is not None and (type(t) is not int or t % 2 or not 10 <= t <= words.leaves[-1] + 1)
+        for t in read_taps
+    )):
+        raise ValueError("read tap outside the bitline")
+    return Plan(rows, width, groups, q_y, clock_pad_rt, words, sections, bits, south_read,
+                south_data, read_taps)
 
 
 class _PulseGeometry(Geometry):
@@ -250,12 +397,29 @@ class Array(_PulseGeometry):
     def _pulse(self):
         a = self.spec
         start = self._one_shot(a.clock_pad_rt)
+        if a.early_strobe:
+            # Move the two existing spine inversions ahead of the long
+            # approach. The first inversion is high except during the
+            # verified aperture. A high /WE therefore forces the second
+            # one low for the entire cycle, including all idle transitions.
+            z = a.words.leaves[1]
+            bend = *start[:2], z
+            self._line(start, bend, "clock")
+            gate = self._rise(bend, "clock")
+            self.tag = "IN.we"
+            pin = self.inputs["we"]
+            stem = *pin[:2], z
+            self._line(pin, stem)
+            inhibit = self._rise(self._pair(stem, EAST))
+            straight(self, inhibit, gate, "x", "support_x")
+            self.tag = "CLK.Z"
+            start = self._rise(gate, "clock")
         end = *start[:2], a.words.location
         self._line(start, end, "clock")
         bend = a.sections.location, end[1], end[2]
         self._line(end, bend, "clock")
         self.tag = "CLK.Z"
-        _fan(self, 2, forest.rise(self, bend, 2), a.words)
+        _fan(self, 2, bend if a.early_strobe else forest.rise(self, bend, 2), a.words)
 
     def _decode(self):
         a = self.spec
@@ -276,6 +440,8 @@ class Array(_PulseGeometry):
                     taps = [r for r, row in enumerate(a.rows) if ((row >> i) & 1) == sign ^ inv]
                     if taps:
                         self._line(start, (*start[:2], row_z + 4 * taps[-1]))
+        if a.early_strobe:
+            return
         last = a.words.leaves[-1]
         for g in range(a.groups):
             name = port("we", g, a.groups)
@@ -294,12 +460,39 @@ class Array(_PulseGeometry):
         for b in range(a.width):
             name = port("din", b, a.width)
             self.tag, self.role = "IN." + name, "z"
+            # Factor the first inverter out of every word. One shared
+            # complementary data line, then one local torch at each D,
+            # preserves polarity, setup and hold with fewer active devices.
             start = self.inputs[name]
-            self._line(start, (*start[:2], a.words.leaves[-1] - 1))
+            if len(a.rows) > 1:
+                # Single-word strips have no common fanout. For an array
+                # rise in the last clear pitch before the first D tap.
+                head = a.words.leaves[-1] + 1 if a.south_data else a.words.leaves[0] - 3
+                bend = *start[:2], head
+                self._line(start, bend)
+                start = self._rise(bend)
+            self._line(start, (*start[:2], a.words.leaves[0 if a.south_data else -1] - 1))
             name = port("dout", b, a.width)
             self.tag, self.role = "OUT." + name, "z"
             end = self.outputs[name]
-            start = *end[:2], a.words.leaves[-1] + 1
+            if a.read_taps and a.read_taps[b] is not None:
+                # Collect both halves at the actual vertical exit. Two
+                # inverters isolate the wired OR and restore its polarity
+                # before the bare boundary. No full-length return track.
+                point = end[0], self.base + 4, end[2]
+                self.solid(point, "gate")
+                for word in (a.words.leaves[0], a.words.leaves[-1]):
+                    start = *point[:2], word + 1
+                    if start != point:
+                        self.solid(start, "gate")
+                        straight(self, start, point, "z", "support_z")
+                self._rise(self._rise(point))
+                continue
+            # A southbound OR collector converts the row-dependent round
+            # trip into a single pass: a longer address leg has exactly
+            # the same number of fewer output diodes. Keep one buffer
+            # after the last row so the exposed socket has one driver.
+            start = *end[:2], a.words.leaves[0 if a.south_read else -1] + 1
             self.solid(start, "gate")
             self._line(start, end)
 
@@ -312,12 +505,12 @@ class Array(_PulseGeometry):
             y = self.base + 2 if read else a.row_y - 2
             k = z - int(read)
             taps = [
-                (18 if read else 16) - 4 * i + 2 * (((row >> i) & 1) ^ read)
+                (18 if read else 16 + a.write_offset) - 4 * i + 2 * (((row >> i) & 1) ^ read)
                 for i in range(a.addr_bits)
             ]
             if not read:
-                if a.groups == 1:
-                    taps.append(28)
+                if a.groups == 1 and not a.early_strobe:
+                    taps.append(28 + a.write_offset)
                 taps.append(a.sections.location)
             for x in taps:
                 self.put((x, y - 1, k), TORCH)
@@ -329,22 +522,31 @@ class Array(_PulseGeometry):
         self.tag, self.role = f"WRITE[{row}]", "clock"
         selected = self._rise((a.sections.location, a.row_y - 2, z), "clock")
         if a.groups > 1:
-            leaves = _fan(self, 0, selected, a.sections)
+            leaves = (_two_forks(self, selected, a.sections, sections=True)
+                      if a.folded_sections else _fan(self, 0, selected, a.sections))
         for g, tree in enumerate(a.bits):
             self.tag = f"WRITE[{row}][{g}]"
             if a.groups > 1:
                 mask = self._rise(leaves[tree.location], "clock")
                 self.diode((tree.location + 1, mask[1], z), WEST, "support_clock")
                 selected = self._rise(mask, "clock")
-            selected = forest.rise(self, selected, _bit_lifts(tree) - _lifts(tree))
-            _fan(self, 0, selected, tree)
+            if a.folded_bits == 2:
+                _two_forks(self, selected, tree, sections=False)
+                continue
+            if a.folded_bits == 4:
+                _four_forks(self, selected, tree)
+                continue
+            # Put the first inverter before the fork instead of repeating
+            # it at every bit pair. The remaining two sit below their lock.
+            selected = forest.rise(self, selected, _bit_lifts(tree) - _lifts(tree) + 1)
+            _fan(self, 0, selected, tree, max_delay=3 if a.south_read else 4)
 
     def _bit(self, index, row, b):
         a = self.spec
         x, y, z = 32 + 4 * b, self.base, 9 + 4 * index
         name = f"mem[{row}][{b}]"
         self.tag, self.role = "BIT." + name, "register"
-        data = self._rise(self._rise((x, y - 4, z - 1), "register"), "register")
+        data = self._rise((x, y - 2, z - 1), "register")
         q = x, y, z
         self.diode(q, SOUTH, "support_register")
         self.solid((x, y, z + 1), "register")
@@ -353,7 +555,7 @@ class Array(_PulseGeometry):
         # independent side drivers face away from each other and each still
         # locks exactly one Q. A disabled pair has no moving hardware.
         if b % 2 == 0:
-            forest.rise(self, (x + 2, y - 6, z), 3)
+            forest.rise(self, (x + 2, y - 4, z), 2)
         lock = x + (1 if b % 2 == 0 else -1), y, z
         self.diode(lock, WEST if b % 2 == 0 else EAST, "support_clock")
         self.registers[name] = dict(storage="locked_repeater", q=q, slave=q, d=data, lock=lock)
@@ -366,9 +568,38 @@ class Array(_PulseGeometry):
         self.put((x, y + 3, z + 1), TORCH)
 
 
-def make(rows, width=32, groups=1, q_y=40, clock_pad_rt=0, *, process=None):
+def make(rows, width=32, groups=1, q_y=40, clock_pad_rt=0, *, process=None, south_read=False,
+         south_data=False, read_taps=()):
     """Emit a bare array. The north input and top read sockets are conductors."""
-    return Array(plan(rows, width, groups, q_y, clock_pad_rt), process)
+    return Array(plan(rows, width, groups, q_y, clock_pad_rt, south_read=south_read,
+                      south_data=south_data, read_taps=read_taps), process)
+
+
+def reflect(master, axis):
+    """Move the address decoder to the opposite edge of a newly built tile.
+
+    The local body, every diode, every probe and every Q landing are
+    reflected together. The boundary prover receives the actual new body.
+    """
+    from .macrogen import rotate
+
+    def point(p):
+        return axis - p[0], p[1], p[2]
+
+    material = {raw: rotate(raw, mirror=True) for raw in set(master.blocks.values())}
+    master.blocks = {point(q): material[raw] for q, raw in master.blocks.items()}
+    master.tags = {point(q): tag for q, tag in master.tags.items()}
+    master.classes = {point(q): role for q, role in master.classes.items()}
+    master.inputs = {name: point(q) for name, q in master.inputs.items()}
+    master.outputs = {name: point(q) for name, q in master.outputs.items()}
+    master.pulse = point(master.pulse)
+    master.registers = {
+        name: {k: point(v) if isinstance(v, tuple) else v for k, v in reg.items()}
+        for name, reg in master.registers.items()
+    }
+    master.cells = [dict(cell, pos=point(cell["pos"])) for cell in master.cells]
+    master.refresh()
+    return master
 
 
 def make_toggle(q_y=40, clock_pad_rt=0, *, process=None):
@@ -431,16 +662,19 @@ def fixture(master):
     for name, socket in master.inputs.items():
         p.tag = "IN." + name
         p.role = "clock" if name == master.clock else "pad_in"
-        pin = *socket[:2], -1
-        p.put(pin, "lever[face=wall,facing=north]")
+        face = "south" if socket[2] else "north"
+        pin = *socket[:2], socket[2] + (1 if socket[2] else -1)
+        p.put(pin, f"lever[face=wall,facing={face}]")
         p.inputs[name] = pin
-        pad(p, name, "clock" if name == master.clock else "input", pin, socket, "north")
+        pad(p, name, "clock" if name == master.clock else "input", pin, socket, face)
     for name, socket in master.outputs.items():
         p.tag, p.role = "OUT." + name, "pad_out"
-        lamp = *socket[:2], socket[2] - 2
-        p.diode((*socket[:2], socket[2] - 1), NORTH, "support_io")
+        south = getattr(getattr(master, "spec", None), "south_read", False)
+        direction = SOUTH if south else NORTH
+        lamp = *socket[:2], socket[2] + 2 * direction[1]
+        p.diode((*socket[:2], socket[2] + direction[1]), direction, "support_io")
         p.put(lamp, LAMP)
         p.outputs[name] = lamp
-        pad(p, name, "output", lamp, lamp, "north")
+        pad(p, name, "output", lamp, lamp, "south" if south else "north")
     p.refresh()
     return p

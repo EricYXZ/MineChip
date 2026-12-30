@@ -37,7 +37,7 @@ def switch(p,name,kind,loc):
     return s
 
 
-def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False):
+def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False,step_lane=None):
     """Install the horizontal ring around a single driver T.
     T is reached by a root repeater from B = manual OR NOT A.
     A = NOT RUN OR delay(B). Both inhibit and release are physical.
@@ -117,7 +117,7 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False):
         straight(p,corner,inhibit)
     # The manual clock uses the same root, driven only while RUN is off.
     p.tag='CLK';p.role='clock'
-    corner2=xt-2,yt,k
+    corner2=xt-2 if step_lane is None else step_lane,yt,k
     p.solid(corner2,'clock')
     if north:
         manual=xt-2,yt,edge
@@ -126,6 +126,16 @@ def ring(p,xt,yt,zt,west,half,*,north=False,max_span=None,direct_enable=False):
         p.put(manual,'lever[face=wall,facing=north]')
         p.solid(cm,'clock')
         pad(p,p.clock,'clock',manual,cm,'north')
+        if cm[0]!=corner2[0]:
+            # Keep STEP on its original north-facing socket. Only the
+            # interior leg detours around a registered memory downlink.
+            bend=cm[0],yt,edge+3
+            turn=corner2[0],yt,bend[2]
+            p.solid(bend,'clock')
+            p.solid(turn,'clock')
+            straight(p,cm,bend)
+            straight(p,bend,turn)
+            cm=turn
         straight(p,cm,corner2)
     else:
         manual=west,yt,zt

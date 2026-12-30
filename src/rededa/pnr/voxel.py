@@ -1,5 +1,11 @@
-"""Physical generator for a powder-free, orthogonal, strong-power fabric."""
+"""Materialize independent vertical, branched and planar strong-power routes.
+
+Each pin is bound to the elevation of its actual driver. Through columns
+are reserved before local conductors. The level protocol remains valid on
+combinational nets with multiple transitions.
+"""
 from __future__ import annotations
+from dataclasses import dataclass
 from math import prod
 from .layout import DIR,LAMP,TORCH
 
@@ -9,6 +15,33 @@ WALL={(dx,dz):f for f,(dx,dy,dz) in DIR.items() for dx,dz in [(-dx,-dz)]}
 
 def add(p,dx=0,dy=0,dz=0):
     return p[0]+dx,p[1]+dy,p[2]+dz
+
+
+@dataclass(frozen=True, slots=True)
+class Track:
+    """A local basis in block units on a physical drive or collector plane."""
+    lane: int
+    y: int
+    along_z: bool
+
+    def at(self, u, dy=0):
+        return (self.lane, self.y + dy, u) if self.along_z else (u, self.y + dy, self.lane)
+
+    def direction(self, step):
+        return (0, step) if self.along_z else (step, 0)
+
+    @property
+    def material(self):
+        return "z" if self.along_z else "x"
+
+
+def deck_levels(plan, base, gaps):
+    """Index the physical contacts independently from the depth of each cone."""
+    y = base
+    for d, row in enumerate(plan.rows):
+        if d:
+            y += 4 + gaps.get(d - 1, 0)
+        yield dict(stage=d, y=y, axis="Z" if d % 2 else "X", nets=list(row))
 
 
 class Chip:
@@ -51,16 +84,14 @@ class Chip:
         if getattr(plan.c,'partition',None):
             from .clustered import clearances
             self.gaps=clearances(plan)
-        self.top=base+4*plan.depth+sum(self.gaps.values())
+        self.stages=list(deck_levels(plan, base, self.gaps))
+        self.top=self.stages[-1]["y"]
         if self.top>pdk['max_y']:raise ValueError(f'{self.depth} stages exceed build height')
         self.frontier={}
         self.pins={}
         self.events=[]
         self.sources()
-        for d,row in enumerate(plan.rows):
-            extra=sum(gap for shelf,gap in self.gaps.items() if d>shelf)
-            self.stages.append(dict(stage=d,y=base+4*d+extra,axis='Z' if d%2 else 'X',nets=list(row)))
-            self.layer(d,row)
+        self.emit_deck()
         if self.clock:
             self.bank()
             self.registers={k:self.registers[k] for k in plan.c.state}
@@ -78,9 +109,14 @@ class Chip:
         if hasattr(placement,'lower_pins'):
             from .near_emit import attach as attach_banks
             attach_banks(self)
-        if self.packed and hasattr(plan.c, 'physical_groups'):
+        if hasattr(placement, "mesh"):
+            self.local_routes = dict(folding=plan.folding, topology="mesh",
+                                     routed_arcs=len(placement.mesh))
+        elif self.packed and hasattr(plan.c, 'physical_groups'):
             from .free_route import route
             self.local_routes = route(self)
+            if getattr(plan, "folded_routes", False):
+                self.local_routes["folding"] = plan.folding
         self.refresh()
 
     def refresh(self):
@@ -173,7 +209,9 @@ class Chip:
         for name,v in c.state.items():
             self.tag='FF.'+name
             self.role='register'
-            self.solid((2*self.pack.spans[0,v].launch,self.base,2*self.pack.coord[0,v]),'register')
+            d=getattr(self.plan,"state_layers",{}).get(v,0)
+            self.solid((2*self.pack.spans[d,v].launch,self.stages[d]["y"] if d else self.base,
+                        2*self.pack.coord[d,v]),'register')
 
     def rail(self,root,name):
         # A level-coded switch is far enough from the observer for straight
@@ -194,82 +232,107 @@ class Chip:
         self.inputs[name]=p
         self.events.append(dict(kind='rail',source=p,destination=root,receiver=(-2,y,z)))
 
-    def layer(self,d,row):
-        pack=self.pack
-        y=self.stages[d]['y']
-        gap=self.gaps.get(d-1,0)
-        outs=set(self.plan.c.outputs.values())
-        axis='z' if d%2 else 'x'
-        jogs=getattr(pack,'jogs',{})
-        if jogs:
-            from .local_jog import emit as emit_jog
-        for n,gate in row.items():
-            k=d,n
-            a=2*pack.coord[k]
-            span=pack.spans[k]
-            def pt(u,h=0):
-                return (a,y+h,u) if d%2 else (u,y+h,a)
-            def direction(step):
-                return (0,step) if d%2 else (step,0)
-            self.tag=f'L{d}.{n}'
-            self.role=axis
-            pins=[2*pack.coord[t] for t in pack.sources[k]]
-            sinks=[2*pack.coord[t] for t in pack.sinks[k]]
-            if k in pack.left:sinks.append(2*pack.left[k])
-            c=2*span.collect
-            s=2*span.launch
+    def _shaft(self, parent, child, track, pin):
+        """An odd chain of upward inversions ends at the collecting OR."""
+        start_y = self.stages[parent[0]]["y"]
+        end_y = track.y - 2
+        if end_y <= start_y or (end_y - start_y) % 4 != 2:
+            raise ValueError(f"invalid signal polarity between {parent} and {child}")
+        if self.stages[parent[0]]["axis"] == self.stages[child[0]]["axis"]:
+            raise ValueError(f"parallel contacts cannot share an intersection: {parent}, {child}")
+        x, _, z = track.at(pin)
+        self.role = "join"
+        for y in range(start_y + 1, end_y, 2):
+            self.put((x, y, z), TORCH)
+            if y + 1 < end_y:
+                self.solid((x, y + 1, z), "join")
+        via = dict(stage=child[0], src=parent[1], dst=child[1], kind="vertical_inverter",
+                   start=(x, start_y, z), end=(x, end_y, z))
+        if child[0] != parent[0] + 1:
+            via.update(kind="level_column", source_stage=parent[0], inverters=(end_y-start_y)//2)
+        self.vias.append(via)
+
+    def _arms(self, key, track, origin, contacts, outgoing):
+        """Join independently verified contacts to a single on-deck launch."""
+        dy = 0 if outgoing else -2
+        self.role = track.material if outgoing else "join"
+        branch = getattr(self.pack, "jogs", {}).get((key, int(outgoing)))
+        points = [origin, *contacts]
+        for u in range(min(points), max(points) + 1):
+            if outgoing and u == origin:
+                continue
+            if branch and 2*branch[0][0] < u < 2*branch[-1][0]:
+                continue
+            if u % 2:
+                sign = 1 if (u > origin) == outgoing else -1
+                self.diode(track.at(u, dy), track.direction(sign))
+            else:
+                self.solid(track.at(u, dy), "join" if not outgoing and u in contacts
+                           else track.material)
+        if branch:
+            from .local_jog import emit
+            emit(self, key, int(outgoing), branch, track.y + dy)
+
+    def _collector(self, key, track, gate, pins, output):
+        d, n = key
+        span = self.pack.spans[key]
+        c, s = 2 * span.collect, 2 * span.launch
+        self._arms(key, track, c, pins, False)
+        self.role = "gate"
+        if gate.inv:
+            step = span.step
+            self.wall_torch(track.at(c + step, -2), track.direction(step))
+            self.solid(track.at(c + step, -1), "gate")
+            self.wall_torch(track.at(s, -1), track.direction(step))
+        else:
+            self.put(track.at(s, -1), TORCH)
+        if output:
+            self.role = "output"
+            if self.distributed_io:
+                self.solid(track.at(s), "gate")
+            else:
+                self.put(track.at(s), LAMP)
+            self.pins[n] = track.at(s)
+        else:
+            self.solid(track.at(s), "gate" if len(pins) > 1 else track.material)
+        self.cells.append(dict(stage=d, id=n, pins=gate.args, kind=gate.kind,
+                               pos=track.at(s, -1), bypass=gate.args == (n,)))
+
+    def emit_deck(self):
+        """Commit through columns before a local conductor can consume their space."""
+        pack = self.pack
+        if hasattr(pack, "mesh"):
+            from .mesh_route import emit
+            emit(self)
+            return
+        outputs = set(self.plan.c.outputs.values())
+        routes = []
+        for stage, row in zip(self.stages, self.plan.rows, strict=True):
+            d = stage["stage"]
+            for n, gate in row.items():
+                key = (d, n)
+                track = Track(2*pack.coord[key], stage["y"], stage["axis"] == "Z")
+                pins = tuple(2*pack.coord[k] for k in pack.sources[key])
+                if gate:
+                    self.tag = f"L{d}.{n}"
+                    for parent, pin in zip(pack.sources[key], pins, strict=True):
+                        self._shaft(parent, key, track, pin)
+                routes.append((key, track, gate, pins))
+        for key, track, gate, pins in routes:
+            d, n = key
+            self.tag = f"L{d}.{n}"
+            output = d == self.depth and n in outputs
             if gate:
-                self.role='join'
-                for v,u in zip(gate.args,pins,strict=True):
-                    # Two extra inverters cross an intermediate register
-                    # plane without changing the logic level or the state cut.
-                    for off in range(-4-gap,-4,2):
-                        self.put(pt(u,off+1),TORCH)
-                        self.solid(pt(u,off+2),'join')
-                    self.put(pt(u,-3),TORCH)
-                    self.vias.append(dict(stage=d,src=v,dst=n,kind='vertical_inverter',
-                                      start=pt(u,-4-gap),end=pt(u,-2)))
-                branch=jogs.get((k,0))
-                for u in range(min([c,*pins]),max([c,*pins])+1):
-                    if branch and 2*branch[0][0]<u<2*branch[-1][0]:continue
-                    if u%2:
-                        self.diode(pt(u,-2),direction(1 if u<c else -1))
-                    else:
-                        self.solid(pt(u,-2),'join' if u in pins else axis)
-                if branch:emit_jog(self,k,0,branch,y-2)
-                self.role='gate'
-                if gate.inv:
-                    step=span.step
-                    self.wall_torch(pt(c+step,-2),direction(step))
-                    self.solid(pt(c+step,-1),'gate')
-                    self.wall_torch(pt(s,-1),direction(step))
-                else:
-                    self.put(pt(s,-1),TORCH)
-                if d==self.depth and n in outs:
-                    self.role='output'
-                    if self.distributed_io:
-                        self.solid(pt(s),'gate')
-                    else:
-                        self.put(pt(s),LAMP)
-                    self.pins[n]=pt(s)
-                else:
-                    self.solid(pt(s),'gate' if len(pins)>1 else axis)
-                self.cells.append(dict(stage=d,id=n,pins=gate.args,kind=gate.kind,
-                                       pos=pt(s,-1),bypass=(gate.args==(n,))))
-            self.role=axis
-            branch=jogs.get((k,1))
-            for u in range(min([s,*sinks]),max([s,*sinks])+1):
-                if u==s:continue
-                if branch and 2*branch[0][0]<u<2*branch[-1][0]:continue
-                if u%2:
-                    self.diode(pt(u),direction(1 if u>s else -1))
-                else:self.solid(pt(u),axis)
-            if branch:emit_jog(self,k,1,branch,y)
-            if not d and not self.depth and n in outs:
-                self.role='output'
-                self.diode(pt(1),direction(1))
-                self.put(pt(2),LAMP)
-                self.pins[n]=pt(2)
+                self._collector(key, track, gate, pins, output)
+            sinks = [2*pack.coord[k] for k in pack.sinks[key]]
+            if key in pack.left:
+                sinks.append(2*pack.left[key])
+            self._arms(key, track, 2*pack.spans[key].launch, sinks, True)
+            if not d and output:
+                self.role = "output"
+                self.diode(track.at(1), track.direction(1))
+                self.put(track.at(2), LAMP)
+                self.pins[n] = track.at(2)
 
     def bank(self):
         from ..synth.registers import close,columns

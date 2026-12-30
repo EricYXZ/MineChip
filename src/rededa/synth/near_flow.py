@@ -70,6 +70,20 @@ def refine(pack, progress=None, *, folded=False, ingress_passes=0, ingress_seed=
 
     stages = []
 
+    if getattr(pack, "sparse", False):
+        # A move of either endpoint changes the entire reserved corridor.
+        # The 3-D router owns those moves, including the clock obstructions.
+        pack.validate()
+        timing_report = dict(stage="folded_mesh" if hasattr(pack, "mesh") else "direct_columns",
+                             compute_steps=compact_route._steps(pack),
+                             ingress_steps=compact_route._steps(pack.ingress),
+                             projected_rt=timing.Paths(pack).worst(), **pack.plan.folding)
+        if progress:
+            progress(timing_report)
+        if folded and not getattr(pack, "fold_ingress", False):
+            pack = near_place.fold_ingress(pack, seed=ingress_seed)
+        return pack, [timing_report]
+
     def log(name, p, **details):
         row = dict(stage=name, vertical_reserve=getattr(p, "vertical_reserve", 0),
                    compute_steps=compact_route._steps(p), ingress_steps=compact_route._steps(p.ingress),
@@ -170,6 +184,8 @@ def search(g, pdk, options, rows, replay, return_path, wall_budget, *, workdir=N
         raise ValueError("copper excitation does not match the source")
     c = storage_cut.map_partition(
         partition, pdk["fanin"], cover=replay.get("cluster_cover", "compact") if replay else "native",
+        write_gating=distributed and (not options.grid or options.grid[2] >= 8),
+        register_pitch=replay.get("register_pitch", 8) if replay else (6 if distributed else 8),
     )
     plan = weave3.schedule(c)
     # Each register or bank access must have its own physical sink.
@@ -197,18 +213,24 @@ def search(g, pdk, options, rows, replay, return_path, wall_budget, *, workdir=N
                 panel=options.lamp_panel,
                 progress=lambda phase, p: print(f"{phase} | {p.collisions} overlaps", flush=True),
             )
+            if distributed:
+                placed.clock_policy = dict(cycle=options.cycle, objective=options.objective,
+                                           max_peak_per_gt=options.max_peak_per_gt)
             if frame:
                 base["frame"] = frame.record(placed)
             if not replay:
                 placed.stacked = placed.ticket_objective = True
-                placed.fast_trunk = rail_allowed
+                # Horizontal rail links lost the matched sustained-load trial.
+                # Historical archives retain their actual material contract.
+                placed.fast_trunk = False
                 save("seed", placed)
                 placed, base["refinement"] = refine(
                     placed, progress=lambda r: print(r["stage"], r["projected_rt"], "RT", flush=True))
-                try:
-                    placed = near_place.fold_ingress(placed, seed=options.seed)
-                except (ValueError, TimeoutError) as exc:
-                    base["fold_rejected"] = str(exc)
+                if not getattr(placed, "fold_ingress", False):
+                    try:
+                        placed = near_place.fold_ingress(placed, seed=options.seed)
+                    except (ValueError, TimeoutError) as exc:
+                        base["fold_rejected"] = str(exc)
                 save("refined", placed)
         except (ValueError, TimeoutError, OSError) as exc:
             print(f"frame {grid} rejected | {exc}", flush=True)
@@ -221,12 +243,12 @@ def search(g, pdk, options, rows, replay, return_path, wall_budget, *, workdir=N
             negotiation_overflow=placed.collisions, ingress_depth=placed.ingress.plan.depth,
             distribution=placed.plan.distribution,
         )
-        modes = [replay["fast_trunk"]] if replay else [True, False] if rail_allowed else [False]
+        modes = [replay["fast_trunk"]] if replay else [False]
         for fast in modes:
             place = copy(placed)
             place.fast_trunk = fast
             place.ticket_objective = bool(not replay or replay.get("ticket_objective"))
-            selected_policy = policy if fast else "column"
+            selected_policy = policy
             row = dict(base, fast_trunk=fast, vertical_policy=selected_policy,
                        outline_chunks=chunk_fit.steps(placed.grid))
             rows.append(row)

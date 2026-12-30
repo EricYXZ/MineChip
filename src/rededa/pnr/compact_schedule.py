@@ -164,6 +164,7 @@ def schedule(c, earliest, uses, depth):
             cut
             and end <= cut
             and bank == primary
+            and not any(k.name in enables for k in group)
             and not any(k.output in pins or c.state[k.name] in pins for k in group)
         )
         target = cut if local else depth

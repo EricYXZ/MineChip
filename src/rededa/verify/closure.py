@@ -451,6 +451,9 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
         bounds = socket_proof.all_masks(layout, r)
     extractor = lvs.Extractor(layout)
     actual = extractor.extract()
+    if "interconnect" in r or r["core"].get("local_routes", {}).get("topology") == "mesh":
+        _check(r.get("interconnect") == actual.interconnect,
+               "physical routing census differs from the independent extraction")
     stats = _plain(actual.stats)
     for key in ("area", "volume", "size", "blocks", "stages", "delay_rt"):
         _check(r["core"].get(key) == r[key], "selected core summary differs: " + key)

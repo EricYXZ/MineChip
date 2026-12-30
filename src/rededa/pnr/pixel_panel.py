@@ -103,10 +103,12 @@ def switch_sites(pack, nx, nz):
     avoid = {t for x, z in pack.sites.values() for t in (x // 2, x // 2 + 1)}
     if direct:
         from . import forest, htree
+        from ..synth import word_gate
 
         avoid.update(pack.sites[name][0] // 2 + 2 for name in pack.plan.c.program["address"])
         sites = pack.sites.values()
-        ax = htree.plan_axis((x + 1 for x, _ in sites), {x + 7 for x, _ in sites})
+        clock = word_gate.clock_offset(pack.plan.c)
+        ax = htree.plan_axis((x + clock for x, _ in sites), {x + 7 for x, _ in sites})
         inlet = forest.plan(ax.leaves).location
         # Control shafts run past both front-panel clock lines. Depending on
         # parity the intermediate shaft is two blocks east of its landing.
@@ -156,14 +158,28 @@ def _switch_pair(p, name, x, index, edge, start, lower):
     p.solid(socket, "input")
     p.solid(split, "input")
     straight(p, socket, split, "input", "support_io")
-    tap = x, lower, 4 * index
-    low = x, level, tap[2] - 2
-    p.solid(low, "input")
-    straight(p, split, low, "input", "support_io")
-    tip = lift(p, low, lower, "input")
-    p.solid(tap, "input")
-    straight(p, tip, tap, "input", "support_io")
-    p.switch_taps[name] = tap
+    pack = getattr(p, "pack", None)
+    if getattr(pack, "read_turns", None):
+        # A stacked Q copy can run right through the former two-block
+        # approach on the first ingress plane. Lift directly into the
+        # reserved contact and never add an undeclared launch to that plane.
+        if name in pack.lower_pins:
+            u, z = pack.lower_pins[name]
+            if x != u:
+                raise ValueError("misaligned stacked switch input")
+            low = x, level, z
+            p.solid(low, "input")
+            straight(p, split, low, "input", "support_io")
+            p.switch_taps[name] = lift(p, low, lower, "input")
+    else:
+        tap = x, lower, 4 * index
+        low = x, level, tap[2] - 2
+        p.solid(low, "input")
+        straight(p, split, low, "input", "support_io")
+        tip = lift(p, low, lower, "input")
+        p.solid(tap, "input")
+        straight(p, tip, tap, "input", "support_io")
+        p.switch_taps[name] = tap
 
     # Replace a single vertical inversion by a two-step diagonal pair
     # when the two decks are out of phase by two blocks.

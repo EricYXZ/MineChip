@@ -158,6 +158,38 @@ def tile_blocks():
     return lvs.layout_blocks(program_rom.make(image(), **PINS))
 
 
+@pytest.mark.parametrize("device", ["observer", "clock", "wall"])
+def test_rom_only_accepts_complete_untapped_feedthroughs(tile_blocks, device):
+    raw = dict(tile_blocks)
+    a, z = X - 11, DATA[3] + 1
+    for j in range(-1, 8):
+        pos = a, Y + j, z
+        assert pos not in raw
+        if device == "observer":
+            raw[pos] = "minecraft:observer[facing=up,powered=false]"
+        elif device == "clock":
+            raw[pos] = "red_concrete" if j % 2 else "redstone_torch[lit=false]"
+        else:
+            # The glass under a diode connects to the wall, the diode
+            # itself does not. Change axes just below each wire.
+            arms = ("north", "south") if j == 4 else ("east", "west")
+            if j in (3, 5):
+                arms = ("east", "west", "north", "south")
+            for side, dx, dz in (("east", 1, 0), ("west", -1, 0),
+                                 ("north", 0, -1), ("south", 0, 1)):
+                if side in arms:
+                    raw.setdefault((a+dx, Y+j, z+dz), "gray_stained_glass")
+            raw[pos] = "deepslate_brick_wall[" + ",".join(s + "=tall" for s in arms) + "]"
+    assert program_rom.decode(raw, **PINS) == image()
+    damaged = dict(raw)
+    damaged.pop((a, Y + 7, z))
+    with pytest.raises(ValueError):
+        program_rom.decode(damaged, **PINS)
+    raw[a, Y + 3, z] = "observer[facing=west]"
+    with pytest.raises(ValueError):
+        program_rom.decode(raw, **PINS)
+
+
 @pytest.mark.parametrize(
     "position,state",
     [

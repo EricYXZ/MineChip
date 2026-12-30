@@ -5,8 +5,99 @@ from __future__ import annotations
 from collections import Counter, defaultdict
 from copy import copy
 from dataclasses import dataclass
+from random import Random
 
 from . import cluster_logic, storage_cut
+
+# A strip occupies one row of eight adjacent slots. Wider logical enables
+# may drive several independent strips. The physical source count is the
+# number of strips, never the number of logical enables.
+WIDTH = 8
+_SAMPLES = 1024
+_MASK = (1 << _SAMPLES) - 1
+
+
+def pitch(c):
+    """Physical X separation of neighboring state slots, including the Q shaft."""
+    return getattr(c, "register_pitch", 8)
+
+
+def clock_offset(c):
+    """Location of the independent negative-phase tap, measured from a slot."""
+    return 3 if pitch(c) == 6 else 1
+
+
+def data_offset(c, name):
+    """A direct DFFE rises beside its slave instead of traversing an unused master."""
+    if pitch(c) == 6:
+        return 4 if name in getattr(c, "write_enable", {}) else 2
+    return 0
+
+
+def control_offset(c):
+    return clock_offset(c) + 3
+
+
+def _activity(c):
+    """Exercise the mapped AND/NAND DAG on arbitrary-state Boolean assignments.
+
+    Each independent source gets a reproducible, balanced bit stream. These
+    vectors rank candidates only, and are never used as proof assumptions.
+    """
+    rng = Random(276)
+    half = _SAMPLES // 2
+    values = {}
+    for v in c.sources:
+        sample = rng.getrandbits(half)
+        values[v] = sample | ((sample ^ ((1 << half) - 1)) << half)
+    for v, bit in c.ties.items():
+        values[v] = _MASK if bit else 0
+    for n, gate in c.gates.items():
+        value = _MASK
+        for pin in gate.args:
+            value &= values[pin]
+        values[n] = value ^ (_MASK if gate.inv else 0)
+    return values
+
+
+def _cost(signature):
+    """Conservatively charge all shared activity against the observed baseline.
+
+    Phase 1's eight-bit workload has 25% writes and 25% WE transitions,
+    with 4,166.5 vs 1,846.0 neighbor calls per cycle (two-bit vs shared).
+    Charge a linear increase above that combined activity, with no credit for
+    extrapolating below it. Keep a 5% margin on the preliminary comparison.
+    """
+    writes = signature.bit_count() / _SAMPLES
+    flips = ((signature ^ (signature >> 1)) & (_MASK >> 1)).bit_count() / (_SAMPLES - 1)
+    # A permanently asserted write line has no lock savings, even if the
+    # enable itself never toggles. Bound duty and aggregate stress separately.
+    predicted = 1846.0 * max(1.0, writes / 0.25, (writes + flips) / 0.5)
+    return dict(
+        write_fraction=writes, transition_fraction=flips,
+        estimated_calls=round(predicted, 3), accepted=predicted < 4166.5 * 0.95,
+    )
+
+
+def anchors(c):
+    """Map the center-left register of each strip to its one physical WE lead."""
+    strips = getattr(c, "word_strips", None)
+    if strips is None:
+        return getattr(c, "write_enable", {})
+    return {names[WIDTH // 2 - 1]: tap for tap, names in strips.items()}
+
+
+def report(c):
+    """Distinguish equivalent logical controls from physical one-shots."""
+    groups = getattr(c, "write_groups", {})
+    strips = getattr(c, "word_strips", {})
+    return dict(
+        bits=sum(map(len, groups.values())), shared_enables=len(groups),
+        register_pitch=pitch(c),
+        widths=[len(group) for group in groups.values()],
+        pulse_sources=len(strips), strip_widths=[len(strip) for strip in strips.values()],
+        activity_estimates=getattr(c, "word_costs", []),
+    )
 
 
 @dataclass(frozen=True)
@@ -86,77 +177,112 @@ def project(g):
     The cut is private to mapping. Its temporary ports are removed before
     planning and never enter the user's proof, pin order or ROM interface.
     """
-    cut = copy(g)
-    cut.outputs, cut.next_bits = g.outputs.copy(), g.next_bits.copy()
-    ports, controls = {}, {}
+    groups = defaultdict(list)
+    protected = set(getattr(g, "program_rom", {}).get("address", ()))
+    protected.update(getattr(g, "fixed_registers", ()))
     for name, q in g.state_bits.items():
+        if name in protected:
+            continue
         arms = {(e, d) for e, d, hold in storage_cut._mux(g, g.next_bits[name]) if hold == q}
         if len(arms) != 1:
             continue
         (enable, data), = arms
-        if enable not in controls:
-            port = f"$write[{len(controls)}]"
-            while port in cut.outputs or port in g.inputs or port in g.state_bits:
-                port = "$" + port
-            controls[enable] = port
-            cut.outputs[port] = enable
-        ports[name] = controls[enable]
-        cut.next_bits[name] = data
+        groups[enable].append((name, data))
+    cut = copy(g)
+    cut.outputs, cut.next_bits = g.outputs.copy(), g.next_bits.copy()
+    ports = {}
+    for enable, candidates in groups.items():
+        count = len(candidates) // WIDTH * WIDTH
+        if not count:
+            continue
+        port = f"$write[{len(ports)}]"
+        while port in cut.outputs or port in g.inputs or port in g.state_bits:
+            port = "$" + port
+        cut.outputs[port] = enable
+        for name, data in candidates[:count]:
+            ports[name] = port
+            cut.next_bits[name] = data
     return (cut if ports else g), ports
 
 
 def apply(c, ports=None):
-    """Cut hold muxes into separately routable D and shared write inputs.
-
-    Each user gets a landing buffer, even when several D pins share data.
-    The upstream enable, including a required phase inverter, is shared at
-    word scope. Full-circuit LVS rediscovers the condition at the side lock.
-    """
+    """Select complete, profitable WE groups and preserve every rejected hold."""
     from .fabric import Gate
 
     if not c.next or hasattr(c, "write_enable"):
         return c
     ports = ports or {}
     sources = {port: c.outputs.pop(port) for port in dict.fromkeys(ports.values())}
-    cuts = {k: match for k, match in landings(c).items() if k not in ports}
+    protected = set((getattr(c, "program", None) or {}).get("address", ()))
+    if cut := getattr(c, "partition", None):
+        protected.update(getattr(cut.main, "fixed_registers", ()))
+    cuts = {k: m for k, m in landings(c).items() if k not in ports and k not in protected}
     c.write_enable = {}
     c.write_groups = {}
+    c.word_strips = {}
+    c.word_costs = []
     if not cuts and not ports:
         return c
+    values = _activity(c)
     fresh = max([*c.sources, *c.gates], default=1) + 1
-    taps = {}
     constants = {v: k for k, v in c.ties.items()}
 
-    def gate(pin, inv=False):
+    def gate(*pins, inv=False):
         nonlocal fresh
         index = fresh
         fresh += 1
-        c.gates[index] = Gate((pin,), inv)
+        c.gates[index] = Gate(pins, inv)
         return index
 
-    for name, port in ports.items():
-        # A projected D is already an independently mapped logic endpoint.
-        # The scheduler isolates it if it also drives another consumer.
-        source = sources[port]
-        c.write_enable[name] = gate(source)
-        c.write_groups.setdefault(source, []).append(name)
+    candidates = defaultdict(list)
+    for name in c.state:
+        if name in ports:
+            candidates[sources[ports[name]], False].append(name)
+        elif name in cuts:
+            match = cuts[name]
+            candidates[match.enable, match.active_low].append(name)
 
-    for name, match in cuts.items():
-        if match.data is None:
-            value = int(match.invert)
-            if value not in constants:
-                constants[value] = fresh
-                c.ties[fresh] = value
-                fresh += 1
-            data = gate(constants[value])
-        else:
-            data = gate(match.data, match.invert)
-        key = match.enable, match.active_low
-        if key not in taps:
-            taps[key] = gate(match.enable, True) if match.active_low else match.enable
-        c.next[name] = data
-        c.write_enable[name] = gate(taps[key])
-        c.write_groups.setdefault(taps[key], []).append(name)
+    for (source, invert), names in candidates.items():
+        cost = _cost(values[source] ^ (_MASK if invert else 0))
+        eligible = [name for name in names if name not in protected]
+        count = len(eligible) // WIDTH * WIDTH if cost["accepted"] else 0
+        c.word_costs.append({
+            **cost, "accepted": bool(count), "candidates": len(names), "selected": count,
+            "reason": "selected" if count else (
+                "incomplete" if len(eligible) < WIDTH else "activity"
+            ),
+        })
+        selected = eligible[:count]
+        # Projected data no longer has its original hold cone. Restore the
+        # full mux for every rejected bit rather than clocking DIN on a hold.
+        rejected = [name for name in names if name in ports and name not in selected]
+        if not selected and not rejected:
+            continue
+        enable = gate(source, inv=True) if invert else source
+        if rejected:
+            inactive = gate(enable, inv=True)
+            for name in rejected:
+                write = gate(enable, c.next[name], inv=True)
+                keep = gate(inactive, c.state[name], inv=True)
+                c.next[name] = gate(write, keep, inv=True)
+        for start in range(0, count, WIDTH):
+            strip = tuple(selected[start:start + WIDTH])
+            tap = gate(enable)
+            c.word_strips[tap] = strip
+            c.write_groups.setdefault(enable, []).extend(strip)
+            for name in strip:
+                if name in cuts:
+                    match = cuts[name]
+                    if match.data is None:
+                        value = int(match.invert)
+                        if value not in constants:
+                            constants[value] = fresh
+                            c.ties[fresh] = value
+                            fresh += 1
+                        c.next[name] = gate(constants[value])
+                    else:
+                        c.next[name] = gate(match.data, inv=match.invert)
+                c.write_enable[name] = tap
 
     # A hold cone used by an output or another state equation remains live.
     # No re-numbering: pre-existing debug and source correspondences survive.

@@ -20,7 +20,7 @@ def stages(distance):
     return (distance + 1) // 2
 
 
-def plan_axis(points, forbidden, *, surface=False):
+def plan_axis(points, forbidden, *, surface=False, nested_root=None):
     """Balance repeater delays and avoid shafts holding register feedback.
 
     Internal locations have odd parity. Only the final (surface) Z split
@@ -28,6 +28,8 @@ def plan_axis(points, forbidden, *, surface=False):
     At a fork the common arrival must lie within each child's actual 1..4
     RT adjustment range. Consider the middle splits and their neighbours
     so an odd tail can share a surface rise instead of padding every leaf.
+    A fixed root additionally asks for non-overlapping child projections
+    below it, allowing successive forks to share a horizontal clock plane.
     """
     values = tuple(sorted(set(points)))
     if (
@@ -66,6 +68,11 @@ def plan_axis(points, forbidden, *, surface=False):
             for pos in range(a.location + gap, b.location - gap + 1, 2):
                 if pos in forbidden:
                     continue
+                if nested_root is not None:
+                    if h == depth and pos != nested_root:
+                        continue
+                    if h < depth and not a.leaves[-1] < pos < b.leaves[0]:
+                        continue
                 left = stages(pos - a.location)
                 right = stages(b.location - pos)
                 common = max(left + a.cost, right + b.cost)
@@ -185,7 +192,7 @@ def _line(p, start, end, delay):
 
 def distribute(p):
     raw = tuple(p.pack.sites.values())
-    sites = tuple((x + 1, z + 2) for x, z in raw)
+    sites = tuple((x + 1, z + 2) for x, z in getattr(p, "clock_sites", p.pack.sites).values())
     ax = plan_axis((x for x, _ in sites), {x + 7 for x, _ in raw})
     az = plan_axis((z for _, z in sites), {z + 1 for _, z in raw}, surface=True)
     order, plane = schedule(ax, az, sites, p.depth)
@@ -232,26 +239,139 @@ def distribute(p):
     return branches(p, center, ax, az, order, sites, p.top)
 
 
-def branches(p, center, ax, az, order, sites, top):
+def _reserve_run(occupied, origin, steps):
+    """Keep every bed and vertical torch in a possible clock adjustment."""
+    x, y, z = origin
+    for (u, h, v), _ in steps:
+        occupied.update((x, t, z) for t in range(y + 1, h + 1))
+        n = abs(u - x) + abs(v - z)
+        if n:
+            dx, dz = (u - x) // n, (v - z) // n
+            for j in range(1, n + 1):
+                occupied.add((x + dx * j, h, z + dz * j))
+                if j < n and (j % 2 or j == n - 1):
+                    occupied.add((x + dx * j, h - 1, z + dz * j))
+        x, y, z = u, h, v
+
+
+def _straighten(origin, path, reserve=None):
+    """Remove excursions inside one unbranched rectangle, preserving its RT.
+
+    Keep the last odd-to-even Z arm intact. Interior forks and both ends
+    of a straightened leg stay on the original safe odd coordinates. A
+    shorter leg is legal only when real repeaters can pay its full delay.
+    """
+    split = len(path) - int(path[-1][0][2] % 2 == 0)
+    if split < 2:
+        return path
+    end = path[split - 1][0]
+    axes = {}
+    count = budget = 0
+    prev = origin
+    for point, cost in path[:split]:
+        for i in (0, 2):
+            if prev[i] != point[i]:
+                axes.setdefault(i, (point[1], point[i]))
+                count += stages(abs(point[i] - prev[i]))
+        prev = point
+        budget += cost
+    direct = sum(stages(abs(end[i] - origin[i])) for i in axes)
+    if not 0 < direct < count:
+        return path
+    point = list(origin)
+    short = []
+    extra = budget - direct
+    for i, (plane, first) in axes.items():
+        # A later split can turn back across the original fork on a
+        # different plane. Never send the shortened arm down its sibling.
+        if (end[i] - origin[i]) * (first - origin[i]) <= 0:
+            return path
+        width = stages(abs(end[i] - origin[i]))
+        if width:
+            add = min(3 * width, extra)
+            extra -= add
+            point[i], point[1] = end[i], plane
+            short.append((tuple(point), width + add))
+    if point[1] < end[1]:
+        short.append((end, 0))
+    short.extend(path[split:])
+    if reserve is not None:
+        # The actual bank sockets can add delay after mesh negotiation.
+        # Reserve both shapes independently of which adjustment fits now.
+        _reserve_run(reserve, origin, short if extra else path)
+    return path if extra else short
+
+
+def branches(p, center, ax, az, order, sites, top, *, compact=False, lift=rise, wire=_line):
     """Emit only paths to the specified terminal subset on the frozen tree."""
     taps = {}
+    shifted = set()
+    roots = getattr(p, "strip_roots", {})
+    fast = {(x + 1, z + 2) for x, z in roots if p.strip_tops[x, z] == top}
+    from .gated_word import extra_rt
 
-    def emit(at, a, b, points, k):
-        if k == len(order):
-            if len(points) != 1 or at != (points[0][0], top + 2, points[0][1]):
-                raise ValueError("misplaced H-tree clock contact")
-            taps[points[0]] = at
-            return
-        axis, off = order[k]
-        at = rise(p, at, (top + off - at[1]) // 2)
-        along_x = axis == "X"
+    def arms(a, b, points, k):
+        along_x = order[k][0] == "X"
         for child, delay in (a if along_x else b).routes:
             active = [pt for pt in points if pt[0 if along_x else 1] in child.leaves]
-            if not active:
-                continue
-            dest = (child.location, at[1], at[2]) if along_x else (at[0], at[1], child.location)
-            _line(p, at, dest, delay)
-            emit(dest, child if along_x else a, b if along_x else child, active, k + 1)
+            if active:
+                yield child if along_x else a, b if along_x else child, active, delay
 
-    emit(center, ax, az, sites, 0)
+    def emit(at, a, b, points, k, owed):
+        if k == len(order):
+            if len(points) != 1 or at != (points[0][0], top + 2, points[0][1] + int(points[0] in shifted)):
+                raise ValueError("misplaced H-tree clock contact")
+            taps[points[0]] = at
+            if fast and points[0] not in fast:
+                p.phase_residual[at[0] - 1, at[2] - 2] = owed
+            return
+        at = lift(p, at, (top + order[k][1] - at[1]) // 2)
+        for branch in arms(a, b, points, k):
+            index, remaining, prev = k, owed, at
+            path = []
+            while True:
+                u, v, active, delay = branch
+                dest = u.location, top + order[index][1], v.location
+                if remaining and fast.isdisjoint(active):
+                    # Only normal FFs remain. Absorb their alignment on the
+                    # DC path, leaving zero, two or >=4 RT for a local stub.
+                    distance = abs(dest[0] - prev[0]) + abs(dest[2] - prev[2])
+                    add = min(remaining, 4 * stages(distance) - delay)
+                    if remaining - add in (1, 3):
+                        add -= 1
+                    delay += add
+                    remaining -= add
+                path.append((dest, delay))
+                index += 1
+                prev = dest
+                if not compact or index == len(order):
+                    break
+                children = list(arms(u, v, active, index))
+                if len(children) != 1:
+                    break
+                branch, = children
+            if compact:
+                path = _straighten(at, path, getattr(p, "clock_corridors", None))
+            if (index == len(order) and not remaining and active[0] not in fast
+                    and getattr(p, "clock_shift", 0) and getattr(p.pack, "sparse", False)):
+                # Put the phase splitter one lane farther south when the
+                # final Z arm can still realize its exact tuned delay.
+                tip, weight = path[-1]
+                moved = tip[0], tip[1], tip[2] + 1
+                prev = path[-2][0] if len(path) > 1 else at
+                length = abs(moved[2] - prev[2])
+                if (moved[0] == prev[0] and length >= 2
+                        and stages(length) <= weight <= 4 * stages(length)):
+                    if hasattr(p, "clock_corridors"):
+                        _reserve_run(p.clock_corridors, prev, path[-1:])
+                    shifted.add(active[0])
+                    path[-1] = moved, weight
+            current = at
+            for dest, delay in path:
+                current = lift(p, current, (dest[1] - current[1]) // 2)
+                wire(p, current, dest, delay)
+                current = dest
+            emit(current, u, v, active, index, remaining)
+
+    emit(center, ax, az, sites, 0, extra_rt(p.plan.c) if fast else 0)
     return taps

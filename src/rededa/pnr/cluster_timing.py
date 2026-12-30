@@ -24,23 +24,38 @@ def _ingress(pack, q_rt, drop):
     c = p.plan.c
     times = {}
     branched = getattr(pack, "branch_names", ())
+    address = (getattr(pack.plan.c, "program", None) or {}).get("address", ())
+    from .toggle_copy import read_launches
+    protected = read_launches(pack.plan.c) if getattr(pack, "sparse", False) else set()
     for name, node in c.inputs.items():
+        d = getattr(p.plan, "input_layers", {}).get(node, 0)
         # An auxiliary copy adds its observer height, reader and relay.
-        extra = drop + 4 if name in branched else 3
-        times[0, node] = q_rt[name] + extra if name in q_rt else _ABSENT
+        extra = drop - 4 * d + 4 if name in branched else 3
+        if name in address and name in branched:
+            extra -= program_bus.DIRECT_DROP + getattr(pack, "address_branch_drop", 0)
+        if name in branched and name in protected:
+            # One launch, one observer below the mechanical post, reader,
+            # relay, and two restoring torches. A rejected reservation
+            # remains a slow column in the independent physical timing.
+            extra = 6
+        times[d, node] = q_rt[name] + extra if name in q_rt else _ABSENT
     for k in p.keys:
-        if k[0]:
-            times[k] = max(
-                times[u]
-                + abs(p.spans[u].launch - p.coord[k])
-                + abs(p.coord[u] - p.spans[k].launch)
-                + 2
-                for u in p.sources[k]
-            )
+        if k[0] and p.sources[k]:
+            if hasattr(p, "mesh"):
+                from .mesh_route import arc_rt
+                times[k] = max(times[u] + arc_rt(p, u, k) for u in p.sources[k])
+            else:
+                times[k] = max(
+                    times[u]
+                    + abs(p.spans[u].launch - p.coord[k])
+                    + abs(p.coord[u] - p.spans[k].launch)
+                    + 2 * (k[0] - u[0])
+                    for u in p.sources[k]
+                )
     exits = {}
     height = 4 * p.plan.depth - drop
     for name, node in c.outputs.items():
-        key = p.plan.depth, node
+        key = getattr(p.plan, "output_layers", {}).get(node, p.plan.depth), node
         exits[name] = times[key] + abs(p.spans[key].launch - p.left[key])
     return height, exits
 
@@ -48,10 +63,10 @@ def _ingress(pack, q_rt, drop):
 def _banks(pack, q_rt, drop):
     """Exact address-to-read timing through the paired physical row decoder.
 
-    At row j and bit b, an address pin i reaches DOUT in
-    19 + 4*j + 2*b + 2*i RT. The extra polarity torch is exactly balanced
-    by its two-block X offset. A changing stored bit can first arrive via
-    its own path after the four-RT aperture closes. Both launches count.
+    A north-facing output costs 19 + 4*j + 2*b + 2*i RT from address pin
+    i through row j to bit b. A south-facing output replaces the return
+    leg by the remaining forward distance, so every row has equal delay.
+    A stored bit may change as late as the end of the four-RT aperture.
     """
     h, exits = _ingress(pack, q_rt, drop)
     c = pack.plan.c
@@ -62,6 +77,9 @@ def _banks(pack, q_rt, drop):
         for i in range(area.spec.addr_bits):
             pin = f"raddr[{i}]" if area.spec.addr_bits > 1 else "raddr"
             name = bank.pin(pin)
+            if hasattr(pack.ingress.plan, "output_layers"):
+                sub = pack.ingress.plan
+                h = 4 * sub.output_layers[sub.c.outputs[name]] - drop
             x, y, z = area.input(pin)
             u, v = pack.lower_targets[name]
             # Two wall torches at the top offset either X or Z by two.
@@ -70,8 +88,20 @@ def _banks(pack, q_rt, drop):
         last = len(bank.rows) - 1
         for b, name in enumerate(bank.outputs()):
             _, y, z = area.output(name.split(".")[-1])
-            reach = (abs(z - pack.read_lanes[name][1]) - y - lift) // 2
-            read = max(addr + 19 + 4 * last + 2 * b, 10 + 2 * last)
+            target = pack.read_lanes[name][1]
+            turn = getattr(pack, "read_turns", {}).get(name, (target,))[0]
+            reach = (abs(z - turn) + abs(turn - target) - y - lift) // 2
+            if name in getattr(pack, "read_shafts", {}):
+                # Four diagonal inverters replace two ordinary vertical ones.
+                reach = (-y - lift) // 2 + 2
+            if area.spec.read_taps and area.spec.read_taps[b] is not None:
+                far = (area.spec.words.leaves[-1] + 1 - area.spec.read_taps[b]) // 2
+                read = max(addr + 18 + 2 * last + 2 * b + far,
+                           9 + max(far, 2 * last - far))
+            elif area.spec.south_read:
+                read = max(addr + 17 + 2 * last + 2 * b, 8 + 2 * last)
+            else:
+                read = max(addr + 19 + 4 * last + 2 * b, 10 + 2 * last)
             yield (0, c.read_pins[name]), read + reach
 
 
@@ -88,7 +118,9 @@ def _rom(pack, q_rt, drop):
         px, pz = pack.sites[name]
         z = 6 * i - 2
         tap = q_rt[name] + 1
-        if name in getattr(pack, "lower_pins", {}):
+        if getattr(pack, "address_branch_drop", 0):
+            tap += pack.address_branch_drop // 2
+        elif name in getattr(pack, "lower_pins", {}):
             tap += (drop - program_bus.DIRECT_DROP) // 2 + 1
         inlet = tap + (px + 4 - x) // 2 + (pz + 2 - z) // 2
         worst = max(worst, inlet - z // 2)
@@ -124,10 +156,12 @@ def launches(pack, *, q_rt=None):
     extra = {}
     if program := getattr(c, "program", None):
         depth = program_bus.DIRECT_DROP if program.get("direct") else program_bus.ADDRESS_DROP
+        depth += getattr(pack, "address_branch_drop", 0)
         extra.update(dict.fromkeys(program["address"], depth // 2))
     lower = set(getattr(pack, "lower_pins", {})) - set(getattr(pack, "branch_names", ()))
+    elevated = getattr(pack.plan, "state_layers", {})
     starts = {
-        (0, node): q_rt[name] + 3 + (drop // 2 + 1 if name in lower else extra.get(name, 0))
+        (elevated.get(node, 0), node): q_rt[name] + 3 + (drop // 2 + 1 if name in lower else extra.get(name, 0))
         for name, node in c.state.items()
     }
     if getattr(c, "read_pins", None):
@@ -157,6 +191,9 @@ class Paths(_Paths):
             if min(heights) >= 6
             else dict.fromkeys(pack.plan.returns.values(), 4)
         )
+        self.rise = [0]
+        for level in range(pack.plan.depth):
+            self.rise.append(self.rise[-1] + 2 + gaps.get(level, 0) // 2)
         self.delay = {k: 2 + gaps.get(k[0] - 1, 0) // 2 for k in pack.keys}
         self.starts = launches(pack) if starts is None else starts
         self.endpoints, self.capture = {}, {}
@@ -173,9 +210,13 @@ class Paths(_Paths):
         self.parameters()
 
     def arc(self, u, v):
+        rise = self.rise[v[0]] - self.rise[u[0]]
+        if hasattr(self.p, "mesh"):
+            from .mesh_route import arc_rt
+            return arc_rt(self.p, u, v) + rise - 2 * (v[0] - u[0])
         # The extra NAND wall torch replaces exactly one unit of travel:
         # all legitimate collector pins lie strictly behind its launch.
-        delay = abs(self.seam[u] - self.pos[v]) + abs(self.pos[u] - self.seam[v]) + self.delay[v]
+        delay = abs(self.seam[u] - self.pos[v]) + abs(self.pos[u] - self.seam[v]) + rise
         if getattr(self.p, "jogs", None):
             from .local_jog import penalty
             delay += penalty(self.p, u, 1, self.pos[v]) + penalty(self.p, v, 0, self.pos[u])
@@ -215,10 +256,11 @@ class Paths(_Paths):
         for dx, dz in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
             arrival = {}
             for k in self.p.keys:
-                if not k[0]:
+                if not self.p.sources[k]:
                     arrival[k] = self.starts.get(k, _ABSENT) - dx * self.seam[k] - dz * self.pos[k]
                 else:
-                    arrival[k] = max(arrival[u] for u in self.p.sources[k]) + self.delay[k]
+                    arrival[k] = max(arrival[u] + self.rise[k[0]] - self.rise[u[0]]
+                                     for u in self.p.sources[k])
                 if k in self.endpoints:
                     best = max(best, arrival[k] + dx * self.endpoints[k] + dz * self.pos[k]
                                + self.capture[k])

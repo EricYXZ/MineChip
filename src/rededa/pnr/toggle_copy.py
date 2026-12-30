@@ -13,6 +13,121 @@ from ..lvs import DOWN, SIDE, UP, expect, shift
 from .clocktree import EAST
 
 
+def read_launches(c):
+    """Trace the true bank address cones back to reloaded register values."""
+    if not getattr(c, "partition", None):
+        return set()
+    pins = {b.pin(f"raddr[{i}]" if len(b.raddr) > 1 else "raddr")
+            for b in c.partition.banks for i in range(len(b.raddr))}
+    active = {c.ingress.outputs[k] for k in pins}
+    for n, gate in reversed(c.ingress.gates.items()):
+        if n in active:
+            active.update(gate.args)
+    return {name for name, n in c.ingress.inputs.items()
+            if n in active and name in c.state}
+
+
+def reserve(pack):
+    """Reserve the insulated local Q elbow under each priority tap before routing."""
+    if not getattr(pack, "sparse", False) or not getattr(pack.plan.c, "partition", None):
+        return frozenset()
+    # A glass diode bed is a physical obstruction even though it cannot
+    # carry a redstone level. Keep the head of the post and its door clear
+    # as well as the positive elbow which drives the first compute plane.
+    return frozenset((x + dx, -1, z + dz) for name in read_launches(pack.plan.c)
+                     for x, z in (pack.sites[name],)
+                     for dx, dz in ((4, -1), (3, 1), (4, 1)))
+
+
+def priority(chip, name, tap):
+    """Take the local Q copy away from the raised actuator's power neighborhood."""
+    from .clocktree import NORTH, SOUTH
+
+    x, y, z = tap
+    if name not in getattr(chip, "priority_copies", ()):
+        return False
+    if y != chip.base - 3:
+        from .program_bus import DIRECT_DROP
+
+        program = getattr(chip.plan.c, "program", None) or {}
+        addresses = program.get("address", ())
+        extra = getattr(chip.pack, "address_branch_drop", 0)
+        if (not program.get("direct") or name not in addresses or extra != 4
+                or y != chip.base - 3 - DIRECT_DROP - extra
+                or z - 2 < 6 * addresses.index(name) + 1):
+            return False
+        # Moving the horizontal bend two blocks north can put its diode
+        # bed through the full-height clock stem. In that case retain the
+        # ordinary socket and the insulated observer return.
+        shaft = getattr(chip, "clock_schedule", {}).get("shaft")
+        if shaft and shaft[1] == z - 2 and shaft[0] < x:
+            return False
+    # Each voltage at the new cap has only its intended source. A normal
+    # immediate wall torch at z-1 would continuously power the open door.
+    required = [(x, y - 1, z - 1), (x, y, z - 1), (x, y, z - 2),
+                (x, y + 1, z - 2), (x, y + 2, z - 2), (x, y + 2, z - 1)]
+    # At a dual-purpose address socket the program branch takes its own
+    # inversion at z-2. Continue the independent Q rise at z-1, leaving
+    # the unpowered volume above the actuator completely clear.
+    required.extend((x, h, z - 1) for h in range(y + 3, chip.base))
+    if y != chip.base - 3:
+        required.extend((x, y + i, z - 2) for i in (3, 4))
+    if any(p in chip.blocks for p in required):
+        return False
+    chip.diode((x, y, z - 1), NORTH, "support_register")
+    chip.solid((x, y, z - 2), "register")
+    chip.put((x, y + 1, z - 2), "redstone_torch")
+    chip.solid((x, y + 2, z - 2), "register")
+    chip.wall_torch((x, y + 2, z - 1), SOUTH)
+    for h in range(y + 3, chip.base, 2):
+        chip.solid((x, h, z - 1), "register")
+        chip.put((x, h + 1, z - 1), "redstone_torch")
+    return True
+
+
+def finish(chip):
+    """Commit reserved, address-critical downlinks against all intervening blocks.
+
+    The cap is immediately east of the wall. Its side pair rotates with the
+    hinge. Only an isolated slave readout can drive the copy, including when
+    the lower pins share a deck with the asynchronous bank readout.
+    """
+    from . import wallgrid
+
+    placed = 0
+    for event in chip.events:
+        if not event.pop("reserved_wall", False):
+            continue
+        base = event["receiver"]
+        x, h, z = event["source"]
+        door = x + 1, h + 1, z
+        # A neighboring storage riser can strongly power the door even if
+        # its own electrode is clear. Test the real post-layout neighborhood.
+        clear = all(wallgrid._kind(chip.blocks, shift(door, d)) in {"air", "glass"}
+                    or lvs.glass(wallgrid._kind(chip.blocks, shift(door, d)))
+                    for d in (UP, SIDE["north"], SIDE["south"], SIDE["east"]))
+        plan = wallgrid.path(chip.blocks, base, h, actuator="east") if clear else None
+        chip.tag, chip.role = "COPY." + event["state"], "return"
+        if not plan:
+            chip.put((x, h, z), "iron_trapdoor[half=bottom,facing=west]")
+            for y in range(base[1] + 2, h):
+                chip.put((x, y, z), "observer[facing=up]")
+            continue
+        chip.put(door, "iron_trapdoor[half=bottom,facing=east]")
+        for j, mask in enumerate(plan):
+            q = x, h + 1 - j, z
+            arms = wallgrid.ARMS[mask]
+            for side in arms:
+                neighbor = shift(q, SIDE[side])
+                if neighbor not in chip.blocks:
+                    chip.put(neighbor, wallgrid.BRACE)
+            spec = ",".join(side + "=low" for side in arms)
+            chip.put(q, wallgrid.POST + "[" + spec + ",up=false]")
+        event.update(source=door, kind="wall", folded=True)
+        placed += 1
+    return placed
+
+
 def attach(p, source, y, *, paired=None):
     """Branch from an isolated copper output or a folded receiver's driven Q."""
     x, top, z = source
@@ -39,8 +154,10 @@ def attach(p, source, y, *, paired=None):
     reader, relay, tap = ((sx + i, y, z) for i in (1, 2, 3))
     previous = p.tag, p.role
     p.tag, p.role = "COPY." + name, "return"
-    p.put(door, f"iron_trapdoor[half=bottom,facing={facing}]")
-    for h in range(top - 1, y, -1):
+    reserved = paired is not None and paired in getattr(p, "reserved_copies", ())
+    if not reserved:
+        p.put(door, f"iron_trapdoor[half=bottom,facing={facing}]")
+    for h in range(y + 1, y + 2 if reserved else top):
         p.put((sx, h, z), "observer[facing=up]")
     p.put(copy, "waxed_copper_bulb")
     p.diode(reader, EAST, "support_register", comparator=True)
@@ -49,6 +166,8 @@ def attach(p, source, y, *, paired=None):
     p.events.append(
         dict(kind="column", auxiliary=True, state=name, source=door, receiver=copy, destination=tap)
     )
+    if reserved:
+        p.events[-1]["reserved_wall"] = True
     # Independent settled probes sample the stored copy, its reader and
     # the restored output. The primary remains the only Java state pin.
     for i, pos in enumerate((copy, reader, relay)):
@@ -121,6 +240,13 @@ def decode(e, reader, observer, relay):
         e.observers.add(v)
         shaft.append(v)
         v = shift(v, UP)
+    if e.kind(v) == lvs.WALL:
+        from .wallgrid import recover
+        expect(len(shaft) == 1, "COPY.SHAFT", observer, "one receiver below a wall")
+        door, cap, height = recover(e, v, actuator="east")
+        expect(not _watchers(e, door) and not e.driven[observer] and height >= 2,
+               "COPY.ACTUATOR", door, "shared, short or injected copy descent")
+        return _paired(e, door, copy, reader, relay, tap, 1, cap=cap, wall_height=height)
     door = v
     e.require(door, lvs.TRAP)
     expect(
@@ -194,11 +320,10 @@ def decode(e, reader, observer, relay):
     e.delay[copy] = len(shaft)
 
 
-def _paired(e, door, copy, reader, relay, tap, height):
+def _paired(e, door, copy, reader, relay, tap, height, *, cap=None, wall_height=None):
     """Check an auxiliary tap after the isolated post-slave level receiver."""
-    output, driver, primary_read, primary = (
-        shift(door, SIDE["east"], i) for i in (1, 2, 3, 4)
-    )
+    output = cap if cap is not None else shift(door, SIDE["east"])
+    driver, primary_read, primary = (shift(output, SIDE["east"], i) for i in (1, 2, 3))
     e.require(driver, "repeater")
     e.require(primary_read, "comparator")
     e.require(primary, lvs.BULB)
@@ -221,7 +346,9 @@ def _paired(e, door, copy, reader, relay, tap, height):
         receiver=copy, reader=reader, relay=relay, destination=tap, height=height,
         paired=True,
     )
-    e.dirs[door] = SIDE["east"]
+    if wall_height is not None:
+        e.toggle_copies[name]["wall_height"] = wall_height
+    e.dirs[door] = DOWN if wall_height else SIDE["east"]
     e.inputs_by_device[door] = (driver,)
     e.inputs_by_device[copy] = (door,)
     e.inputs_by_device[reader] = (copy,)
