@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import random
 import subprocess
 import sys
 
@@ -14,7 +15,7 @@ from minechip.paths import ROOT
 from rededa.frontend import reference_rtl_parse as sv
 from rededa.frontend.source_set import resolve
 from tools.quiet_host import QuietHost, clean_record
-from tools.weave3_identity import declared, permutation
+from tools.weave3_identity import declared, permutation, rename
 from tools.weave3_micro.meter import require
 from . import lab_io as io
 
@@ -98,9 +99,9 @@ def compare_packages(before, after):
                 candidate=_digest(after / "signoff.json"))
 
 
-def _compile(path, folder, seed):
+def _compile(entries, folder, seed):
     watch = QuietHost()
-    command = [sys.executable, "-X", "utf8", "-u", "-m", "minechip", str(path),
+    command = [sys.executable, "-X", "utf8", "-u", "-m", "minechip", *map(str, entries),
                "--out", str(folder / "die")]
     env = dict(os.environ, PYTHONHASHSEED=str(seed), PYTHONUTF8="1")
     try:
@@ -110,28 +111,50 @@ def _compile(path, folder, seed):
         io.freeze(folder / "host.json", watch.record, False)
 
 
+def _permutation(entries, seed):
+    """A closed list can span several input directories and several libraries."""
+    if len(entries) == 1:
+        return permutation(entries[0], seed)
+    files, top = resolve(entries)
+    identifiers = sorted(set(declared(tuple(sv.parse_modules(files).values()))))
+    rng = random.Random(seed)
+    mapping = {name: f"n{rng.getrandbits(64):016x}" for name in identifiers}
+    inverse = {v: k for k, v in mapping.items()}
+    require(len(inverse) == len(mapping) and set(mapping).isdisjoint(inverse), "identifier collision")
+    renamed = {}
+    for path in files:
+        before = path.read_bytes()
+        after = rename(before, mapping)
+        require(rename(after, inverse) == before, "renaming is not reversible")
+        renamed[f"f{rng.getrandbits(64):016x}{path.suffix}"] = after
+    require(len(renamed) == len(files), "filename collision")
+    return renamed, mapping, mapping[top]
+
+
 def run(entry, original, folder, *, seed=9503, hash_seed=1729, replay=False):
     """Permute every declared identifier and every filename, or vary only the hash seed."""
-    entry, original, folder = (Path(p).resolve() for p in (entry, original, folder))
-    files, top = resolve([entry])
+    entries = (entry,) if isinstance(entry, (str, os.PathLike)) else tuple(entry)
+    entries = [Path(p).resolve() for p in entries]
+    original, folder = (Path(p).resolve() for p in (original, folder))
+    files, top = resolve(entries)
     target = folder / "die"
     if not replay:
         folder.mkdir(parents=True, exist_ok=False)
     if seed is not None:
-        renamed, mapping, after = permutation(entry, seed)
+        renamed, mapping, after = _permutation(entries, seed)
         rtl = folder / "rtl"
         if not replay:
             rtl.mkdir()
             for name, content in renamed.items():
                 (rtl / name).write_bytes(content)
-        source = rtl / next(iter(renamed))
-        paths, root = resolve([source])
+        source = [rtl / name for name in renamed][:len(entries)]
+        paths, root = resolve(source)
         require(root == after and [p.name for p in paths] == list(renamed)
                 and [p.read_bytes() for p in paths] == list(renamed.values())
                 and set(declared(tuple(sv.parse_modules(paths).values()))) == set(mapping.values()),
                 "renamed RTL or source closure changed")
     else:
-        source, paths, mapping, after = entry, files, {}, top
+        source, paths, mapping, after = entries, files, {}, top
     io.freeze(folder / "selection.json", dict(format="minechip/identity-input-1", seed=seed,
               hash_seed=hash_seed, identifiers=len(mapping), mapping_sha256=io.sha(mapping),
               files=[p.name for p in paths], source_sha256=[_digest(p) for p in paths]), replay)

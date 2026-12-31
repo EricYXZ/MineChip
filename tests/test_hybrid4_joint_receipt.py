@@ -52,6 +52,18 @@ def test_an_external_clock_has_no_invented_period():
         joint.bind_board(before, trial)
 
 
+@pytest.mark.parametrize("stage", ["bare", "wired", "finished"])
+def test_frame_cannot_buy_a_balance_pass(stage):
+    data = {k: dict(section_balance=.85, protrusion_ratio=0., protruding_blocks=0)
+            for k in ("bare", "wired", "finished")}
+    assert joint.shape_gate(data)
+    data[stage]["section_balance"] = .849999
+    assert not joint.shape_gate(data)
+    data[stage]["section_balance"] = .90
+    data[stage]["protruding_blocks"] = 1
+    assert not joint.shape_gate(data)
+
+
 def test_cannot_replace_reflashed_or_renamed_boards():
     _, release = example(True)
     physical = release["board"]

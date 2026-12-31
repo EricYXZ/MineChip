@@ -36,6 +36,12 @@ def replay(root, record):
         result = chip_lab.release(None, path, replay=True)
         status = result["status"]
         output = "result.json"
+    elif mode == "family-meter":
+        from . import family_meter
+        result = family_meter.run(path, release_a=boards.safe(root, record["release_a"]),
+                                  release_b=boards.safe(root, record["release_b"]), replay=True)
+        status = result["status"]
+        output = "result.json"
     elif mode in ("reference", "packaging"):
         result = chip_lab.run(path, replay=True)
         require((result["mode"] == "packaging") == (mode == "packaging"),
@@ -47,6 +53,30 @@ def replay(root, record):
         result = chip_ablation.run(path, replay=True)
         status = result["status"]
         output = "ablation-result.json"
+    elif mode == "public-match":
+        from . import public_match
+        result = public_match.bind(path, replay=True,
+                                   **{k: boards.safe(root, record[k])
+                                      for k in ("cold", "rename", "bare", "package")})
+        status = result["status"]
+        output = "result.json"
+    elif mode == "postroute":
+        from . import postroute_trial
+        result = postroute_trial.bind(path, replay=True,
+                                      **{k: boards.safe(root, record[k])
+                                         for k in ("source", "variant", "parent")})
+        status = result["status"]
+        output = "result.json"
+    elif mode == "mask-history":
+        from . import mask_history
+        result = mask_history.run(path, boards.safe(root, record["source"]), replay=True)
+        status = result["status"]
+        output = "result.json"
+    elif mode == "screen":
+        from . import mesh_witness
+        result = mesh_witness.check(path, boards.safe(root, record["entry"]))
+        status = result["status"]
+        output = "screen.json"
     elif mode == "guard":
         from . import bank_guard_study
         result = bank_guard_study.replay(path)
@@ -64,7 +94,8 @@ def replay(root, record):
         output = "result.json"
     elif mode == "identity":
         from . import chip_identity
-        entry = boards.safe(root, record["entry"])
+        value = record["entry"]
+        entry = [boards.safe(root, k) for k in value] if isinstance(value, list) else boards.safe(root, value)
         parent = boards.safe(root, record["original"])
         selected = io.read(path / "selection.json")
         result = chip_identity.run(entry, parent, path, seed=selected["seed"],

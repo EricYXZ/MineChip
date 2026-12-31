@@ -1,0 +1,112 @@
+"""Compare measured clearance masks for a multi-level registered read port.
+
+This isolated study emits no chip on import. A projected aperture is only
+a candidate. The final clock, emitted blocks, readback and LVS still have
+to check the actual adjacent conductors on both sides of the plane.
+"""
+
+from __future__ import annotations
+
+from contextlib import ExitStack, contextmanager
+from dataclasses import dataclass
+from functools import lru_cache
+from unittest.mock import patch
+
+from rededa.pnr import fast_trunk, hex_program, near_place, program_bus, program_rom
+
+
+@dataclass(frozen=True)
+class Aperture:
+    first: int
+    last: int
+    width: int
+    occupied: frozenset
+    insulated: frozenset
+
+    def outside(self, x, z):
+        return x < 0 or x > self.width or z < self.first or z > self.last
+
+    def clear(self, x, z, *, powered):
+        if self.outside(x, z):
+            return True
+        # The independent decoder allows only complete odd/odd columns.
+        if x % 2 == 0 or z % 2 == 0 or z == self.last:
+            return False
+        return (x, z) in self.insulated if powered else (x, z) not in self.occupied
+
+
+@lru_cache(maxsize=16)
+def openings(shape):
+    """Build a worst-case occupancy from dimensions, never installed contents."""
+    if not shape.strength:
+        raise ValueError("no voltage channels")
+    first = 2 * shape.data_rows.start
+    pos = dict(x=shape.lift_span, y=64,
+               address_z=[6*i-2 for i in range(shape.address_bits)],
+               data_z=[2*i for i in shape.data_rows], balanced=shape.balanced, folded=shape.folded)
+    full = (1 << shape.width) - 1
+    template = hex_program.make([full] * shape.depth, **pos)
+    cells = {tuple(row[:3]): row[3] for row in template["blocks"]}
+    # Include external supports of the output elbow. At least this much
+    # access must remain clear all the way up to the L0 launch.
+    occupied = {(x, z) for (x, _, z) in cells}
+    mutable = {tuple(row["hi"]) for lane in template["hex"]["channels"]
+               for row in lane["rows"]}
+    # The outer row may protrude by one even when the final digit is full.
+    end = first + 8 * (shape.width // 4) - 1
+    safe = set()
+    for x in range(7, pos["x"], 2):
+        for z in range(first-1, end, 2):
+            if (x, z) in occupied:
+                continue
+            neighbors = [
+                ((x+dx, y, z+dz), side)
+                for y in range(pos["y"], pos["y"]+7)
+                for dx, dz, side in ((-1, 0, "west"), (1, 0, "east"),
+                                     (0, -1, "north"), (0, 1, "south"))
+            ]
+            if all(q not in mutable and not program_rom._incoming(cells.get(q, "air"), side)
+                   for q, side in neighbors):
+                safe.add((x, z))
+    return Aperture(first-1, end, pos["x"], frozenset(occupied), frozenset(safe))
+
+
+@contextmanager
+def aperture(column, *, four_sided=False):
+    """Use the same reserved column for the early lattice and independent emit.
+
+    The switch allocator is not permitted to displace a reserved bit track.
+    A failure of any upstream pin or write-deck check rejects this trial.
+    """
+    if type(column) is not int or column < 0:
+        raise ValueError("invalid lift column")
+    original = program_bus._direct_column
+
+    def selected(pack, nx):
+        code = pack.plan.c.program
+        if not code.get("hex"):
+            return original(pack, nx)
+        site, _ = program_bus._column(pack)
+        shape = program_rom.Shape.circuit(code)
+        limit = min(shape.data_rows.start-1, nx-1,
+                    (site+4-shape.lift_span-shape.turns)//2)
+        blocked = {x//2 + d for x, _ in pack.sites.values() for d in (2, 3)}
+        blocked.update(pack.left[0, v] for v in pack.plan.c.inputs.values())
+        if column > limit or column in blocked:
+            raise ValueError("lift column has no independent exit")
+        return column
+
+    def clear(c, x, z, *, powered=four_sided):
+        if not (getattr(c, "program", None) or {}).get("hex"):
+            return True
+        keepout = openings(program_rom.Shape.circuit(c.program))
+        return keepout.clear(x - 2*column, z, powered=powered)
+
+    def trunk(pack, x, z):
+        return clear(pack.plan.c, x, z, powered=True)
+
+    with ExitStack() as stack:
+        stack.enter_context(patch.object(program_bus, "_direct_column", selected))
+        stack.enter_context(patch.object(near_place, "_strength_clear", clear))
+        stack.enter_context(patch.object(fast_trunk, "_clock_socket_clear", trunk))
+        yield

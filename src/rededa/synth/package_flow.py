@@ -444,7 +444,9 @@ def automatic(project, *, timeout_ms=600_000):
     World qualification is a separate call to weave.release(result["directory"]).
     """
     try:
-        result = build(project, Path(project) / "packaged", timeout_ms=timeout_ms)
+        # The trimmed child may move as one body inside the already loaded
+        # chunks. Its independently restored bare snapshot stays unchanged.
+        result = build(project, Path(project) / "packaged", timeout_ms=timeout_ms, phase=True)
     except UnsupportedPackage as exc:
         return dict(status="UNSUPPORTED", reason=str(exc))
     return dict(result, status=result["closure"]["status"])
