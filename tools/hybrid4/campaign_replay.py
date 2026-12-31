@@ -47,6 +47,11 @@ def replay(root, record):
         result = chip_ablation.run(path, replay=True)
         status = result["status"]
         output = "ablation-result.json"
+    elif mode == "guard":
+        from . import bank_guard_study
+        result = bank_guard_study.replay(path)
+        status = result["status"]
+        output = "summary.json"
     elif mode == "address":
         from . import chip_address
         result = chip_address.run(path, replay=True)
@@ -74,6 +79,11 @@ def replay(root, record):
                                attempts=selection["attempts"])
         status = "PASS"
         output = "compile.json"
+    elif mode == "pins":
+        from . import pad_guide
+        pad_guide.make(path)
+        status = "PASS"
+        output = "contacts.json"
     elif mode == "views":
         from . import chip_views
         result = chip_views.render(path)
@@ -96,11 +106,24 @@ def main(argv=None):
     plan = io.read(root / "trials.json")
     require(plan["format"] == "minechip/portable-trials-1" and plan["base"] == io.BASE,
             "wrong trial ledger")
-    selected = set(args.case or plan["trials"])
-    require(selected and selected <= plan["trials"].keys(), "empty or unknown trial selection")
+    links = plan.get("links", {})
+    require(links.keys().isdisjoint(plan["trials"]), "ambiguous logical board name")
+    selected = set(args.case or [*plan["trials"], *links])
+    require(selected and selected <= (plan["trials"].keys() | links.keys()),
+            "empty or unknown trial selection")
+    for name in links.keys() & selected:
+        members = {v for k, v in links[name]["bindings"].items() if k != "role"}
+        require(members <= plan["trials"].keys(), "unverified trial dependency")
+        selected.update(members)
     for name, row in plan["trials"].items():
         if name in selected:
             replay(root, row)
+    for name, link in links.items():
+        if name in selected:
+            from . import joint_receipt
+            result = joint_receipt.check(root, plan["trials"], link["bindings"])
+            require(result == link["report"], "logical board outcome changed")
+            print("Board", name, result["status"], flush=True)
     print("All requested receipts reproduced, including the recorded rejections.", flush=True)
 
 

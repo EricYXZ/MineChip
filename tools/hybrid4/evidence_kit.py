@@ -20,7 +20,8 @@ NO_BINARY = {".exe", ".dll", ".pyd", ".mca", ".jar", ".class", ".pyc", ".zip"}
 RECEIPTS = {"release": "result.json", "components": "stage1.json", "reference": "result.json",
             "packaging": "result.json", "cold": "compile.json", "blind": "result.json",
             "ablation": "ablation-result.json", "identity": "identity.json",
-            "views": "views.json", "failed": "failed.json", "address": "result.json"}
+            "views": "views.json", "failed": "failed.json", "address": "result.json",
+            "guard": "summary.json", "pins": "contacts.json"}
 
 
 def _safe(name):
@@ -82,7 +83,7 @@ def _trial(index, folder, protocol, expected, **extra):
     data = io.read(target)
     if protocol == "components":
         require(data["qualified"] == 6, "incomplete admission set")
-    elif protocol not in ("views", "cold"):
+    elif protocol not in ("views", "cold", "pins"):
         require(data["status"] == expected, f"incorrect admission for {folder.name}")
     return dict(path=index, protocol=protocol, status=expected, sha256=_sha(target), **extra)
 
@@ -92,6 +93,7 @@ class Selection:
         self.root = Path(root).resolve()
         self.trials = {}
         self.payload = {}
+        self.links = {}
 
     def add(self, source, dest=None):
         source = Path(source)
@@ -136,6 +138,14 @@ class Selection:
             selected.components()
         for item in choices.get("trials", []):
             selected.include(**item)
+        from . import joint_receipt
+        for name, spec in choices.get("links", {}).items():
+            require(name not in selected.trials, "ambiguous logical board and trial name")
+            bindings = spec["bindings"]
+            report = joint_receipt.check(selected.root, selected.trials, bindings,
+                                         source_prefix="evidence")
+            require(report["status"] == spec["status"], "unsubstantiated board result")
+            selected.links[name] = dict(bindings=bindings, report=report)
         for relative in choices.get("project_inputs", []):
             selected.tree(selected.root / _safe(relative), implementation=True)
         for relative in choices.get("supplements", []):
@@ -206,6 +216,8 @@ def pack(target, selected, *, draft=False):
                 "publish only the final committed revision")
     record = dict(format=FORMAT, commit=head, baseline=io.BASE, draft=draft, files={})
     ledger = dict(format="minechip/portable-trials-1", base=io.BASE, trials=selected.trials)
+    if selected.links:
+        ledger["links"] = selected.links
     guide = GUIDE + "\n".join(
         f"- `{k}`　{v['protocol']}　**{v['status']}**" for k, v in selected.trials.items()) + "\n"
     paths = set()

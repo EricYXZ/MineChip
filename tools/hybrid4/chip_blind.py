@@ -342,7 +342,7 @@ def _blind(trial, monitor, game):
         == (json.dumps(monitor, indent=2, ensure_ascii=False) + "\n").encode(),
         "wrong JVM, nonblind input, an installation, or replaced physical observations",
     )
-    lines = (folder / "lifecycle.txt").read_text(encoding="utf8").splitlines()
+    lines = io.lifecycle(folder, log["original_sha256"]["latest.log"])
     pid = int((folder / "pid.txt").read_text(encoding="utf-8-sig"))
     require(
         pid > 0

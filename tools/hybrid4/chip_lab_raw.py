@@ -63,7 +63,7 @@ def check_raw(raw, record, board, *, role, program=None):
         and not {"failure.txt", "teardown-stall.txt", "levels.csv", "rom.csv"}.intersection(files),
         "failed or unexpectedly instrumented JVM",
     )
-    lines = (raw / "lifecycle.txt").read_text(encoding="utf8").splitlines()
+    lines = io.lifecycle(raw, original["latest.log"])
     require(
         any("Loading Minecraft 26.4 with Fabric Loader " in row for row in lines)
         and any("Stopping server" in row for row in lines)
