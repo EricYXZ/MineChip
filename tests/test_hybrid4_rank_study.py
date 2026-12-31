@@ -101,3 +101,44 @@ def test_setup_slack_includes_slow_input_and_every_reconvergent_path():
     assert before == (mesh_place._initial, mesh_registers._connections)
     with pytest.raises(ValueError, match="flow"):
         slack_study.slack(dst, src, d, delay, first)
+
+
+def test_shaft_cost_includes_inbound_stem_and_does_not_open_a_blocked_hole():
+    assert shaft.choose_clock([(29, 39), (29, 27)], (29, 33), 29) == (29, 27)
+    assert shaft.choose_clock([(29, 39)], (29, 33), 29) == (29, 39)
+    with pytest.raises(ValueError, match="no verified"):
+        shaft.choose_clock([], (29, 33), 29)
+
+
+def test_lane_swaps_preserve_write_owners_and_fixed_centres():
+    from tools.hybrid4 import lane_study
+
+    strips = {19: tuple(range(8)), 34: tuple(range(8, 16))}
+    c = SimpleNamespace(
+        partition=SimpleNamespace(main=SimpleNamespace(fixed_registers={1})),
+        outputs={0: 12}, state={i: i for i in range(16)}, next={i: i+20 for i in range(16)},
+        program={"address": [9]}, word_strips=strips,
+    )
+    eligible = lane_study.classes(c, {0}, lambda _: 8)
+    assert eligible == (((2,), (4,), (5,), (6,), (7,)), ((8,), (10,), (13,), (14,), (15,)))
+    groups = [g for word in eligible for g in word]
+    new = lane_study.permute(groups, [1, 2, 0, 3, 4, 5, 6, 7, 8, 9], strips)
+    assert new[19] == (0, 1, 5, 3, 2, 4, 6, 7) and new[34] == strips[34]
+    with pytest.raises(ValueError, match="crossed enable"):
+        lane_study.permute(groups, [5, 1, 2, 3, 4, 0, 6, 7, 8, 9], strips)
+
+
+def test_control_trial_unpatches_after_lattice_failure():
+    from rededa.synth import storage_cut
+    from tools.hybrid4 import array_margin
+
+    original = (near_place._north, storage_cut.split)
+    for kw in (dict(north=30), dict(north=0), dict(copper=-1), dict(copper=True)):
+        with pytest.raises(ValueError):
+            with array_margin.trial(**kw):
+                pass
+    with pytest.raises(RuntimeError):
+        with array_margin.trial(north=36, copper=0):
+            assert near_place._north(SimpleNamespace(partition=SimpleNamespace(toggles=()))) == 36
+            raise RuntimeError
+    assert original == (near_place._north, storage_cut.split)

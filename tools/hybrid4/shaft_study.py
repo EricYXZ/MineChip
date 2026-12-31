@@ -110,3 +110,67 @@ def aperture(column, *, four_sided=False):
         stack.enter_context(patch.object(near_place, "_strength_clear", clear))
         stack.enter_context(patch.object(fast_trunk, "_clock_socket_clear", trunk))
         yield
+
+
+def choose_clock(sites, center, inlet):
+    """Price both the approaching drive and every clock fork's common detour."""
+    from rededa.pnr.htree import stages
+
+    cx, cz = center
+
+    def cost(site):
+        x, z = site
+        bend = abs(x-cx) + abs(z-cz)
+        # The source is two levels below the central trunk. Allow the
+        # same pair of end turns on each entry. Legal arm span is even.
+        legs = (abs(inlet-x), z+2)
+        return sum(stages(v) for v in (*legs, bend)), bend, sum(legs), x, z
+
+    if not sites:
+        raise ValueError("clock has no verified projection")
+    return min(sites, key=cost)
+
+
+@contextmanager
+def price_clock():
+    """Enumerate through the production collision checker, then ask it to bind the choice."""
+    from rededa.pnr import forest
+
+    original = fast_trunk._shaft
+    safe = fast_trunk._clock_socket_clear
+    costs = []
+
+    def preferred(chip, tiers, ax, az, order, available):
+        if not (getattr(chip.plan.c, "program", None) or {}).get("hex"):
+            return original(chip, tiers, ax, az, order, available)
+        choices = []
+
+        def visit(pack, x, z):
+            if safe(pack, x, z):
+                choices.append((x, z))
+            return False
+
+        with patch.object(fast_trunk, "_clock_socket_clear", visit):
+            try:
+                original(chip, tiers, ax, az, order, available)
+            except ValueError as error:
+                if str(error) != "no safe rising clock shaft through the intermediate tiers":
+                    raise
+        inlet = forest.plan(ax.leaves).location
+        selected = choose_clock(choices, (ax.location, az.location), inlet)
+
+        def bind(pack, x, z):
+            return (x, z) == selected and safe(pack, x, z)
+
+        with patch.object(fast_trunk, "_clock_socket_clear", bind):
+            actual = original(chip, tiers, ax, az, order, available)
+        if actual[:2] != selected:
+            raise ValueError("clock projection not reproduced")
+        record = dict(center=[ax.location, az.location], ordinary=choices[0],
+                      chosen=selected, inlet=inlet, choices=len(choices), plane=actual[2])
+        if not costs or costs[-1] != record:
+            costs.append(record)
+        return actual
+
+    with patch.object(fast_trunk, "_shaft", preferred):
+        yield costs

@@ -180,7 +180,9 @@ class Index:
         rename = by_name[bound["public_identity"]]["relative"]
         source = by_name[bound["postroute"]]["source"]
         bare = by_name[bound["identity"]]["original"]
-        bound["public_match"] = self.add(name + "-match", "public-match", root / "match",
+        matches = [p for p in root.glob("match*") if p.is_dir() and (p / "result.json").exists()]
+        require(len(matches) == 1, "need exactly one complete default implementation comparison")
+        bound["public_match"] = self.add(name + "-match", "public-match", matches[0],
                                          expect="PASS", cold="evidence/" + self.name(cold),
                                          rename="evidence/" + rename, bare=bare, package=source)
         return self._link(name, bound)

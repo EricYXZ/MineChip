@@ -84,3 +84,27 @@ def test_cannot_replace_reflashed_or_renamed_boards():
     identity["packaged"]["original"] = "another package"
     with pytest.raises(ValueError):
         joint.bind_identity(identity, physical, physical, count=247)
+
+
+def test_full_contract_binds_both_trials_to_the_published_assembly():
+    from minechip.paths import ROOT
+
+    board = dict(status="CLOSED", base=joint.io.BASE, top="unit", loads=2,
+                 state_bits=1779, output_bits=24, checked_bits=1803,
+                 socket_bits=1809, free_instruction_bits=32, skew_gt=0,
+                 rtl_sha256="cpu", image_sha256="boot")
+    selection = dict(design=dict(family="rv32", top="unit"), hash_seed=1729)
+    rename = dict(mapping_size=247, seed=7)
+    hash_test = dict(mapping_size=0, seed=None, hash_seed=3)
+    flash = dict(status="PASS", edges=40, input_sha256=joint.digest(ROOT / "examples/picorv32/ram.S"))
+    args = [board, board, board, selection, rename, hash_test, [flash, flash]]
+    joint.full_contract(*args)
+    for i, field, value in ((0, "state_bits", 1778), (1, "socket_bits", 1808),
+                            (2, "free_instruction_bits", 31), (4, "mapping_size", 246),
+                            (5, "hash_seed", 1729)):
+        mutant = [*args]
+        mutant[i] = {**args[i], field: value}
+        with pytest.raises(ValueError):
+            joint.full_contract(*mutant)
+    with pytest.raises(ValueError, match="blind program"):
+        joint.full_contract(*args[:-1], [flash, dict(flash, input_sha256="other")])

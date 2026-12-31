@@ -23,7 +23,8 @@ RECEIPTS = {"release": "result.json", "components": "stage1.json", "reference": 
             "views": "views.json", "failed": "failed.json", "address": "result.json",
             "guard": "summary.json", "pins": "contacts.json", "postroute": "result.json",
             "screen": "screen.json", "mask-history": "result.json",
-            "public-match": "result.json", "family-meter": "result.json"}
+            "public-match": "result.json", "family-meter": "result.json",
+            "wiring-floor": "result.json", "history": "result.json"}
 
 
 def _safe(name):

@@ -95,6 +95,29 @@ def shape_gate(census):
                and census[k]["protrusion_ratio"] == 0 for k in ("bare", "wired", "finished"))
 
 
+def full_contract(base, before, after, selection, rename, repeat, images):
+    """Check the original unrestricted instruction interface and the blind input."""
+    from tools.weave3_identity import ENTRY
+
+    require(selection["design"]["family"] == "rv32" and rename["mapping_size"] == 247
+            and rename["seed"] is not None and repeat["seed"] is None
+            and repeat["hash_seed"] != selection["hash_seed"] and repeat["mapping_size"] == 0,
+            "missing independent identifier or hash-seed trial")
+    for die in (base, before, after):
+        require(die["base"] == io.BASE and die["status"] == "CLOSED"
+                and die["top"] == selection["design"]["top"] and die["loads"] == 2
+                and die["state_bits"] == 1779 and die["output_bits"] == 24
+                and die["checked_bits"] == 1803 and die["socket_bits"] == 1809
+                and die["free_instruction_bits"] == 32 and die["skew_gt"] == 0
+                and die["rtl_sha256"] == before["rtl_sha256"]
+                and die["image_sha256"] == before["image_sha256"],
+                "not the same fully proved CPU, timing or unrestricted instruction interface")
+    expected = digest(ENTRY.with_name("ram.S"))
+    require(len(images) == 2 and all(item["input_sha256"] == expected and item["edges"] == 40
+                                   and item["status"] == "PASS" for item in images),
+            "the unrestricted interface was not tested with the published blind program")
+
+
 def check(root, trials, bindings, *, source_prefix=None):
     """Check the association when packaging and after replaying all of its parts."""
     role = bindings["role"]
@@ -214,10 +237,8 @@ def check(root, trials, bindings, *, source_prefix=None):
     if role == "full":
         repeat = data["hash_seed"]
         bind_identity(repeat, a, b, count=0)
-        require(repeat["seed"] is None and repeat["hash_seed"] != selection["hash_seed"]
-                and a["socket_bits"] == b["socket_bits"] == 1809
-                and a["free_instruction_bits"] == b["free_instruction_bits"] == 32,
-                "missing independent hash run or unrestricted instruction socket")
+        full_contract(headers["reference"]["boards"]["A"], a, b, selection, rename, repeat,
+                      (data["blind_bare"], data["blind_package"]))
     if "views" in data:
         snapshots = [headers["reference"]["boards"]["A"], a, b]
         require(all(all(view[k] == original[k] for k in ("snapshot_sha256", "blocks", "size",

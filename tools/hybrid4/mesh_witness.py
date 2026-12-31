@@ -94,7 +94,11 @@ def solve(folder, index):
             require(cells == io.read(folder / "repair.json")["disputed"],
                     "changed disputed junctions")
     else:
+        from .mesh_local_probe import _score
+
         require(not (folder / "repair.json").exists(), "unnecessary repair")
+        require(_score(contents["request"], contents["response"], 0)["status"] == "ROUTED",
+                "positive search failed independent resource and terminal validation")
 
 
 def check(folder, entry):
@@ -109,6 +113,10 @@ def check(folder, entry):
             and saved["candidates"] == digest(folder / "candidates.json"),
             "detached physical study")
     attempts = io.read(folder / "candidates.json")
+    if "diagnostic_model" in saved:
+        require(saved["diagnostic_model"] == {key: digest(folder / "model" / key)
+                                              for key in ("layout.json", "report.json")},
+                "altered routing-only snapshot")
     native = sorted((folder / "mesh").glob("solve-*"))
     for i, work in enumerate(native, 1):
         require(work.name == f"solve-{i:03d}", "missing mesh trial")

@@ -20,7 +20,7 @@ from rededa.frontend.source_set import resolve
 from rededa.pnr import clustered, hex_program, near_place, weave3
 from rededa.synth import hybrid_domains, near_flow, optimize, weave
 from tools.weave3_micro.meter import digest, require
-from . import lab_io as io, mesh_recover, priority_study, rank_study, read_tap_study
+from . import array_margin, lab_io as io, mesh_recover, priority_study, rank_study, read_tap_study
 from . import shaft_study, slack_study, trunk_study
 
 
@@ -68,10 +68,29 @@ def _receiver(chip, g):
     return dict(words=shape.depth, bits=shape.width, images=3, controls=shape.address_bits)
 
 
+def _snapshot(chip, physical, folder, top):
+    """Save a diagnostic voxel model for independent setup and readout analysis."""
+    from rededa.export import dump
+
+    folder.mkdir(exist_ok=False)
+    fields = ("inputs", "outputs", "registers", "clock", "stages", "events", "cells", "vias",
+              "low", "high", "size", "program_rom", "pads", "oscillator", "near_banks",
+              "bank_clock", "ingress_stages", "distributed_io", "clock_link", "ticket_objective",
+              "initial_state", "idle_state")
+    layout = {name: getattr(chip, name) for name in fields if getattr(chip, name, None) is not None}
+    layout.update(top=top, format="weave/3", clusters=chip.plan.c.cluster_report,
+                  blocks=[[*p, state, chip.tags[p], chip.classes[p]] for p, state in chip.blocks.items()])
+    dump(folder / "layout.json", layout)
+    dump(folder / "report.json", dict(purpose="unqualified-routing-diagnostic",
+                                      cts=physical.stats["cts"], blocks=len(chip.blocks)))
+    return {name: digest(folder / name) for name in ("layout.json", "report.json")}
+
+
 def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separation=6, lift=.75,
         column=None, four_sided=False, edge=False, tight=False, lead=-30, bank_lift=0, protect=0,
         taps=None, permute=False, folded=False, repairs=None, cap=96, shelves=None, pressure=1.0,
-        critical=0, cached=None, interleave=False, south=False):
+        critical=0, cached=None, interleave=False, south=False, north=None, copper=None,
+        snapshot=False, price_clock=False, lane_weight=None):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
     require(not grid or len(grid) == 3 and min(grid) >= 1, "invalid trial grid")
@@ -79,7 +98,9 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
                     lift=lift, column=column, four_sided=four_sided, edge=edge, tight=tight,
                     lead=lead, bank_lift=bank_lift, protect=protect, taps=taps, permute=permute,
                     folded=folded, repairs=repairs, cap=cap, shelves=shelves, pressure=pressure,
-                    critical=critical, cached=cached, interleave=interleave, south=south)
+                    critical=critical, cached=cached, interleave=interleave, south=south,
+                    north=north, copper=copper, snapshot=snapshot, price_clock=price_clock,
+                    lane_weight=lane_weight)
     require(shelves is None or selection is None, "only one capture policy can be active")
     require(not south or (interleave and taps is None),
             "fixed south collection cannot use interior taps")
@@ -99,6 +120,9 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
         tech = weave.load_process(PROCESS)
         opts = near_flow.defaults(optimize.Options(), g)
         with ExitStack() as stack:
+            if north is not None or copper is not None:
+                row["control_placement"] = stack.enter_context(
+                    array_margin.trial(north=north, copper=copper))
             if interleave:
                 from . import short_bank_route
                 require(not (edge or tight), "choose one lattice for an interleaved bank")
@@ -112,6 +136,9 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
                                                        previous_mesh=prior))
             if critical:
                 stack.enter_context(slack_study.trial(critical))
+            if lane_weight is not None:
+                from . import lane_study
+                row["lane_moves"] = stack.enter_context(lane_study.optimize(write=lane_weight))
             if protect:
                 stack.enter_context(priority_study.reserve(protect))
             stack.enter_context(patch.object(weave3, "frames", partial(_frame, grid=grid)))
@@ -122,6 +149,8 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
                 stack.enter_context(patch.object(clustered, "schedule", policy))
             if column is not None:
                 stack.enter_context(shaft_study.aperture(column, four_sided=four_sided))
+            if price_clock:
+                row["clock_options"] = stack.enter_context(shaft_study.price_clock())
             if edge or tight:
                 places = partial(rank_study.register_grid, clearance=not tight, east=True)
                 stack.enter_context(patch.object(near_place, "sites", places))
@@ -129,6 +158,8 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
                 g, tech, opts, attempts, workdir=folder / "abcmap", return_path="auto")
         if interleave:
             require(row["interleaved_bank"]["installed"], "interleaving was not actually instantiated")
+        if snapshot:
+            row["diagnostic_model"] = _snapshot(chip, physical, folder / "model", top)
         row.update(cost={k: detail[k] for k in (
             "grid", "compute_steps", "ingress_steps", "period_gt", "size", "volume", "blocks",
             "stages", "delay_rt", "wallgrid", "socket_timing", "address_phase", "chunk_fit",
@@ -162,6 +193,11 @@ def main(argv=None):
     parser.add_argument("--cached")
     parser.add_argument("--interleave", action="store_true")
     parser.add_argument("--south", action="store_true")
+    parser.add_argument("--north", type=int)
+    parser.add_argument("--copper", type=int)
+    parser.add_argument("--snapshot", action="store_true")
+    parser.add_argument("--price-clock", action="store_true")
+    parser.add_argument("--lane-weight", type=float)
     parser.add_argument("--max-extra", type=int, default=4)
     parser.add_argument("--separation", type=int, default=6)
     parser.add_argument("--lift", type=float, default=.75)

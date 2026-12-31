@@ -72,6 +72,16 @@ def replay(root, record):
         result = mask_history.run(path, boards.safe(root, record["source"]), replay=True)
         status = result["status"]
         output = "result.json"
+    elif mode == "history":
+        from . import history_index
+        result = history_index.check(path)
+        status = result["status"]
+        output = "result.json"
+    elif mode == "wiring-floor":
+        from . import wiring_floor
+        result = wiring_floor.run(path, boards.safe(root, record["source"]), replay=True)
+        status = result["status"]
+        output = "result.json"
     elif mode == "screen":
         from . import mesh_witness
         result = mesh_witness.check(path, boards.safe(root, record["entry"]))
