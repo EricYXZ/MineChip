@@ -74,7 +74,7 @@ def _supporting_source(blocks, p):
 class Routing:
     """Transactional overlays on the original material, in world coordinates."""
 
-    def __init__(self, layout, protected):
+    def __init__(self, layout, protected, *, height=None):
         self.layout = layout
         self.b = {tuple(row[:3]): row[3] for row in layout["blocks"]}
         check(len(self.b) == len(layout["blocks"]), "overlapping bare voxels")
@@ -93,12 +93,13 @@ class Routing:
                     self.owners[tuple(reg[key])] = name
                     break
         self.branches = {}
-        self.y = max(pin["contact"][1] for pin in self.pads)
+        self.y = height if height is not None else max(pin["contact"][1] for pin in self.pads)
         self.heads = {
             (p["socket"][0], self.y, p["socket"][2])
             for p in self.pads if p["kind"] != "output" and p["contact"][1] < self.y
         }
         self.openings = set()
+        self.column_faces = set()
 
     def remove(self, p):
         check(p in self.b and p not in self.changed, "overwritten bare terminal")
@@ -117,13 +118,82 @@ class Routing:
         )
 
     def add(self, p, state, role="package_route"):
-        check(self.free(p, int(role=="package_wall")), f"package contact unavailable at {p}")
+        check(self.free(p, int(role in ("package_wall", "package_column"))), f"package contact unavailable at {p}")
         self.b[p] = state
         self.changed[p] = [*p, state, "IO", role]
 
     def edge(self, d):
         i = axis(d)
-        return (self.high if d[i] > 0 else self.low)[i]
+        return (self.high if d[i] > 0 else self.low)[i] + (d[i] if d in self.column_faces else 0)
+
+    def _column_inputs(self, inputs, outputs):
+        """Protect a branching socket by restoring power at the exact old switch.
+
+        For a gate at the very edge there may be no replaceable private
+        diode. An exterior pulse column preserves every fanout of that old
+        mounting block. Its top hinge sees only the neighboring new lever.
+        """
+        for pad in inputs:
+            normal = lvs.SIDE[pad["facing"]]
+            socket = tuple(pad["socket"])
+            reader = move(socket, normal, -1)
+            q = move(reader, normal, -1)
+            if (pad["contact"][1] < self.y and (
+                    _material(self.b.get(reader, "air")) != "repeater"
+                    or not lvs.conductor(_material(self.b.get(q, "air"))))):
+                self.column_faces.add(normal)
+        if not self.column_faces:
+            return inputs
+        check(not self.layout.get("distributed_io") and
+              not any(lvs.SIDE[p["facing"]] in self.column_faces for p in outputs),
+              "a branching input needs a separate accessible face")
+        targets = {}
+        for pad in inputs:
+            n = lvs.SIDE[pad["facing"]]
+            if n in self.column_faces:
+                b = move(tuple(pad["contact"]), n)
+                head = (b[0], self.y, b[2])
+                check(head not in targets and self.y - b[1] >= 2, "stacked branching socket")
+                targets[head] = (pad, n, b)
+        for head in sorted(targets):
+            pad, n, bulb = targets[head]
+            reader, end = tuple(pad["contact"]), tuple(pad["socket"])
+            tangent = (0, 0, 1) if n[0] else (1, 0, 0)
+            choices = []
+            for sign in (-1, 1):
+                contact = move(head, tangent, sign)
+                socket = move(contact, n, -1)
+                if not self.free(contact, 1) or not self.free(socket):
+                    continue
+                if any(move(contact, d) in targets and move(contact, d) != head for d in DIRS):
+                    continue
+                if any(sum(abs(a-b) for a,b in zip(contact, p["contact"], strict=True)) < 2
+                       for p in self.pads):
+                    continue
+                choices.append((contact, socket))
+            check(choices, f"no exclusive column trigger at {head}")
+            contact, socket = choices[0]
+            bed = move(reader, lvs.DOWN)
+            if self.free(bed):
+                self.add(bed, GLASS, "package_column")
+            else:
+                check(lvs.glass(_material(self.b.get(bed, "air"))), "blocked column support")
+            self.remove(reader)
+            self.add(reader, f"comparator[mode=compare,facing={FACES[n]}]", "package_column")
+            self.add(bulb, lvs.BULB, "package_column")
+            for y in range(bulb[1]+1, self.y):
+                self.add((bulb[0], y, bulb[2]), "observer[facing=up]", "package_column")
+            self.add(head, f"iron_trapdoor[half=bottom,facing={FACES[n]}]", "package_column")
+            self.add(socket, METAL, "package_column")
+            self.add(contact, f"lever[face=wall,facing={FACES[n]}]", "package_column")
+            observer = move(bulb, lvs.UP)
+            coords = dict(contact=contact, socket=socket, launch=contact, cap=socket, source=head,
+                          head=head, observer=observer, receiver=bulb, reader=reader, destination=end)
+            self.links.append(dict(kind=pad["kind"], name=pad["name"], actuator=FACES[n],
+                                   feed="column", **{k: list(v) for k,v in coords.items()}))
+            self.finish(pad, contact, socket, n, "column", self.y - bulb[1],
+                        [contact, socket, socket, head, head, observer, bulb, end])
+        return [p for p in inputs if lvs.SIDE[p["facing"]] not in self.column_faces]
 
     def finish(self, pad, new, socket, d, mode, delay, points, old_delay=0):
         check(
@@ -601,10 +671,12 @@ class Routing:
 
     def run(self):
         inputs = [p for p in self.pads if p["kind"] != "output"]
-        outputs = [p for p in self.pads if p["kind"] == "output"]
+        finished = {tuple(row["contact"]) for row in self.routes if row["kind"] == "output"}
+        outputs = [p for p in self.pads if p["kind"] == "output" and tuple(p["contact"]) not in finished]
         # A corner switch can turn onto an adjacent face. It does not
         # change which side of a distributed bank owns its original taps.
         count = Counter(p["facing"] for p in inputs)
+        inputs = self._column_inputs(inputs, outputs)
         positions = {tuple(p["contact"]) for p in inputs}
         columns = Counter((p[0], p[2]) for p in positions)
         for pad in sorted(inputs, key=lambda p: tuple(p["contact"])):

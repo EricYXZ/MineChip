@@ -192,6 +192,7 @@ def _record(bare, layout, binding):
         finished=meta["finished"],
         functional_blocks=meta["functional_blocks"],
         frame_blocks=meta["frame_blocks"],
+        **({"phase": meta["phase"]} if "phase" in meta else {}),
         **({"service_window": meta["service_window"]} if "service_window" in meta else {}),
     )
 
@@ -431,9 +432,9 @@ def _emit(out, layout, recipe, report):
     dump(out / "lab.json", config)
 
 
-def build(bare_project, dest, *, timeout_ms=600_000):
+def build(bare_project, dest, *, timeout_ms=600_000, phase=False):
     """Make a new, fully offline LAYOUT_PROVED project. Never replace an existing build."""
-    return _build(bare_project, dest, timeout_ms=timeout_ms)
+    return _build(bare_project, dest, timeout_ms=timeout_ms, phase=phase)
 
 
 def automatic(project, *, timeout_ms=600_000):
@@ -449,7 +450,7 @@ def automatic(project, *, timeout_ms=600_000):
     return dict(result, status=result["closure"]["status"])
 
 
-def _build(bare_project, dest, *, timeout_ms, checkpoint=None):
+def _build(bare_project, dest, *, timeout_ms, checkpoint=None, phase=False):
     from . import constraints
     from ..export import delivery
 
@@ -464,7 +465,7 @@ def _build(bare_project, dest, *, timeout_ms, checkpoint=None):
     folder = out / "bare"
     bare = read(folder / "layout.json")
     if checkpoint is None:
-        layout = io_package.package(bare)
+        layout = io_package.package(bare, phase=phase)
     else:
         # Use the actual signed choices on resume. A future improvement in
         # tie breaking or hinge orientation may legitimately choose a
@@ -563,6 +564,11 @@ def main(argv=None):
         command.add_argument("source", metavar=source, type=Path)
         command.add_argument("dest", type=Path)
         command.add_argument("--timeout-ms", type=int, default=600_000)
+        if name == "build":
+            command.add_argument(
+                "--phase", action="store_true",
+                help="try a rigid world shift with fewer loaded chunks after pin routing",
+            )
     commands.add_parser("verify").add_argument("project", type=Path)
     args = parser.parse_args(argv)
     if args.action == "verify":
@@ -570,7 +576,8 @@ def main(argv=None):
         record = read(args.project / "closure.json")
     else:
         operation = build if args.action == "build" else resume
-        record = operation(args.source, args.dest, timeout_ms=args.timeout_ms)["closure"]
+        options = dict(phase=args.phase) if args.action == "build" else {}
+        record = operation(args.source, args.dest, timeout_ms=args.timeout_ms, **options)["closure"]
     summary = {k: record[k] for k in (
         "status", "top", "signoff_sha256", "lvs", "timing", "formal", "io_package",
     )}

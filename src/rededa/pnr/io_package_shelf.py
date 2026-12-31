@@ -57,17 +57,17 @@ def _lane(r, pad, tap, face):
     cross = axis(face)
     span = abs(r.edge(face) - root[cross]) - 1
     height = r.y - root[1]
-    if span < 2 or height < 4 or height % 4:
+    if span < 2 or height < 0 or height % 4:
         return None
-    first = move(root, lvs.UP, 2)
+    first = move(root, lvs.UP, 2) if height else root
     end = move(first, face, span)
-    socket = move(end, lvs.UP, height - 2)
+    socket = move(end, lvs.UP, height - 2) if height else end
     lamp = move(socket, face)
     if any(sum(abs(a-b) for a,b in zip(lamp, other["contact"], strict=True)) < 2
            for other in r.pads):
         return None
-    parts = {move(root, lvs.UP): "redstone_torch", first: METAL}
-    points = [root, first]
+    parts = {move(root, lvs.UP): "redstone_torch", first: METAL} if height else {}
+    points = [root, first] if height else [root]
     q = first
     while span:
         n = 3 if span == 3 else 2
@@ -141,6 +141,29 @@ def _apply(r, lanes):
         r.finish(lane.pad, lane.points[-1], lane.points[-2], lane.face, "lift",
                  lane.delay, lane.points, lane.old_delay)
         r.routes[-1]["old_facing"] = before
+
+
+def turn_crowded_face(r):
+    """Free a blocked switch column by turning its old lamp inside the same shelf."""
+    work = []
+    for p in r.pads:
+        if p["kind"] != "output" or p["contact"][1] != r.y:
+            continue
+        cross = 2 - axis(lvs.SIDE[p["facing"]])
+        q = tuple(p["contact"])
+        distance = min(q[cross] - r.low[cross], r.high[cross] - q[cross])
+        work.append((distance, q, p))
+    for _, _, pad in sorted(work):
+        cross = 2 - axis(lvs.SIDE[pad["facing"]])
+        choices = []
+        for tap in _taps(r, pad):
+            for face in DIRS:
+                if axis(face) == cross and (lane := _lane(r, pad, tap, face)):
+                    choices.append(lane)
+        if choices:
+            lane = min(choices, key=lambda k: (k.delay, -k.old_delay, k.root))
+            _apply(r, [lane])
+    return bool(r.routes)
 
 
 def route(r, pads):

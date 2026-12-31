@@ -201,7 +201,7 @@ def _frame(r, *, marked=False, cells=()):
     return frame
 
 
-def package(layout, *, trim=None):
+def package(layout, *, trim=None, phase=False):
     """Return a separate packaged board without modifying the caller's bare geometry."""
     check(
         "io_package" not in layout
@@ -222,7 +222,35 @@ def package(layout, *, trim=None):
     shortened = trim is not False and io_package_trim.apply(r)
     if not shortened:
         check(trim is not True, "no isolated, shrinkable input/output hull")
-        r.run()
+        try:
+            r.run()
+        except ValueError as first:
+            if layout.get("distributed_io"):
+                raise
+            from .io_package_shelf import turn_crowded_face
+
+            for height in range(r.y, r.high[1] + 1):
+                trial = Routing(layout, r.protected, height=height)
+                try:
+                    if height == r.y and not turn_crowded_face(trial):
+                        continue
+                    trial.run()
+                except ValueError:
+                    continue
+                r = trial
+                break
+            else:
+                raise first
+    result = _finish(layout, r, cells, shortened)
+    if shortened and phase:
+        from .io_package_phase import improve
+
+        return improve(layout, result)
+    return result
+
+
+def _finish(layout, r, cells, shortened):
+    """Frame and serialize the completed functional routing in its world phase."""
     active_bounds=_bounds(r.b.keys())
     frame = _frame(r, marked=shortened, cells=cells)
     rows = []
@@ -321,5 +349,17 @@ def restore(layout):
         "invalid bare block positions",
     )
     result["blocks"] = [old[i] if i in old else next(rows) for i in range(total)]
+    if "phase" in info:
+        from .io_package_phase import FORMAT as PHASE_FORMAT, translate
+
+        phase = info["phase"]
+        dx, dy, dz = phase["offset"]
+        check(
+            phase["format"] == PHASE_FORMAT
+            and type(dx) is type(dy) is type(dz) is int
+            and dy == 0 and 0 < max(abs(dx), abs(dz)) < 16,
+            "unsupported phase transform",
+        )
+        result = translate(result, -dx, -dz)
     check(_hash(result) == info["bare_sha256"], "restored die hash mismatch")
     return result

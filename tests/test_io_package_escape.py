@@ -146,3 +146,47 @@ def test_peripheral_cut_recognizers_refuse_shared_taps_and_wrong_polarity():
     assert intake(route, a, 16) is None
     route.b[27, 80, 5] = "redstone_wall_torch[facing=south]"
     assert outlet(route, b, 31, 81, {slave}) is None
+
+
+def test_branch_socket_keeps_both_real_loads_on_its_original_conductor():
+    board = Geometry()
+    old = board.inputs["key"] = (6, 64, 1)
+    base = (6, 64, 2)
+    board.put(old, "lever[face=wall,facing=north]")
+    board.solid(base, "input")
+    pad(board, "key", "input", old, base, "north")
+    for x in (4, 8):
+        p = x, 64, 2
+        board.solid(p, "input")
+        board.route(base, p)
+        _output(board, f"out{x}", p, 8)
+    bare = json.loads(json.dumps(board.layout("branch")))
+    wrapped = package(bare)
+    assert restore(wrapped) == bare
+    assert hybrid_package.audit(bare, wrapped)["commands"] == 1
+    assert wrapped["io_package"]["links"][0]["feed"] == "column"
+    assert wrapped["io_package"]["finished"]["loaded_chunks"] == 1
+    previous, current = lvs.layout_blocks(bare), lvs.layout_blocks(wrapped)
+    for x in (5, 6, 7):
+        assert previous[x, 64, 2] == current[x, 64, 2]
+    assert current[old].startswith("comparator")
+
+
+def test_three_shelves_assign_the_middle_row_to_an_orthogonal_face():
+    board = Geometry()
+    for i, (x, z) in enumerate(((4, 5), (12, 9), (20, 13))):
+        q = _input(board, f"d{i}", x, 64, z)
+        start = board.up(q, 8 + i * 4)
+        end = 31, start[1], z
+        name = f"y{i}"
+        board.outputs[name] = end
+        board.put(end, lvs.LAMP)
+        board.route(start, end)
+        pad(board, name, "output", end, end, "east")
+    board.put((0, 64, 15), "gray_stained_glass")
+    bare, finished = _signoff(board)
+    lanes = finished["io_package"]["routes"]
+    middle, = [r for r in lanes if r["old_contact"] == [31, 76, 9]]
+    assert middle["old_facing"] == "east" and middle["facing"] in ("north", "south")
+    assert middle["points"][0][0] < 29 and middle["contact"][1] == 80
+    assert len(finished["outputs"]) == len(bare["outputs"]) == 3
