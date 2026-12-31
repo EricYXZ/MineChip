@@ -241,6 +241,22 @@ def world(source, dest, board):
     return io.sha(inventory(dest))
 
 
+def _manual_samples(folder, cases, initial, forecast, chunks, expected):
+    """Recheck both complete loads using the production counter convention.
+
+    Equal settled probe traces are mandatory. Each load's events and
+    activity rows are independently checked by _trial. The signed activity
+    summary belongs to the reloaded run, as in minechip.verify.
+    """
+    totals, probes = {}, set()
+    for role in MANUAL:
+        totals[role], sha = verification._trial(folder, role, cases, initial, forecast, chunks)
+        probes.add(sha)
+    require(len(probes) == 1, "unequal settled internal probes between loads")
+    require(totals["reloaded"] == expected, "reloaded counters differ from the signed summary")
+    return probes.pop()
+
+
 def _manual(folder, layout, report, seal):
     game = report["game"]
     audit = io.read(folder / "audit.json")
@@ -284,11 +300,7 @@ def _manual(folder, layout, report, seal):
         "wrong manual exposure",
     )
     forecast = evidence_audit.Circuit(layout).predict(cases, initial)
-    probes = set()
-    for role in MANUAL:
-        totals, sha = verification._trial(folder, role, cases, initial, forecast, fab["chunks"])
-        probes.add(sha)
-    require(len(probes) == 1 and totals == report["activity"], "unequal reload probes or counters")
+    probe_digest = _manual_samples(folder, cases, initial, forecast, fab["chunks"], report["activity"])
     if layout.get("instances"):
         from rededa import macrocheck
         from .meter import parse
@@ -305,7 +317,21 @@ def _manual(folder, layout, report, seal):
             verification._cold(folder, report, layout, cases, pos, forecast, fab["chunks"])
     elif layout.get("sram"):
         verification._memory(folder, report, layout, cases, pos, forecast, fab["chunks"])
-    return dict(samples_per_load=len(cases), manual_probe_sha256=probes.pop(), chunks=fab["chunks"])
+    return dict(samples_per_load=len(cases), manual_probe_sha256=probe_digest, chunks=fab["chunks"])
+
+
+def _skew(spec, wave):
+    """Require the measurements produced by this oscillator's physical audit."""
+    keys = ["skew_gt"]
+    if spec.get("mode") != "aperture":
+        keys.extend(("max_pair_skew_gt", "max_lock_spread_gt"))
+    if spec.get("mode") == "mixed":
+        keys.append("max_gate_skew_gt")
+    require(
+        all(type(wave.get(k)) is int and wave[k] >= 0 for k in keys),
+        "missing or invalid measured oscillator skew",
+    )
+    return max(wave[k] for k in keys)
 
 
 def _clock(folder, seal, report):
@@ -334,10 +360,7 @@ def _clock(folder, seal, report):
         clock_edges=len(spec["expected"]),
         control_sha256=io.sha(spec),
         clock_sha256=digest(folder / "clock-audit.json"),
-        skew_gt=max(
-            wave.get(k, 0)
-            for k in ("skew_gt", "max_gate_skew_gt", "max_pair_skew_gt", "max_lock_spread_gt")
-        ),
+        skew_gt=_skew(spec, wave),
     )
 
 

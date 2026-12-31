@@ -32,7 +32,8 @@ from . import (
     lab_io as io,
 )
 
-FORMAT = "minechip/hybrid-blind-flash-1"
+LEGACY_FORMAT = "minechip/hybrid-blind-flash-1"
+FORMAT = "minechip/hybrid-blind-flash-2"
 EDGES = 40
 RAW = ("play-status.json", "initial-rom.csv", "rom-reads.csv", "raw-trace.csv")
 META = ("flash.json", "program-rom.json", "changes.json", "readback.json", "run-trace.csv")
@@ -228,6 +229,115 @@ def _patch(board, source, old, image, trial):
     )
 
 
+# The authenticated scope is the private take after JVM exit. Both --gameDir
+# and the working directory in lab/run.ps1 point there. The verifier's
+# build, burn and firmware trees are separate. Its shared client libraries
+# and assets are not copies staged in the take.
+VISIBILITY = "minechip/flash-game-directory-1"
+_NESTED_INPUTS = frozenset({
+    "program-rom.json", "inspect.mcfunction", "run-trace.csv", "expected.csv",
+    "program.hex", "program.bin", "program.s", "program.asm", "program.lst",
+    "osc.json", "vectors.json",
+})
+
+
+def _visibility(local):
+    """Retain relative names and digests only, including nested saves and mods.
+
+    Reject rather than follow a redirected directory. Scan the exact fresh
+    game tree. There is no recursive inspection of the parent build or of
+    shared asset/classpath locations. This is a post-exit audit, not a JVM
+    sandbox or a claim about files removed before shutdown.
+    """
+    local = Path(local)
+    files, special, listings = {}, [], []
+    stack = [local]
+    while stack:
+        path = stack.pop()
+        key = path.relative_to(local).as_posix()
+        if path.is_symlink() or getattr(path, "is_junction", lambda: False)():
+            special.append(key)
+        elif path.is_dir():
+            stack.extend(path.iterdir())
+        elif path.is_file():
+            files[key] = digest(path)
+            # A renamed RV32 listing with regenerated line endings still
+            # identifies its assembler. A launcher's arbitrary .lst file
+            # is not an assembly listing merely because of that suffix.
+            if path.suffix.casefold() in (".lst", ".txt", ".asm", ".s"):
+                with path.open("rb") as stream:
+                    first = stream.read(128).removeprefix(b"\xef\xbb\xbf").lstrip()
+                if first.startswith(b"word  byte  machine   line  instruction"):
+                    listings.append(key)
+        else:
+            special.append(key)
+    data = dict(format=VISIBILITY, files=files, special=sorted(special), listings=sorted(listings))
+    return dict(**data, sha256=io.sha(data))
+
+
+def _private_inputs(board, source, image, text):
+    """Identify the actual protected bytes even under a different file name."""
+    names = {source.name.casefold()}
+    hashes = {digest(source), sha256(image.binary()).hexdigest(),
+              sha256(image.hex().encode("ascii")).hexdigest()}
+    if text is not None:
+        names.add(source.with_suffix(".lst").name.casefold())
+        hashes.update(sha256(raw.encode("utf-8")).hexdigest() for raw in (text, image.listing()))
+    for name in ("test.txt", "osc.json", "program-rom.json", "states.json", "vectors.json",
+                 "firmware/program.hex", "firmware/program.bin", "run-trace.csv"):
+        p = board / name
+        if p.is_file() and p.stat().st_size:
+            hashes.add(digest(p))
+    return names, hashes
+
+
+def _check_visibility(log, *, protected=None, legacy=False):
+    """Bind selected raw files to a versioned, replayable game-tree inventory."""
+    if legacy:
+        require("visibility" not in log, "cannot downgrade a recursive blind inventory")
+        return {}
+    scan = log.get("visibility")
+    require(isinstance(scan, dict) and set(scan) == {
+        "format", "files", "special", "listings", "sha256"
+    } and scan["format"] == VISIBILITY
+            and scan["special"] == [] and scan["listings"] == []
+            and scan["sha256"] == io.sha({k: v for k, v in scan.items() if k != "sha256"})
+            and isinstance(scan["files"], dict), "incomplete or redirected blind game inventory")
+    names, protected_hashes = protected if protected is not None else (set(), set())
+    visible = scan["files"]
+    folded = set()
+    for key, h in visible.items():
+        require(isinstance(key, str) and key and "\\" not in key and ":" not in key
+                and all(p not in ("", ".", "..") for p in key.split("/"))
+                and key.casefold() not in folded and isinstance(h, str)
+                and re.fullmatch("[a-f0-9]{64}", h), "aliased or invalid game inventory")
+        parts = key.casefold().split("/")
+        folded.add(key.casefold())
+        leaf = parts[-1]
+        # Keep the original strict top-level protocol. Below it, ordinary
+        # engine .bin/.lst files, logs, classes and region files are legal.
+        # Check specific firmware and oracle identities throughout the tree.
+        require(
+            not (len(parts) == 1 and leaf in FORBIDDEN)
+            and leaf not in _NESTED_INPUTS and leaf not in names
+            and not leaf.endswith((".asm", ".s"))
+            and not ("firmware" in parts[:-1] and leaf.endswith((".lst", ".hex", ".mem", ".bin")))
+            and h not in protected_hashes,
+            "source, listing or oracle exposed to the blind monitor",
+        )
+    for key, h in log["original_sha256"].items():
+        physical = "logs/latest.log" if key == "latest.log" else key
+        require(visible.get(physical) == h, "raw file differs from blind game inventory")
+    require(visible.get("mods/probe.jar") == log["monitor_jar_sha256"],
+            "monitor differs from blind game inventory")
+    copied = {io.ALIASES.get(k, k) for k in log["original_sha256"] if k != "latest.log"}
+    copied.add("lifecycle.txt")
+    if "rotation.json" in log["files"]:
+        copied.add("rotation.json")
+    require(copied == set(log["files"]), "unexpected unbound portable game file")
+    return dict(game_files=len(visible), game_inventory_sha256=scan["sha256"])
+
+
 def _inventory(local, dest):
     """Retain even an incomplete console launch, without a save or runnable mod."""
     dest.mkdir(parents=True, exist_ok=False)
@@ -247,6 +357,7 @@ def _inventory(local, dest):
     return dict(
         files=boards.inventory(dest),
         original_sha256=source,
+        visibility=_visibility(local),
         forbidden=[k for k in FORBIDDEN if (local / k).exists()],
         monitor_files=jars,
         monitor_jar_sha256=digest(jar) if jar.is_file() else None,
@@ -301,7 +412,7 @@ def _capture(project, source, trial):
         )
 
 
-def _blind(trial, monitor, game):
+def _blind(trial, monitor, game, *, protected=None, legacy=False):
     take = game["lab"]
     launches = io.read(trial / "launches.json")
     require(
@@ -312,6 +423,7 @@ def _blind(trial, monitor, game):
     )
     folder = trial / "raw" / take
     log = launches[take]
+    footprint = _check_visibility(log, protected=protected, legacy=legacy)
     files = boards.inventory(folder)
     jar = log["monitor_files"]
     manifest = io.read(folder / "classes/fabric.mod.json")
@@ -358,14 +470,15 @@ def _blind(trial, monitor, game):
         pid=pid,
         monitor_sha256=files["well.json"],
         monitor_class_sha256=jar["eda/FlashMonitor.class"],
+        **footprint,
     )
 
 
-def _observations(board, trial, report, sweep):
+def _observations(board, trial, report, sweep, *, protected=None, legacy=False):
     game = report["game"]
     require(game["edges"] == EDGES and game["mode"] == "blind-run-only", "wrong blind duration")
     cfg = flash_trial.plan(board, report["archive_sha256"], EDGES)
-    launch = _blind(trial, cfg, game)
+    launch = _blind(trial, cfg, game, protected=protected, legacy=legacy)
     replay = flash_trial.replay(board, trial, report)
     status = io.read(trial / "play-status.json")
     with (trial / "raw-trace.csv").open(encoding="ascii", newline="") as f:
@@ -433,7 +546,11 @@ def _audit_attempt(board, source, header, trial, replay):
             and assembly.with_suffix(".lst").read_bytes() == image.listing().encode("utf8"),
             "published assembly or listing changed",
         )
-    observed = _observations(board, trial, report, header["sweep"])
+    legacy = replay and header["format"] == LEGACY_FORMAT
+    observed = _observations(
+        board, trial, report, header["sweep"], legacy=legacy,
+        protected=None if legacy else _private_inputs(board, source, image, text),
+    )
     host = io.read(trial / "host.json")
     require(
         raw.utc(header["selected_utc"]) < raw.utc(host["start_utc"]) < raw.utc(host["end_utc"]),
@@ -474,6 +591,9 @@ def _prepare(project, image, folder, attempts, replay):
         pins = io.read(project / "program-rom.json")
         save(folder / "master-rom.json", _project(project / flash.archive_name(seal["top"]), pins))
     saved = io.read(folder / "header.json") if replay else {}
+    version = saved["format"] if replay else FORMAT
+    require(version == FORMAT or (replay and version == LEGACY_FORMAT),
+            "unsupported blind receipt version")
     files = boards.inventory(folder / "input")
     require(len(files) == 1, "expected one frozen blind input")
     name = next(iter(files))
@@ -486,7 +606,7 @@ def _prepare(project, image, folder, attempts, replay):
         attempts = saved["max_attempts"]
     require(type(attempts) is int and 1 <= attempts <= 99, "invalid blind trial budget")
     return source, dict(
-        format=FORMAT,
+        format=version,
         game="Java 26.4",
         mode="blind-run-only",
         edges=EDGES,
@@ -557,7 +677,7 @@ def run(folder, *, project=None, image=None, attempts=3, replay=False):
                 "changed blind input or qualification",
             )
             result = dict(
-                format=FORMAT,
+                format=head["format"],
                 status=rows[-1]["status"],
                 header_sha256=digest(folder / "header.json"),
                 attempts=rows,
