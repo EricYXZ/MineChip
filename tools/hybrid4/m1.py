@@ -88,6 +88,11 @@ def verify_cold(folder, pair, replay=False):
         for dest in sorted(folder.glob("cold-"+k+"-*")):
             require(dest.is_dir(), "unexpected cold attempt")
             if (dest/"failed.json").is_file():
+                failure = io.read(dest/"failed.json")
+                failed_stage = dest/f"stage{failure['stage']}"
+                require(io.hashes(failed_stage)==failure["hashes"] and
+                        io.read(dest/"header.json")["board"]==spec["boards"][k],
+                        "altered failed cold attempt")
                 attempts.append(dict(attempt=dest.name,status="FAILED",receipt=digest(dest/"failed.json")))
                 continue
             require((dest/"result.json").is_file(), "interrupted cold chain needs its own failure receipt")
