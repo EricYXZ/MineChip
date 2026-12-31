@@ -24,7 +24,17 @@ RECEIPTS = {"release": "result.json", "components": "stage1.json", "reference": 
             "guard": "summary.json", "pins": "contacts.json", "postroute": "result.json",
             "screen": "screen.json", "mask-history": "result.json",
             "public-match": "result.json", "family-meter": "result.json",
-            "wiring-floor": "result.json", "history": "result.json"}
+            "wiring-floor": "result.json", "history": "result.json",
+            "domain-study": "result.json", "rejected-socket": "result.json",
+            "short-study": "study.json", "short-installation": "receipt.json",
+            "short-wave": "summary.json", "pad-study": "index.json"}
+
+DIAGNOSTIC_INPUTS = {
+    "short-study": "minechip/staggered-array-study-1",
+    "short-installation": "minechip/short-bank-install-1",
+    "short-wave": "minechip/physical-address-screen-1",
+    "pad-study": "minechip/pad-study-replay-1",
+}
 
 
 def _safe(name):
@@ -86,6 +96,10 @@ def _trial(index, folder, protocol, expected, **extra):
     data = io.read(target)
     if protocol == "components":
         require(data["qualified"] == 6, "incomplete admission set")
+    elif protocol in DIAGNOSTIC_INPUTS:
+        require(data["format"] == DIAGNOSTIC_INPUTS[protocol] and expected in
+                (("REPLAYED",) if protocol == "pad-study" else ("SCREENED", "REJECT")),
+                "diagnostic observation is not a production qualification")
     elif protocol not in ("views", "cold", "pins"):
         require(data["status"] == expected, f"incorrect admission for {folder.name}")
     return dict(path=index, protocol=protocol, status=expected, sha256=_sha(target), **extra)

@@ -82,6 +82,32 @@ def replay(root, record):
         result = wiring_floor.run(path, boards.safe(root, record["source"]), replay=True)
         status = result["status"]
         output = "result.json"
+    elif mode == "rejected-socket":
+        from . import rejected_socket
+        result = rejected_socket.run(path, boards.safe(root, record["source"]), replay=True)
+        status = result["status"]
+        output = "result.json"
+    elif mode == "domain-study":
+        from . import domain_search
+        result = domain_search.run(path, replay=True)
+        require(result["status"] == "DEFER" and result["scored"] is False,
+                "domain projections cannot replace Java observations")
+        status = result["status"]
+        output = "result.json"
+    elif mode in ("short-study", "short-installation", "short-wave"):
+        from . import evidence_kit, short_bank_replay
+        output = evidence_kit.RECEIPTS[mode]
+        result = short_bank_replay.replay(path / output)
+        require(result["status"] == "REPLAYED" and result["kind"] == mode.removeprefix("short-")
+                and result["report_sha256"] == record["sha256"],
+                "mismatched experimental array evidence")
+        status = result["verdict"]
+    elif mode == "pad-study":
+        from . import pad_alternatives_replay
+        result = pad_alternatives_replay.verify(path, expected=record["sha256"])
+        require(result["status"] == "PASS" and result["designs"] > 0, "invalid package study")
+        status = "REPLAYED"
+        output = "index.json"
     elif mode == "screen":
         from . import mesh_witness
         result = mesh_witness.check(path, boards.safe(root, record["entry"]))
