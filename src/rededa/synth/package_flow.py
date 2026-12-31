@@ -178,6 +178,7 @@ def _record(bare, layout, binding):
         finished=meta["finished"],
         functional_blocks=meta["functional_blocks"],
         frame_blocks=meta["frame_blocks"],
+        **({"service_window": meta["service_window"]} if "service_window" in meta else {}),
     )
 
 
@@ -356,6 +357,7 @@ def _emit(out, layout, recipe, report):
         state=dict.fromkeys(layout["registers"]), cluster_report=layout.get("clusters"),
     )
     attrs = dict(layout)
+    attrs.setdefault("oscillator", None)
     if layout.get("instances"):
         attrs["nets"] = {entry["name"]: entry["paths"] for entry in layout["nets"]}
     attrs.update(

@@ -20,6 +20,7 @@ class Intake:
     destination: tuple
     removed: list
     delay: int
+    face: tuple | None = None
 
 
 @dataclass
@@ -126,6 +127,85 @@ def _output(r, pad, rim, height, slaves):
     return Outlet(p, gone, delay, rise // 2, lateral)
 
 
+def _near_face(r, pad, original, low, high):
+    """A long straight stub can turn onto the adjacent exposed face.
+
+    Test every real two-cell stage up to the first branch or unsupported
+    bed. A direct side launch needs either the edge itself or four cells
+    of separation. The returned cut still ends on the old readout axis.
+    """
+    normal = lvs.SIDE[pad["facing"]]
+    dim = axis(normal)
+    cross = 2 - dim
+    edge = original.receiver[cross]
+    if min(edge - low[cross], high[cross] - edge) not in (0, 4):
+        return original
+    best = original
+    p = move(original.receiver, normal, -2)
+    while low[dim] + 2 <= p[dim] <= high[dim] - 2:
+        trial = _input(r, pad, p[dim] + 2 * normal[dim])
+        if not trial:
+            break
+        if all((p[0], y, p[2]) not in r.b for y in range(p[1] + 1, high[1] + 1)):
+            best = trial
+        p = move(p, normal, -2)
+    return best
+
+
+def _couple(r, inputs, low, high):
+    """Pair two independent four-pitch intakes behind their closest side.
+
+    The receivers return to two existing strong conductors from opposite
+    sides. The shafts share passive supports only. Both switches directly
+    power their own door from above, eliminating the pair of launchers.
+    """
+    paired = set()
+    for i, (left, a) in enumerate(inputs):
+        if i in paired:
+            continue
+        old = tuple(left["contact"])
+        normal = lvs.SIDE[left["facing"]]
+        dim = axis(normal)
+        cross = 2 - dim
+        for j in range(i + 1, len(inputs)):
+            right, b = inputs[j]
+            other = tuple(right["contact"])
+            if (j in paired or left["facing"] != right["facing"]
+                    or (old[dim], old[1]) != (other[dim], other[1])
+                    or abs(old[cross] - other[cross]) != 4):
+                continue
+            mid = (old[cross] + other[cross]) // 2
+            edge = min((low[cross], high[cross]), key=lambda x: abs(mid - x))
+            if abs(edge - mid) != 2:
+                continue
+            face = tuple((edge - mid) // 2 if k == cross else 0 for k in range(3))
+            # Put the slower original branch nearest its first consumer.
+            offsets = [abs(s.destination[dim] - old[dim]) for s in (a, b)]
+            positions = (min(offsets[0], offsets[1] + 2), min(offsets[1], offsets[0] + 2))
+            if abs(positions[0] - positions[1]) != 2:
+                continue
+            chosen = []
+            for pad, offset in zip((left, right), positions, strict=True):
+                target = old[dim] - normal[dim] * offset
+                spec = _input(r, pad, target + 4 * normal[dim])
+                if spec is None:
+                    break
+                end = spec.destination
+                step = tuple((end[cross] - mid) // 2 if k == cross else 0 for k in range(3))
+                sensor = move(end, step, -2)
+                reader = move(end, step, -1)
+                if not r.free(sensor) or not r.free(reader) or not r.free(move(reader, lvs.DOWN)):
+                    break
+                if any((sensor[0], y, sensor[2]) in r.b for y in range(sensor[1] + 1, high[1] + 1)):
+                    break
+                removed = [*spec.removed, move(spec.reader, lvs.DOWN)]
+                chosen.append((pad, Intake(sensor, reader, end, removed, spec.delay, face)))
+            if len(chosen) == 2:
+                inputs[i], inputs[j] = chosen
+                paired.update((i, j))
+                break
+
+
 def _link_output(r, pad, spec):
     normal = lvs.SIDE[pad["facing"]]
     for p in spec.removed:
@@ -175,19 +255,28 @@ def apply(r):
             outputs.append((pad, spec))
         else:
             spec = _input(r, pad, rim)
+            if spec is not None:
+                spec = _near_face(r, pad, spec, low, high)
             inputs.append((pad, spec))
         if spec is None or not occupied.isdisjoint(spec.removed):
             return False
         occupied.update(spec.removed)
     if not inputs or not outputs:
         return False
+    _couple(r, inputs, low, high)
+    occupied = {p for _, spec in (*inputs, *outputs) for p in spec.removed}
     if any(p not in occupied and not (low[dim] <= p[dim] <= high[dim] and p[1] <= height)
            for p in r.b):
         return False
     r.low, r.high, r.y = tuple(low), tuple(high), height
     r.heads = {(s.receiver[0], height, s.receiver[2]) for _, s in inputs}
     for pad, spec in inputs:
-        if not r._dense_drop(pad, trim=spec):
+        normal = lvs.SIDE[pad["facing"]]
+        aligned = move(spec.receiver, normal, 2)[dim] == r.edge(normal)
+        if spec.face is not None:
+            check(r._dense_drop(pad, trim=spec), "no isolated paired control wall")
+            continue
+        if not (aligned and r._dense_drop(pad, trim=spec)):
             r.drop(pad, trim=spec)
     for pad, spec in outputs:
         _link_output(r, pad, spec)

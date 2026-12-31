@@ -100,7 +100,63 @@ def measure(layout):
     } | dict(loaded_chunks=len({(r[0] // 16, r[2] // 16) for r in layout["blocks"]}))
 
 
-def _frame(r):
+def _marked_beams(r, sites, cells):
+    """Keep each edge legible, with open spans and a socket maintenance bay."""
+    low, high = r.low, r.high
+    window = None
+    if cells:
+        # Project the real editable contacts to the closest side beam.
+        _, dim, side = min(
+            (min(abs(p[i] - value) for p in cells), i, value)
+            for i in (0, 2) for value in (low[i], high[i])
+        )
+        along = 2 - dim
+        a = max(low[along] + 3, min(p[along] for p in cells) - 1)
+        b = min(high[along] - 3, max(p[along] for p in cells) + 1)
+        if a <= b:
+            window = dict(axis=dim, plane=side, start=a, end=b, y=high[1], contacts=len(cells))
+    marked = {}
+    for p, material in sites.items():
+        if window and p[1] == high[1] and p[dim] == side:
+            if a <= p[along] <= b:
+                continue
+            if p[along] in (a - 1, b + 1):
+                marked[p] = _CORNER
+                continue
+        free_axes = [i for i in range(3) if p[i] not in (low[i], high[i])]
+        if len(free_axes) == 1:
+            i, = free_axes
+            j = p[i] - low[i]
+            if min(j, high[i] - p[i]) >= 3 and j % 8 not in (0, 1, 7):
+                continue
+        marked[p] = material
+    # An empty corner ticket is a real open notch. Fold its corner post
+    # along the nearest occupied edge and join both rails inside the hull.
+    for x, z in product((low[0], high[0]), (low[2], high[2])):
+        if chunk((x, 0, z)) in r.tickets:
+            continue
+        xs = [k for k in range(low[0], high[0] + 1) if chunk((k, 0, z)) in r.tickets]
+        zs = [k for k in range(low[2], high[2] + 1) if chunk((x, 0, k)) in r.tickets]
+        if not xs or not zs:
+            continue
+        u = min(xs, key=lambda k: abs(x - k))
+        v = min(zs, key=lambda k: abs(z - k))
+        col = (x, v) if abs(z - v) <= abs(x - u) else (u, z)
+        for y in range(low[1], high[1] + 1):
+            j = y - low[1]
+            if min(j, high[1] - y) < 3 or j % 8 in (0, 1, 7):
+                marked[col[0], y, col[1]] = _CORNER if j % 16 == 0 else _BEAM
+        for y in (low[1], high[1]):
+            for start, end, i in ((x, u, 0), (z, v, 2)):
+                for k in range(min(start, end), max(start, end) + 1):
+                    dist = min(abs(start - k), abs(end - k))
+                    if dist < 2 or abs(k - start) % 8 in (0, 1, 7):
+                        p = (k, y, v) if i == 0 else (u, y, k)
+                        marked[p] = _CORNER if dist < 2 else _BEAM
+    return marked, window
+
+
+def _frame(r, *, marked=False, cells=()):
     """Use only the twelve boundary lines, with short graduation marks at corners."""
     # Follow the authoritative unwrapped envelope. A missing perimeter
     # chunk is a deliberate opening, never a reason to add a new ticket.
@@ -122,6 +178,8 @@ def _frame(r):
                         near = p.copy()
                         near[k] += 1 if near[k] == r.low[k] else -1
                         sites[tuple(near)] = _MARK
+    if marked:
+        sites, r.service_window = _marked_beams(r, sites, cells)
     pins = {tuple(d["contact"]) for d in r.pads}
     frame = []
     for p, material in sorted(sites.items()):
@@ -166,7 +224,7 @@ def package(layout, *, trim=None):
         check(trim is not True, "no isolated, shrinkable input/output hull")
         r.run()
     active_bounds=_bounds(r.b.keys())
-    frame = _frame(r)
+    frame = _frame(r, marked=shortened, cells=cells)
     rows = []
     removed = []
     for j, row in enumerate(layout["blocks"]):
@@ -203,6 +261,8 @@ def package(layout, *, trim=None):
     lo,hi,size=_bounds(rows)
     check((lo,hi,size)==active_bounds,"frame enlarged the functional package")
     geometry={}
+    if getattr(r, "service_window", None):
+        geometry["service_window"] = r.service_window
     if (lo,hi)!=(list(layout["low"]),list(layout["high"])):
         geometry["bare_bounds"]=[list(layout["low"]),list(layout["high"])]
         old.update({k:layout[k] for k in ("low","high","size","die") if k in layout})

@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import Counter
 from heapq import heappop, heappush
 from itertools import product
+from types import SimpleNamespace
 
 from .. import lvs
 
@@ -172,7 +173,7 @@ class Routing:
                         continue
                     yield feed, d, head, door, cap, launch, socket, contact, face, lead
 
-    def _dense_drop(self, pad, turn=None, *, trim=None):
+    def _dense_drop(self, pad, turn=None, *, trim=None, stride=2):
         """Fit a two-pitch input row using a common line of passive side arms.
 
         Move the shaft one step inward along an uninterrupted two-diode
@@ -195,17 +196,23 @@ class Routing:
             return False
         if trim:
             bulb, reader, land = trim.receiver, trim.reader, trim.destination
-            reader_direction = reverse(normal)
+            if trim.face is not None:
+                normal = trim.face
+            reader_direction = tuple(a - b for a, b in zip(land, reader, strict=True))
         elif turn:
             # A second switch might be stacked at the same X/Z. Receive on
             # an adjacent line, turn along the face, then enter the old
             # diode from its original direction. Keep the real first load.
-            bulb, reader, land = (move(q, turn, 2) for q in (first, base, old))
+            bulb, reader, land = (move(q, turn, stride) for q in (first, base, old))
             reader_direction = normal
         else:
             bulb, reader, land = first, landing, second
             reader_direction = reverse(normal)
         contact = bulb[0] + 2 * normal[0], self.y, bulb[2] + 2 * normal[2]
+        if any(pin is not pad and pin["contact"][1] == self.y
+               and sum(abs(a - b) for a, b in zip(contact, pin["contact"], strict=True)) < 2
+               for pin in self.pads):
+            return False
         socket = move(contact, normal, -1)
         door = move(socket, lvs.DOWN)
         head = move(door, normal, -1)
@@ -213,17 +220,19 @@ class Routing:
         support = move(reader, lvs.DOWN)
         lateral = (0, 0, 1) if normal[0] else (1, 0, 0)
         parts = {
-            contact: f"lever[face=wall,facing={pad['facing']}]",
+            contact: f"lever[face=wall,facing={FACES[normal]}]",
             socket: METAL,
-            door: f"iron_trapdoor[half=bottom,facing={pad['facing']}]",
+            door: f"iron_trapdoor[half=bottom,facing={FACES[normal]}]",
             observer: "observer[facing=up]",
         }
         required_supports = [support]
         if turn:
-            elbow = move(old, turn)
-            parts[elbow] = _diode(reverse(turn))
+            for i in range(1, stride):
+                elbow = move(old, turn, i)
+                parts[elbow] = _diode(reverse(turn))
+                required_supports.append(move(elbow, lvs.DOWN))
             parts[land] = METAL
-            required_supports.extend((move(elbow, lvs.DOWN), move(base, lvs.DOWN)))
+            required_supports.append(move(base, lvs.DOWN))
         for q in required_supports:
             if q not in self.b:
                 parts[q] = GLASS
@@ -250,9 +259,20 @@ class Routing:
                         return False
                 arms.extend([FACES[d], FACES[reverse(d)]])
             parts[q] = POST + "[" + ",".join(f + "=low" for f in sorted(arms)) + ",up=false]"
-        if turn and (not self.free(bulb) or not self.free(reader)):
-            return False
-        if not all(self.free(p) for p in parts):
+        if turn:
+            if not self.free(bulb) or not self.free(reader) or _supporting_source(self.b, bulb):
+                return False
+            # An adjacent strongly powered landing also powers a bulb
+            # through the side. A shifted shaft must avoid that old load.
+            for d in lvs.DIRECTIONS:
+                neighbor = move(bulb, d)
+                material = _material(self.b.get(neighbor, "air"))
+                if material in lvs.TORCH or (lvs.conductor(material)
+                                             and _supporting_source(self.b, neighbor)):
+                    return False
+        stood = getattr(trim, "socket", False)
+        if not all(self.free(p, int(stood and raw == BRACE and not self.layout.get("distributed_io")))
+                   for p, raw in parts.items()):
             return False
         for q in (trim.removed if trim else (old, base) if turn else (old, base, bulb, reader)):
             self.remove(q)
@@ -266,17 +286,53 @@ class Routing:
             self.add(base, _diode(reverse(normal)), "package_wall")
         coords = dict(contact=contact, socket=socket, launch=contact, cap=socket, source=door,
                       head=head, observer=observer, receiver=bulb, reader=reader, destination=land)
-        self.links.append(dict(kind=pad["kind"], name=pad["name"], actuator=pad["facing"],
-                               feed="lever", **({"toe": "trim"} if trim else {"toe": "turn"} if turn else {}),
+        self.links.append(dict(kind=pad["kind"], name=pad["name"], actuator=FACES[normal],
+                               feed="lever", **({"toe": "socket" if stood else "elbow" if trim.face else "trim"}
+                                                if trim else {"toe": "turn"} if turn else {}),
                                **{k: list(v) for k, v in coords.items()}))
         points = [contact, socket, socket, door, head, observer, bulb, land]
         if turn:
             points.extend((old, first))
-        self.finish(pad, contact, socket, normal, "wall", 4 if turn else 2, points,
+        self.finish(pad, contact, socket, normal, "wall", stride + 2 if turn else 2, points,
                     trim.delay if trim else 0 if turn else 1)
-        if trim:
+        if trim and not stood:
             self.routes[-1]["trimmed"] = True
         return True
+
+    def _socket_drop(self, pad):
+        """Turn a lever around its original landing on a narrow edge."""
+        old, base = tuple(pad["contact"]), tuple(pad["socket"])
+        old_face = lvs.SIDE[pad["facing"]]
+        reader = move(base, old_face, -1)
+        land = move(reader, old_face, -1)
+        kind, props = lvs.parse(self.b.get(reader, "air"))
+        if (kind != "repeater" or props.get("delay", "1") != "1"
+                or props.get("facing", "north") != pad["facing"]):
+            return False
+        for face in DIRS:
+            if move(base, face, 2)[axis(face)] != self.edge(face):
+                continue
+            spec = SimpleNamespace(receiver=base, reader=reader, destination=land, face=face,
+                                   socket=True, delay=1, removed=(old, base, reader))
+            if self._dense_drop(pad, trim=spec):
+                return True
+        return False
+
+    def _offset_drop(self, pad, lateral):
+        """Look for an open shaft beside a stack, nearest physical landing first."""
+        old = tuple(pad["contact"])
+        i = axis(lateral)
+        limit = max(old[i] - self.low[i], self.high[i] - old[i])
+        for stride in range(2, limit + 1):
+            for turn in (reverse(lateral), lateral):
+                outer = move(old, turn, stride)
+                if not self.low[i] <= outer[i] <= self.high[i]:
+                    continue
+                if not self.free(outer) or not self.free((outer[0], self.y, outer[2])):
+                    continue
+                if self._dense_drop(pad, turn, stride=stride):
+                    return True
+        return False
 
     def drop(self, pad, *, trim=None):
         """Drive a single wall from the lever. Reuse the original first landing."""
@@ -332,11 +388,25 @@ class Routing:
                 continue
             if self.heads.intersection(parts):
                 continue
+            legal = True
             for y in range(observer[1] + 1, head[1] + 1):
                 q = (base[0], y, base[2])
                 pair = [FACES[normal], FACES[reverse(normal)]]
                 if y == self.y and feed == "below":
                     pair.extend([FACES[d], FACES[reverse(d)]])
+                elif y < head[1] and trim is None:
+                    # A support under a nearby independent lamp can touch
+                    # one side of the shaft. Complete the opposing pair
+                    # instead of letting Java infer an asymmetric wall.
+                    opposite = [move(q, d, k) for k in (-1, 1)]
+                    raw = [_material(self.b.get(t, "air")) for t in opposite]
+                    if any(lvs.glass(b) or lvs.conductor(b) for b in raw):
+                        for t, state in zip(opposite, raw, strict=True):
+                            if state == "air":
+                                parts[t] = BRACE
+                            elif not (lvs.glass(state) or lvs.conductor(state)):
+                                legal = False
+                        pair.extend([FACES[d], FACES[reverse(d)]])
                 parts[q] = POST + "[" + ",".join(f + "=low" for f in sorted(pair)) + ",up=false]"
                 for k in (-1, 1):
                     parts[move(q, normal, k)] = BRACE
@@ -347,7 +417,7 @@ class Routing:
                     existing=_material(self.b[p])
                     if lvs.glass(existing) or lvs.conductor(existing):
                         del parts[p]
-            if not all(self.free(p,1) for p in parts):
+            if not legal or not all(self.free(p,1) for p in parts):
                 continue
             outside={p for p in parts if not self.free(p)}
             if outside and (self.layout.get("distributed_io") or
@@ -468,6 +538,10 @@ class Routing:
             and pad["facing"] == FACES[normal]
         ):
             return self.finish(pad, old, start, normal, "keep", 0, [old, start])
+        if old[1] < self.y and _material(self.b[old]) == lvs.LAMP:
+            from .io_package_lamp import lift
+
+            return lift(self, pad, normal)
         check(
             start[1] == self.y
             and _material(self.b[old]) == "repeater"
@@ -524,8 +598,26 @@ class Routing:
         # A corner switch can turn onto an adjacent face. It does not
         # change which side of a distributed bank owns its original taps.
         count = Counter(p["facing"] for p in inputs)
+        positions = {tuple(p["contact"]) for p in inputs}
+        columns = Counter((p[0], p[2]) for p in positions)
         for pad in sorted(inputs, key=lambda p: tuple(p["contact"])):
-            self.drop(pad)
+            p = tuple(pad["contact"])
+            d = lvs.SIDE[pad["facing"]]
+            lateral = (0, 0, 1) if d[0] else (1, 0, 0)
+            dense = any(move(p, lateral, i) in positions for i in (-2, 2))
+            blocked = columns[p[0], p[2]] > 1 or (p[0], self.y, p[2]) in self.b
+            if dense and self._dense_drop(pad):
+                continue
+            if blocked and p[1] < self.y and self._offset_drop(pad, lateral):
+                continue
+            try:
+                self.drop(pad)
+            except ValueError as problem:
+                if p in self.removed:
+                    raise
+                if not (self._dense_drop(pad) or self._socket_drop(pad)
+                        or self._offset_drop(pad, lateral)):
+                    raise problem
         for pad in sorted(outputs, key=lambda p: tuple(p["socket"])):
             direction = pad["facing"]
             if count and self.layout.get("distributed_io"):
