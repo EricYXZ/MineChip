@@ -175,7 +175,7 @@ def release(project, folder, *, replay=False):
         )
         folder.mkdir(parents=True, exist_ok=False)
         header = dict(
-            format="minechip/hybrid-production-1",
+            format=boards.RECEIPT,
             base=io.BASE,
             game="Java 26.4",
             selected_utc=datetime.now(timezone.utc).isoformat(),
@@ -189,17 +189,22 @@ def release(project, folder, *, replay=False):
         if not replay:
             _publish(project, folder)
         header = io.read(folder / "header.json")
+        version = header["format"]
+        require(
+            version == boards.RECEIPT or (replay and version == boards.LEGACY_RECEIPT),
+            "unsupported production receipt version",
+        )
         host = io.read(folder / "host.json")
         require(
             raw.utc(header["selected_utc"]) < raw.utc(host["start_utc"]) < raw.utc(host["end_utc"]),
             "unordered production witness",
         )
         with boards.materialize(folder / "board") as board:
-            receipt = boards.certificate(board)
+            receipt = boards.certificate(board, receipt_format=version)
             require(
                 header
                 == dict(
-                    format="minechip/hybrid-production-1",
+                    format=version,
                     base=io.BASE,
                     game="Java 26.4",
                     selected_utc=header["selected_utc"],

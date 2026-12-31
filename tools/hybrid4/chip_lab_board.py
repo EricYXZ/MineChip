@@ -26,6 +26,9 @@ from tools.weave3_replay import DEFAULT as PUBLISHED
 
 from . import lab_io as io
 
+LEGACY_RECEIPT = "minechip/hybrid-production-1"
+RECEIPT = "minechip/hybrid-production-2"
+
 # These are SHA-256 commitments to the published CLOSED receipts in 0b6a9e0,
 # not names of designs or pins. Both geometry and the placed world are bound.
 BASELINES = {
@@ -346,7 +349,30 @@ def _socket(folder, seal, proof):
     )
 
 
-def certificate(folder, *, anchor=False):
+def _fractions(layout, ops, receipt_format):
+    """Version 1 recorded graph expansion, which is not an electrical census."""
+    formal = (ops["BUF"] + ops["NOT"]) / sum(ops.values())
+    if receipt_format == LEGACY_RECEIPT:
+        return dict(forwarding_fraction=formal)
+    require(receipt_format == RECEIPT, "unknown board census format")
+    from rededa.verify import hybrid_census
+
+    census = hybrid_census.inspect(layout)
+    graph, physical = census["expanded_graph"], census["physical"]
+    require(
+        census["format"] == "minechip/hybrid-census-1"
+        and census["blocks"] == len(layout["blocks"])
+        and graph["classes"] == dict(ops)
+        and graph["nodes"] == sum(ops.values())
+        and graph["forwarding"] == ops["BUF"] + ops["NOT"]
+        and physical["nodes"] > 0
+        and physical["fraction"] == physical["forwarding"] / physical["nodes"],
+        "electrical census and signed circuit disagree",
+    )
+    return dict(formal_fraction=formal, forwarding_fraction=physical["fraction"], census=census)
+
+
+def certificate(folder, *, anchor=False, receipt_format=RECEIPT):
     """Re-extract the complete physical graph, replay RedProof and both loads."""
     signed, seal, report, proof, recipe = (
         io.read(folder / k)
@@ -424,7 +450,7 @@ def certificate(folder, *, anchor=False):
         state_bits=proof["state_bits"],
         output_bits=proof["output_bits"],
         operations=dict(ops),
-        forwarding_fraction=(ops["BUF"] + ops["NOT"]) / sum(ops.values()),
+        **_fractions(layout, ops, receipt_format),
         pin_y=sorted({p[1] for p in contacts}),
         io_contacts=len(contacts),
         **_manual(folder, layout, report, seal),

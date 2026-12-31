@@ -28,6 +28,7 @@ from .chip_lab_release import failed, release, verify_failure
 
 __all__ = ["run", "release", "verify_failure"]
 ORDERS = ("ABBA", "BAAB")
+CROSSOVER = "minechip/hybrid-chip-crossover-2"
 STABLE = ("period_gt", "edges", "chunks", "changes", "neighbor_calls", "peak", "ticks")
 
 
@@ -92,6 +93,40 @@ def _pair(a, b, sa, sb):
     )
 
 
+def launch_policy(project):
+    """Bind all JVM and loader controls except the board's two timing budgets."""
+    config = io.read(project / "lab.json")
+    require(
+        all(config.get(k) is True for k in ("fast", "dynamic", "forceChunks", "keepChunks"))
+        and type(config.get("heapMB")) is int
+        and config["heapMB"] > 0
+        and type(config.get("lowImpact", False)) is bool
+        and all(
+            type(config[k]) is int and config[k] > 0
+            for k in ("chunksPerTick", "blocksPerTick")
+            if k in config
+        ),
+        "incomplete or invalid JVM launch policy",
+    )
+    # These limits bound the *manual* settling programme, never the timed RUN.
+    # Preserve omission vs. explicit overrides in all host-sensitive controls.
+    return {k: v for k, v in config.items() if k not in ("maxTicks", "settleTicks")}
+
+
+def _launch_match(a, b):
+    first, second = launch_policy(a), launch_policy(b)
+    different = sorted(
+        k
+        for k in first.keys() | second.keys()
+        if k not in first
+        or k not in second
+        or type(first[k]) is not type(second[k])
+        or first[k] != second[k]
+    )
+    require(not different, f"unequal JVM launch policy: {different}")
+    return first
+
+
 def _package(before, after):
     from rededa.verify import hybrid_package
 
@@ -122,6 +157,7 @@ def _prepare(stack, folder, source, packaging, attempts, replay):
         files[label] = io.sha(boards.inventory(receipt))
         picked[label] = boards.certificate(projects[label], anchor=not packaging and label == "A")
     a, b = picked.values()
+    launch = _launch_match(*projects.values())
     # The public reference fixes duration even when both sides are newly
     # qualified for a package-only comparison.
     anchor = boards.safe(boards.PUBLISHED / "cold", a["top"])
@@ -148,10 +184,11 @@ def _prepare(stack, folder, source, packaging, attempts, replay):
         io.freeze(folder / f"run-{label}.json", plans[label], replay)
     _pair(a, b, *plans.values())
     header = dict(
-        format="minechip/hybrid-chip-crossover-1",
+        format=CROSSOVER,
         game="Java 26.4",
         base=io.BASE,
         mode="packaging" if packaging else "baseline",
+        launch_policy=launch,
         package=package,
         selected_utc=frozen["selected_utc"] if replay else datetime.now(timezone.utc).isoformat(),
         orders=list(ORDERS),
@@ -244,6 +281,15 @@ def aggregate(header, groups):
         )
         if header["boards"]["A"].get("socket_bits") == 1809:
             chip = header["boards"]["B"]
+            physical = chip["census"]["physical"]
+            require(
+                header["format"] == CROSSOVER
+                and physical["nodes"] > 0
+                and physical["forwarding"] / physical["nodes"]
+                == physical["fraction"]
+                == chip["forwarding_fraction"],
+                "the production target requires the electrical census",
+            )
             gates.update(
                 chunk_target=b["chunks"] <= 100,
                 block_target=b["blocks"] <= 350000 and b["blocks"] * 100 <= 65 * a["blocks"],
@@ -252,7 +298,7 @@ def aggregate(header, groups):
                 calls_target=b["calls_per_cycle"] <= 320000
                 and b["calls_per_cycle"] * 100 <= 62 * a["calls_per_cycle"],
                 hz_target=b["hz"] >= 7.5,
-                forwarding_target=chip["forwarding_fraction"] <= 0.85,
+                forwarding_target=100 * physical["forwarding"] <= 85 * physical["nodes"],
                 balanced=chip["balance"] is not None
                 and chip["balance"] >= 0.85
                 and chip["protrusion"] == 0,
@@ -272,11 +318,53 @@ def aggregate(header, groups):
     )
 
 
+def _measure(head, folder, projects, programs, worlds, plans, replay, *, tag_prefix=""):
+    """Capture or recheck a complete protocol, stopping at each first valid group."""
+    attempts = head["max_attempts"]
+    groups = []
+    for order in ORDERS:
+        for attempt in range(1, attempts + 1):
+            name = f"{order}-{attempt:03d}"
+            path = folder / name
+            if not replay:
+                path.mkdir()
+            rows = []
+            for i, k in enumerate(order):
+                trial = path / f"{i}{k}"
+                tag = f"{tag_prefix}{name}_{i}"
+                if not replay:
+                    raw.capture(trial, programs[k], worlds[k], k, tag, head["world_sha256"][k])
+                row = raw.take(trial, projects[k], plans[k], k, tag, i, head["world_sha256"][k])
+                rows.append(row)
+                print(
+                    f"{row['take']} | {row['measured_hz']:.6f} Hz | "
+                    f"{row['neighbor_calls'] / row['edges']:.2f} calls/edge | clean={row['clean']}",
+                    flush=True,
+                )
+            require(
+                {p.name for p in path.iterdir() if p.is_dir()}
+                == {f"{i}{k}" for i, k in enumerate(order)},
+                "missing or surplus attempted JVM",
+            )
+            outcome = dict(id=name, **group(order, rows))
+            groups.append(io.freeze(path / "result.json", outcome, replay))
+            if outcome["valid"]:
+                break
+        else:
+            raise ValueError(f"no clean {order} within the declared attempt budget")
+    require(
+        {p.name for p in folder.iterdir() if p.is_dir()} == {"A", "B", *(g["id"] for g in groups)},
+        "unreported group or missing trial",
+    )
+    return groups
+
+
 def run(folder, *, a=None, b=None, packaging=False, replay=False, attempts=12):
     """Measure freshly cloned clean images. Retry only complete invalid groups."""
     folder = Path(folder)
     if replay:
         saved = io.read(folder / "header.json")
+        require(saved["format"] == CROSSOVER, "unknown crossover or historical census")
         attempts = saved["max_attempts"]
         packaging = saved["mode"] == "packaging"
         source = {}
@@ -293,46 +381,7 @@ def run(folder, *, a=None, b=None, packaging=False, replay=False, attempts=12):
             head, projects, programs, worlds, plans = _prepare(
                 stack, folder, source, packaging, attempts, replay
             )
-            groups = []
-            for order in ORDERS:
-                for attempt in range(1, attempts + 1):
-                    name = f"{order}-{attempt:03d}"
-                    path = folder / name
-                    if not replay:
-                        path.mkdir()
-                    rows = []
-                    for i, k in enumerate(order):
-                        trial = path / f"{i}{k}"
-                        tag = f"{name}_{i}"
-                        if not replay:
-                            raw.capture(
-                                trial, programs[k], worlds[k], k, tag, head["world_sha256"][k]
-                            )
-                        row = raw.take(
-                            trial, projects[k], plans[k], k, tag, i, head["world_sha256"][k]
-                        )
-                        rows.append(row)
-                        print(
-                            f"{row['take']} | {row['measured_hz']:.6f} Hz | "
-                            f"{row['neighbor_calls'] / row['edges']:.2f} calls/edge | clean={row['clean']}",
-                            flush=True,
-                        )
-                    require(
-                        {p.name for p in path.iterdir() if p.is_dir()}
-                        == {f"{i}{k}" for i, k in enumerate(order)},
-                        "missing or surplus attempted JVM",
-                    )
-                    outcome = dict(id=name, **group(order, rows))
-                    groups.append(io.freeze(path / "result.json", outcome, replay))
-                    if outcome["valid"]:
-                        break
-                else:
-                    raise ValueError(f"no clean {order} within the declared attempt budget")
-            require(
-                {p.name for p in folder.iterdir() if p.is_dir()}
-                == {"A", "B", *(g["id"] for g in groups)},
-                "unreported group or missing trial",
-            )
+            groups = _measure(head, folder, projects, programs, worlds, plans, replay)
             summary = aggregate(head, groups)
             summary["header_sha256"] = digest(folder / "header.json")
             return io.freeze(folder / "result.json", summary, replay)
@@ -360,7 +409,7 @@ def main(argv=None):
         row = run(args.folder, a=args.a, b=args.b, packaging=args.packaging, attempts=args.attempts)
     elif (args.folder / "failed.json").exists():
         row = verify_failure(args.folder)
-    elif io.read(args.folder / "header.json")["format"] == "minechip/hybrid-production-1":
+    elif io.read(args.folder / "header.json")["format"] in (boards.LEGACY_RECEIPT, boards.RECEIPT):
         row = release(None, args.folder, replay=True)
     else:
         row = run(args.folder, replay=True)
