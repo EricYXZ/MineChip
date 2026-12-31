@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import datetime
+import gzip
 from hashlib import sha256
 import json
 from pathlib import Path
@@ -119,6 +120,61 @@ def identity(board):
     )
 
 
+_ROTATED = re.compile(r"(\d{4}-\d\d-\d\d)-(\d+)\.log\.gz")
+
+
+def _log_parts(log):
+    """Keep the original launch when a fresh JVM spans local midnight."""
+    previous = []
+    for source in log.parent.glob("*.log.gz"):
+        match = _ROTATED.fullmatch(source.name)
+        require(match and source.is_file() and not source.is_symlink(),
+                "unexpected rotated client log")
+        previous.append((match[1], int(match[2]), source))
+    return [p for _, _, p in sorted(previous)] + [log]
+
+
+def _lifecycle(log, path):
+    tokens = ("Loading Minecraft ", "Stopping server", "Saving worlds", "Saving chunks for level ")
+    parts, lines = [], []
+    for source in _log_parts(log):
+        require(not source.is_symlink(), "redirected client log")
+        opener = gzip.open if source.suffix == ".gz" else open
+        with opener(source, "rt", encoding="utf8", errors="replace") as stream:
+            picked = [line.rstrip("\r\n") for line in stream
+                      if any(f"]: {token}" in line for token in tokens)]
+        lines.extend(picked)
+        parts.append(dict(name=source.name, sha256=digest(source), count=len(picked),
+                          projected_sha256=sha(picked)))
+    if len(parts) > 1:
+        freeze(path / "rotation.json", parts, False)
+    (path / "lifecycle.txt").write_text("\n".join(lines) + "\n", encoding="utf8")
+
+
+def lifecycle(path, latest_sha256):
+    lines = (path / "lifecycle.txt").read_text(encoding="utf8").splitlines()
+    if (path / "rotation.json").is_file():
+        chunks = read(path / "rotation.json")
+        require(len(chunks) >= 2 and chunks[-1]["name"] == "latest.log" and
+                chunks[-1]["sha256"] == latest_sha256, "changed final JVM log")
+        names = []
+        for part in chunks[:-1]:
+            match = _ROTATED.fullmatch(part["name"])
+            require(match, "unknown JVM log segment")
+            names.append((match[1], int(match[2])))
+        require(names == sorted(set(names)), "unordered or repeated JVM log")
+        start = 0
+        for part in chunks:
+            size = part["count"]
+            require(type(size) is int and size >= 0 and re.fullmatch("[0-9a-f]{64}", part["sha256"])
+                    and sha(lines[start:start + size]) == part["projected_sha256"],
+                    "changed rotated JVM lifecycle")
+            start += size
+        require(start == len(lines) and sum("Loading Minecraft " in row for row in lines) == 1,
+                "incomplete or cross-launch JVM log")
+    return lines
+
+
 def _collect(local, path):
     """Retain original SHA-256 plus filtered lifecycle lines, never client logs or saves."""
     files = {}
@@ -136,18 +192,7 @@ def _collect(local, path):
     log = local / "logs/latest.log"
     if log.is_file():
         files["latest.log"] = digest(log)
-        keep = (
-            "Loading Minecraft ",
-            "Stopping server",
-            "Saving worlds",
-            "Saving chunks for level ",
-        )
-        lines = [
-            line
-            for line in log.read_text(encoding="utf8", errors="replace").splitlines()
-            if any(f"]: {token}" in line for token in keep)
-        ]
-        (path / "lifecycle.txt").write_text("\n".join(lines) + "\n", encoding="utf8")
+        _lifecycle(log, path)
     return files
 
 
@@ -217,7 +262,7 @@ def validate(path, board, tag, sources, config, chunks, *, reload=False):
             f"altered raw observation {key}",
         )
     require(re.fullmatch("[0-9a-f]{64}", record["raw_sha256"]["latest.log"]), "missing log digest")
-    lines = (path / "lifecycle.txt").read_text(encoding="utf8").splitlines()
+    lines = lifecycle(path, record["raw_sha256"]["latest.log"])
     require(
         any("Loading Minecraft 26.4 with Fabric Loader " in line for line in lines)
         and any("Stopping server" in line for line in lines)

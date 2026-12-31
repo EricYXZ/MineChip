@@ -27,6 +27,7 @@ public final class FlashMonitor implements ClientModInitializer {
     private PrintWriter raw,reads;
     private boolean high,started,parked,distributed;
     private volatile boolean done;
+    private boolean closing;
     private int t,limit,delay,period,wait,count,observed,rise,fall,armed,cap,batch;
     private long epoch;
     private String archive;
@@ -205,6 +206,11 @@ public final class FlashMonitor implements ClientModInitializer {
                 done=true;
             }
         });
-        ClientTickEvents.END_CLIENT_TICK.register(c->{if(done)c.stop();});
+        ClientTickEvents.END_CLIENT_TICK.register(c->{
+            if(!done || closing)return;
+            closing=true;
+            if(c.hasSingleplayerServer())c.disconnectWithSavingScreen();
+            c.stop();
+        });
     }
 }

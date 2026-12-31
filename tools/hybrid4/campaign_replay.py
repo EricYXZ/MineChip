@@ -1,0 +1,108 @@
+"""Offline protocol router. Every admission is derived from original observations."""
+
+from __future__ import annotations
+
+import argparse
+from pathlib import Path
+
+from tools.weave3_micro.meter import digest, require
+from . import lab_io as io
+
+
+def _directory(root, record):
+    from .chip_lab_board import safe
+    path = safe(root, record["path"])
+    require(path.is_dir(), "missing trial")
+    return path
+
+
+def replay(root, record):
+    """The requested protocol type is fixed before any reader is invoked."""
+    from . import chip_lab, chip_lab_release, chip_lab_board as boards
+
+    path = _directory(root, record)
+    mode = record["protocol"]
+    if mode == "components":
+        from .stage1_replay import replay as verify
+        result = verify(path)
+        require(result == io.read(path / "stage1.json"), "different component admissions")
+        status = "PASS" if result["qualified"] == 6 else "FAIL"
+        output = "stage1.json"
+    elif mode == "failed":
+        result = chip_lab_release.verify_failure(path)
+        status = result["status"]
+        output = "failed.json"
+    elif mode == "release":
+        result = chip_lab.release(None, path, replay=True)
+        status = result["status"]
+        output = "result.json"
+    elif mode in ("reference", "packaging"):
+        result = chip_lab.run(path, replay=True)
+        require((result["mode"] == "packaging") == (mode == "packaging"),
+                "changed comparison family")
+        status = result["status"]
+        output = "result.json"
+    elif mode == "ablation":
+        from . import chip_ablation
+        result = chip_ablation.run(path, replay=True)
+        status = result["status"]
+        output = "ablation-result.json"
+    elif mode == "address":
+        from . import chip_address
+        result = chip_address.run(path, replay=True)
+        status = result["status"]
+        output = "result.json"
+    elif mode == "blind":
+        from . import chip_blind
+        result = chip_blind.run(path, replay=True)
+        status = result["status"]
+        output = "result.json"
+    elif mode == "identity":
+        from . import chip_identity
+        entry = boards.safe(root, record["entry"])
+        parent = boards.safe(root, record["original"])
+        selected = io.read(path / "selection.json")
+        result = chip_identity.run(entry, parent, path, seed=selected["seed"],
+                                   hash_seed=selected["hash_seed"], replay=True)
+        status = result["status"]
+        output = "identity.json"
+    elif mode == "cold":
+        from . import chip_cold
+        selection = io.read(path / "selection.json")
+        chip_cold.compile_case(path, selection["design"]["index"],
+                               hash_seed=selection["hash_seed"], replay=True,
+                               attempts=selection["attempts"])
+        status = "PASS"
+        output = "compile.json"
+    elif mode == "views":
+        from . import chip_views
+        result = chip_views.render(path)
+        status = "PASS"
+        output = "views.json"
+    else:
+        raise ValueError(f"unsupported offline protocol {mode!r}")
+    require(status == record["status"] and digest(path / output) == record["sha256"],
+            f"unexpected verdict or changed receipt in {path.name}")
+    print(f"{mode} | {record['path']} | {status}", flush=True)
+    return status
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("root", type=Path)
+    parser.add_argument("--case", action="append")
+    args = parser.parse_args(argv)
+    root = args.root.resolve()
+    plan = io.read(root / "trials.json")
+    require(plan["format"] == "minechip/portable-trials-1" and plan["base"] == io.BASE,
+            "wrong trial ledger")
+    selected = set(args.case or plan["trials"])
+    require(selected and selected <= plan["trials"].keys(), "empty or unknown trial selection")
+    for name, row in plan["trials"].items():
+        if name in selected:
+            replay(root, row)
+    print("All requested receipts reproduced, including the recorded rejections.", flush=True)
+
+
+if __name__ == "__main__":
+    main()

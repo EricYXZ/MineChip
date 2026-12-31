@@ -35,6 +35,7 @@ SSAA = 4
 PITCH = 25
 COLORS = {k: v[0] for k, v in SWATCHES.items()}
 COLORS["light_blue"] = "52acc8"
+COLORS.update(azure_glass="5696b9", azure_edge="a0dfee", compost="756341", humus="52432e")
 MATERIALS = list(COLORS)
 SHADE_BITS = 6
 TAG_BITS = 12
@@ -47,6 +48,30 @@ def model(state):
     p = Part()
     if name == "light_blue_concrete":
         p.box((0, 0, 0), (0.997,) * 3, "light_blue", 0.023)
+    elif name == "light_blue_stained_glass":
+        p.box((0, 0, 0), (0.994,) * 3, "azure_glass", 0.034, "azure_edge")
+    elif name == "redstone_block":
+        p.box((0, 0, 0), (0.996,) * 3, "ruby", 0.024, "lineOn")
+    elif name == "redstone_lamp":
+        lit = "lit=true" in state
+        p.box((0, 0, 0), (0.987,) * 3, "hot" if lit else "lamp", 0.032, "inset")
+        for axis in range(3):
+            for side in (-1, 1):
+                pos, size = [0, 0, 0], [0.70, 0.70, 0.70]
+                pos[axis], size[axis] = side * 0.494, 0.009
+                p.box(tuple(pos), tuple(size), "hot" if lit else "inset")
+    elif name == "composter":
+        # The height of the inset is the observed stored level, never a
+        # firmware annotation. Keep the rim and open top even at level 0.
+        level = int(state.partition("level=")[2].partition("]")[0].partition(",")[0] or "0")
+        p.box((0, 0, -0.432), (0.99, 0.99, 0.126), "shaft")
+        for side in (-1, 1):
+            p.box((0.435 * side, 0, 0), (0.125, 0.99, 0.99), "shaft", 0.014, "shaftLight")
+            p.box((0, 0.435 * side, 0), (0.74, 0.125, 0.99), "shaft", 0.014, "shaftLight")
+        if level:
+            height = 0.79 * level / 8
+            p.box((0, 0, -0.374 + height / 2), (0.736, 0.736, height),
+                  "humus" if level < 8 else "compost")
     elif name == "powered_rail":
         for i in (-1, 1):
             p.box((0, i * 0.3, -0.478), (0.92, 0.13, 0.043), "shaft")
