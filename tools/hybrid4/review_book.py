@@ -218,6 +218,13 @@ def books(catalog, products, *, require_products=False):
         require(not unused and any(row["default"] for row in boards)
                 and all("product" in row for row in boards if row["default"]),
                 "missing or unmatched default products")
+    for row in boards:
+        if row["role"] == "full":
+            from minechip.paths import ROOT
+            from .generation_table import read
+
+            source = ROOT / "docs/weave4-picorv32-comparison.md"
+            row["history"] = read(source.read_bytes(), row, final=require_products)
     return dict(format="minechip/review-1", baseline=io.BASE, boards=boards, entries=ledger_rows,
                 kits=issued, parts=parts, catalog=digest(catalog), unmatched_products=unused)
 

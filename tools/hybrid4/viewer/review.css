@@ -59,6 +59,14 @@ article h2+small,.sub{margin-top:4px}
 .chart{margin-top:8px;width:100%;display:block;min-height:158px}
 .legend{display:flex;gap:15px;align-items:center;margin-top:7px;flex-wrap:wrap;font-size:12px;color:var(--muted)}
 .legend i{display:inline-block;width:9px;height:9px;margin-right:5px}
+.era-row{display:grid;grid-template-columns:140px minmax(0,1fr) 140px;align-items:center;gap:12px;padding:7px 0}
+.era-row b{text-align:right;font-weight:500}
+.era-row i{display:block;height:12px;background:#9a9a9a}
+.era-row.matched{border-top:1px solid var(--border);padding-top:14px;margin-top:6px}
+.era-row.matched i{background:#555}
+.era-row.current i{background:var(--blue)}
+.era-row.current:last-child i{background:#19477c}
+#ledger code{overflow-wrap:anywhere}
 .chart text{font:12px Geist,"Microsoft YaHei UI",sans-serif;fill:#5b5b5b}
 .chart text.value{fill:#161616;font-size:12px;font-weight:500}
 .chart .grid{stroke:#e6e6e6;stroke-width:1}
@@ -104,6 +112,9 @@ details p{margin:7px 0}.integrity{overflow-wrap:anywhere}
 .half .plate img{max-height:none}
 }
 @media(max-width:640px){
+.era-row{grid-template-columns:minmax(0,1fr) auto;gap:4px;padding:9px 0}
+.era-row>div{grid-column:1/-1;grid-row:2}
+.era-row i{height:8px}
 :root{--inner:14px}
 .frame{width:calc(100% - 32px)}
 .head{min-height:56px;height:auto}

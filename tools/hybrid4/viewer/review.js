@@ -83,6 +83,31 @@ function diagnostics() {
     ['重载轮数',fmt(d.package.loads)]
   ].map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl><div class="foot"><button data-show="geometry">核对引脚与几何</button></div>',badge(d.package.status),false);
 }
+function generations() {
+  const c=current();
+  if(!c.history)return '';
+  const prior=c.history.previous, ref=c.trials.reference.metrics, final=c.trials.finished.metrics;
+  const data=[...prior,
+    {label:'Weave 3 · 同批',...ref.A},
+    {label:'Weave 4 · 裸片',...ref.B},
+    {label:'Weave 4 · 成品',...final.B}];
+  const fields=[['blocks','总方块数',0],['chunks','加载区块',0],['volume','包围盒体积',0],
+    ['period_gt','板钟周期 · GT',0],['calls_per_cycle','每拍邻居调用',2],['hz','满载频率 · Hz',4]];
+  const selector='<select id="eraMeasure" aria-label="五代指标">'+options(fields.map(([k,label])=>[k,label]))+'</select>';
+  function plot() {
+    const key=$('eraMeasure').value, [,_label,digits]=fields.find(f=>f[0]===key);
+    const maximum=Math.max(...data.map(row=>row[key]||0));
+    $('eraPlot').innerHTML=data.map((row,i)=>{
+      const value=row[key],width=Math.max(0,Math.min(100,(value||0)/maximum*100));
+      return '<div class="era-row '+(i>=5?'current':i===4?'matched':'past')+'"><span>'+escapeText(row.label)+'</span>'+
+        '<div aria-hidden="true">'+(value!=null?'<i style="width:'+width+'%"></i>':'')+'</div>'+
+        '<b>'+fmt(value,digits)+'</b></div>';
+    }).join('');
+  }
+  const target=article('五代同源对照','<div id="eraPlot" aria-live="polite"></div>'+
+    caption('前四行取自历史批次，空缺的指标保留为无数据。同批 Weave 3 来自裸片对照组，成品使用另一组独立测量。提速判定只使用上方所选的一组配对。'),selector);
+  return {target,plot};
+}
 function overview() {
   const c=current(), t=trial(), m=t.metrics, a=m.A,b=m.B;
   const [nameA,nameB]=names(), comparison='相对 '+nameA+' ';
@@ -113,7 +138,9 @@ function overview() {
     +caption('按全部有效 GT 与实测耗时合并计算。绝对值与变化率分别按原始精度取整，作废组不进入汇总。'),'<button data-show="runs">原始顺序</button>');
   const missed=Object.entries(t.gates).filter(([,v])=>!v).map(([key])=>escapeText(gates[key]||key));
   if(missed.length) html+=article('未通过的门禁','<p>'+missed.join('、')+'</p>');
-  $('measures').innerHTML=html;
+  const series=generations();
+  $('measures').innerHTML=html+(series?series.target:'');
+  if(series){$('eraMeasure').onchange=series.plot;series.plot()}
 }
 function exposure() {
   const c=current(), d=c.devices, a=d.bare,b=d.package, g=c.geometry;
@@ -183,7 +210,10 @@ function evidence(){
   const selector='<div class="toolbar"><input id="search" type="search" aria-label="查找试验" placeholder="按试验名、协议或路径查找"><select id="choice" aria-label="按裁决筛选">'+options([['all','全部裁决'],...optionsList.map(k=>[k,results[k]||k])])+'</select></div>';
   const links=Object.entries(db.kits).map(([key,r])=>'<details><summary>'+escapeText(r.file)+'　'+tx(fmt(r.members)+' 个文件')+'</summary><p class="integrity">SHA-256　<code>'+escapeText(r.sha256)+'</code></p><p><code>.\\Replay.cmd '+escapeText(key)+'</code></p></details>').join('');
   const b=current();
-  $('ledger').innerHTML=article('离线重放','<p>本板的签核关联使用 <code>.\\Replay.cmd '+escapeText(b.kit)+' --case '+escapeText(b.name)+'</code>。完整解压播放器，和证据 ZIP 放在一起。</p>'+links)
+  const ci=db.checks;
+  const checks=ci?article('仓库门禁','<p>全仓 pytest 通过 '+fmt(ci.pytest.passed)+' 项，跳过 '+fmt(ci.pytest.skipped)+' 项，失败 '+fmt(ci.pytest.failures)+' 项，错误 '+fmt(ci.pytest.errors)+' 项。</p>'+
+    caption('源码版本 <code>'+escapeText(ci.commit)+'</code>。此项只验证软件仓库，实机性能另行裁决。'),badge('PASS')):'';
+  $('ledger').innerHTML=checks+article('离线重放','<p>本板的签核关联使用 <code>.\\Replay.cmd '+escapeText(b.kit)+' --case '+escapeText(b.name)+'</code>。'+(db.shipped?'在解压后的 replay 目录中执行，保留 evidence 子目录。':'完整解压播放器，和证据 ZIP 放在一起。')+'</p>'+links)
     +article('逐项裁决','<div id="matches"></div>',selector);
   $('choice').value=state.filter;$('search').value=state.search;
   $('choice').onchange=e=>{state.filter=e.target.value;filterRows()};

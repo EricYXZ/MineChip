@@ -177,7 +177,7 @@ def issue(player, products, dest):
     require(digest(full) == holder["sha256"] and holder["catalog"] == digest(catalog_file),
             "unrecognized portable runtime")
     gate = _gates(home, catalog)
-    page = review_book.render(dict(db, shipped=True))
+    page = review_book.render(dict(db, shipped=True, checks=gate))
     require(not dest.exists() and not dest.with_suffix(".sha256.json").exists()
             and dest.suffix == ".zip", "new ZIP destination required")
     dest.parent.mkdir(parents=True, exist_ok=True)
