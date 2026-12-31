@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections import Counter
 from dataclasses import dataclass
 
 from rededa import logic, lvs, rtl
@@ -24,7 +25,7 @@ class Bridge:
 class _Grid(Tiles):
     """Stack eight-bit rows. Both strobes have a matched binary fanout tree."""
 
-    def __init__(self, width, columns, subtract, span=0):
+    def __init__(self, width, columns, subtract, span=0, *, mux="sender"):
         super().__init__()
         require(
             width in (8, 16, 32) and columns in (8, 16) and width % columns == 0,
@@ -38,6 +39,12 @@ class _Grid(Tiles):
             type(span) is int and span >= 0 and span % 2 == 0, "span must be an even block count"
         )
         self.span = span
+        require(
+            mux in ("sender", "receiver") and (subtract or mux == "sender"),
+            "unsupported switch placement",
+        )
+        self.pre_mux = span if mux == "receiver" else 0
+        self.post_mux = span - self.pre_mux
         self.mid = 3 * (columns - 1)
         self.root = 2 * (columns.bit_length() - 2)
         self.contacts = {}
@@ -48,7 +55,10 @@ class _Grid(Tiles):
         self.pins[key] = self.put(x, z, "lever[face=ceiling,facing=north]", h - 1)
 
     def _tower(self, key, x, z, h):
-        self._pin(key, x, z, h)
+        distance = self.pre_mux if key == "sel" else 0
+        self._pin(key, x, z - distance, h)
+        if distance:
+            self.wire(x, z - distance, S, distance, h, bit=True)
         if self.rows > 1:
             self.rise(x, z, h, 8 * (self.rows - 1))
 
@@ -71,7 +81,7 @@ class _Grid(Tiles):
                 self._tree(end - 3 * (n // 2 - 1), n // 2, z, h, 0)
 
     def _select(self):
-        z = (-8 if self.subtract else -9) - self.span
+        z = (-8 if self.subtract else -9) - self.post_mux
         extent = 1 if self.subtract else 2
         origin = self.mid + int(not self.subtract)
         for s, end in ((-1, -extent), (1, 2 * self.mid + extent)):
@@ -86,13 +96,15 @@ class _Grid(Tiles):
                 self.diode(x + s * extent, z + 3, S, delay=1)
 
     def _mux(self, i, x):
-        z = -4 - self.span
+        z = -4 - self.post_mux
         if self.subtract:
             for s, key in ((-1, "a"), (1, "i")):
-                self.block(x + 2 * s, z)
-                self.pin((key, i), x + 2 * s, z, side=N)
+                self.block(x + 2 * s, z - self.pre_mux)
+                self.pin((key, i), x + 2 * s, z - self.pre_mux, side=N)
+                if self.pre_mux:
+                    self.wire(x + 2 * s, z - self.pre_mux, S, self.pre_mux, bit=True)
                 self.diode(x + s, z, (-s, 0), sub=True)
-            self.wire(x - 2, z, S, 4 + self.span, bit=True, end=False)
+            self.wire(x - 2, z, S, 4 + self.post_mux, bit=True, end=False)
         else:
             for s, key in ((-1, "a"), (1, "i")):
                 a = x + 2 * s
@@ -108,8 +120,8 @@ class _Grid(Tiles):
         self.block(x, z)
         self.wire(x, z, S, 2, bit=True)
         self.wire(x, z + 2, E, 2, bit=True)
-        if self.span:
-            self.wire(x + 2, z + 2, S, self.span, bit=True)
+        if self.post_mux:
+            self.wire(x + 2, z + 2, S, self.post_mux, bit=True)
         self.diode(x + 2, -1, S, delay=1)
 
     def _bit(self, i, x):
@@ -160,7 +172,10 @@ class _Grid(Tiles):
         self._tower("sample", self.mid, self.root, -2)
         self._tower("commit", self.mid, self.root + 4, 2)
         self._tower(
-            "sel", self.mid + int(not self.subtract), (-8 if self.subtract else -9) - self.span, -2
+            "sel",
+            self.mid + int(not self.subtract),
+            (-8 if self.subtract else -9) - self.post_mux,
+            -2,
         )
         for j in range(self.rows):
             self.y = BASE + 8 * j
@@ -181,8 +196,9 @@ class _Grid(Tiles):
         return Bridge(self.width, self.blocks, inputs, outputs, late, self.contacts, self.span)
 
 
-def build(width, span=0):
-    return _Grid(width, 8, True, span).build()
+def build(width, span=0, *, mux="sender"):
+    """The historical sender drive and the lower-activity receiver drive share the same clocks."""
+    return _Grid(width, 8, True, span, mux=mux).build()
 
 
 def _names(width):
@@ -352,17 +368,13 @@ def _corridor(board, t):
     e = t.network
     paths = []
     contacts = set()
-    for i, q in enumerate(t.front):
-        source = board.inputs[i]
-        back = e.dirs[q]
-        distance = sum((u - v) * d for u, v, d in zip(source, q, back, strict=True)) - 5
-        require(
-            distance == board.span and distance >= 0 and distance % 2 == 0,
-            "physical corridor disagrees with span",
-        )
-        first = lvs.shift(q, back, 1 if not e.subtract and i < board.width else 2)
+
+    def depth(source, q):
+        return sum((u - v) * d for u, v, d in zip(source, q, e.dirs[q], strict=True))
+
+    def follow(first, back):
         end = first
-        for _ in range(distance // 2):
+        for _ in range(board.span // 2):
             p = lvs.shift(end, back)
             ahead = lvs.shift(p, back)
             support = lvs.shift(p, lvs.DOWN)
@@ -382,8 +394,40 @@ def _corridor(board, t):
             contacts.update((p, support, end))
             end = ahead
         paths.append([list(end), list(first)])
-    require(len(contacts) == 3 * board.width * board.span, "incomplete transported words")
+        return end
+
+    arms = {depth(p, t.front[i // 2]) for i, p in enumerate(t.masks)}
+    require(arms in ({4}, {4 + board.span}), "physical corridor disagrees with selector placement")
+    receiving = bool(board.span and arms == {4})
+    for i, q in enumerate(t.front):
+        source = board.inputs[i]
+        back = e.dirs[q]
+        require(
+            depth(source, q) - 5 == board.span and board.span >= 0 and board.span % 2 == 0,
+            "physical corridor disagrees with span",
+        )
+        offset = 4 if receiving else (1 if not e.subtract and i < board.width else 2)
+        start = follow(lvs.shift(q, back, offset), back)
+        if receiving:
+            require(e.driven[start] == [source], "missing direct binary launch")
+    extra = {}
+    if receiving:
+        # A single physical copy of sel accompanies A and I. The high-fanout
+        # selector tree and the MUX sit entirely at the receiving end.
+        back = e.dirs[t.front[0]]
+        lever = board.inputs[-3]
+        launch = lvs.shift(lever, lvs.UP)
+        target = lvs.shift(launch, back, -board.span)
+        require(
+            depth(launch, t.front[0]) == board.span + 8
+            and follow(target, back) == launch
+            and e.driven[launch] == [lever],
+            "detached selection corridor",
+        )
+        extra = dict(mux="receiver", data_tracks=2 * board.width, control_tracks=1)
+    require(len(contacts) * 2 == 3 * len(paths) * board.span, "incomplete transported words")
     return dict(
+        **extra,
         span=board.span,
         tracks=len(paths),
         corridor_rt=board.span // 2,
@@ -542,7 +586,146 @@ def probes(board):
     return t.front + t.back, expect
 
 
-def estimate(board, rows, *, warmup=32, sentinel=1):
+class _Activity:
+    """Observe real chain edges and control fanout, independent of lamp correctness."""
+
+    weights = dict(lever=18, repeater=6, torch=42, powered=12, level=6, lock=6)
+
+    def __init__(self, board, trace, rows, lo, hi):
+        e = trace.network
+        self.kinds = {
+            p: "lock"
+            if p in e.locks
+            else "powered"
+            if p in e.subtract
+            else "torch"
+            if k in lvs.TORCH
+            else "lamp"
+            if k == lvs.LAMP
+            else k
+            for p, k in e.kinds.items()
+        }
+        self.events = Counter()
+        self.clocks = {}
+        self.controls = {}
+        self.counts = Counter()
+        self.apertures = {}
+        for root, bank, key in zip(
+            board.inputs[-2:], (trace.front, trace.back), ("sample", "commit"), strict=True
+        ):
+            control = {root}
+            for q in bank:
+                p = e.locks[q]
+                while p not in control:
+                    control.add(p)
+                    (p,) = e.inputs_by_device[p]
+            require(control.isdisjoint(self.clocks), "overlapping control trees")
+            self.clocks.update({p: (root, 2 * e.arr[p]) for p in control})
+            k = board.inputs.index(root)
+            self.controls[root] = [
+                n for n in range(lo, hi) if rows[n].drive[k] != (rows[n - 1].drive[k] if n else "0")
+            ]
+            edges = len(self.controls[root])
+            self.apertures[key] = dict(
+                sinks=len(bank),
+                driver_counts=dict(Counter(self.kinds[p] for p in control)),
+                source_edges=edges,
+                side_rt=e.arr[e.locks[bank[0]]],
+                locked_field_changes=len(bank) * edges,
+            )
+        physical = _corridor(board, trace)
+        self.tracks = {}
+        self.depth = physical["corridor_rt"]
+        self.receiving = physical.get("mux") == "receiver"
+        self.width = board.width
+        self.wanted = [0] * physical["tracks"]
+        self.launches = [[] for _ in self.wanted]
+        self.start = [[] for _ in self.wanted]
+        self.seen = {}
+        for lane, (launch, landing) in enumerate(physical["corridor_endpoints"]):
+            if self.depth:
+                axis = tuple((a - b) // board.span for a, b in zip(landing, launch, strict=True))
+                for j in range(self.depth):
+                    p = lvs.shift(launch, axis, 2 * j + 1)
+                    self.tracks[p] = (lane, j)
+                    self.seen[p] = 0
+        if not self.depth:
+            return
+
+        def word(drive):
+            if self.receiving:
+                return drive[:-2]
+            return drive[: self.width] + (
+                drive[self.width : 2 * self.width] if drive[-3] == "1" else drive[: self.width]
+            )
+
+        last = word(rows[lo - 1].drive) if lo else "0" * len(self.wanted)
+        for n, row in enumerate(rows[lo:hi], lo):
+            now = word(row.drive)
+            for j, (a, b) in enumerate(zip(last, now, strict=True)):
+                self.wanted[j] += int(a != b)
+                if self.receiving and a != b:
+                    self.launches[j].append((n, 2, 15 * int(b)))
+            last = now
+
+    def observe(self, p, n, dt, value):
+        self.events[self.kinds[p]] += 1
+        if p in self.clocks:
+            root, target = self.clocks[p]
+            expected = self.controls[root]
+            k = self.counts[p]
+            require(
+                k < len(expected) and n == expected[k] and dt == target,
+                "actuator delay disagrees with extracted control",
+            )
+            self.counts[p] += 1
+        if p in self.tracks:
+            lane, j = self.tracks[p]
+            edge = (n, dt - 2 * j, value)
+            history = self.start[lane]
+            if not j:
+                history.append(edge)
+            else:
+                k = self.seen[p]
+                require(
+                    k < len(history) and history[k] == edge, "spurious or reordered corridor edge"
+                )
+            self.seen[p] += 1
+
+    def result(self, cycles):
+        require(
+            all(self.counts[p] == len(self.controls[root]) for p, (root, _) in self.clocks.items()),
+            "missing strobe edge or repeated actuator",
+        )
+        require(
+            all(self.seen[p] == len(self.start[lane]) for p, (lane, _) in self.tracks.items()),
+            "lost repeated data edge",
+        )
+        actual = [len(history) for history in self.start]
+        require(all(a >= b for a, b in zip(actual, self.wanted, strict=True)), "lost bus state")
+        if self.receiving:
+            require(self.start == self.launches, "raw word or select waveform changed in transit")
+
+        def split(values):
+            n = self.width
+            return [sum(values[:n]), sum(values[n : 2 * n]), sum(values[2 * n :])]
+
+        converted = {k: self.weights.get(k, 0) * v / cycles for k, v in sorted(self.events.items())}
+        return dict(
+            device_activity={k: v / cycles for k, v in sorted(self.events.items())},
+            estimated_calls_by_kind=converted,
+            estimated_calls_without_walls_or_lock_changes=sum(converted.values()),
+            strobe_activity=self.apertures,
+            corridor_depth=self.depth,
+            corridor_labels=["A", "I" if self.receiving else "T", "sel"],
+            required_edges_per_stage=split(self.wanted),
+            observed_edges_per_stage=split(actual),
+            corridor_transitions=sum(self.seen.values()),
+            extra_corridor_transitions=self.depth * (sum(actual) - sum(self.wanted)),
+        )
+
+
+def estimate(board, rows, *, warmup=32, sentinel=1, activity_audit=False):
     """Model all exposed and hidden transitions, including the 14 GT quiet window."""
     from rededa.verify import preview
     from rededa.verify.ticks import Network
@@ -552,6 +735,7 @@ def estimate(board, rows, *, warmup=32, sentinel=1):
     require(0 <= lo < hi <= len(rows) and not len(rows) % GROUP, "invalid bridge sweep")
     t = _trace(board)
     e = t.network
+    audit = _Activity(board, t, rows, lo, hi) if activity_audit else None
     slot = 2 * (max(e.arr.values()) + sum(t.arrivals)) + 96
     prev = "0" * len(board.inputs)
     initial = _levels(board, t, prev, "0" * len(board.outputs), "0" * len(t.front))
@@ -584,6 +768,8 @@ def estimate(board, rows, *, warmup=32, sentinel=1):
             i, dt = divmod(network.now - 1, slot)
             last[i] = max(last[i], dt)
             activity[i] += 1
+            if audit and lo <= i < hi:
+                audit.observe(p, i, dt, value)
             index = idx.get(p)
             if index is None:
                 return
@@ -616,6 +802,7 @@ def estimate(board, rows, *, warmup=32, sentinel=1):
     count = (hi - lo) // GROUP
     return dict(
         status="PASS",
+        **(audit.result(count) if audit else {}),
         cycles=count,
         blocks=len(board.blocks),
         sample_rt=t.arrivals[0],

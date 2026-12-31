@@ -110,7 +110,8 @@ def test_two_open_banks_and_inactive_old_states(subtract):
 def test_both_latch_stages_and_lamps_are_checked_at_every_game_tick(small):
     rows = workload.observed(8)
     result = bb.estimate(small, rows, warmup=0, sentinel=0)
-    assert result["cycles"] == 32 + 16 + 512
+    assert result["cycles"] * workload.GROUP == len(rows)
+    assert result["cycles"] >= 32 + 16 + 512
     assert result["lamp_edges"] == result["commit_edges"] > 0 and result["sample_edges"] > 0
     assert not result["extra_lock_edges"] and not result["extra_output_edges"]
     assert len(result["mean_phase_ticks"]) == 5
@@ -149,3 +150,53 @@ def test_native_layout_failures_cannot_hide_behind_nominal_pins(small):
     b.blocks[9, 90, 35] = "cyan_concrete"
     with pytest.raises(ValueError, match="backing"):
         bb.extract(b)
+
+
+def test_receiver_transports_the_two_raw_words_and_one_real_select(tmp_path):
+    plain = bb.build(32)
+    assert plain == bb.build(32, 0, mux="receiver")
+    for distance in (64, 96, 128):
+        source = bb.build(32, distance)
+        board = bb.build(32, distance, mux="receiver")
+        assert board.inputs == source.inputs
+        assert board.late == plain.late and board.outputs == plain.outputs
+        _, report = bb.extract(board)
+        assert report["mux"] == "receiver"
+        assert report["tracks"] == report["data_tracks"] + report["control_tracks"] == 65
+        assert (
+            report["corridor_blocks"]
+            == len(board.blocks) - len(plain.blocks)
+            == 195 * distance // 2
+        )
+        assert len(board.blocks) - len(source.blocks) == 3 * distance // 2
+        assert report["sample_rt"] == report["capture_rt"] == 28
+        assert report["delay_rt"] == 51 + distance // 2
+        a, b = report["corridor_endpoints"][-1]
+        assert a[:2] == b[:2] and b[2] - a[2] == distance
+    small = bb.build(8, 16, mux="receiver")
+    signed = bb.certify(small, tmp_path)
+    assert signed["checked_bits"] == 165 and signed["control_tracks"] == 1
+    assert bb.certify(bb.load(tmp_path), tmp_path, replay=True) == signed
+    a, _ = signed["corridor_endpoints"][-1]
+    p = a[0], a[1], a[2] + 1
+    small.blocks[p] = small.blocks[p].replace("delay=1", "delay=2")
+    with pytest.raises(ValueError, match="straight binary"):
+        bb.extract(small)
+
+
+def test_receiver_eliminates_internal_wire_pulses_without_changing_latch_timing():
+    rows = workload.apply(8, [(0, 0, 0), (255, 0, 1), (0, 255, 0), (255, 0, 1), (0, 0, 0)])
+    results = [
+        bb.estimate(bb.build(8, 16, mux=side), rows, warmup=0, sentinel=0, activity_audit=True)
+        for side in ("sender", "receiver")
+    ]
+    sender, receiver = results
+    assert sender["strobe_activity"] == receiver["strobe_activity"]
+    assert sender["extra_corridor_transitions"] > 0
+    assert receiver["extra_corridor_transitions"] == 0
+    assert receiver["required_edges_per_stage"] == receiver["observed_edges_per_stage"]
+    assert receiver["corridor_labels"] == ["A", "I", "sel"]
+    assert receiver["corridor_transitions"] == sum(receiver["required_edges_per_stage"]) * 8
+    assert receiver["strobe_activity"]["sample"]["source_edges"] == 10
+    assert receiver["strobe_activity"]["commit"]["sinks"] == 17
+    assert not receiver["extra_lock_edges"] and not receiver["extra_output_edges"]
