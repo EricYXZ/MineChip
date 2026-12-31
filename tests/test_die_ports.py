@@ -14,7 +14,7 @@ from rededa.synth import registers
 from test_anvil import C, I, S, write_fixture
 
 
-def _die(*, branch=False, initial=0, inverse=False):
+def _die(*, branch=False, initial=0, inverse=False, z_origin=8):
     """One actual wall DFF with a direct or vertically restored Q contact."""
     p = Geometry(clock="clk", base=66)
     p.depth, p.top, p.pins = 2, 74, {}
@@ -46,7 +46,7 @@ def _die(*, branch=False, initial=0, inverse=False):
         p.blocks[p.events[0]["receiver"]] = "waxed_copper_bulb[lit=true]"
 
     def place(point):
-        return list(lvs.shift(point, (12, 0, 8)))
+        return list(lvs.shift(point, (12, 0, z_origin)))
 
     return dict(
         format="weave/2",
@@ -238,3 +238,86 @@ def test_anvil_rejects_stale_branch_level_and_forward_blockage(tmp_path):
 
     report = _save(tmp_path, layout, change=obstruction)
     assert report["counts"]["pad_access"] == report["counts"]["pad_electrical"] == 1
+
+
+def _paired_escape(layout, blocks, initial):
+    """Two real inverters restore Q. Only the inner part is negative."""
+    pin = _output(layout)
+    root = tuple(pin["socket"])
+
+    def at(k):
+        return lvs.shift(root, lvs.SIDE["south"], k)
+
+    for offset in (1, 4):
+        blocks[at(offset)] = ("redstone_wall_torch[facing=south,lit="
+                              + str(bool(initial) ^ (offset == 1)).lower() + "]")
+    for offset in (2, 5, 7):
+        blocks[at(offset)] = ("repeater[facing=north,delay=1,locked=false,powered="
+                              + str(bool(initial) ^ (offset == 2)).lower() + "]")
+        blocks[lvs.shift(at(offset), lvs.DOWN)] = "glass"
+    for offset in (3, 6):
+        blocks[at(offset)] = "white_concrete"
+    contact = list(at(7))
+    socket = list(at(6))
+    route = dict(mode="route", old_contact=pin["contact"], old_socket=pin["socket"],
+                 contact=contact, socket=socket, kind="output", delay_rt=5, delta_rt=4,
+                 points=[list(at(k)) for k in (0, 3, 6, 7)])
+    layout["io_package"] = dict(routes=[route])
+    layout["outputs"][pin["name"]] = contact
+    pin.update(contact=contact, socket=socket)
+    if pin.get("source") != "logic":
+        layout["registers"]["ff"]["branch"] = socket
+    layout["blocks"] = [[*p, v] for p, v in blocks.items()]
+    return [at(k) for k in (1, 2, 4, 5)]
+
+
+@pytest.mark.parametrize("initial", [0, 1])
+@pytest.mark.parametrize("branch", [False, True])
+def test_packaged_escape_preserves_each_intermediate_phase(tmp_path, initial, branch):
+    # Keep both the exposed pad and its one-block inspection margin in the fixture chunk.
+    layout = _die(branch=branch, initial=initial, z_origin=7)
+    blocks = lvs.layout_blocks(layout)
+    signals = delivery._park(layout, blocks)
+    taps = _paired_escape(layout, blocks, initial)
+    entities = [
+        C(x=I(x), y=I(y), z=I(z), id=S("minecraft:comparator"), OutputSignal=I(value))
+        for (x, y, z), value in signals.items()
+    ]
+    write_fixture(tmp_path, blocks, entities=entities)
+    result = anvil.audit(tmp_path, layout)
+    assert result["status"] == "PASS", result["differences"]
+    for point in taps:
+        raw = blocks[point]
+        field = "lit" if raw.startswith("redstone_wall_torch") else "powered"
+        current = lvs.parse(raw)[1][field]
+        stale = "false" if current == "true" else "true"
+        altered = dict(blocks)
+        altered[point] = raw.replace(f"{field}={current}", f"{field}={stale}")
+        write_fixture(tmp_path, altered, entities=entities)
+        failure = anvil.audit(tmp_path, layout)
+        assert failure["counts"] == {"output_driver_phase": 1}
+        assert failure["differences"][0]["position"] == list(point)
+
+
+@pytest.mark.parametrize("initial", [0, 1])
+def test_packaged_logic_escape_reads_the_source_torch_not_the_last_buffer(initial):
+    layout = dict(distributed_io=True, registers={}, outputs={"external": [8, 67, 9]},
+                  pads=[dict(kind="output", name="external", facing="south",
+                             contact=[8, 67, 9], socket=[8, 67, 8], source="logic")])
+    data = {(8, 67, 8): "white_concrete", (8, 66, 8): f"redstone_torch[lit={str(bool(initial)).lower()}]"}
+    taps = _paired_escape(layout, data, initial)
+    problems = []
+
+    def verify(p, prop, want, reason):
+        state = lvs.parse(data[p])[1]
+        if state[prop] != str(bool(want)).lower():
+            problems.append((p, reason))
+
+    def visit():
+        anvil._distributed_ports(layout, data, (8, 65, 8), (8, 67, 15), {}, pytest.fail, verify)
+
+    visit()
+    assert not problems
+    data[taps[1]] = f"repeater[facing=north,powered={str(bool(initial)).lower()}]"
+    visit()
+    assert problems == [(taps[1], "output_driver_phase")]

@@ -707,15 +707,17 @@ def _distributed_ports(layout, blocks, lo, hi, projection, issue, check_flag):
             continue
         contact = _pos(pin["contact"])
         if pin["tap"] == "logic":
-            driver = _pos(pin["drivers"][0])
+            # The last driver is the original logic torch. A package may
+            # have put one or more repeaters between it and the outside pin.
+            driver = surface.logic_paths[contact][-1]
             expected = surface.at(driver)[1].get("lit") == "true"
             check_flag(contact, "powered", expected, "combinational_output")
-            continue
-        reg = layout["registers"][pin["register"]]
-        expected = projection[_pos(reg["q"])]
-        check_flag(contact, "powered", expected, "registered_output")
+        else:
+            reg = layout["registers"][pin["register"]]
+            expected = projection[_pos(reg["q"])]
+            check_flag(contact, "powered", expected, "registered_output")
         # A forged output level cannot hide a broken branch. Every level
-        # between the physical Q and the terminal must agree with the Q.
+        # must agree with its independently recovered polarity at this site.
         for point, inverted in surface.paths[contact]:
             field = "lit" if surface.at(point)[0] in lvs.TORCH else "powered"
             check_flag(point, field, bool(expected) ^ inverted, "output_driver_phase")

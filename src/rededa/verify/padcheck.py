@@ -170,7 +170,13 @@ class _Surface:
         if p in self.output_routes:
             from .hybrid_package import output_path
             root, chain, _ = output_path(self, p, socket, self.output_routes[p])
-            prefix = [(q, False) for q in chain[1:]]
+            # Walk back from the positive contact. A torch's *output* has the
+            # current phase, only its input and earlier drivers change phase.
+            phase = False
+            for q in chain[1:]:
+                prefix.append((q, phase))
+                phase ^= self.at(q)[0] in lvs.TORCH
+            require(not phase, "POLARITY", p, "inverted package extension")
         else:
             root = socket
         if logic:
@@ -179,6 +185,7 @@ class _Surface:
             require(len(sources) == 1 and self.at(next(iter(sources)))[0] in lvs.TORCH,
                     "DRIVER", root, "logic landing needs its own vertical inverter")
             self.logic_paths[p] = [p, *(q for q, _ in prefix), next(iter(sources))]
+            self.paths[p] = prefix
             return dict(device="repeater", delay_rt=1, tap="logic")
         require(len(owners) == 1, "REGISTER", socket, "expected one registered Q or branch")
         [(name, key)] = owners
