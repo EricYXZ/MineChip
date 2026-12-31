@@ -31,9 +31,58 @@ from ..verify.qualify import read
 FORMAT = "minechip/package-flow-1"
 
 
+class UnsupportedPackage(ValueError):
+    """Only an explicit front-end or physical-interface mismatch may be skipped."""
+
+
 def _check(condition, message):
     if not condition:
         raise ValueError("I/O package: " + message)
+
+
+def _paths(bare_project, dest):
+    """Only the literal packaged/ child may be written under a frozen project."""
+    raw_src, raw_out = Path(bare_project).absolute(), Path(dest).absolute()
+    src, out = raw_src.resolve(), raw_out.resolve()
+    if raw_out == raw_src / "packaged":
+        _check(
+            raw_out.name == "packaged" and raw_src == src and raw_out == out
+            and out == src / "packaged"
+            and not any(
+                p.is_symlink() or getattr(p, "is_junction", lambda: False)()
+                for p in (raw_out, *raw_out.parents)
+            ),
+            "redirected packaged destination",
+        )
+        _check(not (src.parent / "io-package.json").exists(), "cannot nest into a signed snapshot")
+    else:
+        _check(
+            not raw_out.is_relative_to(raw_src) and not raw_src.is_relative_to(raw_out)
+            and not out.is_relative_to(src) and not src.is_relative_to(out),
+            "overlapping projects",
+        )
+    _check(not out.exists() or out.is_dir() and not any(out.iterdir()), "destination must be empty")
+    return src, out
+
+
+def _interface(src):
+    """Check actual backend capabilities without dispatching on any RTL identifier."""
+    recipe, seal = read(src / "recipe.json"), read(src / "closure.json")
+    if "io_package" in recipe:
+        raise UnsupportedPackage("already a packaged project")
+    if recipe.get("frontend") != "native" or recipe.get("proof_engine") != "redproof-native":
+        raise UnsupportedPackage("native RTL and RedProof source archive required")
+    if seal.get("status") == "LOCAL_TERMINALS":
+        raise UnsupportedPackage("no signed external pad interface")
+    if "pipeline" in recipe or "reuse" in recipe:
+        raise UnsupportedPackage("pipeline or incremental placement has its own checkpoint contract")
+    physical = recipe.get("physical", {})
+    if physical.get("macro") in ("rom", "sram"):
+        raise UnsupportedPackage("standalone array programming interface")
+    if physical.get("lamp_panel"):
+        raise UnsupportedPackage("explicit multi-row display panel requires its original pin matrix")
+    if physical.get("input_span") is not None or physical.get("clock_span") is not None:
+        raise UnsupportedPackage("explicit fixed-span trunk must retain its original endpoint")
 
 
 def _parent(folder):
@@ -75,6 +124,8 @@ def _snapshot(src, out, contract):
     """Keep the complete proof-bearing input. Only reuse source-side products."""
     snapshot = out / "bare"
     for name in (*contract["bindings"], "report.json", "signoff.json", "closure.json"):
+        _check(Path(name).parts[0] != "packaged" and not (src / name).resolve().is_relative_to(out),
+               "a package cannot be its own input")
         _copy_file(src, snapshot, name)
     if (src / "domains.json").is_file():
         if "domains.json" not in contract["bindings"]:
@@ -92,7 +143,7 @@ def _snapshot(src, out, contract):
     for name in contract["bindings"]:
         if name in sources or name.startswith(folders):
             _copy_file(snapshot, out, name)
-        if name.startswith("masters/") and name.endswith("/manifest.json"):
+        if name.startswith("masters/") and name.endswith("/manifest.json") and len(Path(name).parts) == 3:
             # A frozen master's own manifest can also bind its browser
             # view, which is normally outside the top-level signoff set.
             for entry, digest in read(snapshot / name)["files"].items():
@@ -159,6 +210,13 @@ def audit_contract(out, layout, recipe, report):
         and record["audit"]["bare_delay_rt"] == read(folder / "report.json")["delay_rt"],
         "physical package report differs",
     )
+    if recipe.get("display"):
+        from ..verify.evidence_audit import required_chunks
+
+        def footprint(target):
+            return set(required_chunks((target / "place.mcfunction").read_text(encoding="utf8").splitlines()))
+
+        _check(footprint(out) <= footprint(folder), "display acquires additional loaded chunks")
     return record
 
 
@@ -231,11 +289,15 @@ def _report(out, layout, extractor, actual, record, timeout_ms):
     if "die_shape" in core:
         core["die_shape"] = die_shape.from_layout(layout)
         core["shape_penalty"] = die_shape.penalty(core["die_shape"])
+    if "chunk_fit" in core:
+        core["chunk_fit"] = dict(core["chunk_fit"], after=record["finished"]["loaded_chunks"])
     if layout.get("instances"):
         report.update(
             die=layout["die"], core_box=layout["core"], macro_instances=len(layout["instances"]),
             masters=len({inst["master"] for inst in layout["instances"]}),
         )
+    if "display" in layout:
+        report["display"] = layout["display"]
     pins = padcheck.verify(layout, actual)
     dump(out / "pin-map.json", pins)
     report["pads"] = {k: v for k, v in pins.items() if k != "pins"}
@@ -314,6 +376,22 @@ def _emit(out, layout, recipe, report):
     # The production writer serializes the common fields of a new router
     # object. Retain the exact overlay, pad provenance and original die body.
     dump(out / "layout.json", layout)
+    if recipe.get("display"):
+        from ..export import showcase
+
+        # Use the frozen core projection. An abstract inferred from the
+        # finished assembly might classify the open beams as core material.
+        scene = showcase.design(layout)
+        _check(scene["stats"] == layout["display"], "inconsistent exhibition")
+        place = out / "place.mcfunction"
+        commands = scene.pop("commands")
+        body = place.read_text(encoding="utf8")
+        place.write_text("\n".join([*commands, body]), encoding="utf8")
+        dump(out / "showcase.json", scene)
+        dump(out / "views.json", dict(
+            width=1920, height=1200, renderDistance=12, time=4500, nightVision=True,
+            views=[dict(name=k, pose=v) for k, v in scene["views"].items()],
+        ))
     plan = die.manifest(layout)
     if layout.get("instances"):
         from ..pnr import macrogen
@@ -342,23 +420,29 @@ def build(bare_project, dest, *, timeout_ms=600_000):
     return _build(bare_project, dest, timeout_ms=timeout_ms)
 
 
+def automatic(project, *, timeout_ms=600_000):
+    """CLI hook. Only known inapplicable interfaces are returned as UNSUPPORTED.
+
+    A failed source audit, route, proof or export raises its original error.
+    World qualification is a separate call to weave.release(result["directory"]).
+    """
+    try:
+        result = build(project, Path(project) / "packaged", timeout_ms=timeout_ms)
+    except UnsupportedPackage as exc:
+        return dict(status="UNSUPPORTED", reason=str(exc))
+    return dict(result, status=result["closure"]["status"])
+
+
 def _build(bare_project, dest, *, timeout_ms, checkpoint=None):
     from . import constraints
     from ..export import delivery
 
     start = time.perf_counter()
-    src, out = Path(bare_project).resolve(), Path(dest).resolve()
-    _check(not out.is_relative_to(src) and not src.is_relative_to(out), "overlapping projects")
-    _check(not out.exists() or out.is_dir() and not any(out.iterdir()), "destination must be empty")
+    src, out = _paths(bare_project, dest)
     _check(type(timeout_ms) is int and timeout_ms > 0, "positive proof budget required")
+    _interface(src)
     contract = _parent(src)
     _check(closure.gate(src) == contract, "bare preflight changed")
-    recipe = read(src / "recipe.json")
-    _check(
-        not recipe["display"] and recipe.get("proof_engine") == "redproof-native"
-        and recipe.get("frontend") == "native",
-        "expected a native physical die without a presentation scene",
-    )
     out.mkdir(exist_ok=True, parents=True)
     _snapshot(src, out, contract)
     folder = out / "bare"

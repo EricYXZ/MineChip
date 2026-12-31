@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -35,7 +36,7 @@ def _fixture(*, cover=True, geometry=False, lanes=((3, 0), (11, 14))):
     if cover:
         m.put((7, 73, 3), "gray_stained_glass")
     if geometry:
-        m.stages = [{"stage": 0, "y": 64}]
+        m.stages = [{"stage": 0, "y": 64, "axis": "X", "nets": []}]
         m.refresh()
         return m
     return json.loads(json.dumps(m.layout("fixture")))
@@ -135,7 +136,7 @@ def test_original_underfed_walls_still_replay_and_never_pad_the_frame(monkeypatc
     assert hybrid_package.audit(bare, board)["status"] == "PASS"
 
 
-def _signed_pass_through(out):
+def _signed_pass_through(out, *, display=False):
     """A complete two-lane signed input independent of optimizer candidate choices."""
     from minechip.paths import PROCESS
     from rededa import closure, constraints, formal, optimize, padcheck
@@ -153,7 +154,7 @@ def _signed_pass_through(out):
     dump(out / "vectors.json", vectors)
     dump(out / "states.json", [""] * len(vectors))
     dump(out / "lab.json", {"maxTicks": 512, "settleTicks": 1024})
-    layout = emission.chip_files(geometry, "fixture", out, vectors, 64)
+    layout = emission.chip_files(geometry, "fixture", out, vectors, 64, display=display)
     layout["idle_outputs"] = dict.fromkeys(layout["outputs"], 0)
     dump(out / "layout.json", layout)
     actual = lvs.extract(layout)
@@ -163,7 +164,7 @@ def _signed_pass_through(out):
     proof = formal.prove([source], "fixture", actual.graph, out / "formal")
     assert proof["status"] == "PROVED"
     recipe = dict(top="fixture", files=[source.name], parameters={}, defines=[], frontend="native",
-                  proof_engine="redproof-native", display=False, physical=dict(io="pads"))
+                  proof_engine="redproof-native", display=display, physical=dict(io="pads"))
     dump(out / "recipe.json", recipe)
     process = json.loads(PROCESS.read_bytes())
     dump(out / "process.json", process)
@@ -203,3 +204,42 @@ def test_standalone_project_replays_original_and_new_proof_and_rejects_swaps(tmp
     evidence.write_bytes(evidence.read_bytes() + b"invalid")
     with pytest.raises(ValueError, match="bare evidence"):
         closure.gate(dest)
+
+
+@pytest.mark.parametrize("display", [False, True])
+def test_automatic_uses_only_its_explicit_child_and_leaves_source_signed(tmp_path, display):
+    from rededa import closure
+    from rededa.synth import package_flow
+
+    src = tmp_path / "chip"
+    _signed_pass_through(src, display=display)
+    original = closure.gate(src)
+    result = package_flow.automatic(src)
+    dest = src / "packaged"
+    assert result["directory"] == dest.resolve()
+    assert result["status"] == "LAYOUT_PROVED"
+    assert (dest / "showcase.json").exists() is display
+    assert not (dest / "bare/packaged").exists()
+    assert closure.gate(src) == original
+    assert package_flow.verify(dest)["io_package"]["audit"]["contacts"] == 4
+    assert package_flow.automatic(dest)["status"] == "UNSUPPORTED"
+    with pytest.raises(ValueError, match="nested|nest into"):
+        package_flow.build(dest / "bare", dest / "bare/packaged")
+
+
+def test_automatic_rejects_a_redirected_child_before_reading_any_rtl(tmp_path):
+    from rededa.synth import package_flow
+
+    src = tmp_path / "chip"
+    src.mkdir()
+    elsewhere = tmp_path / "existing"
+    elsewhere.mkdir()
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(elsewhere), str(src / "packaged"))
+    else:
+        (src / "packaged").symlink_to(elsewhere, target_is_directory=True)
+    with pytest.raises(ValueError, match="redirected"):
+        package_flow.automatic(src)
+    assert not list(elsewhere.iterdir())

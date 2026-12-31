@@ -143,7 +143,7 @@ def _frame(r):
     return frame
 
 
-def package(layout):
+def package(layout, *, trim=None):
     """Return a separate packaged board without modifying the caller's bare geometry."""
     check(
         "io_package" not in layout
@@ -158,7 +158,13 @@ def package(layout):
         "bare geometry disagrees with its declared extents",
     )
     cells = _mask(layout)
-    r = Routing(layout, _Access(cells)).run()
+    from . import io_package_trim
+
+    r = Routing(layout, _Access(cells))
+    shortened = trim is not False and io_package_trim.apply(r)
+    if not shortened:
+        check(trim is not True, "no isolated, shrinkable input/output hull")
+        r.run()
     active_bounds=_bounds(r.b.keys())
     frame = _frame(r)
     rows = []
@@ -203,10 +209,20 @@ def package(layout):
         result.update(low=lo,high=hi,size=size)
         if "die" in layout:
             result["die"]=dict(low=lo,high=hi)
+    if "display" in layout:
+        from ..export import showcase
+
+        # Passive labels and camera positions follow the *new* switch faces.
+        # Keep the complete original exhibition in the reversible header.
+        keys = ("spawn", "yaw", "pitch", "display")
+        old.update({k: layout[k] for k in keys})
+        scene = showcase.design(result)
+        result.update(spawn=scene["spawn"], yaw=scene["yaw"], pitch=scene["pitch"],
+                      display=scene["stats"])
     bare = measure(layout)
     finished = measure(result)
     check(
-        {chunk(p) for p in r.b} == r.tickets, "package must use exactly the original loaded chunks"
+        {chunk(p) for p in r.b} == r.tickets, "frame changes the functional loading footprint"
     )
     result["io_package"] = dict(
         format=FORMAT,
