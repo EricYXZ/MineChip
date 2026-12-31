@@ -11,7 +11,7 @@ from contextlib import closing
 import pytest
 
 import minechip
-from rededa import masterbook as book, runtime, studio, showcase
+from rededa import formal, masterbook as book, runtime, studio, showcase
 
 STOCK = book.DEFAULT
 
@@ -58,24 +58,46 @@ def custom(tmp_path_factory):
     return path
 
 
-def test_minechip_hard_macro_is_imported(tmp_path):
+@pytest.fixture
+def stock_import(tmp_path):
     tmpl = next(m for m in book.templates() if m["id"] == "sram_2r1w_5x3")
     rtl = tmp_path / (tmpl["top"] + ".sv")
     rtl.write_text(tmpl["source"], encoding="utf8")
+    stock = book.records(STOCK)[tmpl["id"]]
+    manifest = book.checked(STOCK, stock)
+    proof = "formal/equivalence.json"
+    data = book.local(STOCK / tmpl["id"] / proof, manifest["files"][proof])
+    return rtl, stock, formal.engine_for(json.loads(data))
+
+
+def test_minechip_hard_macro_is_imported(tmp_path, stock_import):
+    # Slang binds the existing master. Its default proof engine can differ
+    # from the one used to build the local catalogue.
+    rtl, stock, engine = stock_import
     result = minechip.build(
-        rtl, out=tmp_path / "assembly", offline=True, physical={"effort": "fast"}, frontend="slang"
+        rtl, out=tmp_path / "assembly", offline=True, physical={"effort": "fast"},
+        frontend="slang", proof_engine=engine,
     )
     d = result["directory"]
     imported = json.loads((d / "library.json").read_bytes())["masters"][0]
-    stock = book.records(STOCK)[tmpl["id"]]
     assert imported["source"] == "imported"
     assert imported["manifest_sha256"] == stock["manifest_sha256"]
+    assert formal.engine_for(json.loads((d / "formal/equivalence.json").read_bytes())) == engine
     assert result["closure"]["formal"]["checked_bits"] == 21
     assert result["closure"]["status"] == "LAYOUT_PROVED"
     layout = json.loads((d / "layout.json").read_bytes())
     assert layout["brand"] == "MineChip"
     assert not list(d.glob("*.zip"))
     assert "MineChip" in (d / "index.html").read_text(encoding="utf8")
+
+
+def test_imported_hard_macro_rejects_conflicting_engine(tmp_path, stock_import):
+    rtl, _, engine = stock_import
+    other = "yosys-z3" if engine != "yosys-z3" else "redproof-native"
+    out = tmp_path / "wrong-engine"
+    with pytest.raises(ValueError, match=f"proof engine differs: requested {other}, found {engine}"):
+        minechip.build(rtl, out=out, offline=True, frontend="slang", proof_engine=other)
+    assert not (out / "signoff.json").exists()
 
 
 def test_identifiers_do_not_override_explicit_rtl(custom):
