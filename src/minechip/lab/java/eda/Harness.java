@@ -26,6 +26,8 @@ final class Harness {
     private final LabPlan plan;
     private final AutoClock osc;
     private final PrintWriter samples, states, timing, initial, events;
+    private final PrintWriter romLog;
+    private int romWrites;
     private final Map<BlockPos,String> names=new HashMap<>();
     private volatile boolean done;
     private Phase phase=Phase.LOADING;
@@ -60,6 +62,7 @@ final class Harness {
         timing=csv("timing.csv","vector,start_tick,sample_tick,elapsed_gt,quiet_gt,pending_ticks,changes,status");
         initial=csv("initial.csv","tick,inputs,clock,observed,observed_q,settled_gt,quiet_gt,pending_ticks,status");
         events=csv("events.csv","tick,vector,kind,detail");
+        romLog=plan.rom==null?null:csv("rom.csv","tick,vector,kind,levels,changed_cells,slots");
         if(plan.clock!=null)names.put(plan.clock,"clock");
         for(int i=0;i<plan.states.size();i++)names.put(plan.states.get(i),"Q"+i);
         for(int i=0;i<plan.watches.size();i++)
@@ -146,6 +149,11 @@ final class Harness {
         j.addProperty("tick",t);
         j.addProperty("vector",index);
         j.addProperty("total_vectors",osc==null?plan.cases.size():plan.osc.edges.size());
+        if(plan.rom!=null) {
+            j.addProperty("rom_blind",true);
+            j.addProperty("rom_writes",romWrites);
+            j.addProperty("rom_cells",plan.rom.cells.size());
+        }
         if(osc!=null)osc.summary(j);
         j.addProperty("errors",errors);
         j.addProperty("fast",plan.fast);
@@ -227,6 +235,7 @@ final class Harness {
                 initial.println(t+","+a+","+clock()+","+o+","+q+","+(t-start)+","+quiet()+","+pending+","+(ok?"PASS":"FAIL"));
                 initial.flush();
                 if(!ok)throw new IllegalStateException("unexpected initial inputs="+a+" or registered state="+q);
+                if(plan.rom!=null)romSample("startup",0);
                 Meter.profile(level,plan);
                 if(plan.buildOnly)finish();
                 else if(osc!=null){phase=Phase.AUTO;osc.prepare();}
@@ -242,7 +251,11 @@ final class Harness {
                 var v=plan.cases.get(index);
                 String a=inputs(),o=outputs(),q=bits(plan.states);
                 boolean qok=v.state().isEmpty()||v.state().equals(q);
-                String result=(a.equals(v.drive())&&o.equals(v.expected())&&qok)?"PASS":"FAIL";
+                // Blank expected output in observation mode. PASS covers the
+                // physical I/O protocol only. The separate verifier checks all outputs.
+                boolean outputsOk=plan.rom==null?o.equals(v.expected()):v.expected().isEmpty();
+                String result=(a.equals(v.drive())&&outputsOk&&qok)?"PASS":"FAIL";
+                if(plan.rom!=null && !plan.rom.timed)romSample("settled",0);
                 states.println(index+","+t+","+a+","+clock()+","+v.state()+","+q+","+result+","+(!v.state().isEmpty()));
                 String probes=Probe.read(level,plan.probes);
                 if(probes.indexOf('?')>=0)throw new IllegalStateException("missing internal probe at vector "+index);
@@ -358,6 +371,8 @@ final class Harness {
         String drive=plan.cases.get(index).drive();
         event(t,"DRIVE",drive);
         Meter.begin(level,t);
+        if(plan.rom!=null && plan.rom.program && plan.rom.writes.containsKey(index))
+            programRom(server,plan.rom.writes.get(index));
         for(int j=0;j<plan.inputs.size();j++) {
             BlockPos pos=plan.inputs.get(j);
             BlockState st=level.getBlockState(pos);
@@ -370,6 +385,58 @@ final class Harness {
                 ((LeverBlock)st.getBlock()).pull(st,level,pos,player);
         }
         Meter.endTick();
+    }
+
+    /** No expected outputs are provided. Read full storage only outside
+     * the timed read workload. The programming and cold runs also retain
+     * one physical inventory read after every settled vector. */
+    private String romSample(String kind,int changed) {
+        var data=new StringBuilder(plan.rom.cells.size());
+        var slots=new StringBuilder();
+        for(BlockPos p:plan.rom.cells) {
+            if(plan.rom.cellBits==4) {
+                var b=barrel(p);
+                if(b.getContainerSize()!=27)throw new IllegalStateException("unexpected ROM container");
+                int strength=AbstractContainerMenu.getRedstoneSignalFromContainer(b);
+                data.append(Integer.toHexString(strength));
+                for(int i=0;i<27;i++) {
+                    var item=b.getItem(i);
+                    int count=item.isEmpty()?0:item.getCount();
+                    if(count<0 || count>64 || (count>0 && !item.is(Items.STONE)))
+                        throw new IllegalStateException("foreign ROM stack at "+p);
+                    slots.append(Character.forDigit(count>>4,16)).append(Character.forDigit(count&15,16));
+                }
+            } else {
+                var st=level.getBlockState(p);
+                if(!st.is(Blocks.LEVER))throw new IllegalStateException("missing ROM switch at "+p);
+                data.append(st.getValue(BlockStateProperties.POWERED)?'1':'0');
+            }
+        }
+        romLog.println(t+","+index+","+kind+","+data+","+changed+","+slots);
+        if(romLog.checkError())throw new IllegalStateException("ROM observation failed");
+        return data.toString();
+    }
+
+    private void programRom(MinecraftServer server,String payload) {
+        if(plan.reload || plan.rom==null || !plan.rom.program || !inputs().equals("00000")
+                || !payload.equals(plan.rom.writes.get(index)))
+            throw new IllegalStateException("unarmed or unlocked ROM write");
+        String old=romSample("before",0);
+        int changed=0;
+        for(int i=0;i<payload.length();i++) {
+            if(payload.charAt(i)==old.charAt(i))continue;
+            var p=plan.rom.cells.get(i);
+            if(plan.rom.cellBits==4)setBarrel(p,Character.digit(payload.charAt(i),16));
+            else {
+                var st=level.getBlockState(p);
+                if(!st.is(Blocks.LEVER))throw new IllegalStateException("missing ROM switch at "+p);
+                ((LeverBlock)st.getBlock()).pull(st,level,p,server.getPlayerList().getPlayers().getFirst());
+            }
+            ++changed;
+        }
+        ++romWrites;
+        if(!romSample("written",changed).equals(payload))
+            throw new IllegalStateException("ROM storage readback mismatch");
     }
 
     private BarrelBlockEntity barrel(BlockPos p) {
@@ -445,6 +512,10 @@ final class Harness {
     private void finish() throws IOException {
         phase=Phase.READBACK;
         status("RUNNING","reading block states");
+        if(plan.rom!=null) {
+            if(romWrites!=plan.rom.writes.size())throw new IOException("missing ROM action");
+            romSample("final",0);
+        }
         plan.dump(level);
         if(errors>0)throw new IllegalStateException(errors+" failed vectors");
         if(osc!=null)osc.verify();
@@ -477,6 +548,7 @@ final class Harness {
     private void close() {
         if(osc!=null)osc.close();
         samples.close();states.close();timing.close();initial.close();events.close();
+        if(romLog!=null)romLog.close();
         Meter.close();
         done=true;
     }

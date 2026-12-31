@@ -151,6 +151,7 @@ def _events(
     reload=False,
     air=(),
     snapshot=None,
+    blind=False,
 ):
     cold = snapshot is not None
     full = list(dict.fromkeys([*board.outputs, *board.watches, *air]))
@@ -158,13 +159,13 @@ def _events(
     counts = [0] * len(board.outputs)
     current = list(initial["observed"])
     require(len(current) == len(counts) and set(current) <= set("01"), "invalid initial lamps")
-    if cold:
+    if cold or (blind and reload):
         require(initial["observed"] == board.vectors[0][1], "lost output state on cold startup")
     else:
         require(not any(v == "1" for v in current), "charged measurement launch")
     changes = Counter() if cold else None
     wall = WallAudit(board) if cold else None
-    now = snapshot(0)[0].copy() if reload else {}
+    now = snapshot(0)[0].copy() if reload and cold else {}
     begin = ready = installed = complete = seen = done = 0
     active = last = -1
     outside = extra = all_extra = all_outside = edges = 0
@@ -274,7 +275,8 @@ def _events(
                 and sample["status"] == "PASS"
                 and sample["inputs"] == drive
                 and int(sample["tick"]) == tick
-                and sample["observed"] == sample["expected"] == lights == "".join(current),
+                and sample["expected"] == ("" if blind else lights)
+                and sample["observed"] == lights == "".join(current),
                 f"missing or changed sample or lamp edge at phase {i}",
             )
             if cold:
@@ -326,15 +328,18 @@ def _events(
         )
     )
     require(edges == targets + 2 * extra, "incomplete lamp watch history")
-    require(min(counts) > 0 and min(phase_delay, full_delay) >= 0, "untoggled output bit")
+    # A caller may flash arbitrary words, including a constant bit plane.
+    # Such ROMs can be checked for retention but not admitted for timing.
+    if not (cold and blind):
+        require(min(counts) > 0 and min(phase_delay, full_delay) >= 0, "untoggled output bit")
     return dict(
         output_edges=edges,
         extra_edge_pairs=extra,
         outside_capture_edges=outside,
         all_extra_edge_pairs=all_extra,
         all_outside_capture_edges=all_outside,
-        capture_delay_rt=phase_delay / 2,
-        end_to_end_delay_rt=full_delay / 2,
+        capture_delay_rt=phase_delay / 2 if phase_delay >= 0 else None,
+        end_to_end_delay_rt=full_delay / 2 if full_delay >= 0 else None,
         probe_levels=[len(bucket) for bucket in coverage],
         wall=wall.result() if cold else None,
     ), changes
@@ -353,9 +358,12 @@ def audit(
     reload=False,
     air=(),
     snapshot=None,
+    blind=False,
 ):
     """Audit one complete raw directory. A cold chain never supplies throughput samples."""
     cold = snapshot is not None
+    require(blind == ("romProbe" in config) and (not blind or cold or reload),
+            "unbound observation-only mode")
     first = board.group * warmup
     stop = len(board.vectors) - (0 if cold else board.group)
     require(
@@ -378,6 +386,7 @@ def audit(
         reload=reload,
         air=air,
         snapshot=snapshot,
+        blind=blind,
     )
     traffic = counters(path, timing, activity, chunks, first, stop, changes)
     require(sum(phase_calls) == traffic["neighbor_calls"], "call accounting mismatch")

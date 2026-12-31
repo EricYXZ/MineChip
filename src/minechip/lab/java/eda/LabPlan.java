@@ -30,6 +30,7 @@ final class LabPlan {
     }
     record EdgeSpec(String q,String out) {}
     final Oscillator osc;
+    final RomProbe rom;
     final String assembly;
     record Step(int line, BlockPos pos, Spec spec, String command) {}
     static final class Spec {
@@ -112,6 +113,7 @@ final class LabPlan {
         vectorSprintLimit=number("vectorSprintLimit",250_000,250_000,10_000_000);
         assembly=Files.isRegularFile(Path.of("assembly.txt")) ? parseAssembly() : null;
         if(assembly==null)parseSource();
+        rom=config.has("romProbe") ? new RomProbe(config.getAsJsonObject("romProbe")) : null;
         period=parseTests();
         quiet=number("quietTicks",14,12,10_000_000);
         minTicks=number("minTicks",Math.max(16,quiet),quiet,10_000_000);
@@ -124,6 +126,7 @@ final class LabPlan {
             clock=inputs.get(i);
         }
         osc=Files.exists(Path.of("osc.json")) ? new Oscillator() : null;
+        if(rom!=null)rom.check();
         if(!buildOnly && cases.isEmpty() && osc==null)throw new IllegalArgumentException("no test vectors");
         if(clock!=null && !inputs.contains(clock))
             throw new IllegalArgumentException("clock pin must also appear in the input list");
@@ -146,6 +149,80 @@ final class LabPlan {
         var value=config.getAsJsonPrimitive(key);
         if(!value.isBoolean())throw new IllegalArgumentException(key+" must be a boolean");
         return value.getAsBoolean();
+    }
+
+    /** A sealed observation-only protocol. Configurable media are physically
+     * disjoint from the address and capture levers. No output answers enter
+     * the JVM. Only the initial installation may carry programming payloads. */
+    final class RomProbe {
+        final int cellBits, width;
+        final boolean program, timed;
+        final List<BlockPos> cells;
+        final Map<Integer,String> writes=new LinkedHashMap<>();
+
+        RomProbe(JsonObject spec) throws Exception {
+            if(buildOnly || assembly!=null || !force || !fast || !dynamic || !failFast ||
+                    Files.exists(Path.of("osc.json")) || config.has("clockIndex"))
+                throw new IOException("blind ROM requires an isolated vector trial");
+            if(!spec.keySet().equals(Set.of("format","mode","cellBits","width","cells",
+                    "inspectionSha256","controlsSha256","certificateSha256")) ||
+                    !spec.get("format").getAsString().equals("minechip/observed-rom-1"))
+                throw new IOException("unknown ROM contract");
+            String mode=spec.get("mode").getAsString();
+            program=mode.equals("program");
+            timed=mode.equals("read");
+            if((!program && !timed && !mode.equals("verify")) || program==reload)
+                throw new IOException("no configuration writes on a resumed world");
+            cellBits=spec.get("cellBits").getAsBigDecimal().intValueExact();
+            width=spec.get("width").getAsBigDecimal().intValueExact();
+            if((cellBits!=1 && cellBits!=4) || (width!=8 && width!=16 && width!=32))
+                throw new IOException("invalid program medium or output width");
+            if(!hash(inspect).equals(spec.get("inspectionSha256").getAsString()) ||
+                    !hash(Path.of("test.txt")).equals(spec.get("controlsSha256").getAsString()) ||
+                    !spec.get("certificateSha256").getAsString().matches("[0-9a-f]{64}"))
+                throw new IOException("unbound ROM trial");
+            var positions=spec.getAsJsonArray("cells");
+            if(positions.size()!=16*width/cellBits)
+                throw new IOException("incomplete ROM contact table");
+            var seen=new HashSet<>(readback);
+            if(seen.size()!=readback.size())throw new IOException("non-unique ROM placement");
+            var ordered=new ArrayList<BlockPos>();
+            for(var point:positions) {
+                var coordinates=point.getAsJsonArray();
+                if(coordinates.size()!=3)throw new IOException("bad ROM point");
+                int[] xyz=new int[3];
+                for(int i=0;i<3;i++)xyz[i]=coordinates.get(i).getAsBigDecimal().intValueExact();
+                var p=new BlockPos(xyz[0],xyz[1],xyz[2]);
+                if(!seen.remove(p))throw new IOException("duplicate or nonphysical ROM point");
+                ordered.add(p);
+            }
+            cells=List.copyOf(ordered);
+        }
+
+        private String hash(Path file) throws Exception {
+            var md=java.security.MessageDigest.getInstance("SHA-256");
+            return HexFormat.of().formatHex(md.digest(Files.readAllBytes(file)));
+        }
+
+        void addWrite(String payload) throws IOException {
+            if(!program || reload || writes.size()>=2 || cases.isEmpty()
+                    || !cases.getLast().drive().equals("00000")
+                    || !(cellBits==1 ? binary(payload,cells.size()) : hex(payload,cells.size())))
+                throw new IOException("invalid or unparked ROM write");
+            writes.put(cases.size(),payload);
+            cases.add(new Vector("00000","",""));
+        }
+
+        void check() throws IOException {
+            if(inputs.size()!=5 || outputs.size()!=width || clock!=null || osc!=null ||
+                    !barrels.isEmpty() || !states.isEmpty() || initialQ!=null ||
+                    !bursts.isEmpty() || hexOutputs || writes.size()!=(program?2:0))
+                throw new IOException("incomplete or mixed ROM protocol");
+            var distinct=new HashSet<>(cells);
+            for(var list:List.of(inputs,outputs))for(var p:list)
+                if(!distinct.add(p) || !readback.contains(p))
+                    throw new IOException("aliased or absent control/output");
+        }
     }
 
     /** Explicit -Osc copies this file only for a separate, reloaded trial.
@@ -412,6 +489,15 @@ final class LabPlan {
             if(text.isEmpty()||text.startsWith("#"))continue;
             String[] a=text.split("\\s+");
             try {
+                if(rom!=null) {
+                    int fields=switch(a[0]) {
+                        case "in","out","probe","watch" -> 4;
+                        case "wait","observe","program" -> 2;
+                        default -> throw new IllegalArgumentException(
+                            "no expectations, pulses or alternate drives in ROM mode");
+                    };
+                    if(a.length!=fields)throw new IllegalArgumentException("extra ROM test operands");
+                }
                 switch(a[0]) {
                     case "in" -> inputs.add(include(a,1));
                     case "out", "hexout" -> {
@@ -455,6 +541,16 @@ final class LabPlan {
                             throw new IllegalArgumentException("test requires input, output and optional state bits");
                         cases.add(new Vector(a[1].equals("-")?"":a[1],a[2].equals("-")?"":a[2],a.length==4?a[3]:""));
                     }
+                    case "observe" -> {
+                        if(rom==null || a.length!=2)
+                            throw new IllegalArgumentException("observe requires a sealed ROM trial");
+                        cases.add(new Vector(a[1],"",""));
+                    }
+                    case "program" -> {
+                        if(rom==null || a.length!=2)
+                            throw new IllegalArgumentException("program requires a sealed ROM trial");
+                        rom.addWrite(a[1]);
+                    }
                     default -> throw new IllegalArgumentException("unknown test keyword "+a[0]);
                 }
             } catch(RuntimeException ex) {
@@ -468,7 +564,8 @@ final class LabPlan {
         for(int i=0;i<cases.size();i++) {
             var v=cases.get(i);
             if(!validDrive(v.drive) ||
-               !(hexOutputs ? hex(v.expected,outputs.size()) : binary(v.expected,outputs.size())) ||
+               !(rom!=null ? v.expected.isEmpty() :
+                   (hexOutputs ? hex(v.expected,outputs.size()) : binary(v.expected,outputs.size()))) ||
                (!v.state.isEmpty() && !binary(v.state,states.size())))
                 throw new IOException("bad vector widths or nonbinary payload at test "+i+
                     " (expected "+inputs.size()+" inputs, "+outputs.size()+" outputs, "+states.size()+" Q bits)");
