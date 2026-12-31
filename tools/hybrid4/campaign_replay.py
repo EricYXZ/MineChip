@@ -82,6 +82,13 @@ def replay(root, record):
         result = wiring_floor.run(path, boards.safe(root, record["source"]), replay=True)
         status = result["status"]
         output = "result.json"
+    elif mode == "rejected-outlet":
+        from . import outlet_reject
+        result = outlet_reject.run(path, boards.safe(root, record["source"]), replay=True)
+        require(result["status"] == "REJECT" and not result["scored"]
+                and not result["package_signed"], "unsubstantiated package release")
+        status = result["status"]
+        output = "result.json"
     elif mode == "rejected-socket":
         from . import rejected_socket
         result = rejected_socket.run(path, boards.safe(root, record["source"]), replay=True)

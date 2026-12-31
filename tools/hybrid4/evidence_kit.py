@@ -26,6 +26,7 @@ RECEIPTS = {"release": "result.json", "components": "stage1.json", "reference": 
             "public-match": "result.json", "family-meter": "result.json",
             "wiring-floor": "result.json", "history": "result.json",
             "domain-study": "result.json", "rejected-socket": "result.json",
+            "rejected-outlet": "result.json",
             "short-study": "study.json", "short-installation": "receipt.json",
             "short-wave": "summary.json", "pad-study": "index.json",
             "voltage-q": "result.json", "voltage-samples": "result.json",
