@@ -42,7 +42,10 @@ def _frame(plan, *, grid):
         nx, nz, nc = grid
         groups = weave3._groups(plan.c)
         sizes = Counter(groups.get(n, 0) for row in plan.rows for n in row)
-        yield weave3.Frame(2*nx, 2*nz + 18, tuple(grid), weave3._partition(nx, nz, sizes), 0, 18)
+        # The fixed router accepts a count of complete construction chunks.
+        # Never round inward and accidentally drop a partial far-edge band.
+        width, depth = 16*((2*nx+15)//16), 16*((2*nz+18+15)//16)
+        yield weave3.Frame(width, depth, tuple(grid), weave3._partition(nx, nz, sizes), 0, 18)
 
 
 def _receiver(chip, g):
@@ -68,7 +71,7 @@ def _receiver(chip, g):
 def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separation=6, lift=.75,
         column=None, four_sided=False, edge=False, tight=False, lead=-30, bank_lift=0, protect=0,
         taps=None, permute=False, folded=False, repairs=None, cap=96, shelves=None, pressure=1.0,
-        critical=0, cached=None):
+        critical=0, cached=None, interleave=False, south=False):
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=False)
     require(not grid or len(grid) == 3 and min(grid) >= 1, "invalid trial grid")
@@ -76,8 +79,10 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
                     lift=lift, column=column, four_sided=four_sided, edge=edge, tight=tight,
                     lead=lead, bank_lift=bank_lift, protect=protect, taps=taps, permute=permute,
                     folded=folded, repairs=repairs, cap=cap, shelves=shelves, pressure=pressure,
-                    critical=critical, cached=cached)
+                    critical=critical, cached=cached, interleave=interleave, south=south)
     require(shelves is None or selection is None, "only one capture policy can be active")
+    require(not south or (interleave and taps is None),
+            "fixed south collection cannot use interior taps")
     require(cached is None or (repairs is not None and cached == Path(cached).name and
             cached.startswith("screen-") and (folder.parent / cached / "mesh").is_dir()),
             "expected a sibling physical screen for diagnostic reuse")
@@ -94,6 +99,11 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
         tech = weave.load_process(PROCESS)
         opts = near_flow.defaults(optimize.Options(), g)
         with ExitStack() as stack:
+            if interleave:
+                from . import short_bank_route
+                require(not (edge or tight), "choose one lattice for an interleaved bank")
+                row["interleaved_bank"] = stack.enter_context(
+                    short_bank_route.enable(taps="south" if south else "auto"))
             stack.enter_context(trunk_study.position(lead=lead, lift=bank_lift))
             stack.enter_context(read_tap_study.apply(spread=taps, order=permute))
             if repairs is not None:
@@ -117,6 +127,8 @@ def run(files, top, folder, *, grid=None, selection=None, max_extra=4, separatio
                 stack.enter_context(patch.object(near_place, "sites", places))
             detail, chip, physical = optimize.search(
                 g, tech, opts, attempts, workdir=folder / "abcmap", return_path="auto")
+        if interleave:
+            require(row["interleaved_bank"]["installed"], "interleaving was not actually instantiated")
         row.update(cost={k: detail[k] for k in (
             "grid", "compute_steps", "ingress_steps", "period_gt", "size", "volume", "blocks",
             "stages", "delay_rt", "wallgrid", "socket_timing", "address_phase", "chunk_fit",
@@ -148,6 +160,8 @@ def main(argv=None):
     parser.add_argument("--pressure", type=float, default=1.0)
     parser.add_argument("--critical", type=float, default=0)
     parser.add_argument("--cached")
+    parser.add_argument("--interleave", action="store_true")
+    parser.add_argument("--south", action="store_true")
     parser.add_argument("--max-extra", type=int, default=4)
     parser.add_argument("--separation", type=int, default=6)
     parser.add_argument("--lift", type=float, default=.75)
