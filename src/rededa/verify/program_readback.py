@@ -55,8 +55,38 @@ def _pins(raw):
         raise ValueError("expected the four instruction ROM pin coordinates")
     pins = {k: meta[k] for k in names}
     address, data = program_rom._geometry(**pins, translated=True)
-    shape = program_rom.Shape.pins(pins)
+    shape = program_rom.Shape.pins(meta)
     x, y = pins["x"], pins["y"]
+    if shape.strength:
+        from ..pnr import hex_program, program_bus
+
+        expected_size = [shape.span + 1, 7, data[-1] - address[0] + 1]
+        if (
+            type(meta["hex"]) is not dict
+            or meta.get("direct") is not True or meta.get("socket") is not True
+            or meta.get("size") != expected_size
+            or meta.get("mask") != program_bus.mask_map(meta)
+            or meta.get("mask_bits") != shape.contacts
+            or len(data) < 4
+            or any(b - a != 2 for a, b in zip(data, data[1:]))
+        ):
+            raise ValueError("invalid Hex geometry or program mask map")
+        pins = meta
+        size = pins["size"]
+        low = x - size[0] + 1, y, address[0]
+        high = x, y + size[1] - 1, address[0] + size[2] - 1
+        points = set()
+        try:
+            for _, _, p in hex_program.contacts(pins):
+                if len(p) != 3 or p in points or not all(
+                    type(v) is int and a <= v <= b for v, a, b in zip(p, low, high, strict=True)
+                ):
+                    raise ValueError("aliased or off-tile Hex contact")
+                points.add(p)
+        except (TypeError, KeyError, IndexError, AttributeError) as exc:
+            raise ValueError("malformed Hex program contact") from exc
+    else:
+        low, high = (x - shape.span, y, address[0]), (x, y + 6, data[-1])
     if meta.get("direct"):
         mask = meta.get("mask") or {}
         if (
@@ -73,7 +103,6 @@ def _pins(raw):
             or mask.get("data_direction") != "west"
         ):
             raise ValueError("program mask map differs from the socket")
-    low, high = (x - shape.span, y, address[0]), (x, y + 6, data[-1])
     for name, expected in (
         ("inputs", [[x, y, z] for z in address]),
         ("outputs", [[x - shape.span, y + 6, z] for z in data]),
@@ -81,6 +110,14 @@ def _pins(raw):
         if name in meta and meta[name] != expected:
             raise ValueError(f"program ROM {name} and socket coordinates disagree")
     return pins, low, high
+
+
+def _decode(blocks, pins):
+    if "hex" in pins:
+        from ..pnr import hex_program
+
+        return hex_program.decode(blocks, pins)
+    return program_rom.decode(blocks, **pins)
 
 
 def _world(project, archive, meta=None):
@@ -254,8 +291,9 @@ def readback(project, *, archive=None, out=None):
     for pos, state in blocks.items():
         if state.removeprefix("minecraft:").partition("[")[0] in _COMMAND_BLOCKS:
             raise ValueError(f"command block within the scanned ROM box at {pos}")
-    words = program_rom.decode(blocks, **pins)
+    words = _decode(blocks, pins)
     shape = program_rom.Shape.pins(pins)
+    first = shape.width // 4 * 4 if shape.strength else 0
     hex_data = shape.hex(words)
     binary = shape.binary(words)
     tag, expected, text, src_name = _firmware(project)
@@ -292,7 +330,7 @@ def readback(project, *, archive=None, out=None):
         level_dat_checked=level is not None,
         word_count=shape.depth,
         width=shape.width,
-        mask_torches=sum(w.bit_count() for w in words),
+        mask_torches=sum((w >> first).bit_count() for w in words),
         words=list(words),
         hex_sha256=hashlib.sha256(hex_data).hexdigest(),
         binary_sha256=hashlib.sha256(binary).hexdigest(),

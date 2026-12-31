@@ -20,6 +20,57 @@ def records(root, name):
         return list(csv.DictReader(stream, strict=True))
 
 
+def _verify_hex_patch(mask, old, words, patch, burn):
+    """Rebuild every paired reference and the vanilla wakes from the public pins."""
+    from rededa import program_readback
+    from rededa.pnr import hex_program
+    from rededa.verify.hybrid_rom import _canonical
+    import json
+
+    program_readback._pins(json.dumps(mask).encode())
+    shape = flash.Shape.pins(mask)
+    require(shape.width == 32 and shape.depth == 64, "not the full instruction socket")
+    contacts = {}
+    for lane in mask["hex"]["channels"]:
+        for index, row in enumerate(lane["rows"]):
+            bit = lane["bits"][0]
+            z = mask["data_z"][bit] + 2
+            x = mask["x"] - 2 * (index + 1)
+            y = mask["y"] + 6
+            side = 1 if index % 2 else -1
+            high, low = (x + 2, y, z + side), (x + 1, y, z + 3 * side)
+            require(tuple(row["hi"]) == high and tuple(row["lo"]) == low,
+                    "physical reference moved")
+            contacts[high] = "hi", (x + 1, y, z + side)
+            contacts[low] = "lo", (x + 1, y, z + 2 * side)
+    require(len(contacts) == 2 * shape.depth * (shape.width // 4), "aliased programming contacts")
+    edits, ticks = [], []
+    for i, j, p in hex_program.contacts(mask):
+        role, q = contacts[p]
+
+        def material(word):
+            value = _canonical(15 - ((word >> j) & 15))[role == "lo"]
+            return "redstone_block" if value == 15 else f"composter[level={value}]"
+
+        before, after = material(old[i]), material(words[i])
+        if before != after:
+            edits.append(dict(row=i, bit=j, position=list(p), role=role, before=before, after=after))
+            ticks.append(dict(i="minecraft:comparator", x=q[0], y=q[1], z=q[2],
+                              t=4 if role == "hi" else 2, p=0))
+    delta = [(a ^ b).bit_count() for a, b in zip(old, words, strict=True)]
+    require(patch["changes"] == edits and patch["changed_contacts"] == len(edits)
+            and patch["scheduled_ticks"] == ticks
+            and patch["scheduled_tick_count"] == burn["scheduled_tick_count"] == len(ticks)
+            and patch["selected_address"] == 0 and patch["first_binary_bit"] == shape.width
+            and patch["added"] == sum((b & ~a).bit_count() for a, b in zip(old, words, strict=True))
+            and patch["removed"] == sum((a & ~b).bit_count() for a, b in zip(old, words, strict=True))
+            and patch["before_hex_sha256"] == sha256(shape.hex(old)).hexdigest()
+            and patch["changed_words"] == burn["changed_words"] == [i for i, n in enumerate(delta) if n]
+            and burn["mask_torches"] == patch["mask_torches"] == patch["before_mask_torches"] == 0
+            and burn["changed_bits"] == patch["changed_bits"] == sum(delta) == 378,
+            "physical Hex edit, wake-up schedule or assembled bit delta differs")
+
+
 def verify(root):
     burn = read(root / "flash.json")
     status = read(root / "play-status.json")
@@ -47,13 +98,17 @@ def verify(root):
         == burn["program_sha256"] == saved["hex_sha256"] == patch["hex_sha256"],
         "firmware does not match the 2,048 installed bits",
     )
-    changes = []
-    for i, j, pos in socket_proof.mask_positions(mask):
-        a, b = old[i] >> j & 1, image.words[i] >> j & 1
-        if a != b:
-            changes.append(dict(row=i, bit=j, position=list(pos), before=a, after=b))
-    require(changes == patch["changes"] and len(changes) == burn["changed_bits"] == 378,
-            "mask edit differs from assembly or moved a contact")
+    if "hex" in mask:
+        require(saved["mask_torches"] == 0, "unexpected binary tail in readback")
+        _verify_hex_patch(mask, old, image.words, patch, burn)
+    else:
+        changes = []
+        for i, j, pos in socket_proof.mask_positions(mask):
+            a, b = old[i] >> j & 1, image.words[i] >> j & 1
+            if a != b:
+                changes.append(dict(row=i, bit=j, position=list(pos), before=a, after=b))
+        require(changes == patch["changes"] and len(changes) == burn["changed_bits"] == 378,
+                "mask edit differs from assembly or moved a contact")
     # This independent check is performed after the burn. No new placement
     # or physical recompile takes part in writing the replacement program.
     with TemporaryDirectory(prefix="pico-image-") as temp:

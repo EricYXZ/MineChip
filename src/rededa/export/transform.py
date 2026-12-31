@@ -165,6 +165,8 @@ def rotate_ports(ports, layout):
         if key == "composter_rom":
             rom["cells"] = [[pin(p) for p in row] for row in rom["cells"]]
         else:
+            for contact in rom.get("contacts", ()):
+                contact["position"] = pin(contact["position"])
             x, y, step = rom.pop("word_0_x"), rom.pop("mask_y"), rom.pop("word_step_x")
             rom["word_0_bits"] = [pin((x, y, z)) for z in rom.pop("bit_z")]
             rom["word_step"] = [

@@ -90,6 +90,7 @@ def _park(layout,blocks):
           "nonzero parking requires a verified register preset")
     values=settled(e,{},initial)
     passive_levels(e,values)
+    hybrid=e.hybrid_rom.levels(values) if e.hybrid_rom else {}
     @lru_cache(maxsize=8192)
     def update(raw, high, locked):
         kind,attrs=anvil._parse(raw)
@@ -128,7 +129,7 @@ def _park(layout,blocks):
                 if attrs.get(side) in ("low","tall"):
                     attrs[side]="tall" if higher.get(side) in ("low","tall") else "low"
             blocks[q]=anvil._state(kind,attrs)
-    return {q:15*value for q,value in values.items() if e.kind(q)=="comparator"}
+    return {q:hybrid.get(q,15*value) for q,value in values.items() if e.kind(q)=="comparator"}
 
 
 def _snapshot(layout, world=None, words=None):
@@ -140,11 +141,21 @@ def _snapshot(layout, world=None, words=None):
         _need(rom and rom.get("socket"), "only a reusable instruction socket may receive another image")
         from ..pnr.program_rom import Shape
         words = Shape.pins(rom).validate(words)
-        for row,bit,q in mask_positions(rom):
-            if words[row]>>bit&1:
-                blocks[q]=_state("redstone_torch")
-            else:
-                blocks.pop(q,None)
+        if "hex" in rom:
+            from ..pnr import hex_program
+            # Validate the original socket before honoring any editable positions.
+            hex_program.decode(blocks,rom)
+            for q,raw in hex_program.edits(rom,words):
+                if raw=="air":
+                    blocks.pop(q,None)
+                else:
+                    blocks[q]=_state(raw)
+        else:
+            for row,bit,q in mask_positions(rom):
+                if words[row]>>bit&1:
+                    blocks[q]=_state("redstone_torch")
+                else:
+                    blocks.pop(q,None)
     if world is not None:
         saved=anvil._scan(world,low,high,0)
         for q,old in blocks.items():
@@ -188,7 +199,11 @@ def _snapshot(layout, world=None, words=None):
                          for q,v in blocks.items() if v.startswith("barrel[")})
     if rom:
         from .. import program_rom
-        found=program_rom.decode(blocks,**{key:rom[key] for key in ("x","y","address_z","data_z")})
+        if "hex" in rom:
+            from ..pnr import hex_program
+            found=hex_program.decode(blocks,rom)
+        else:
+            found=program_rom.decode(blocks,**{key:rom[key] for key in ("x","y","address_z","data_z")})
         if words is not None:
             _need(tuple(words)==found,"wrong mask in the projection")
         layout["program_sha256"]=hashlib.sha256(program_rom.Shape.pins(rom).hex(found)).hexdigest()
@@ -310,6 +325,20 @@ def _manifest(layout, path, blocks, entities, low, high, files, state, profile, 
             data_probes=[_local(q,low) for q in rom["data_probes"]],
             word_0_x=rom["x"]-low[0]-2,word_step_x=-2,mask_y=rom["y"]-low[1]+5,
             bit_z=[z-low[2] for z in rom["data_z"]],program_sha256=layout["program_sha256"])
+        if "hex" in rom:
+            from ..pnr import hex_program
+            from ..pnr.program_rom import Shape
+            shape=Shape.pins(rom)
+            first=shape.width//4*4
+            roles={tuple(cell[k]):k for channel in rom["hex"]["channels"]
+                   for cell in channel["rows"] for k in ("hi","lo")}
+            entry=coords["program_rom"]
+            entry.update(format="minechip/hex-mask-1",width=shape.width,depth=shape.depth,
+                         first_binary_bit=first,reference_order=["hi","lo"],
+                         bit_z=entry["bit_z"][first:],
+                         contacts=[dict(row=r,bit=b,role=roles[q] if b<first else "binary",
+                                        position=_local(q,low))
+                                   for r,b,q in hex_program.contacts(rom)])
     if layout.get("analog_rom"):
         rom=layout["analog_rom"]
         coords["composter_rom"]=dict(program_sha256=rom["program_sha256"],

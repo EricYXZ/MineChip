@@ -179,6 +179,12 @@ def _opcodes(image, target):
     return dict(Counter(profile(target).kind(w, i) for i, w in enumerate(image.words)))
 
 
+def _mask_torches(pins, words):
+    shape = Shape.pins(pins)
+    first = shape.width // 4 * 4 if shape.strength else 0
+    return sum((word >> first).bit_count() for word in words)
+
+
 def hardware(project, *, world=True):
     """Only a closed, ROM-independent CPU is eligible. Fixed-image proofs are rejected."""
     from .play import check_release
@@ -271,7 +277,8 @@ def _save(project, folder, report, image):
         and saved["hex_sha256"] == changed["hex_sha256"] == report["program_sha256"]
         and saved["words"] == list(image.words)
         and report["changed_bits"] == changed["changed_bits"]
-        and report["changed_words"] == changed["changed_words"],
+        and report["changed_words"] == changed["changed_words"]
+        and report["mask_torches"] == changed["mask_torches"] == saved["mask_torches"],
         "burn readback mismatch",
     )
     write(folder / "changes.json", changed)
@@ -332,7 +339,7 @@ def burn(project, source, out, *, world=False):
             supplied_words=count,
             nop_padding=len(image.words) - count,
             opcodes=_opcodes(image, target),
-            mask_torches=sum(w.bit_count() for w in image.words),
+            mask_torches=_mask_torches(read(folder / "program-rom.json"), image.words),
             changed_bits=count_bits,
             changed_words=indices,
             scheduled_tick_count=0,
@@ -382,7 +389,7 @@ def verify_burn(project, out):
     require(
         report["changed_words"] == [i for i, u in enumerate(delta) if u]
         and report["changed_bits"] == sum(u.bit_count() for u in delta)
-        and report["mask_torches"] == sum(w.bit_count() for w in image.words)
+        and report["mask_torches"] == _mask_torches(read(out / "program-rom.json"), image.words)
         and report["opcodes"] == _opcodes(image, target),
         "incorrect ROM change report",
     )
@@ -568,7 +575,7 @@ def main(argv=None):
         report = add_world(a.project, a.out)
     else:
         report = verify_burn(a.project, a.out)
-    print(f"{report['status']} | {report['supplied_words'] + report['nop_padding']} words | {report['changed_bits']} changed contacts", flush=True)
+    print(f"{report['status']} | {report['supplied_words'] + report['nop_padding']} words | {report['changed_bits']} changed bits", flush=True)
     for item in read(a.out / "exports" / "implementation.json")["files"].values():
         print(a.out / "exports" / item["name"])
     if report.get("archive_sha256"):

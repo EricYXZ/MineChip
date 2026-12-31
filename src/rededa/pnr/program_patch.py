@@ -2,8 +2,8 @@
 
 The source archive is read-only. No level settings, players, wiring, lamps,
 CPU registers, entities, or command infrastructure are created or modified.
-Only changed data torch positions and their essential vanilla wake-up ticks
-can differ. The caller is responsible for parking and qualifying the clock.
+Only changed data torches, signed reference pairs, and their vanilla wake-up
+ticks can differ. The caller is responsible for parking and qualifying the clock.
 """
 
 from __future__ import annotations
@@ -44,10 +44,12 @@ def _sha(path):
         return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def _settled(blocks, pins, words):
+def _settled(blocks, pins, words, *, comparators=None):
     """Recover the live address and check every mismatch and data line."""
     x, y = pins["x"], pins["y"]
     address, data = pins["address_z"], pins["data_z"]
+    shape = program_rom.Shape.pins(pins)
+    first = (shape.width // 4) * 4 if shape.strength else 0
 
     def flag(a, h, z, field="powered"):
         _, props = anvil._parse(blocks[a, y + h, z])
@@ -72,7 +74,7 @@ def _settled(blocks, pins, words):
                     break
                 _need(flag(a, 2, lane) == level, f"unstable address track at bit {bit}")
         selected |= int(hi) << bit
-    for z in data:
+    for z in data[first:]:
         _need(not flag(x - 1, 6, z), "powered zero source at start of data line")
     for row, word in enumerate(words):
         a = x - 2 * (row + 1)
@@ -85,10 +87,11 @@ def _settled(blocks, pins, words):
         # Check partial ORs upstream of the mask as well. A latent wave on
         # an address or word line can otherwise invalidate the wake-up plan.
         mismatch = False
-        for z in range(min(taps), data[-1], 2):
+        end = data[-1] if first < shape.width else data[first - 4] + 4 * (row % 2)
+        for z in range(min(taps), end, 2):
             mismatch |= taps.get(z, False)
             _need(flag(a, 4, z + 1) == mismatch, f"unstable word line at row {row}")
-        for bit, z in enumerate(data):
+        for bit, z in enumerate(data[first:], first):
             if word >> bit & 1:
                 _need(
                     flag(a, 5, z, "lit") == (row == selected),
@@ -98,7 +101,75 @@ def _settled(blocks, pins, words):
             # lit torch. This also checks the repeater scheduled on removal.
             expected = row >= selected and bool(words[selected] >> bit & 1)
             _need(flag(a - 1, 6, z) == expected, f"unstable data line at row {row}, bit {bit}")
+    if shape.strength:
+        from ..verify import hybrid_rom
+
+        model = hybrid_rom.inspect(pins, blocks)
+        values = model.levels({
+            cell.select: int(row == selected)
+            for lane in model.channels for row, cell in enumerate(lane.rows)
+        })
+        for q, value in values.items():
+            kind, props = anvil._parse(blocks[q])
+            if kind == "comparator":
+                _need(comparators is not None and comparators.get(q) == value,
+                      f"stale comparator strength at {q}")
+            if kind in ("redstone_torch", "redstone_wall_torch", "comparator", "repeater"):
+                field = "lit" if kind.endswith("torch") else "powered"
+                _need(props.get(field) == str(bool(value)).lower(), f"unstable Hex device at {q}")
+        for bit, z in enumerate(data[first:], first):
+            expected = bool(words[selected] >> bit & 1)
+            for u in range(2 * shape.depth + 1, shape.span, 2):
+                _need(flag(x-u, 6, z) == expected, f"unstable binary tail at bit {bit}")
     return selected
+
+
+def _hex_changes(pins, before, after, selected, blocks):
+    """Wake only the actual comparators reading edited reference blocks.
+
+    Unselected rows also need to update their stored reference voltage.
+    No block entity output or intermediate data signal is patched directly.
+    """
+    from . import hex_program
+    from ..verify import hybrid_rom
+
+    receivers = {}
+    for channel in hybrid_rom.inspect(pins, blocks).channels:
+        for cell in channel.rows:
+            receivers[cell.hi] = ("hi", cell.ref)
+            receivers[cell.lo] = ("lo", cell.sense)
+    edits, ticks = [], []
+    for (row, bit, p), (old_point, old), (new_point, new) in zip(
+        hex_program.contacts(pins), hex_program.edits(pins, before),
+        hex_program.edits(pins, after), strict=True,
+    ):
+        _need(p == old_point == new_point, "changed reference coordinates")
+        if old == new:
+            continue
+        if p in receivers:
+            role, target = receivers[p]
+            device, priority = "minecraft:comparator", 0
+        else:
+            role = "binary"
+            if new == "redstone_torch":
+                target, device, priority = p, "minecraft:redstone_torch", 0
+            else:
+                target = p[0] - 1, p[1] + 1, p[2]
+                device, priority = "minecraft:repeater", -2
+        edits.append(dict(row=row, bit=bit, position=list(p), role=role, before=old, after=new))
+        if role != "binary" or row == selected:
+            # Let a simultaneously changed lower reference arrive at the
+            # subtractor before it reads both new inputs.
+            delay = 4 if role == "hi" else 2
+            ticks.append(dict(i=device, x=target[0], y=target[1], z=target[2], t=delay, p=priority))
+    return edits, ticks
+
+
+def _replacement(edit):
+    value = edit["after"]
+    if type(value) is int:
+        return _OFF if value else "air"
+    return _OFF if value == "redstone_torch" else value
 
 
 def _changes(pins, before, after, selected):
@@ -135,7 +206,7 @@ def _plan(edits, ticks):
 
     for edit in edits:
         x, y, z = edit["position"]
-        chunk(x, z)[0][x, y, z] = _OFF if edit["after"] else "air"
+        chunk(x, z)[0][x, y, z] = _replacement(edit)
     for tick in ticks:
         chunk(tick["x"], tick["z"])[1].append(tick)
     return dict(regions)
@@ -161,6 +232,13 @@ def _slot(pos):
 def _palette_state(new):
     if new == "air":
         return nbt.Compound({"": nbt.String("minecraft:air")})
+    if new == "redstone_block":
+        return nbt.Compound({"": nbt.String("minecraft:redstone_block")})
+    if match := re.fullmatch(r"composter\[level=([0-68])\]", new):
+        return nbt.Compound(
+            id=nbt.String("minecraft:composter"),
+            properties=nbt.Compound(level=nbt.String(match[1])),
+        )
     _need(new == _OFF, "invalid replacement block")
     return nbt.Compound(
         id=nbt.String("minecraft:redstone_torch"),
@@ -169,9 +247,12 @@ def _palette_state(new):
 
 
 def _change_mask(root, edits):
-    if not edits:
-        return
-    sy = next(iter(edits))[1] // 16
+    # A binary tail and a reference pair can straddle a section boundary.
+    for sy in sorted({p[1] // 16 for p in edits}):
+        _change_section(root, sy, {p: v for p, v in edits.items() if p[1] // 16 == sy})
+
+
+def _change_section(root, sy, edits):
     states = _section(root, sy)
     palette, decoded = anvil._decode(states)
     _need(palette is not None, "empty mask section")
@@ -180,10 +261,13 @@ def _change_mask(root, edits):
         _need(pos[1] // 16 == sy, "unexpected second mask layer")
         i = _slot(pos)
         old = palette[values[i]].partition("[")[0]
-        _need(
-            old in anvil._AIR if new == _OFF else old == "redstone_torch",
-            f"non-mask mutation at {pos}",
-        )
+        if new in ("air", _OFF):
+            _need(old in anvil._AIR if new == _OFF else old == "redstone_torch",
+                  f"non-mask mutation at {pos}")
+        else:
+            _need(old in ("composter", "redstone_block")
+                  and (new == "redstone_block" or re.fullmatch(r"composter\[level=[0-68]\]", new)),
+                  f"non-reference mutation at {pos}")
         if new not in palette:
             _need(len(palette) < 4096, "full chunk palette")
             entries = states["palette"]
@@ -296,14 +380,14 @@ def _verify_region(original, patched, chunks):
     for key, (edits, ticks) in chunks.items():
         ref = _chunk(before, original[:8192], key)
         got = _chunk(after, patched[:8192], key)
-        if edits:
-            sy = next(iter(edits))[1] // 16
+        for sy in sorted({p[1] // 16 for p in edits}):
             a, b = _section(ref, sy), _section(got, sy)
             labels, old = anvil._decode(a)
             names, new = anvil._decode(b)
             expected = [labels[i] for i in old.reshape(-1).tolist()]
             for pos, value in edits.items():
-                expected[_slot(pos)] = value
+                if pos[1] // 16 == sy:
+                    expected[_slot(pos)] = value
             _need(
                 expected == [names[i] for i in new.reshape(-1).tolist()],
                 f"unexpected edited section contents in chunk {key}",
@@ -409,8 +493,8 @@ def patch(source_zip, dest_zip, pins, words, *, world_name=None):
     """Burn a mask image into a new ZIP and return the offline evidence.
 
     pins is the parsed program-rom.json of the original board. The optional
-    world_name changes only the ZIP's top directory. All world contents other
-    than mask cells and the selected word's vanilla wake-up ticks are retained.
+    world_name changes only the ZIP's top directory. The only edits are mask
+    contacts and vanilla ticks for their directly affected receivers.
     """
     src, dest = Path(source_zip), Path(dest_zip)
     _need(src.is_file() and not src.is_symlink(), "expected an original clean world ZIP")
@@ -443,9 +527,12 @@ def patch(source_zip, dest_zip, pins, words, *, world_name=None):
         ),
         "command block in ROM box or halo",
     )
-    before = program_rom.decode(original.blocks, **geo)
-    selected = _settled(original.blocks, geo, before)
-    edits, ticks = _changes(geo, before, image, selected)
+    before = program_readback._decode(original.blocks, geo)
+    selected = _settled(original.blocks, geo, before, comparators=original.comparators)
+    if shape.strength:
+        edits, ticks = _hex_changes(geo, before, image, selected, original.blocks)
+    else:
+        edits, ticks = _changes(geo, before, image, selected)
     plan = _plan(edits, ticks)
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent, prefix=".mask-") as tmp:
@@ -453,22 +540,27 @@ def patch(source_zip, dest_zip, pins, words, *, world_name=None):
         untouched = _rewrite(src, candidate, plan, world_name)
         after = anvil._scan(candidate, low, high, 1)
         _need(
-            program_rom.decode(after.blocks, **geo) == image,
+            program_readback._decode(after.blocks, geo) == image,
             "readback differs from requested program",
         )
         expected = dict(original.blocks)
         for edit in edits:
             pos = tuple(edit["position"])
-            if edit["after"]:
-                expected[pos] = _OFF
+            replacement = _replacement(edit)
+            if replacement != "air":
+                expected[pos] = replacement
             else:
                 del expected[pos]
         _need(expected == after.blocks, "unexpected block delta in the ROM or its halo")
+        _need(after.comparators == original.comparators, "direct comparator state mutation")
         wake = [((v["x"], v["y"], v["z"]), v["i"], v["t"]) for v in ticks]
         _need(Counter(after.ticks) == Counter([*original.ticks, *wake]), "unexpected wake-up ticks")
         _need(_sha(src) == source_sha, "source world was modified during verification")
         archive_sha = _sha(candidate)
         _publish(candidate, dest)
+    first = shape.width // 4 * 4 if shape.strength else 0
+    added = sum((b & ~a).bit_count() for a, b in zip(before, image, strict=True))
+    removed = sum((a & ~b).bit_count() for a, b in zip(before, image, strict=True))
     return dict(
         format="minechip/program-patch-1",
         status="PASS",
@@ -481,14 +573,15 @@ def patch(source_zip, dest_zip, pins, words, *, world_name=None):
         binary_sha256=hashlib.sha256(shape.binary(image)).hexdigest(),
         selected_address=selected,
         changed_words=sorted({item["row"] for item in edits}),
-        changed_bits=len(edits),
+        changed_bits=added + removed,
         changes=edits,
-        added=sum(item["after"] for item in edits),
-        removed=sum(item["before"] for item in edits),
+        added=added,
+        removed=removed,
         scheduled_ticks=ticks,
         scheduled_tick_count=len(ticks),
-        mask_torches=sum(w.bit_count() for w in image),
-        before_mask_torches=sum(w.bit_count() for w in before),
+        mask_torches=sum((w >> first).bit_count() for w in image),
+        before_mask_torches=sum((w >> first).bit_count() for w in before),
+        **(dict(changed_contacts=len(edits), first_binary_bit=first) if shape.strength else {}),
         changed_regions=len(plan),
         changed_chunks=sum(map(len, plan.values())),
         preserved_members=untouched,
