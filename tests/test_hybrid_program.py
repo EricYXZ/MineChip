@@ -120,3 +120,46 @@ def test_thresholds_are_electrical_and_tiny_tables_fall_back():
     b = [graph.make("IN", f"q{i}") for i in range(8)]
     graph.add(a, b)
     assert hybrid_domains.partition(graph)["carries"]
+
+
+@pytest.mark.parametrize("bits,width", [(2, 4), (4, 17), (6, 32)])
+def test_stacked_clock_uses_real_unoccupied_apertures(bits, width):
+    from types import SimpleNamespace
+    from rededa.pnr import fast_trunk, near_place
+
+    shape = program_rom.Shape(bits, width, True, True)
+    program = dict(address=list(range(bits)), data=list(range(width)), hex=True, balanced=True)
+    c = SimpleNamespace(program=program, program_pins={"axis": 0})
+    pack = SimpleNamespace(plan=SimpleNamespace(c=c), left={(0, 0): 2})
+    x0 = shape.lift_span + 4
+    rows = [2 * i for i in shape.data_rows]
+    tile = hex_program.make([0] * shape.depth, x=x0, y=54, address_z=[
+        6 * i - 2 for i in range(bits)], data_z=rows, balanced=True)
+    occupied = {(x, z) for x, _, z, *_ in tile["blocks"]}
+    # Even a zero reference may become a redstone block on the next flash.
+    references = {(x, z) for group in tile["hex"]["channels"] for row in group["rows"]
+                  for x, _, z in [row["hi"]]}
+    used = free = 0
+    for x in range(5, x0, 2):
+        for z in range(rows[0] - 1, rows[0] + 8 * (width // 4), 2):
+            assert not near_place._strength_clear(c, x, z)
+            if fast_trunk._clock_socket_clear(pack, x, z):
+                assert (x, z) not in occupied
+                assert references.isdisjoint({(x - 1, z), (x + 1, z), (x, z - 1), (x, z + 1)})
+                free += 1
+            else:
+                used += 1
+    assert used > free > 0
+    assert fast_trunk._clock_socket_clear(pack, x0 - 3, rows[0] - 3)
+    assert near_place._strength_clear(c, x0 - 3, rows[0] - 3)
+
+
+@pytest.mark.parametrize("value", [None, True, "automatic", 0, ["balanced"]])
+def test_checkpoint_rejects_invented_voltage_receivers(tmp_path, value):
+    from rededa.pnr import checkpoint
+
+    route = tmp_path / "route.json"
+    route.write_text(json.dumps(dict(format="weave/channel-1", schedule="weave3",
+                                     hybrid_receiver=value)), encoding="utf8")
+    with pytest.raises(ValueError, match="voltage receiver"):
+        checkpoint.settings(route)

@@ -215,7 +215,33 @@ def _mask_size(c):
     from .program_rom import Shape
     shape = Shape.circuit(c.program)
     # Decoder pitch, data lift, ordered address bends and one service gap.
-    return shape.lift_span + shape.turns + 28, 2 * direct_rows(c.program).stop
+    # The strength receiver sits on the same seven layers as the mask.
+    # Charge two free launch tracks plus a register, not another receiver
+    # width in the service gap. The outer rise is checked in _direct_column.
+    gap = 12 if shape.strength else 28
+    return shape.lift_span + shape.turns + gap, 2 * direct_rows(c.program).stop
+
+
+def _strength_clear(c, x, z):
+    """Conservative keepout for vertical copies and lower-bank read shafts.
+
+    The binary matrix has a continuous odd/odd via mesh. A voltage channel
+    puts two editable references, diode beds and subtraction taps in those
+    holes. Reserve the complete live strip before register assignment, even
+    for an all-zero image. The last programmable column is bounded by the
+    north address approach, independently of the final switch placement.
+    """
+    if not (getattr(c, "program", None) or {}).get("hex"):
+        return True
+    from .program_rom import Shape
+
+    shape = Shape.circuit(c.program)
+    rows = shape.data_rows
+    stop = rows.start + shape.width // 4 * 4
+    # The outer low references protrude one block on the north and
+    # south sides of the four read tracks.
+    return not (0 <= x <= shape.lift_span + 2 * (rows.start - 1)
+                and 2 * rows.start - 1 <= z < 2 * stop)
 
 
 def _tiles(c):
@@ -473,6 +499,13 @@ def sites(c, grid):
     if getattr(c, "cluster_cover", None) in ("shared", "grouped","native"):
         left = room * 3 // 5
         front = (nz - 3 * nr) * 3 // 10
+    if (getattr(c, "program", None) or {}).get("hex"):
+        # Keep the last register column past every address bend. One
+        # additional westbound step is left for the data lift at X=2.
+        from .program_rom import Shape
+        shape = Shape.circuit(c.program)
+        target = (shape.lift_span + shape.turns) // 2 + 1
+        left = max(left, min(room, target - stride * (nc - 1)))
     xs = [left + stride * i for i in range(nc)]
     if getattr(c, "partition", None) and _stack(c):
         # A six-block pitch shortens the H-tree along the clear approach.
@@ -495,6 +528,8 @@ def _eligible(c, xy, areas):
     """Do not let a long shaft punch through ROM, a row or a port riser."""
     x, z = xy
     if _stack(c):
+        if not _strength_clear(c, x + 3, z + 1):
+            return False
         # Program rows, bitlines and their DC lifts have at least one even
         # coordinate. The thin feedback leg uses the remaining parity.
         for area in areas.values():
@@ -770,7 +805,7 @@ def _through_exit(pack, area, x, origin, occupied, blocked, *, row=None):
             u, v = x + dx, origin + dz
             if not (0 <= u < 2 * pack.grid[0] and 0 <= v < 2 * pack.grid[1]):
                 continue
-            if (u, v) in occupied:
+            if (u, v) in occupied or not _strength_clear(pack.plan.c, u, v):
                 continue
             if any(
                 (a.local_x(u - a.x), v - a.z) in _clearance(

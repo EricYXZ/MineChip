@@ -223,6 +223,29 @@ def recover(e, v, *, actuator="north"):
     raise lvs.RuleError("EDGE.POST", v, "missing wall shaft")
 
 
+def _bundle_addresses(info, e, demands, floor):
+    """A balanced decoder can only compensate short within-bundle skews.
+
+    Price each member at the worst unconverted contribution of the bundle.
+    The ordinary order statistic then accounts for the full number of posts.
+    If a shaft is physically blocked, keep the whole column bank together.
+    """
+    if info.get("hex", {}).get("receiver") != "balanced":
+        return floor
+    bases = set()
+    for name in info["address_q"]:
+        r = e.reg[name]
+        contact = r.get("receiver", r["q"])
+        if contact in e.rec:
+            bases.add(e.rec[contact][0])
+    demand = max((demands.get(b, 0) for b in bases), default=0)
+    if len(bases) == len(info["address_q"]) and bases <= demands.keys():
+        for base in bases:
+            demands[base] = demand
+        return floor
+    return max(floor, demand)
+
+
 def select_critical(chip, cycle="settled", budget=None, half_rt=0, *, margins=None):
     """Minimize peak path time with at most K independently restorable shafts.
 
@@ -297,6 +320,7 @@ def select_critical(chip, cycle="settled", budget=None, half_rt=0, *, margins=No
                 floor = max(floor, need - saving)
                 continue
         floor = max(floor, need)
+    floor = _bundle_addresses(getattr(chip, "program_rom", None) or {}, e, demands, floor)
     before = max([fixed, floor, *demands.values()])
     if oscillator:
         expected = 2 * max(

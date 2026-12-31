@@ -298,6 +298,35 @@ def _geometry(p):
     return tiers, ax, az, order, plane, min(available)
 
 
+def _clock_socket_clear(pack, x, z):
+    """Only unoccupied holes through an alternating pair of voltage rows.
+
+    At an odd X the two odd lanes on the injecting side hold a subtractor
+    and a writable reference. The nearer lane on the other side abuts the
+    next row's programmable redstone block. Only the far lane remains an
+    aperture for every image. Stay out of the residual receiver entirely.
+    Compute this from the fixed L0 launch shared by the dry and final runs.
+    """
+    c = pack.plan.c
+    if not (getattr(c, "program", None) or {}).get("hex"):
+        return True
+    from .program_rom import Shape
+
+    shape = Shape.circuit(c.program)
+    first = 2 * shape.data_rows.start
+    if not first - 1 <= z < first + 8 * (shape.width // 4):
+        return True
+    key = 0, next(iter(c.program_pins.values()))
+    launch = 2 * pack.left[key]
+    u = launch + shape.lift_span - x
+    if x < launch or u < 0:
+        return True
+    if not (1 <= u < 2 * shape.depth and u % 2 and z % 2):
+        return False
+    side = (u // 2) % 2
+    return (z - first) % 8 == (5 if side == 0 else 7)
+
+
 def _shaft(p, tiers, ax, az, order, available):
     """Find a free vertical passage through every lower tree.
 
@@ -354,7 +383,7 @@ def _shaft(p, tiers, ax, az, order, available):
                     if (x, z) not in p.strip_roots:
                         used.update((x + i, z + 3) for i in (1, 2, 3))
     first = order[0][1]
-    if (cx, cz) not in used and cx not in skip_x:
+    if (cx, cz) not in used and cx not in skip_x and _clock_socket_clear(p.pack, cx, cz):
         return cx, cz, first
     for step in range(2, max(az.leaves + ax.leaves) + 10, 2):
         for axis in ("X", "Z"):
@@ -367,7 +396,8 @@ def _shaft(p, tiers, ax, az, order, available):
                 continue
             for d in (step, -step):
                 x, z = (cx + d, cz) if axis == "X" else (cx, cz + d)
-                if x in skip_x or z in skip_z or (x, z) in used or z < 2:
+                if (x in skip_x or z in skip_z or (x, z) in used or z < 2
+                        or not _clock_socket_clear(p.pack, x, z)):
                     continue
                 return x, z, inlet
     raise ValueError("no safe rising clock shaft through the intermediate tiers")

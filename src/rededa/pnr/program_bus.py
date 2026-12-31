@@ -138,6 +138,8 @@ def bind(c, rom):
         c.program["direct"] = True
         if rom.get("hex"):
             c.program["hex"] = True
+            if rom.get("balanced"):
+                c.program["balanced"] = True
     return c
 
 
@@ -218,7 +220,8 @@ def attach(p):
     if shape.strength:
         from . import hex_program
         factory = hex_program.make
-    tile = factory(timing_words, x=x, y=y, address_z=az, data_z=dz)
+    arguments = {"balanced": True} if shape.balanced else {}
+    tile = factory(timing_words, x=x, y=y, address_z=az, data_z=dz, **arguments)
     for u, h, z, block, tag, role in tile["blocks"]:
         p.tag, p.role = tag, role
         p.put((u, h, z), block)

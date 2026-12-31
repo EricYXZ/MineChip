@@ -122,7 +122,8 @@ def check_socket(project, approval):
     address = pins.get("address_q", ())
     proof = _read(project / "firmware/socket/redproof.json")
     data_width = socket.get("free_instruction_bits")
-    shape = Shape(len(address), data_width, "hex" in pins)
+    shape = Shape(len(address), data_width, "hex" in pins,
+                  "hex" in pins and Shape.pins(pins).balanced)
     if shape.strength:
         from rededa import program_readback
 

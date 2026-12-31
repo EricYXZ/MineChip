@@ -83,6 +83,30 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     # dispatcher. A source-level interface proof is still required after
     # placement. The original graph remains the closed reference.
     native_graph = opened = None
+    if "hybrid_receiver" in replay:
+        # A channel checkpoint contains no HDL or parked image. Recreate
+        # the independent socket from this source before checking the
+        # schedule fingerprint. Ordinary pre-hybrid routes are unchanged.
+        if (frontend != "native" or proof_engine != "redproof-native" or
+                macro not in ("auto", "logic") or libraries or cell or reuse_macros):
+            raise ValueError("voltage checkpoint requires the native logic flow")
+        from . import near_flow, hybrid_domains
+        from ..pnr import near_rom
+        native_graph = rtl.read_design(files, top, frontend="native", adder=adder,
+                                       case_style=case_style, **opts_kw)
+        opened = near_rom.open_design(native_graph, files, top, adder=adder,
+                                      case_style=case_style, **opts_kw)
+        if opened is None:
+            raise ValueError("no compatible registered table for voltage checkpoint")
+        macro = "logic"
+        if replay["schedule"] == "clustered" or hybrid_domains.partition(opened)["state"]:
+            opts = near_flow.defaults(opts, opened)
+            display = False
+            power_on = True
+            timeout_ms = max(timeout_ms, 600_000)
+        if replay["schedule"] == "weave3":
+            opts = replace(opts, schedule="weave3", topology="grid", clock_source="ring",
+                           cts="htree", base=max(opts.base, 88))
     if (frontend == 'native' and proof_engine == 'redproof-native'
             and macro in ('auto', 'logic') and not libraries and not reuse_macros and not cell
             and opts.schedule in ('auto', 'clustered') and opts.mapper in ('auto', 'compact')
@@ -282,11 +306,16 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         from ..pnr import near_rom
         placement_graph=opened or near_rom.open_design(g,files,top,adder=adder,case_style=case_style,**opts_kw) or g
     domains = None
-    if frontend == "native" and proof_engine == "redproof-native" and not phase and not replay:
+    if (frontend == "native" and proof_engine == "redproof-native" and not phase
+            and (not replay or "hybrid_receiver" in replay)):
         from . import hybrid_domains
         domains = hybrid_domains.partition(placement_graph)
         if domains["mode"] == "mixed":
             placement_graph.program_rom["hex"] = True
+            if replay.get("hybrid_receiver", "balanced") == "balanced":
+                placement_graph.program_rom["balanced"] = True
+        elif "hybrid_receiver" in replay:
+            raise ValueError("the registered table no longer qualifies for a voltage domain")
         dump(out / "domains.json", domains)
     print(f'{top} | {len(g.nodes)} RTL nodes | {len(g.inputs)} data inputs | {len(g.state_bits)} state bits | {len(g.outputs)} outputs',flush=True)
     rows=[]
@@ -765,7 +794,8 @@ def main(argv=None):
     opts=optimize.Options(**{f.name:getattr(opt,f.name) for f in fields(optimize.Options)})
     if opt.offline and opt.install:a.error('--offline cannot install a world')
     build(opt.rtl,top=top,out=opt.out,target_version=opt.target_version,physical=opts,offline=not (opt.world or opt.install),install=opt.install,runs=opt.runs,
-                 package=not opt.bare and opt.macro == 'auto' and opt.mapper == 'auto' and not opts.floorplan,
+                 package=(not opt.bare and opt.macro == 'auto' and opt.mapper == 'auto'
+                          and opt.cell is None and not opts.floorplan),
                  process=opt.pdk,parameters=dict(opt.parameter),pipeline_stages=opt.pipeline_stages,
                  clock_periods=dict(opt.clock_period),internal_span=opt.internal_span,reset_span=opt.reset_span,no_clock_gating=opt.no_clock_gating,
                  include_dirs=opt.include,defines=opt.define,adder=opt.adder,case_style=opt.case_style,

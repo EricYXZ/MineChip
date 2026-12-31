@@ -45,6 +45,9 @@ def encode(pack,mapper,schedule,padding):
                            for d,n in pack.keys])
     if getattr(pack.plan.c, "register_pitch", 8) != 8:
         record["register_pitch"] = pack.plan.c.register_pitch
+    program = getattr(pack.plan.c, "program", None) or {}
+    if program.get("hex"):
+        record["hybrid_receiver"] = "balanced" if program.get("balanced") else "compact"
     if getattr(pack, 'jogs', None):
         from .local_jog import encode as jog_record
         record['jogs'] = jog_record(pack)
@@ -153,6 +156,10 @@ def settings(path):
     from ..synth.optimize import WEIGHTS
     raw=json.loads(Path(path).read_text(encoding='utf-8-sig'))
     if raw.get('format')!='weave/channel-1':raise ValueError('invalid routing checkpoint')
+    if "hybrid_receiver" in raw and (
+            raw["hybrid_receiver"] not in ("compact", "balanced")
+            or raw.get("schedule") not in ("clustered", "weave3")):
+        raise ValueError("invalid direct voltage receiver in checkpoint")
     if ("register_pitch" in raw and
             (type(raw["register_pitch"]) is not int or raw["register_pitch"] not in (6, 8)
              or raw.get("schedule") not in ("weave3", "clustered"))):

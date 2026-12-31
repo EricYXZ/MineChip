@@ -148,3 +148,22 @@ def test_address_phase_is_derived_at_final_signoff_only(tmp_path):
             hybrid_rom.certify(layout, tmp_path / "bad", blocks=broken)
         with pytest.raises(lvs.RuleError, match="HYBRID.TIMING"):
             hybrid_rom.certify(layout, tmp_path / "good", blocks=broken, replay=True)
+
+
+def test_address_phase_planner_repairs_a_physical_endpoint_once(tmp_path):
+    from types import SimpleNamespace
+    from rededa.pnr import hex_phase
+    from rededa.verify import hybrid_rom
+
+    layout = _registered_rom()
+    expected = lvs.layout_blocks(layout)
+    blocks = expected.copy()
+    pos = 1, 50, 6
+    blocks[pos] = blocks[pos].replace("delay=3", "delay=1")
+    board = SimpleNamespace(**dict(layout, blocks=blocks))
+    changed = hex_phase.apply(board)
+    assert changed["changed_repeaters"] == 1 and changed["extra_devices"] == 0
+    assert changed["after_rt"][1] - changed["after_rt"][0] == 3
+    assert board.blocks == expected
+    assert hex_phase.apply(board)["changed_repeaters"] == 0
+    assert hybrid_rom.certify(layout, tmp_path, blocks=board.blocks)["address_phase"]["selectors"] == 4

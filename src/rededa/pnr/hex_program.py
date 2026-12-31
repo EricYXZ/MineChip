@@ -78,7 +78,19 @@ def paint(blocks, info, words):
         blocks[point] = state
 
 
-def make(words, *, x, y, address_z, data_z, partial=False):
+def _aligned_rows(x, y, data, depth):
+    """The alternating injection sides differ by two decoder repeaters.
+
+    Delay the early side after its last address tap. Once the strength
+    contacts end, restore pairwise equality before the binary tail.
+    """
+    last = len(data) // 4 * 4
+    for i in range(depth):
+        if i % 2 == 0 or last < len(data):
+            yield x - 2 * (i + 1), y + 4, data[0 if i % 2 == 0 else last] - 1
+
+
+def make(words, *, x, y, address_z, data_z, partial=False, balanced=False):
     """Emit the real decoder, nibble channels and any ungrouped binary tail."""
     address, data = program_rom._geometry(x, y, address_z, data_z)
     shape = program_rom.Shape(len(address), len(data))
@@ -86,7 +98,13 @@ def make(words, *, x, y, address_z, data_z, partial=False):
         raise ValueError("Hex ROM requires a complete four-bit group at pitch two")
     image = shape.validate(words)
     blocks, inputs, outputs, lanes = [], [], [], []
-    span = shape.span + (0 if partial else ADC_SPAN)
+    if balanced:
+        from . import hex_adc_balanced as converter
+        adc_span = converter.SPAN
+    else:
+        from . import hex_adc as converter
+        adc_span = ADC_SPAN
+    span = shape.span + (0 if partial else adc_span)
     occupied = set()
 
     def place(point, raw, tag, role):
@@ -111,6 +129,16 @@ def make(words, *, x, y, address_z, data_z, partial=False):
     last = shape.width // 4 * 4
     program_rom.decoder(address, lambda row: data[-1] if last < len(data)
                         else data[last - 4] + 4 * (row % 2), put, west, inputs)
+    if balanced:
+        changes = set(_aligned_rows(x, y, data, shape.depth))
+        for row in blocks:
+            if tuple(row[:3]) in changes:
+                if row[3] != "repeater[delay=1,facing=north]":
+                    raise ValueError("invalid row phase contact")
+                row[3] = "repeater[delay=3,facing=north]"
+                changes.remove(tuple(row[:3]))
+        if changes:
+            raise ValueError("missing row phase contacts")
     for bit in range(0, last, 4):
         z = data[bit] + 2
         tag = f"ROM.bus[{bit // 4}]"
@@ -136,9 +164,8 @@ def make(words, *, x, y, address_z, data_z, partial=False):
         bus = put(shape.span, 6, z, "light_blue_concrete", tag, "x")
         lane = dict(bits=list(range(bit, bit + 4)), rows=rows, bus=bus)
         if not partial:
-            from . import hex_adc
-            adc = hex_adc.build(tuple(bus))
-            if adc.span != ADC_SPAN or adc.pitch != 8:
+            adc = converter.build(tuple(bus))
+            if adc.span != adc_span or adc.pitch != 8:
                 raise ValueError("ADC occupied a different track allocation")
             for pos, raw in adc.blocks.items():
                 place(pos, raw, tag, "output" if pos in adc.out else "gate")
@@ -163,9 +190,12 @@ def make(words, *, x, y, address_z, data_z, partial=False):
     if any(not all(a <= p <= b for p, a, b in zip(pt, low, high))
            for pt in occupied):
         raise ValueError("Hex channel exceeds the allocated instruction plane")
+    details = dict(format=FORMAT, channels=lanes)
+    if balanced:
+        details["receiver"] = "balanced"
     return dict(blocks=blocks, inputs=inputs, outputs=outputs, low=low, high=high,
                 size=[span + 1, 7, data[-1] - address[0] + 1],
-                hex=dict(format=FORMAT, channels=lanes))
+                hex=details)
 
 
 def decode(blocks, info):
@@ -185,6 +215,7 @@ def decode(blocks, info):
         raise ValueError("invalid strength channel allocation")
     low, high = (x - shape.span, y, address[0]), (x, y + 6, data[-1])
     holes = program_rom._feedthroughs(blocks, x, y, address[0], data[-1], shape.span)
+    delayed = set(_aligned_rows(x, y, data, shape.depth)) if shape.balanced else set()
     local = {}
     for p, raw in blocks.items():
         a, h, z = p
@@ -193,7 +224,11 @@ def decode(blocks, info):
             kind, props = program_rom._parts(raw)
             if kind in ("air", "cave_air", "void_air"):
                 continue
-            if kind in ("composter", "comparator"):
+            if p in delayed:
+                if kind != "repeater" or props.get("delay") != "3":
+                    raise ValueError(f"invalid row phase at {p}")
+                local[p] = program_rom._component(raw.replace("delay=3", "delay=1"))
+            elif kind in ("composter", "comparator"):
                 local[p] = kind
             else:
                 local[p] = program_rom._component(raw)

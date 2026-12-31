@@ -326,6 +326,9 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
                   oscillator=p.oscillator,pads=p.pads,clock_link=p.clock_link)
         if getattr(p, "program_rom", None):
             pins["program_rom"] = p.program_rom
+            if p.program_rom.get("hex", {}).get("receiver") == "balanced":
+                from ..pnr import hex_phase
+                row["address_phase"] = hex_phase.apply(p)
         if getattr(p,'near_banks',None):
             pins['near_banks']=p.near_banks
         if p.distributed_io:
