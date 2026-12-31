@@ -6,7 +6,7 @@ import argparse
 from pathlib import Path
 
 from tools.weave3_micro.meter import digest, require
-from . import lab_io as io
+from . import diagnostic_replay, lab_io as io
 
 
 def _directory(root, record):
@@ -22,7 +22,16 @@ def replay(root, record):
 
     path = _directory(root, record)
     mode = record["protocol"]
-    if mode == "components":
+    if mode in diagnostic_replay.NAMES:
+        status = diagnostic_replay.replay(root, record, path)
+        output = diagnostic_replay.NAMES[mode]
+    elif mode == "repository-gates":
+        from . import gate_receipt
+        evidence = gate_receipt.verify(path)
+        require(evidence["commit"] == io.read(root / "manifest.json")["commit"],
+                "gate source differs from the packaged revision")
+        status, output = evidence["status"], "result.json"
+    elif mode == "components":
         from .stage1_replay import replay as verify
         result = verify(path)
         require(result == io.read(path / "stage1.json"), "different component admissions")

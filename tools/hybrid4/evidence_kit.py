@@ -12,7 +12,7 @@ from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED, ZIP_STORED
 
 from minechip.paths import ROOT
 from tools.weave3_micro.meter import require
-from . import lab_io as io
+from . import diagnostic_replay, lab_io as io
 
 FORMAT = "minechip/hybrid-evidence-1"
 INDEX = "manifest.json"
@@ -26,12 +26,14 @@ RECEIPTS = {"release": "result.json", "components": "stage1.json", "reference": 
             "public-match": "result.json", "family-meter": "result.json",
             "wiring-floor": "result.json", "history": "result.json",
             "domain-study": "result.json", "rejected-socket": "result.json",
-            "rejected-outlet": "result.json",
+            "rejected-outlet": "result.json", "repository-gates": "result.json",
             "short-study": "study.json", "short-installation": "receipt.json",
             "short-wave": "summary.json", "pad-study": "index.json",
             "voltage-q": "result.json", "voltage-samples": "result.json",
             "observation-interop": "interop.json", "byte-control": "result.json",
             "capture": "summary.json", "mesh-cut": "receipt.json", "mesh-pair": "result.json"}
+
+RECEIPTS.update(diagnostic_replay.NAMES)
 
 DIAGNOSTIC_INPUTS = {
     "short-study": "minechip/staggered-array-study-1",
@@ -98,7 +100,9 @@ def _trial(index, folder, protocol, expected, **extra):
     require(protocol in RECEIPTS, "unknown evidence protocol")
     target = folder / RECEIPTS[protocol]
     data = io.read(target)
-    if protocol == "components":
+    if protocol in diagnostic_replay.NAMES:
+        require(expected == diagnostic_replay.grade(protocol, data), "unsubstantiated screen grade")
+    elif protocol == "components":
         require(data["qualified"] == 6, "incomplete admission set")
     elif protocol == "capture":
         require(data["format"] == "minechip/address-hold-screen-1" and data["status"] == "SCREENED"
@@ -235,6 +239,14 @@ def pack(target, selected, *, draft=False):
     require(not target.exists(), "choose a new kit path")
     head = _git("rev-parse", "HEAD")
     require(_git("merge-base", io.BASE, head) == io.BASE, "unrelated source history")
+    for row in selected.trials.values():
+        if row["protocol"] == "repository-gates":
+            from . import gate_receipt
+
+            folder = selected.root / row["path"].removeprefix("evidence/")
+            receipt = gate_receipt.verify(folder)
+            require(receipt["commit"] == head and receipt["tree"] == _git("rev-parse", "HEAD^{tree}"),
+                    "repository gates belong to a different tree")
     if not draft:
         require(not _git("status", "--porcelain", "--untracked-files=normal"),
                 "publish only the final committed revision")
