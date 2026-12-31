@@ -82,6 +82,11 @@ def test_address_order_is_fixed_and_read_only_sources_contain_no_payload_or_answ
     stages = protocol.chains(width, a, b)
     assert len(stages) == 4 and list(stages[0].writes.values()) == [a, b]
     assert all(not t.writes for t in stages[1:])
+    for t in stages:
+        # The held word must survive both address reset and a full quiet
+        # group. Any reset transition inside the last group fails cold LVS.
+        assert t.vectors[-4:] == [(protocol.ZERO, t.held)] * 4
+        assert t.images[-4:] == [b] * 4
     for older, newer in zip(stages, stages[1:]):
         assert older.vectors[-1] == newer.vectors[0]
         assert older.images[-1] == newer.images[0] == b

@@ -290,6 +290,9 @@ def chains(width, first, second):
         for a in order:
             trial.read(a)
         trial.read((5 * n + 3) % WORDS)
+        # Returning the address bus to zero is a real physical transition.
+        # Finish that group before witnessing a full group with no changes.
+        trial.park()
         trial.park()
         stages.append(trial)
         held = trial.held
