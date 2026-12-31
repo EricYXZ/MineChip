@@ -489,8 +489,20 @@ def verify(layout, result=None):
                 args == (p,) and surface.at(device)[0] == "comparator"
                 for device, args in result.deps.items()
             )
+            # The dense feed has no launch repeater. Its only mechanical
+            # load is the hinge beneath the lever seat. LVS has recovered
+            # that wall, so the first data node is the physical reader.
+            via_wall = any(
+                link.get("feed") == "lever"
+                and _pos(link["contact"]) == p
+                and _pos(link["source"]) == lvs.shift(_pos(pin["socket"]), lvs.DOWN)
+                and list(link["source"]) in pin["loads"]
+                and surface.at(_pos(link["source"]))[0] == lvs.TRAP
+                and result.deps.get(_pos(link["reader"])) == (p,)
+                for link in (surface.package or {}).get("links", ())
+            )
             require(
-                via_rail or any(p in result.deps.get(tuple(q), ()) for q in pin["loads"]),
+                via_rail or via_wall or any(p in result.deps.get(tuple(q), ()) for q in pin["loads"]),
                 "LOAD",
                 p,
                 f"{name} has no physical first-stage receiver in LVS",

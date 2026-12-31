@@ -90,9 +90,22 @@ def _scan(e,*,branches_only):
     ctrl=e.layout.get('memories',{}).get('peripheral_bits',0)
     expect(len(e.sample_pins)==e.layout.get('memories',{}).get('capture_bits',0),
            'CAP.COUNT',None,'invalid number of capture cells')
-    expect(len(e.rec)==len(e.wall_uses)==ctrl+len(e.sample_pins) and not e.rails,
-           'RAM.EDGE',None,'unrecognized feedback domains')
-    for kind,valid in [('observer',e.observers),(TRAP,e.wall_uses),(WALL,e.memory_walls),(BULB,{b for b,o in e.rec.values()})]:
+    # Word-cell returns register their doors in wall_uses. The independently
+    # recovered package shafts register every individual wall block there
+    # instead. Partition the two by their real block types and check both
+    # unions exactly. A package receiver must never stand in for a Q return.
+    external = e.external_links
+    doors = {link["source"] for link in external.values()}
+    posts = {shift(link["observer"], UP, i) for link in external.values()
+             for i in range(1, link["height"] + 1)}
+    taps = {p for p in e.wall_uses if e.kind(p) == TRAP}
+    internal = e.rec.keys() - external.keys()
+    expect(external.keys() <= e.rec.keys() and len(doors) == len(external)
+           and len(posts) == sum(link["height"] for link in external.values())
+           and not doors & taps and not posts & e.memory_walls
+           and e.wall_uses == taps | posts and len(internal) == len(taps) == ctrl + len(e.sample_pins)
+           and not e.rails, 'RAM.EDGE', None, 'unrecognized feedback domains')
+    for kind,valid in [('observer',e.observers),(TRAP,taps | doors),(WALL,e.memory_walls | posts),(BULB,{b for b,o in e.rec.values()})]:
         expect({p for p,v in e.kinds.items() if v==kind}==valid,'RAM.ORPHAN',None,'unrecognized '+kind)
     expect(set(e.locks)==set(e.qpins)|set(e.sample_pins) and e.locks,'RAM.LOCK',None,'every stored bit needs exactly one side lock')
     expect(all(k in {'repeater','lever','redstone_lamp',TIE,'observer',TRAP,BULB,WALL,'comparator'}|TORCH or p not in deps and

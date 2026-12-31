@@ -110,7 +110,7 @@ def audit(extractor, physical):
     binary, voltage = Counter(), Counter()
     materials, excluded = Counter(e.kinds.values()), Counter()
     in_scope = Counter()
-    states = {r["q"] for r in e.reg.values()}
+    states = {r["q"] for r in physical.stats["clock_paths"].values()}
     digest = sha256()
     for point in sorted(physical.ids):
         kind = e.kind(point)

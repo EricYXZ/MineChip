@@ -21,8 +21,21 @@ def bind(e, stats):
         e.inputs_by_device[path["q"]] = ()
     e.order = tuple(TopologicalSorter(e.inputs_by_device).static_order())
     outputs = e.qpins | e.sample_pins
-    for reader, (_, sensor) in e.rec.items():
+    for reader, (bulb, sensor) in e.rec.items():
+        if reader in e.external_links:
+            link = e.external_links[reader]
+            # RUN's manual inhibit may already be outside the parked data
+            # DAG. Its full physical wall still belongs to the preview.
+            lvs.expect(
+                link["receiver"] == bulb and link["observer"] == sensor
+                and link["contact"] not in outputs
+                and (e.inputs_by_device.get(reader) == (link["launch"],)
+                     or reader in getattr(e, "idle_ring", {})),
+                "RAM.EXTERNAL", reader, "external wall aliases stored data",
+            )
+            continue
         (q,) = e.inputs_by_device[reader]
+        lvs.expect(q in outputs, "RAM.TAP", reader, "unrecognized stored receiver")
         path = e.reg[outputs[q]]
         # Both return styles were checked by word-cell LVS, including the
         # unique strong driver of this door. No event metadata is trusted.

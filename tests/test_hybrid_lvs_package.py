@@ -113,3 +113,271 @@ def test_package_evidence_rejects_real_and_metadata_faults(failure):
         pack["blocks"].append([5, 17, 5, "glass", "IO", "package_frame"])
     with pytest.raises(ValueError):
         h.audit(bare, pack)
+
+
+def _dense_package(turn, lift):
+    """A two-stage inlet and optional same-face raised lamp, without the emitter."""
+    from rededa.pnr.die_shape import from_layout
+
+    north = "repeater[delay=1,facing=north]"
+    lever = "lever[face=wall,facing=north]"
+    high, edge = (25, 7) if lift else (26, 6)
+    old_in, old_seat = (8, 20, 0), (8, 20, 1)
+    base = {
+        (0, 15, 0): "glass",
+        (15, 30, edge): "glass",
+        old_in: lever,
+        old_seat: "cyan_concrete",
+        (8, 20, 2): north,
+        (8, 19, 2): "glass",
+        (8, 20, 3): "cyan_concrete",
+        (8, 20, 4): north,
+        (8, 19, 4): "glass",
+        (8, 20, 5): "cyan_concrete",
+    }
+    height = 22 if lift else high
+    for y in range(21, height + 1):
+        base[8, y, 5] = "redstone_torch" if y % 2 else "cyan_concrete"
+    base[8, height, 6], base[8, height - 1, 6] = north, "glass"
+    old_out = (8, height, edge)
+    if lift:
+        base[old_out] = lvs.LAMP
+    old_driver = old_out if lift else (8, height, 5)
+
+    def rows(blocks):
+        return [[*p, b, "wire", "signal"] for p, b in sorted(blocks.items())]
+
+    bare = dict(
+        format="weave/3",
+        inputs={"p": old_in},
+        outputs={"q": old_out},
+        registers={},
+        events=[],
+        cells=[],
+        clock=None,
+        distributed_io=not lift,
+        low=[0, 15, 0],
+        high=[15, 30, edge],
+        size=[16, 16, edge + 1],
+        pads=[
+            dict(kind="input", name="p", contact=old_in, socket=old_seat, facing="north"),
+            dict(
+                kind="output",
+                name="q",
+                contact=old_out,
+                socket=old_driver,
+                facing="south",
+                **({} if lift else dict(source="logic")),
+            ),
+        ],
+        blocks=rows(base),
+    )
+    after = base.copy()
+    del after[old_in], after[old_seat]
+    x = 10 if turn else 8
+    contact, seat = (x, high, 0), (x, high, 1)
+    reader = (x, 20, 1 if turn else 3)
+    head, door = (x, high - 1, 2), (x, high - 1, 1)
+    bulb, sensor = (x, 20, 2), (x, 21, 2)
+    after.update(
+        {
+            contact: lever,
+            seat: "cyan_concrete",
+            bulb: lvs.BULB,
+            sensor: "observer[facing=up]",
+            door: "iron_trapdoor[half=bottom,facing=north]",
+            reader: "comparator[mode=compare,facing=" + ("south" if turn else "north") + "]",
+            lvs.shift(reader, lvs.DOWN): "glass",
+        }
+    )
+    for y in range(22, high):
+        after[x, y, 2] = "deepslate_brick_wall[east=low,west=low,up=false]"
+        for dx in (-1, 1):
+            after[x + dx, y, 2] = "gray_stained_glass"
+    destination = (x, 20, 0 if turn else 4)
+    if turn:
+        after.update(
+            {
+                destination: "cyan_concrete",
+                (9, 20, 0): "repeater[delay=1,facing=east]",
+                old_in: "cyan_concrete",
+                old_seat: north,
+                (9, 19, 0): "glass",
+                (8, 19, 1): "glass",
+            }
+        )
+    new_out, new_driver = old_out, old_driver
+    out_mode, out_delay, out_delta = "keep", 0, 0
+    out_points = [old_out, old_driver]
+    if lift:
+        del after[old_out]
+        new_out, new_driver = (8, 25, 7), (8, 25, 6)
+        after.update(
+            {
+                (8, 22, 6): "redstone_wall_torch[facing=south]",
+                (8, 23, 6): "cyan_concrete",
+                (8, 24, 6): "redstone_torch",
+                new_driver: "cyan_concrete",
+                new_out: lvs.LAMP,
+            }
+        )
+        out_mode, out_delay, out_delta = "lift", 2, 1
+        out_points = [(8, 22, 5), (8, 23, 6), new_driver, new_out]
+    frame = (2, 16, 0)
+    after[frame] = "glass"
+    board = deepcopy(bare)
+    board["blocks"] = rows(after)
+    board["inputs"]["p"], board["outputs"]["q"] = contact, new_out
+    board["pads"][0].update(contact=contact, socket=seat)
+    board["pads"][1].update(contact=new_out, socket=new_driver)
+    link = dict(
+        kind="input",
+        name="p",
+        feed="lever",
+        actuator="north",
+        contact=contact,
+        socket=seat,
+        launch=contact,
+        cap=seat,
+        source=door,
+        head=head,
+        receiver=bulb,
+        observer=sensor,
+        reader=reader,
+        destination=destination,
+    )
+    if turn:
+        link.update(toe="turn")
+    in_route = dict(
+        kind="input",
+        name="p",
+        contact=contact,
+        socket=seat,
+        old_contact=old_in,
+        old_socket=old_seat,
+        facing="north",
+        mode="wall",
+        delay_rt=4 if turn else 2,
+        delta_rt=4 if turn else 1,
+        points=[contact, seat, seat, door, head, sensor, bulb, destination]
+        + ([old_in, (8, 20, 2)] if turn else []),
+    )
+    out_route = dict(
+        kind="output",
+        name="q",
+        contact=new_out,
+        socket=new_driver,
+        old_contact=old_out,
+        old_socket=old_driver,
+        facing="south",
+        mode=out_mode,
+        delay_rt=out_delay,
+        delta_rt=out_delta,
+        points=out_points,
+    )
+    board["io_package"] = dict(
+        format="minechip/io-package-1",
+        y=high,
+        frame=[frame],
+        frame_blocks=1,
+        mask_sites=0,
+        functional_blocks=len(after) - 1,
+        bare_sha256=h._hash(bare),
+        links=[link],
+        bare=dict(from_layout(bare), loaded_chunks=1),
+        finished=dict(from_layout(board), loaded_chunks=1),
+        routes=[in_route, out_route],
+    )
+    return bare, board
+
+
+@pytest.mark.parametrize("turn", [False, True])
+@pytest.mark.parametrize("lift", [False, True])
+def test_direct_lever_descent_stacked_return_and_lifted_lamp(turn, lift):
+    bare, packaged = _dense_package(turn, lift)
+    report = h.audit(bare, packaged)
+    assert report["packaged_delay_rt"] - report["bare_delay_rt"] == (4 if turn else 1) + int(lift)
+    for value in (0, 1):
+        assert lvs.extract(bare).values({"p": value}) == lvs.extract(packaged).values({"p": value})
+    with pytest.raises(ValueError):
+        damaged = deepcopy(packaged)
+        damaged["io_package"]["routes"][0]["delta_rt"] += 1
+        h.audit(bare, damaged)
+    with pytest.raises(ValueError):
+        damaged = deepcopy(packaged)
+        damaged["io_package"]["routes"][1]["points"].pop(0)
+        h.audit(bare, damaged)
+
+
+def _packed_word_cell():
+    """A real one-shot and one locked storage bit beside a dense control wall."""
+    _, board = _dense_package(False, False)
+    board.update(clock="clk", sram={"mode": "1R1W"})
+    board["inputs"]["clk"] = (1, 26, 0)
+    board["pads"].append(
+        dict(kind="clock", name="clk", contact=(1, 26, 0), socket=(1, 26, 1), facing="north")
+    )
+    points = {
+        (1, 26, 0): "lever[face=wall,facing=north]",
+        (1, 26, 1): "cyan_concrete",
+        (2, 26, 1): "redstone_wall_torch[facing=east]",
+        (3, 26, 1): "repeater[facing=west]",
+        (4, 26, 1): "cyan_concrete",
+        (1, 26, 2): "repeater[facing=north]",
+        (1, 26, 3): "cyan_concrete",
+        (2, 26, 3): "repeater[facing=west]",
+        (3, 26, 3): "repeater[facing=west]",
+        (4, 26, 3): "cyan_concrete",
+        (4, 26, 2): "repeater[delay=3,facing=south]",
+        (4, 27, 1): "redstone_torch",
+        (4, 28, 1): "cyan_concrete",
+        (4, 29, 1): "redstone_torch",
+        (4, 30, 1): "cyan_concrete",
+        (5, 30, 1): "repeater[facing=west]",
+        (6, 30, 1): "repeater[facing=north]",
+        (6, 30, 0): "black_terracotta",
+    }
+    for p, raw in tuple(points.items()):
+        if raw.startswith("repeater"):
+            points[lvs.shift(p, lvs.DOWN)] = "glass"
+    board["blocks"].extend([*p, raw, "cell", "test"] for p, raw in sorted(points.items()))
+    board["registers"] = {"s": dict(q=(6, 30, 1), slave=(6, 30, 1), d=(6, 30, 0), lock=(5, 30, 1))}
+    return board
+
+
+def test_word_cell_package_separates_command_walls_from_q_returns():
+    from rededa.verify import memory_ticks
+
+    board = _packed_word_cell()
+    e = lvs.Extractor(board)
+    phy = e.extract()
+    assert phy.stats["clocked_bits"] == 1 and phy.stats["edge_receivers"] == 1
+    assert phy.stats["cts"]["pulse_width_rt"] == 4
+    memory_ticks.bind(e, phy.stats)
+    assert set(e.reg) == {"s"} and "tap" not in e.reg["s"]
+    assert phy.values({"p": 1}, {"s": 1})["next"] == {"s": False}
+    reader, link = next(iter(e.external_links.items()))
+    devices, _ = preview.extract(board)
+    assert devices[reader].rear == (link["receiver"],)
+    assert devices[link["source"]].rear == (link["contact"],)
+    link["receiver"] = e.reg["s"]["q"]
+    with pytest.raises(lvs.RuleError, match="RAM.EXTERNAL"):
+        memory_ticks.bind(e, phy.stats)
+
+
+@pytest.mark.parametrize("fault", ["extra-sensor", "missing-return", "overlap"])
+def test_word_cell_package_still_accounts_for_all_feedback_mechanisms(fault):
+    from rededa.synth import wordcells
+
+    board = _packed_word_cell()
+    if fault == "extra-sensor":
+        board["blocks"].append([3, 16, 5, "observer[facing=up]", "x", "x"])
+    elif fault == "missing-return":
+        board["memories"] = {"peripheral_bits": 1}
+    e = lvs.Extractor(board)
+    e.trace_devices()
+    if fault == "overlap":
+        link = next(iter(e.external_links.values()))
+        e.memory_walls.add(link["head"])
+    with pytest.raises(lvs.RuleError, match="RAM.EDGE|RAM.ORPHAN"):
+        wordcells.extract(e)
