@@ -84,6 +84,7 @@ def settings(board, cold, limit):
         timeoutSeconds=1800,
         failFast=True,
         vectorSprintLimit=limit,
+        stagingSettleSeconds=8,
     )
 
 
@@ -154,8 +155,10 @@ def capture(path, board, tag, script, config, *, world=None, bounds=None):
     local = ROOT / "build/lab" / take
     require(not local.exists(), "reused Java launch directory")
     saved = local / "saves/chip"
-    monitor = QuietHost()
-    record = dict(take=take, source=None)
+    # Allow the OS to drain writes from the preceding saved world before
+    # re-opening it. Keep the 3 s sampler and all load vetoes unchanged.
+    monitor = QuietHost(idle_intervals=6 if world is not None else 2)
+    record = dict(take=take, source=None, idle_intervals=monitor.idle_intervals)
     if world is not None:
         from .cold import fingerprint
 

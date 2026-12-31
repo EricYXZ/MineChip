@@ -176,9 +176,13 @@ def audit_cold(board, folder, *, pin=-1):
     layout=_spine(board,pin)
     header=io.read(folder/"header.json")
     data=io.read(folder/"result.json")
+    # The lab binds flat [x,y,z,state] rows. The strobe trace separately
+    # hashes [(x,y,z),state] pairs. Rebuild both from this very same board.
+    voxels = io.sha([[*p,raw] for p,raw in sorted(board.blocks.items())])
     require(data["status"]=="CLOSED" and data["loads"]==3 and len(data["rounds"])==4
             and data["header_sha256"]==digest(folder/"header.json")
-            and header["board"]["voxels_sha256"]==layout["assembly_sha256"],
+            and header["board"]["voxels_sha256"]==voxels
+            and header["board"]["pins_sha256"]==io.sha([board.inputs,board.outputs]),
             "missing or unrelated cold chain")
     control=board.inputs.index(tuple(layout["control"]))
     comparators=sorted(p for p,s in board.blocks.items() if anvil._parse(s)[0]=="comparator")

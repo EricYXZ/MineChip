@@ -124,6 +124,7 @@ def execute(folder, action, *, key=None, attempt=1):
         return
     releases,after=verify_cold(folder,pair,replay)
     wall=proof_strobe.audit_cold(pair["B"][1],folder/releases["B"]["name"])
+    require(strobe["graph_sha256"]==wall["graph_sha256"],"clock proof for another assembly")
     a,b = pair.values()
     trial=lab.run(folder/"timing",(a[0],b[0]),wl.WARMUP,probes=(a[3],b[3]),
                   expected=(a[4],b[4]),replay=replay)

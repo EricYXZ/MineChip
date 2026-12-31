@@ -323,6 +323,10 @@ def cold(
     cmp_pins, locks = _pins(board)
     require(cmp_pins or locks, "storage or signal probes required")
     config = io.settings(board, True, limit)
+    if replay and "stagingSettleSeconds" not in io.read(folder / "header.json")["config"]:
+        require(io.read(folder / "result.json")["status"] == "INVALID",
+                "a release cannot omit the registered staging delay")
+        del config["stagingSettleSeconds"]
     if not replay:
         folder.mkdir(parents=True, exist_ok=False)
     header = dict(

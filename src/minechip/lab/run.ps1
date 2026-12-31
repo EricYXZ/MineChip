@@ -270,6 +270,14 @@ if($lowImpact){
         Start-Sleep -Seconds 4
     } while($true)
 }
+if($rig -and $settings.ContainsKey('stagingSettleSeconds')){
+    # The outer host monitor covers preparation, this drain and the whole JVM.
+    # Avoid overlapping filesystem work from the fresh copy with game startup.
+    $drain=$settings.stagingSettleSeconds
+    if($drain -isnot [long] -and $drain -isnot [int]){throw 'Expected integer stagingSettleSeconds'}
+    if($drain -lt 0 -or $drain -gt 30){throw 'stagingSettleSeconds outside 0..30'}
+    if($drain){Start-Sleep -Seconds $drain}
+}
 $windowStyle=if($Play -and -not $WaitForExit){'Normal'}else{'Hidden'}
 $proc=Start-Process -FilePath $runtime.javaw -ArgumentList @("-Xmx${heap}M","-XX:ActiveProcessorCount=$processors",'--enable-native-access=ALL-UNNAMED','--add-exports','java.base/jdk.internal.misc=ALL-UNNAMED','-XX:StackShadowPages=32','-XX:+UnlockDiagnosticVMOptions','-XX:-UseBASE64Intrinsics','-cp',"`"$cp`"",$runtime.main_class,'--version',$runtime.version_id,'--gameDir',"`"$dir`"",'--assetsDir',"`"$($runtime.assets)`"",'--assetIndex',$runtime.asset_index,'--username','RedstoneLab','--accessToken','0','--versionType','release','--width',"$width",'--height',"$height",'--quickPlaySingleplayer','chip') -WindowStyle $windowStyle -WorkingDirectory $dir -RedirectStandardOutput "$dir\game.log" -RedirectStandardError "$dir\game.err" -PassThru
 $proc.Id | Set-Content -LiteralPath "$dir\pid.txt"

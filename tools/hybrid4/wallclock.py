@@ -121,6 +121,10 @@ def expand(spine, active, image):
                 props["west"]="low" if active else "none"
             else:
                 props["north"]=props["south"]="tall"
+                # The open door adds a west arm to the top wall. Its footprint
+                # covers the matching arm of the four-way junction below it.
+                if p[1]+1==spine.head[1] and active:
+                    props["west"]="tall"
         elif k=="iron_trapdoor":
             props.update(powered=flag,open=flag)
         elif k==BULB:
