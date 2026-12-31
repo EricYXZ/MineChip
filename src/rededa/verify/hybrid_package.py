@@ -631,6 +631,11 @@ def audit(bare_layout, packaged_layout):
         None,
         "package bound to a different bare die",
     )
+    original = bare_layout
+    if "phase" in meta:
+        from . import hybrid_phase
+
+        bare_layout = hybrid_phase.move(original, packaged_layout)
     before, after = _blocks(bare_layout), _blocks(packaged_layout)
     pa, pb = _bindings(bare_layout), _bindings(packaged_layout)
     _check(pa.keys() == pb.keys(), None, "changed package terminal set")
@@ -988,8 +993,11 @@ def audit(bare_layout, packaged_layout):
         None,
         "incorrect package counts",
     )
-    old_chunks = {(x // 16, z // 16) for x, _, z in before}
+    old_sites = _blocks(original) if "phase" in meta else before
+    old_chunks = {(x // 16, z // 16) for x, _, z in old_sites}
     new_chunks = {(x // 16, z // 16) for x, _, z in after}
+    if "phase" in meta:
+        hybrid_phase.audit(shell, frame, old_chunks, trimming)
     _check(
         new_chunks < old_chunks if trimming else new_chunks == old_chunks,
         None,
@@ -1006,7 +1014,7 @@ def audit(bare_layout, packaged_layout):
         )
     from ..pnr.die_shape import from_layout
 
-    for board, tag in ((bare_layout, "bare"), (packaged_layout, "finished")):
+    for board, tag in ((original, "bare"), (packaged_layout, "finished")):
         shape = from_layout(board)
         claim = meta[tag]
         _check(
