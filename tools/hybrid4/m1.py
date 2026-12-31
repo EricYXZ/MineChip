@@ -78,7 +78,7 @@ def _cold(dest, row, replay=False):
     return result
 
 
-def verify_cold(folder, pair, replay=False):
+def verify_cold(folder, pair, replay=False, *, cold_runner=_cold):
     spec=io.read(folder/"selection.json")
     releases={}
     latest=datetime.fromisoformat(spec["selected_utc"])
@@ -96,7 +96,7 @@ def verify_cold(folder, pair, replay=False):
                 attempts.append(dict(attempt=dest.name,status="FAILED",receipt=digest(dest/"failed.json")))
                 continue
             require((dest/"result.json").is_file(), "interrupted cold chain needs its own failure receipt")
-            record=_cold(dest,pair[k],True) if replay else io.read(dest/"result.json")
+            record=cold_runner(dest,pair[k],True) if replay else io.read(dest/"result.json")
             h=io.read(dest/"header.json")
             require(h["board"]==spec["boards"][k] and h["vectors_sha256"]==spec["cold_sha256"]
                     and record["header_sha256"]==digest(dest/"header.json"),"unbound reload chain")
