@@ -95,8 +95,10 @@ class Circuit:
         self.order = tuple(TopologicalSorter(self.deps).static_order())
         self.kinds = extract.kinds
         self.subtract = extract.subtract
+        self.hybrid_rom=extract.hybrid_rom
         self.pulses = {
             p for p, node in phy.ids.items() if phy.graph["nodes"][node][0] == "TRUE"
+            and not (self.hybrid_rom and p in self.hybrid_rom.devices)
         }
         self.mixed = bool(phy.stats["cts"].get("bank_pulses"))
         self.captures = tuple(extract.sample_pins)
@@ -121,7 +123,8 @@ class Circuit:
         copies = {link["receiver"] for link in extract.toggle_copies.values()}
         for p in self.probes:
             kind = self.kinds[p]
-            binary_comparator = p in self.subtract or p in extract.bulb_reads or p in extract.rec
+            binary_comparator = (p in self.subtract or p in extract.bulb_reads or p in extract.rec
+                                 or (self.hybrid_rom and p in self.hybrid_rom.devices and kind=="comparator"))
             _require(
                 p in self.deps and (kind in lvs.TORCH | {"repeater"} or binary_comparator or p in copies),
                 f"unsupported settled probe {kind} at {p}",
@@ -129,7 +132,7 @@ class Circuit:
             self.probe_types.append("torch" if kind in lvs.TORCH else "bulb" if p in copies else kind)
         _require(len(set(self.probes)) == len(self.probes), "duplicate settled probe")
 
-    def levels(self, drives, states, mask, *, during_write=False, captured=None):
+    def levels(self, drives, states, mask, *, during_write=False, captured=None, strengths=None):
         """At settle a one-shot is low. During a write it is a positive pulse.
 
         A locked high-phase master holds the captured D, which equals the new
@@ -144,8 +147,14 @@ class Circuit:
             v.update(dict.fromkeys(self.pulses, mask))
         if captured is not None:
             v.update(captured)
+        if self.hybrid_rom:
+            from .hybrid_levels import Packed
+            hybrid=Packed(self.hybrid_rom,mask)
         for p in self.order:
             if p in v:
+                continue
+            if self.hybrid_rom and p in self.hybrid_rom.devices:
+                v[p]=hybrid.evaluate(p,v)
                 continue
             if p in self.subtract:
                 rear, side = self.deps[p]
@@ -160,6 +169,8 @@ class Circuit:
                 high = v[self.clock]
                 value = (value & ~high) | (v[self.masters[p]] & high)
             v[p] = value
+        if strengths is not None and self.hybrid_rom:
+            strengths.update((p, hybrid.words[p]) for p in self.probes if p in hybrid.words)
         return v
 
     def predict(self, cases, initial, *, retained=None):
@@ -226,11 +237,19 @@ class Prediction:
                 _require(grant == before[n] ^ states[n], f"Q probe {n} differs from copper gate")
                 power = _hold(grant, self.rising, mask, 0) & high
                 self.copper_power[n] = (power, (power ^ (power << 1)) & mask)
-        settled = circuit.levels(drives, states, mask, captured=captured)
-        readings = [
-            format(settled[p], f"0{count}b")[::-1].replace("1", "f")
-            for p in circuit.probes
-        ]
+        strengths = {}
+        settled = circuit.levels(drives, states, mask, captured=captured, strengths=strengths)
+        readings = []
+        for p in circuit.probes:
+            if p in strengths:
+                # Probe.read reports the block entity's output, including
+                # differences between two nonzero comparator strengths.
+                planes = [format(v, f"0{count}b")[::-1] for v in reversed(strengths[p])]
+                readings.append("".join(
+                    format(int("".join(bits), 2), "x") for bits in zip(*planes, strict=True)
+                ))
+            else:
+                readings.append(format(settled[p], f"0{count}b")[::-1].replace("1", "f"))
         self.samples = (
             ["".join(row) for row in zip(*readings, strict=True)]
             if readings
@@ -323,7 +342,9 @@ class Prediction:
             changed.update(
                 self.circuit.probe_types[j]
                 for j, (a, b) in enumerate(zip(self.samples[i - 1], self.samples[i]))
-                if a != b and j not in self.circuit.shared_taps
+                # Meter.changed counts block-state writes. A nonzero voltage
+                # change alone may only update the comparator block entity.
+                if (a == "0") != (b == "0") and j not in self.circuit.shared_taps
             )
         total = counts["changes"]
         peak = counts["max_changes_per_gt"]

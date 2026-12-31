@@ -131,7 +131,16 @@ class Extractor:
         self.delay={}
         self.clocks={}
         self.unconnected=set()
+        self.hybrid_rom=None
+        if (layout.get("program_rom") or {}).get("hex"):
+            from . import hybrid_rom
+            self.hybrid_rom=hybrid_rom.inspect(layout,self.b)
         self.index()
+        self.external_links={}
+        self.package_links={}
+        if "io_package" in self.layout:
+            from . import hybrid_package
+            self.package_links=hybrid_package.prepare(self)
 
     def kind(self,p):
         return self.kinds.get(p,'air')
@@ -197,10 +206,14 @@ class Extractor:
                 self.driven[shift(p,self.facing(p),-1)].append(p)
             elif b==RAIL:
                 self.supported(p)
+            elif b in ("composter","redstone_block") and self.hybrid_rom and p in self.hybrid_rom.devices:
+                self.delay[p]=0
             elif b in (TRAP,BULB,WALL) or conductor(b) or glass(b):continue
             else:raise RuleError('GEOM.UNKNOWN',p,f'unsupported block {b}')
         for p,b in self.kinds.items():
             if b not in DIODES:continue
+            if self.hybrid_rom and p in self.hybrid_rom.devices:
+                continue
             incoming=[d for d in self.driven[p] if self.kind(d) in DIODES and p[1]==d[1]
                       and (p[0]-d[0])*self.dirs[p][0]+(p[2]-d[2])*self.dirs[p][2]==0]
             if b=='comparator' and self.prop(p,'mode')=='subtract':
@@ -261,6 +274,9 @@ class Extractor:
         pin=shift(p,self.dirs[p],-1)
         expect(self.driven[pin]==[p],'EDGE.SHORT',pin,'receiver has another driver')
         self.rec[p]=(b,obs)
+        if p in self.package_links:
+            from . import hybrid_package
+            return hybrid_package.decode(self,p,obs,pin)
         if (self.layout.get('near_banks') and self.dirs[p]==SIDE['west']
                 and self.facing(obs)==UP and (self.kind(target) in ('observer',TRAP)
                     or (self.kind(target)==WALL and self.kind(pin)=='repeater'))):
@@ -431,7 +447,10 @@ class Extractor:
     def trace_devices(self):
         """Discover actual electrical leads. No graph or timing verdict yet."""
         for p,b in self.kinds.items():
-            if p in self.subtract:
+            if self.hybrid_rom and p in self.hybrid_rom.devices:
+                rear,side=self.hybrid_rom.arcs[p]
+                self.inputs_by_device[p]=rear+side
+            elif p in self.subtract:
                 rear=self.kind(shift(p,self.dirs[p]))
                 source=self.pin(p)
                 expect(len(source)==1 and (rear=='repeater' or
@@ -451,6 +470,11 @@ class Extractor:
             elif b in ('lever',TIE):
                 self.inputs_by_device[p]=()
                 if b==TIE:self.delay[p]=0
+        if "io_package" in self.layout:
+            from . import hybrid_package
+            hybrid_package.validate(self)
+        if self.hybrid_rom:
+            self.hybrid_rom.isolate(self)
 
     def interconnect(self):
         """Recover turns and through columns from the energized contacts.
@@ -516,6 +540,11 @@ class Extractor:
         # Observe the physical fanout before a clock cut changes the DAG.
         routes = self.interconnect()
         result = self._finish()
+        if "io_package" in self.layout:
+            from . import hybrid_package
+            result.stats["package_io"]=hybrid_package.evidence(self)
+        if self.hybrid_rom:
+            result.stats["strength"]=self.hybrid_rom.stats()
         result.interconnect = routes
         return result
 
@@ -548,7 +577,9 @@ class Extractor:
         expected_locks={reg[r] for reg in self.reg.values() for r in ('slave','master')}
         expect(set(self.locks)==expected_locks,'SIG.LOCK',None,f'unplanned locks {set(self.locks)-expected_locks}')
         for typ,expected in [('observer',self.observers),(BULB,{t[0] for t in self.rec.values()}),
-                             (TRAP,{q['tap'] for q in self.reg.values()}),(RAIL,self.rails),(WALL,self.wall_uses)]:
+                             (TRAP,{q['tap'] for q in self.reg.values()} |
+                              {v['source'] for v in self.external_links.values()}),
+                             (RAIL,self.rails),(WALL,self.wall_uses)]:
             actual={p for p in self.kinds if self.kind(p)==typ}
             expect(actual==expected,'EDGE.ORPHAN',next(iter(actual^expected),None),f'unmatched {typ}')
         self.timing()
@@ -589,7 +620,9 @@ class Extractor:
         expect(set(deps[loop[-1]])==set(deps[root]),'CLK.RING',loop[-1],'feedback loop must close on the merge node')
         for path,num in ((manual,0),(output,1),(inhibit,1),(loop,0)):
             expect(sum(self.kind(q) in TORCH for q in path)==num,'CLK.POLARITY',path[0],'wrong ring phase')
-            expect(all(self.kind(q) in TORCH|{'repeater','lever'} for q in path),'CLK.PART',path[0],'unsupported oscillator element')
+            expect(all(self.kind(q) in TORCH|{'repeater','lever'} or
+                       (q in self.external_links and (path is manual or path is inhibit))
+                       for q in path),'CLK.PART',path[0],'unsupported oscillator element')
         internal=set(output+inhibit+loop)
         for node,args in deps.items():
             if node not in internal and node!=root:
@@ -695,8 +728,14 @@ class Extractor:
             nodes[i]=[op,list(pins)]
             positions[i]=p
             return i
+        if self.hybrid_rom:
+            from .hybrid_levels import Lower
+            mixed=Lower(self.hybrid_rom,lambda pos,op,*pins: alloc(pos,op,pins))
         for p in self.order:
             if p in self.clocks:continue
+            if self.hybrid_rom and p in self.hybrid_rom.devices:
+                ids[p]=mixed.node(p,ids)
+                continue
             args=[ids[q] for q in deps[p]]
             b=self.kind(p)
             if p in states:op='STATE'

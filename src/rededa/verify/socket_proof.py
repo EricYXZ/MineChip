@@ -96,14 +96,21 @@ def verify(project, layout, phase, physical):
 
 
 def mask_positions(info):
-    for row in range(Shape.pins(info).depth):
+    """Only on/off torch sites. Strength programming uses two references per digit."""
+    shape=Shape.pins(info)
+    first=4*(shape.width//4) if info.get("hex") else 0
+    for row in range(shape.depth):
         for bit,z in enumerate(info["data_z"]):
-            yield row,bit,(info["x"] - 2*(row+1),info["y"]+5,z)
+            if bit>=first:
+                yield row,bit,(info["x"] - 2*(row+1),info["y"]+5,z)
 
 
 def paint(chip):
     """From the fully populated timing template remove contacts for zero bits."""
     words = chip.plan.c.program["words"]
+    if chip.program_rom.get("hex"):
+        from ..pnr import hex_program
+        hex_program.paint(chip.blocks,chip.program_rom,words)
     for row, bit, point in mask_positions(chip.program_rom):
         _require(chip.blocks[point] == "redstone_torch", "unpopulated timing template")
         if not (words[row] >> bit & 1):
@@ -118,9 +125,14 @@ def bounds(stats, info):
     holds = [p["hold_rt"] for p in stats["clock_paths"].values() if p["hold_rt"] is not None]
     # An exclusively external data/enable cone has no launch-to-capture
     # feedback path. Publish that fact, never manufacture a hold margin.
-    return dict(contacts=Shape.pins(info).contacts, delay_rt=stats["delay_rt"], min_half_rt=tree["min_half_rt"],
+    shape=Shape.pins(info)
+    voltage={}
+    if info.get("hex"):
+        voltage=dict(editable_contacts=shape.depth*(2*(shape.width//4)+shape.width%4),
+                     strength_channels=shape.width//4)
+    return dict(contacts=shape.contacts, delay_rt=stats["delay_rt"], min_half_rt=tree["min_half_rt"],
                 feedback_rt=tree["feedback_rt"], hold_rt=min(holds, default=None),
-                skew_rt=tree["skew_rt"], **({"hold_paths": 0} if not holds else {}))
+                skew_rt=tree["skew_rt"],**voltage, **({"hold_paths": 0} if not holds else {}))
 
 
 def hold_safe(envelope):
@@ -147,7 +159,16 @@ def _isolate_mask(info, extractor):
             p = devices[p][0]
     active = {p for _, _, p in mask_positions(info)}
     shape = Shape.pins(info)
-    _require(len(rails) == shape.width and len(active) == shape.contacts, "incomplete mask template")
+    total=shape.contacts
+    if info.get("hex"):
+        mixed=extractor.hybrid_rom
+        _require(mixed is not None and not mixed.partial and all(
+                 tuple(info["data_probes"][i])==p for p,i in mixed.output_bits.items()),
+                 "program output bypasses a physical ADC")
+        active.update(mixed.contacts)
+        allowed.update(mixed.devices)
+        total=shape.depth*(2*(shape.width//4)+shape.width%4)
+    _require(len(rails) == shape.width and len(active) == total, "incomplete mask template")
     x, y = info["x"], info["y"]
     low, high = info["data_z"][0], info["data_z"][-1]
     reached = set()
@@ -167,6 +188,13 @@ def _isolate_mask(info, extractor):
 def all_masks(layout, report):
     """Re-extract the union of every possible data arc, before normal signoff."""
     blocks = lvs.layout_blocks(layout)
+    if layout["program_rom"].get("hex"):
+        from . import hybrid_rom
+        mixed=hybrid_rom.inspect(layout,blocks)
+        # The physical reference cone always exists. The all-ones image has
+        # both reference levels at zero and every legacy tail torch present.
+        for point in mixed.contacts:
+            blocks[point]="composter[level=0]"
     for _,_,point in mask_positions(layout["program_rom"]):
         _require(blocks.get(point) in (None, "redstone_torch"), "invalid mask site")
         blocks[point] = "redstone_torch"

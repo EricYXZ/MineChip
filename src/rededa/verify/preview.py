@@ -25,10 +25,17 @@ def devices_for(e, values):
     """Restore transient contacts, including locks and every physical observer."""
     walls = wall_taps(e)
     devices = {}
+    hybrid=getattr(e,"hybrid_rom",None)
+    live=hybrid.levels(values) if hybrid else {}
     for p, kind in e.kinds.items():
         delay = 1
         rear = side = ()
-        if kind in ("lever", lvs.TIE):
+        if hybrid and p in hybrid.devices:
+            action,_,_,dt=hybrid.eq[p]
+            rear,side=hybrid.arcs[p]
+            op="source" if action=="constant" else action
+            delay=max(1,dt)
+        elif kind in ("lever", lvs.TIE):
             op = "source"
         elif kind in lvs.TORCH or kind in ("repeater", lvs.LAMP):
             op = "torch" if kind in lvs.TORCH else ("lamp" if kind == lvs.LAMP else kind)
@@ -69,7 +76,7 @@ def devices_for(e, values):
             front = lvs.shift(p, e.dirs[p], -1)
             prioritize = e.kind(front) in lvs.DIODES and lvs.shift(front, e.dirs[front], -1) != p
         devices[p] = Device(
-            op, rear, side, delay, 15 * int(values.get(p, 0)), prioritize=prioritize
+            op, rear, side, delay, live.get(p,15 * int(values.get(p, 0))), prioritize=prioritize
         )
     return devices
 

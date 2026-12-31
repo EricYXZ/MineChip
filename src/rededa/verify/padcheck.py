@@ -60,6 +60,12 @@ class _Surface:
         self.registers = layout.get("registers", {})
         self.taps = {}
         self.paths = {}
+        self.output_routes = {
+            _pos(row["contact"]): row for row in layout.get("io_package", {}).get("routes", ())
+            if row["kind"] == "output" and row["mode"] == "route"
+        }
+        self.package = layout.get("io_package")
+        self.logic_paths = {}
         if self.distributed:
             for name, reg in self.registers.items():
                 if "slave" in reg and ("master" in reg or "feedback" in reg):
@@ -160,11 +166,19 @@ class _Surface:
         require(socket == behind == lvs.shift(p, self._unlocked(p)),
                 "FACE", p, "output must point away from its immediate socket")
         owners = self.taps.get(socket, ())
+        prefix = []
+        if p in self.output_routes:
+            from .hybrid_package import output_path
+            root, chain, _ = output_path(self, p, socket, self.output_routes[p])
+            prefix = [(q, False) for q in chain[1:]]
+        else:
+            root = socket
         if logic:
             require(not owners, "REGISTER", socket, "logic contact aliases a registered tap")
-            sources = self.strong(socket)
+            sources = self.strong(root)
             require(len(sources) == 1 and self.at(next(iter(sources)))[0] in lvs.TORCH,
-                    "DRIVER", socket, "logic landing needs its own vertical inverter")
+                    "DRIVER", root, "logic landing needs its own vertical inverter")
+            self.logic_paths[p] = [p, *(q for q, _ in prefix), next(iter(sources))]
             return dict(device="repeater", delay_rt=1, tap="logic")
         require(len(owners) == 1, "REGISTER", socket, "expected one registered Q or branch")
         [(name, key)] = owners
@@ -172,8 +186,8 @@ class _Surface:
         base = _pos(reg.get("feedback", reg["q"]))
         if key == "branch":
             require(base != socket, "REGISTER", socket, "branch aliases its own Q")
-        at, inverted, seen = socket, False, set()
-        path = []
+        at, inverted, seen = root, False, set()
+        path = prefix
         while True:
             require(at not in seen, "LOOP", at, "loop between Q and output contact")
             seen.add(at)
@@ -259,7 +273,7 @@ class _Surface:
         axis, limit, sign = self.limit[face]
         distributed = self.distributed and kind == "output"
         require(
-            distributed or sign * p[axis] == limit,
+            (distributed and self.package is None) or sign * p[axis] == limit,
             "EXTERIOR",
             p,
             f"{name} is inset from the {face} package edge",
@@ -441,10 +455,13 @@ def verify(layout, result=None):
                 f"{name} has a different output driver in LVS",
             )
             if surface.distributed and pin["tap"] == "logic":
-                op, args = graph["nodes"][node]
-                driver = tuple(pin["drivers"][0])
-                require(op == "BUF" and tuple(args) == (result.ids.get(driver),)
-                        and graph["nodes"][args[0]][0] == "NOT",
+                path = surface.logic_paths[p]
+                for q, driver in zip(path, path[1:]):
+                    op, args = graph["nodes"][result.ids[q]]
+                    require(op == ("NOT" if surface.at(q)[0] in lvs.TORCH else "BUF")
+                            and tuple(args) == (result.ids.get(driver),),
+                            "GRAPH", q, "incorrect package output projection")
+                require(graph["nodes"][result.ids[path[-1]]][0] == "NOT",
                         "GRAPH", p, "output must reproduce its extracted logic driver")
             elif surface.distributed:
                 surface.check_register(pin, result)

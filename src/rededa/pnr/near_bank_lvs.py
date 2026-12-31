@@ -105,6 +105,7 @@ def _cut(e):
     doors = {r["tap"] for r in e.reg.values() if "tap" in r}
     doors.update(link["source"] for link in e.toggle_copies.values())
     doors.update(link["source"] for link in getattr(e, "clock_walls", {}).values())
+    doors.update(link["source"] for link in getattr(e, "external_links", {}).values())
     for kind, sites in (
         ("observer", e.observers),
         (lvs.TRAP, doors),
@@ -294,7 +295,7 @@ def _timing(e, wave):
             r = states[p]
             early[p] = launch + delta
             late[p] = r.get("close_rt", launch) + delta
-        elif p in e.inputs or e.kind(p) == lvs.TIE:
+        elif p in e.inputs or e.kind(p) in (lvs.TIE,"composter","redstone_block"):
             late[p] = 0
         else:
             fan = e.inputs_by_device[p]
@@ -423,8 +424,14 @@ def _netlist(e, wave, tree):
         positions[index] = pos
         return index
 
+    if e.hybrid_rom:
+        from ..verify.hybrid_levels import Lower
+        mixed=Lower(e.hybrid_rom,alloc)
     for p in e.order:
         if p in wave.raw:
+            continue
+        if e.hybrid_rom and p in e.hybrid_rom.devices:
+            ids[p]=mixed.node(p,ids)
             continue
         if p in wave.pulses:
             # The verified one-shot is active for this synchronous update.

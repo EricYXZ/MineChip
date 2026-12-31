@@ -15,8 +15,15 @@ def settled(e, inputs, state):
         values[r["q"]] = state.get(name, 0)
         if "slave" in r:
             values[r["slave"]] = values[r["q"]]
+    domain=getattr(e,"hybrid_rom",None)
+    if domain:
+        from .hybrid_levels import Packed
+        hybrid=Packed(domain,1)
     for p in e.order:
         if p not in values:
+            if domain and p in domain.devices:
+                values[p]=hybrid.evaluate(p,values)
+                continue
             if p in e.subtract:
                 rear, side = e.inputs_by_device[p]
                 values[p] = int(values[rear] and not values[side])
@@ -32,7 +39,7 @@ def wall_taps(e):
     for link in getattr(e, "toggle_copies", {}).values():
         for j in range(link.get("wall_height", 0)):
             taps[lvs.shift(link["receiver"], lvs.UP, j + 2)] = link["source"]
-    for link in getattr(e, "clock_walls", {}).values():
+    for link in (*getattr(e, "clock_walls", {}).values(), *getattr(e, "external_links", {}).values()):
         p = lvs.shift(link["receiver"], lvs.UP, 2)
         for i in range(link["height"]):
             taps[lvs.shift(p, lvs.UP, i)] = link["source"]
@@ -63,6 +70,11 @@ def rail_sources(e, p):
 def passive_levels(e, values):
     for link in getattr(e, "clock_walls", {}).values():
         values[link["source"]] = values[link["launch"]]
+    for reader, link in getattr(e, "external_links", {}).items():
+        level = values.get(link["contact"], 0)
+        values[link["source"]] = values[reader] = level
+        for q in link["path"]:
+            values[q] = level
     for receiver, (lamp, _) in e.rec.items():
         values[lamp] = values[receiver]
     for reg in e.reg.values():
