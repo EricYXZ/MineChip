@@ -85,7 +85,14 @@ def _pair(a, b, sa, sb):
             a[k] == b[k] for k in ("top", "rtl_sha256", "checked_bits", "state_bits", "output_bits")
         )
         and (not a.get("image_sha256") or a["image_sha256"] == b.get("image_sha256"))
-        and (not a.get("socket_bits") or a["socket_bits"] == b.get("socket_bits"))
+        and (
+            not a.get("socket_bits")
+            or (
+                a["socket_bits"] == b.get("socket_bits")
+                and type(a.get("free_instruction_bits")) is int
+                and a["free_instruction_bits"] == b.get("free_instruction_bits")
+            )
+        )
         and sa["inputs"] == sb["inputs"]
         and sa["expected"] == sb["expected"]
         and [r["name"] for r in sa["registers"]] == [r["name"] for r in sb["registers"]],
@@ -127,14 +134,52 @@ def _launch_match(a, b):
     return first
 
 
+def _parent_receipt(before, after):
+    """The package must be the child of the actual separately closed die.
+
+    Its nested bare snapshot can legitimately predate Java qualification.
+    Bind the immutable proofs and placement, not a copy of the later results.
+    """
+    parent = io.read(before / "signoff.json")
+    child = io.read(after / "signoff.json")["io_package"]
+    frozen = after / "bare"
+    bindings = parent["bindings"]
+    require(
+        child["parent_signoff_sha256"]
+        == digest(before / "signoff.json")
+        == digest(frozen / "signoff.json")
+        and child["parent_layout_sha256"]
+        == bindings["layout.json"]
+        == digest(before / "layout.json")
+        == digest(frozen / "layout.json")
+        and child["parent_graph_sha256"] == parent["physical_graph_sha256"]
+        and child["parent_route_sha256"] == bindings.get("route.json")
+        and all(
+            digest(boards.safe(frozen, key)) == digest(boards.safe(before, key)) == bindings[key]
+            for key in (
+                "route.json",
+                "physical.json",
+                "formal/equivalence.json",
+                "program-rom.json",
+                "firmware/socket/binding.json",
+            )
+            if key in bindings
+        ),
+        "package and measured bare signoff differ",
+    )
+    return child
+
+
 def _package(before, after):
     from rededa.verify import hybrid_package
 
+    child = _parent_receipt(before, after)
     bare = io.read(before / "layout.json")
     packed = io.read(after / "layout.json")
     result = hybrid_package.audit(bare, packed)
     require(
         result["status"] == "PASS"
+        and result == child["audit"]
         and result["frame_blocks"] > 0
         and result["bare_blocks"] == len(bare["blocks"])
         and result["packaged_blocks"] == len(packed["blocks"]),
