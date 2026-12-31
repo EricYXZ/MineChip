@@ -157,8 +157,15 @@ class Routing:
             head = move(top, lvs.UP) if feed == "below" else top
             door = move(head, d)
             directions = (d,) if feed == "below" else (d, reverse(normal), normal)
-            for lead in directions:
-                cap = door if feed == "direct" else move(door, lvs.DOWN if feed == "below" else lead)
+            # A side-fed hinge may turn immediately at the cap. This
+            # allows a two-cell setback without bracing an empty chunk
+            # on the far side of the original control line.
+            pairs = [(v, v) for v in directions]
+            if feed == "side":
+                pairs.extend((v, lead) for v in directions for lead in directions
+                             if axis(v) != axis(lead))
+            for tap, lead in pairs:
+                cap = door if feed == "direct" else move(door, lvs.DOWN if feed == "below" else tap)
                 launch = move(cap, lead)
                 socket = move(launch, lead)
                 for face in (normal, reverse(d), d, reverse(normal)):
@@ -271,7 +278,7 @@ class Routing:
                                              and _supporting_source(self.b, neighbor)):
                     return False
         stood = getattr(trim, "socket", False)
-        if not all(self.free(p, int(stood and raw == BRACE and not self.layout.get("distributed_io")))
+        if not all(self.free(p, int((stood or trim is None) and raw == BRACE and not self.layout.get("distributed_io")))
                    for p, raw in parts.items()):
             return False
         for q in (trim.removed if trim else (old, base) if turn else (old, base, bulb, reader)):
@@ -618,7 +625,9 @@ class Routing:
                 if not (self._dense_drop(pad) or self._socket_drop(pad)
                         or self._offset_drop(pad, lateral)):
                     raise problem
-        for pad in sorted(outputs, key=lambda p: tuple(p["socket"])):
+        from .io_package_shelf import route
+
+        for pad in sorted(route(self, outputs), key=lambda p: tuple(p["socket"])):
             direction = pad["facing"]
             if count and self.layout.get("distributed_io"):
                 direction = min(count, key=lambda f: (-count[f], f))

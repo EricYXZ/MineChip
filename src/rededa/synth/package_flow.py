@@ -133,6 +133,20 @@ def _snapshot(src, out, contract):
         _check(read(snapshot / "domains.json") == read(snapshot / "report.json").get("domains"),
                "domain selection differs from the bare report")
         _copy_file(snapshot, out, "domains.json")
+    previous = read(snapshot / "report.json")
+    sample = previous.get("wallclock", {}).get("measurement")
+    if sample:
+        # A released parent can have an authenticated observation in
+        # addition to its static model. Preserve only the supporting CSV
+        # in the parent snapshot, never as a measurement of the package.
+        runs = previous.get("game", {}).get("runs", ())
+        name = (
+            "osc-wallclock.csv" if previous.get("autonomous", {}).get("status") == "PASS"
+            else f"load{len(runs) - 1}_wallclock.csv" if runs and runs[0] == "load0"
+            else "reloaded_wallclock.csv"
+        )
+        _copy_file(src, snapshot, name)
+        _check(closure.digest(snapshot / name) == sample["sha256"], "changed bare timing trace")
     _check(_parent(snapshot) == contract, "bare project changed while copying")
     sources = {
         "input.sv", "process.json", "netlist.json", "constraints.json", "wallclock-model.json",

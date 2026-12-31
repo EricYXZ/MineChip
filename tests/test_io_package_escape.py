@@ -138,7 +138,9 @@ def test_peripheral_cut_recognizers_refuse_shared_taps_and_wrong_polarity():
     assert intake(route, a, 17) is None
     line = outlet(route, b, 31, 81, {slave})
     assert line.root == tap and line.lateral == line.vertical == 3
-    assert outlet(route, b, 31, 83, {slave}) is None
+    alternate = outlet(route, b, 31, 83, {slave})
+    assert (alternate.vertical, alternate.lateral, alternate.run) == (5, 1, 2)
+    assert outlet(route, b, 28, 83, {slave}) is None
     assert outlet(route, b, 31, 81, set()) is None
     route.b[8, 65, 0] = "redstone_torch"
     assert intake(route, a, 16) is None

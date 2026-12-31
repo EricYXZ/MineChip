@@ -10,7 +10,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .. import lvs
-from .io_package_route import FACES, METAL, _material, axis, check, chunk, move, reverse
+from .io_package_route import FACES, GLASS, METAL, _diode as repeater, _material, axis, check, chunk, move, reverse
 
 
 @dataclass
@@ -30,6 +30,7 @@ class Outlet:
     delay: int
     vertical: int
     lateral: int
+    run: int
 
 
 def _loads(blocks, p):
@@ -118,13 +119,20 @@ def _output(r, pad, rim, height, slaves):
         q = p
     # At least one standing torch immediately above Q keeps the existing
     # register feedback cut. All following changes are in its private lift.
-    lateral = (rim - p[axis(normal)]) * normal[axis(normal)] - 1
-    rise = height - p[1] - lateral
-    if lateral < 0 or rise < 2 or rise % 2 or (rise // 2 + lateral) % 2:
-        return None
-    if rise // 2 + lateral >= delay:
-        return None
-    return Outlet(p, gone, delay, rise // 2, lateral)
+    span = (rim - p[axis(normal)]) * normal[axis(normal)] - 1
+    choices = []
+    for lateral in range(span + 1):
+        rise = height - p[1] - lateral
+        run = span - lateral
+        if rise < 2 or rise % 2 or (rise // 2 + lateral) % 2 or run == 1:
+            continue
+        rt = rise // 2 + lateral + (run + 1) // 2
+        if rt < delay:
+            choices.append((rt, lateral, rise // 2, run))
+    if choices:
+        _, lateral, vertical, run = min(choices)
+        return Outlet(p, gone, delay, vertical, lateral, run)
+    return None
 
 
 def _near_face(r, pad, original, low, high):
@@ -223,9 +231,21 @@ def _link_output(r, pad, spec):
         r.add(torch, state)
         r.add(q, METAL)
         points.append(q)
+    span = spec.run
+    while span:
+        length = 3 if span == 3 else 2
+        for i in range(1, length):
+            d = move(q, normal, i)
+            r.add(move(d, lvs.DOWN), GLASS)
+            r.add(d, repeater(normal))
+        q = move(q, normal, length)
+        r.add(q, METAL)
+        points.append(q)
+        span -= length
     lamp = move(q, normal)
     r.add(lamp, lvs.LAMP, "package_pad")
-    r.finish(pad, lamp, q, normal, "trim", len(points) - 1, [*points, lamp], spec.delay)
+    delay = spec.vertical + spec.lateral + (spec.run + 1) // 2
+    r.finish(pad, lamp, q, normal, "trim", delay, [*points, lamp], spec.delay)
 
 
 def apply(r):
