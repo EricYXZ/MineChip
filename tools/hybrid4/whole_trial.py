@@ -115,7 +115,13 @@ def _boards(root, project):
 def _blind(root, boards):
     for key, board in boards.items():
         destination = root / ("blind-" + key)
-        result = chip_blind.run(destination, project=board, image=ROOT / FIRMWARE, attempts=5)
+        if destination.exists():
+            require(not destination.is_symlink() and (destination / "result.json").is_file()
+                    and not (destination / "failed.json").exists(),
+                    "an unfinished blind attempt requires separate failure evidence")
+            result = chip_blind.run(destination, replay=True)
+        else:
+            result = chip_blind.run(destination, project=board, image=ROOT / FIRMWARE, attempts=5)
         require(result["status"] == "PASS" and result["edges"] == 40
                 and result["input_sha256"] == digest(ROOT / FIRMWARE)
                 and result["signoff_sha256"] == digest(board / "signoff.json"),
@@ -206,7 +212,7 @@ def run(workspace, root, reference, *, start="compile", stop="join"):
                 io.freeze(receipt, spec, old)
             io.freeze(previous, dict(stage=step, receipt=receipt.relative_to(root).as_posix(),
                                      sha256=digest(receipt), target=digest(root / "contract.json")), old)
-        except Exception as exc:
+        except (Exception, SystemExit) as exc:
             if not old:
                 io.freeze(failure, dict(stage=step, kind=type(exc).__name__,
                           reason=io.public(exc), contract=digest(root / "contract.json")), False)

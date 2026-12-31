@@ -32,9 +32,27 @@ def _body(archive, name, checksum):
 def _timing(header, value):
     """Recompute exact totals rather than averaging four rounded rates."""
     family = header["mode"] == "family-packaging"
-    groups = value["groups"]
-    function = family_meter.aggregate if family else chip_lab.aggregate
-    rebuilt = function(header, groups)
+    meter = family_meter if family else chip_lab
+    require(header["orders"] == ["ABBA", "BAAB"] and header["max_jitter"] == "1/10"
+            and type(header["max_attempts"]) is int and 1 <= header["max_attempts"] <= 999,
+            "different measurement protocol")
+    groups = []
+    position, attempt = 0, 1
+    for saved in value["groups"]:
+        require(position < len(header["orders"]) and attempt <= header["max_attempts"],
+                "surplus measurement after the first valid group")
+        order = header["orders"][position]
+        item = dict(id=f"{order}-{attempt:03d}", **meter.group(order, saved["runs"]))
+        require(io.sha(item) == io.sha(saved) and all(type(r["clean"]) is bool for r in item["runs"]),
+                "changed order, group classification or jitter")
+        groups.append(item)
+        if item["valid"]:
+            position += 1
+            attempt = 1
+        else:
+            attempt += 1
+    require(position == 2, "missing first valid measurement")
+    rebuilt = meter.aggregate(header, groups)
     require(all(value[k] == v for k, v in rebuilt.items()), "unsubstantiated measurement summary")
     attempts, clean = [], []
     for g in groups:
@@ -91,7 +109,7 @@ def _board(archive, ledger, spec, alias, key):
     row = dict(name=alias, kit=key, role=binds["role"], top=summary["top"], grade=summary["status"],
                devices=releases, geometry=summary["geometry"], identifiers=summary["identifiers"],
                contacts=summary["terminals"], y=summary["y"], trials={}, views={},
-               default="public_match" in binds or "postroute" not in binds)
+               default="public_match" in binds or binds["role"] != "medium")
     if "blind_package" in binds:
         blind = read("blind_package")
         require(blind["signoff_sha256"] == actual["signoff_sha256"], "wrong blind release")
@@ -107,6 +125,10 @@ def _board(archive, ledger, spec, alias, key):
         require(header["boards"]["B"]["signoff_sha256"] == releases[selected]["signoff_sha256"],
                 "wrong board for measured throughput")
         row["trials"][mode] = _timing(header, value)
+        for group in value["groups"]:
+            filename = kit._safe(path(mode)["path"] + "/" + group["id"] + "/result.json")
+            require(io.sha(json.loads(archive.read(filename))) == io.sha(group),
+                    "group differs from its own original receipt")
     if binds["role"] == "full":
         row["shapes"] = summary["shape_gate"]
     if "views" in binds:
@@ -125,8 +147,26 @@ def _board(archive, ledger, spec, alias, key):
     return row
 
 
-def books(catalog, products):
-    """One entry per distinct measured package. Keep all linked earlier decisions."""
+def _record(matched, row):
+    """Coalesce aliases only when every displayed observation is identical."""
+    signature = row["devices"]["package"]["signoff_sha256"]
+    previous = matched.setdefault(signature, [])
+    ignored = {"kit", "name", "default", "aliases"}
+    for old in previous:
+        if ({k: v for k, v in old.items() if k not in ignored}
+                != {k: v for k, v in row.items() if k not in ignored}):
+            continue
+        if row["default"] and not old["default"]:
+            old["aliases"].append(dict(name=old["name"], kit=old["kit"]))
+            old.update(row)
+        else:
+            old["aliases"].append(dict(name=row["name"], kit=row["kit"]))
+        return
+    previous.append(dict(row, aliases=[]))
+
+
+def books(catalog, products, *, require_products=False):
+    """Preserve every distinct measurement, including older decisions on the same hardware."""
     catalog = Path(catalog)
     source = io.read(catalog)
     issued, ledger_rows, matched, parts = {}, [], {}, {}
@@ -150,28 +190,36 @@ def books(catalog, products):
                     parts = result["components"]
             for alias, spec in ledger.get("links", {}).items():
                 row = _board(z, ledger, spec, alias, key)
-                fingerprint = row["devices"]["package"]["signoff_sha256"]
-                if fingerprint not in matched or "public_match" in spec["bindings"]:
-                    matched[fingerprint] = row
+                _record(matched, row)
+    unused = []
     for file in sorted(Path(products).glob("*.zip")):
         meta = io.read(file.with_suffix(".sha256.json"))
         require(meta["sha256"] == digest(file), "modified construction product")
         with ZipFile(file) as z:
             header = json.loads(z.read("manifest.json"))
-        if header["format"] != "minechip/two-worlds-1":
-            continue
-        item = matched.get(header["boards"]["packaged"]["signoff"])
-        if item is not None:
-            require(header["boards"] == meta["boards"] and
-                    header["boards"]["bare"]["signoff"] == item["devices"]["bare"]["signoff_sha256"],
+        require(header["format"] == "minechip/two-worlds-1" and header["status"] == "CLOSED"
+                and header["base"] == io.BASE and header["boards"] == meta["boards"],
+                "unrecognized construction product")
+        rows = matched.get(header["boards"]["packaged"]["signoff"], ())
+        if not rows:
+            unused.append(file.name)
+        for item in rows:
+            require(not item.get("product") and all(
+                header["boards"][key]["signoff"] == item["devices"][role]["signoff_sha256"]
+                and header["boards"][key]["archive"] == item["devices"][role]["archive_sha256"]
+                for key, role in (("bare", "bare"), ("packaged", "package"))),
                     "product mismatch")
             item["product"] = dict(file=file.name, sha256=meta["sha256"])
-    boards = sorted(matched.values(), key=lambda r: (
+    boards = sorted((r for rows in matched.values() for r in rows), key=lambda r: (
         {"full": 0, "medium": 1, "family": 2}[r["role"]], "finished" not in r["trials"],
         not r["default"], r["top"], r["name"]))
     require(boards and all(row["trials"] for row in boards), "at least one complete comparison required")
+    if require_products:
+        require(not unused and any(row["default"] for row in boards)
+                and all("product" in row for row in boards if row["default"]),
+                "missing or unmatched default products")
     return dict(format="minechip/review-1", baseline=io.BASE, boards=boards, entries=ledger_rows,
-                kits=issued, parts=parts, catalog=digest(catalog))
+                kits=issued, parts=parts, catalog=digest(catalog), unmatched_products=unused)
 
 
 def render(data):

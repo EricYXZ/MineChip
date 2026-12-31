@@ -10,6 +10,7 @@ const tx = v => '<span class="small">'+escapeText(v)+'</span>';
 const modeNames = {finished:'成品与 Weave 3',reference:'裸片与 Weave 3',packaging:'成品与裸片',meter:'成品与裸片'};
 const viewNames = {oblique:'斜向正交',plan:'俯视',elevation:'正视',side:'右视'};
 const kinds = {input:'输入',output:'输出',clock:'时钟',run:'运行'};
+const compass = {north:'北',south:'南',east:'东',west:'西'};
 const results = {PASS:'通过',CLOSED:'双轮闭合',PROVED:'证明通过',REDESIGN:'重设计',FAIL:'失败',FAILED:'未完成',REJECT:'淘汰',INVALID:'作废',DEFER:'暂缓',SCREENED:'局部通过',MEASURED:'已测量',REPLAYED:'已重放',HISTORY:'历史记录',ANALYSIS:'分析',CUT_PROVED:'逻辑割已证'};
 const gates = {same_core:'同芯核',repeatable:'活动可复现',skew_free:'零时钟偏斜',same_clock:'板钟不变',gt_per_s_not_slower:'封装 GT/s 不下降',package_verified:'封装完整性',all_pairs_faster:'相邻四对全胜',gain_above_observed_jitter:'增益高于同板波动',fewer_blocks:'功能方块减少',fewer_calls:'邻居调用减少',period_nonincreasing:'时钟周期不增',chunk_target:'区块上限',block_target:'方块上限',volume_target:'体积上限',period_target:'周期上限',calls_target:'调用上限',hz_target:'最低频率',forwarding_target:'实物转发占比',balanced:'跨层均衡与离群'};
 const stageNames = {'alu-8':'M1 · 8 位 ALU','alu-32':'M1 · 32 位 ALU',ram:'M2 · RAM','rf-prior':'M2 · 早期双读 RF',rf:'M2 · 双读 RF',rom:'M2 · 热刷写 ROM',bridge:'M3 · 同步桥'};
@@ -133,10 +134,16 @@ function exposure() {
     html+=article('按位宽拆分转发器件',table(['电气域','裸片器件','其中转发','裸片占比','成品器件','其中转发','成品占比'],data)
       +caption('二值计 BUF 和 NOT，强度域计 BUF4。两类都按独立器件位置计数。零器件的域没有比率。'));
   }
-  if(c.product)html+=article('施工包','<p>'+escapeText(c.product.file)+'</p><p class="small integrity">SHA-256　<code>'+escapeText(c.product.sha256)+'</code></p>');
+  if(c.product){
+    const file=encodeURIComponent(c.product.file), folder='guides/'+file.slice(0,-4)+'/';
+    const actions=db.shipped?'<div class="line"><a class="action dark" href="products/'+file+'" download>保存施工包</a>'+
+      '<a class="action" href="'+folder+'pads/index.html" target="_blank" rel="noopener">打开接点图</a>'+
+      (Object.keys(c.views).length?'<a class="action" href="'+folder+'views/index.html" target="_blank" rel="noopener">原始三视图</a>':'')+'</div>':'';
+    html+=article('施工包','<p>'+escapeText(c.product.file)+'</p><p class="small integrity">SHA-256　<code>'+escapeText(c.product.sha256)+'</code></p>',actions);
+  }
   if(c.pins) {
-    const rs=c.pins.map(p=>[escapeText(p.name),escapeText(kinds[p.kind]||p.kind),p.world.join(' / '),p.local.join(' / '),fmt(p.delay_rt)]);
-    html+=article('外部接点 · Y='+fmt(c.y),table(['引脚','类型','世界 X / Y / Z','局部 X / Y / Z','延迟 RT'],rs),tx(fmt(rs.length)+' 个接点'));
+    const rs=c.pins.map(p=>[escapeText(p.name),escapeText(kinds[p.kind]||p.kind),escapeText(compass[p.facing]||p.facing),p.world.join(' / '),p.local.join(' / '),fmt(p.delay_rt),fmt(p.delta_rt)]);
+    html+=article('外部接点 · Y='+fmt(c.y),table(['引脚','类型','朝向','世界 X / Y / Z','局部 X / Y / Z','延迟 RT','增量 RT'],rs),tx(fmt(rs.length)+' 个接点'));
   }
   $('geometry').innerHTML=html;
   if($('angle')){$('angle').value=state.view;$('angle').onchange=e=>{state.view=e.target.value;exposure();$('angle').focus()}}
@@ -148,7 +155,17 @@ function launches() {
     escapeText(g.id)+' · '+(i+1),r.board,g.valid?badge('PASS'):badge('INVALID'),r.clean?'洁净':'干扰',
     fmt(r.ticks),fmt(r.elapsed_ns/1e9,4),fmt(throughput(r),2),fmt(r.neighbor_calls),fmt(r.peak)]));
   const select='<select id="showlogs" aria-label="计时组">'+options([['all','全部组'],['accepted','有效组'],['invalid','作废组']])+'</select>';
-  $('runs').innerHTML=article('计时记录',rows.length?
+  const limited=['packaging','meter'].includes(state.mode);
+  const speed=r=>throughput(r)/(limited?1:trial().metrics[r.board].period_gt);
+  const pairs=pick.map(g=>{
+    const gains=[0,2].map(i=>{
+      const runs=g.rows.slice(i,i+2);
+      return delta(speed(runs.find(r=>r.board==='A')),speed(runs.find(r=>r.board==='B')));
+    });
+    return [escapeText(g.id),g.rows.map(r=>r.board).join(''),pct(g.jitter.A),pct(g.jitter.B),...gains,g.valid?badge('PASS'):badge('INVALID')];
+  });
+  const prefix=pairs.length?article('同板波动与相邻配对',table(['组','顺序','A 波动','B 波动','第 1 对','第 2 对','有效性'],pairs)+caption('配对按相邻的 A、B 读数计算 B 相对 A 的'+(limited?' GT/s':'满载 Hz')+' 变化。有效性只检查主机与波动，不按输赢挑选记录。')):'';
+  $('runs').innerHTML=prefix+article('计时记录',rows.length?
     table(['组与次序','板','判定','主机','有效 GT','秒','GT/s','邻居调用','峰值 / GT'],rows)+caption('共 '+fmt(rows.length)+' 次独立启动。每个顺序采用首个洁净且同板波动不超过 10% 的完整组。'):
     '<p class="empty">当前选择没有相应的计时组。</p>',select);
   $('showlogs').value=state.logs;
@@ -157,9 +174,9 @@ function launches() {
 function components(){
   const rows=Object.entries(db.parts).map(([key,item])=>{
     const a=item.metrics.A,b=item.metrics.B;
-    return [escapeText(stageNames[key]||key),badge(item.status),fmt(a.blocks),fmt(b.blocks),fmt(a.hz,3),fmt(b.hz,3),delta(a.hz,b.hz),fmt(b.calls_per_cycle,2)];
+    return [escapeText(stageNames[key]||key),badge(item.status),fmt(a.blocks),fmt(b.blocks),fmt(a.hz,3),fmt(b.hz,3),delta(a.hz,b.hz),fmt(a.calls_per_cycle,2),fmt(b.calls_per_cycle,2),fmt(b.extra_edge_pairs)];
   });
-  $('parts').innerHTML=article('独立构件',table(['构件','裁决','二值方块','Hex 方块','二值次/秒','Hex 次/秒','速率变化','Hex 调用/次'],rows)+caption('各项采用自己的等价事务。这里的每秒操作数与整片频率分开计量。旧版 RF 作为独立失败对照保留。'),tx(fmt(rows.length)+' 组配对'));
+  $('parts').innerHTML=article('独立构件',table(['构件','裁决','二值方块','Hex 方块','二值次/秒','Hex 次/秒','速率变化','二值调用/次','Hex 调用/次','Hex 额外沿对'],rows)+caption('各项采用自己的等价事务。这里的每秒操作数与整片频率分开计量。旧版 RF 作为独立失败对照保留。'),tx(fmt(rows.length)+' 组配对'));
 }
 function evidence(){
   const optionsList=[...new Set(db.entries.map(x=>x.status))].sort();
@@ -212,8 +229,11 @@ function changeBoard(){
   show(state.page);
 }
 function exportRuns(){
-  const rows=[['trial','group','valid','order','board','take','clean','start_utc','end_utc','ticks','elapsed_ns','neighbor_calls','changes','peak']];
-  groups(false).forEach(g=>g.rows.forEach((r,i)=>rows.push([current().name,g.id,g.valid,i+1,r.board,r.take,r.clean,r.start_utc,r.end_utc,r.ticks,r.elapsed_ns,r.neighbor_calls,r.changes,r.peak])));
+  const rows=[['trial','comparison','header_sha256','group','sequence','valid','order','board','product','take','clean','start_utc','end_utc','ticks','elapsed_ns','units','period_gt','gt_per_s','same_board_jitter','neighbor_calls','changes','peak']];
+  groups(false).forEach(g=>g.rows.forEach((r,i)=>{
+    const b=trial().metrics[r.board];
+    rows.push([current().name,state.mode,trial().header,g.id,g.rows.map(x=>x.board).join(''),g.valid,i+1,r.board,names()[r.board==='A'?0:1],r.take,r.clean,r.start_utc,r.end_utc,r.ticks,r.elapsed_ns,r.units??r.edges,b.period_gt??'',throughput(r),g.jitter[r.board],r.neighbor_calls,r.changes,r.peak]);
+  }));
   const csv=rows.map(row=>row.map(item=>{let s=String(item);if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}).join(',')).join('\r\n')+'\r\n';
   const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
   const a=document.createElement('a');a.href=url;a.download=current().name+'-'+state.mode+'.csv';a.click();
@@ -221,7 +241,8 @@ function exportRuns(){
 }
 function start(){
   if(!db.boards.length)throw new Error('missing data');
-  $('design').innerHTML=options(db.boards.map((r,i)=>[i,r.top+(r.product?'':' · '+r.name)]));
+  $('design').innerHTML=options(db.boards.map((r,i)=>[i,r.top+(r.default?'':' · '+r.name)+
+    (r.default&&db.boards.some((q,j)=>j!==i&&q.default&&q.top===r.top)?' · '+r.name:'')]));
   $('design').onchange=e=>{state.board=Number(e.target.value);changeBoard()};
   $('comparison').onchange=e=>{state.mode=e.target.value;state.logs='all';show(state.page)};
   document.addEventListener('click',e=>{

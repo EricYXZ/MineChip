@@ -84,3 +84,46 @@ def test_failed_second_seed_is_immutable_and_cannot_be_omitted(tmp_path, monkeyp
 def test_benchmark_program_is_the_reference_firmware():
     assert (whole.ROOT / whole.FIRMWARE).samefile(whole.ENTRY.with_name("ram.S"))
     assert not Path(whole.FIRMWARE).is_absolute()
+
+
+def test_cli_exit_retains_immutable_failure_step(tmp_path, monkeypatch):
+    args, _ = _setup(tmp_path, monkeypatch)
+
+    def stop(*args):
+        raise SystemExit(7)
+
+    monkeypatch.setattr(whole, "_hash", stop)
+    with pytest.raises(SystemExit):
+        whole.run(*args, stop="hash")
+    row = io.read(args[1] / "steps/hash-failed.json")
+    assert row["kind"] == "SystemExit" and row["reason"] == "7"
+    assert not (args[1] / "steps/hash-complete.json").exists()
+
+
+def test_blind_interruption_between_boards_replays_only_the_existing_one(tmp_path, monkeypatch):
+    boards = {key: tmp_path / key for key in ("bare", "packaged")}
+    for key, source in boards.items():
+        source.mkdir()
+        io.freeze(source / "signoff.json", {"kind": key}, False)
+    done = tmp_path / "blind-bare"
+    done.mkdir()
+    io.freeze(done / "result.json", {"status": "PASS"}, False)
+    launches = []
+
+    def run(path, **kwargs):
+        key = path.name.removeprefix("blind-")
+        launches.append((key, kwargs.get("replay", False)))
+        if key == "bare":
+            assert kwargs == {"replay": True}
+        else:
+            assert kwargs["project"] == boards[key]
+        return dict(status="PASS", edges=40, selected="attempt-01",
+                    input_sha256=whole.digest(whole.ROOT / whole.FIRMWARE),
+                    signoff_sha256=whole.digest(boards[key] / "signoff.json"))
+
+    monkeypatch.setattr(whole.chip_blind, "run", run)
+    whole._blind(tmp_path, boards)
+    assert launches == [("bare", True), ("packaged", False)]
+    io.freeze(done / "failed.json", {"status": "FAILED"}, False)
+    with pytest.raises(ValueError, match="unfinished blind"):
+        whole._blind(tmp_path, boards)

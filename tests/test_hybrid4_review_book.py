@@ -26,18 +26,45 @@ def test_all_observations_are_recomputed_before_they_become_a_chart(monkeypatch)
 
     monkeypatch.setattr(review.chip_lab, "aggregate", totals)
     attempts = []
+    header = dict(mode="baseline", orders=["ABBA", "BAAB"], max_attempts=12, max_jitter="1/10")
     for i, order in enumerate(("ABBA", "ABBA", "BAAB")):
         runs = [dict(board=k, elapsed_ns=10, changes=20, neighbor_calls=200, peak=5, clean=i>0,
-                     ticks=j+1, edges=9, take=f"read-{i}-{j}", start_utc="time", end_utc="time")
+                     ticks=100, edges=9, take=f"read-{i}-{j}", start_utc="time", end_utc="time",
+                     order=j, period_gt=10, chunks=1)
                 for j, k in enumerate(order)]
-        attempts.append(dict(id=str(i), valid=i>0, runs=runs, jitter={"A": .02, "B": .03}))
+        attempts.append(dict(id=f"{order}-{(2 if i == 1 else 1):03d}",
+                             **review.chip_lab.group(order, runs)))
     row = dict(**totals({}, attempts), last_utc="finish", groups=attempts, header_sha256="f")
-    first = review._timing({"mode": "baseline"}, row)
-    assert len(first["attempts"]) == 3 and first["metrics"]["sum"] == 20
+    first = review._timing(header, row)
+    assert len(first["attempts"]) == 3 and first["metrics"]["sum"] == 800
     assert first["status"] == "REDESIGN" and not first["attempts"][0]["valid"]
+    attempts[0]["runs"][0]["clean"] = True
+    assert not review._timing(header, row)["attempts"][0]["valid"]
+    for r in attempts[0]["runs"]:
+        r["clean"] = True
+    with pytest.raises(ValueError, match="classification"):
+        review._timing(header, row)
+    attempts[0]["runs"][0]["clean"] = False
+    attempts[1]["jitter"]["A"] = 0.11
+    with pytest.raises(ValueError, match="jitter"):
+        review._timing(header, row)
+    attempts[1]["jitter"]["A"] = 0.0
     row["metrics"]["sum"] = 30
     with pytest.raises(ValueError, match="unsubstantiated"):
-        review._timing({"mode": "baseline"}, row)
+        review._timing(header, row)
+
+
+def test_hardware_signoff_does_not_erase_different_measurements():
+    matched = {}
+    first = dict(name="early", kit="medium", default=False, trials={"packaging": [1]},
+                 devices={"package": {"signoff_sha256": "fingerprint"}})
+    review._record(matched, first)
+    review._record(matched, dict(first, default=True, name="public"))
+    review._record(matched, dict(first, name="later", trials={"packaging": [2]}))
+    records = matched["fingerprint"]
+    assert [r["name"] for r in records] == ["public", "later"]
+    assert records[0]["aliases"] == [{"kit": "medium", "name": "early"}]
+    assert [r["trials"]["packaging"] for r in records] == [[1], [2]]
 
 
 def test_wrong_trial_digest_cannot_be_displayed(tmp_path):
