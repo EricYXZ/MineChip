@@ -599,6 +599,23 @@ def _rom(bare, before, after, added):
     return len(cells)
 
 
+def _private_lamp_bed(base, bed, diode):
+    """A discarded support must never carry an attachment or an observed face."""
+    if not lvs.glass(base.kind(bed)) or lvs.shift(bed, lvs.UP) != diode:
+        return False
+    if any(base.kind(q) == "lever" for q in base.driven.get(bed, ())):
+        return False
+    for d in lvs.DIRECTIONS:
+        q = lvs.shift(bed, d)
+        if (
+            base.kind(q) == lvs.WALL
+            or (base.kind(q) == "observer" and lvs.shift(q, base.facing(q)) == bed)
+            or (q in base.dirs and lvs.shift(q, base.dirs[q]) == bed)
+        ):
+            return False
+    return True
+
+
 def audit(bare_layout, packaged_layout):
     """Re-read both independent voxel sets. No restored/believed core substitutes for either."""
     from . import padcheck
@@ -660,6 +677,8 @@ def audit(bare_layout, packaged_layout):
         _service_window(shell, frame, meta["service_window"])
     _check(frame.isdisjoint(before), None, "functional die falsely counted as frame")
     removable = set()
+    reclaimed = set()
+    output_paths = set()
     owned = set()
     used = set()
     delays = []
@@ -759,20 +778,16 @@ def audit(bare_layout, packaged_layout):
                         and lvs.glass(base.kind(bed))
                         and (
                             before.get(bed) == after.get(bed)
-                            or (
-                                bed not in after
-                                and all(
-                                    base.kind(lvs.shift(bed, d)) != lvs.WALL
-                                    for d in lvs.SIDE.values()
-                                )
-                            )
+                            or _private_lamp_bed(base, bed, diode)
                         ),
                         diode,
                         "shared, reversed or delayed lamp feed",
                     )
                     removable.add(diode)
-                    if bed not in after:
+                    if before.get(bed) != after.get(bed):
                         removable.add(bed)
+                        if bed in after:
+                            reclaimed.add(bed)
                     consumer = diode
                     previous, diode = diode, lvs.shift(diode, normal, -1)
                     count += 1
@@ -796,6 +811,8 @@ def audit(bare_layout, packaged_layout):
                     removable.add(support)
             owned.update((*chain, *conductors))
             owned.update(lvs.shift(q, lvs.DOWN) for q in chain if shell.kind(q) == "repeater")
+            output_paths.update((*chain, *conductors, p))
+            output_paths.update(lvs.shift(q, lvs.DOWN) for q in chain if shell.kind(q) == "repeater")
         else:
             _check(row["mode"] == "wall", p, "unverified external input")
             candidates = [(q, v) for q, v in shell.external_links.items() if v["contact"] == p]
@@ -931,6 +948,11 @@ def audit(bare_layout, packaged_layout):
             dict(kind=key[0], name=key[1], delay_rt=row["delay_rt"], delta_rt=row["delta_rt"])
         )
     _check(used == shell.external_links.keys(), None, "unbound external wall")
+    _check(
+        reclaimed <= output_paths and reclaimed.isdisjoint(frame),
+        next(iter((reclaimed - output_paths) | (reclaimed & frame)), None),
+        "old lamp bed reused outside a verified output route",
+    )
     changed = {p for p, v in before.items() if after.get(p) != v}
     added = {p for p, v in after.items() if before.get(p) != v}
     _check(

@@ -438,3 +438,26 @@ def test_program_service_aperture_recomputed_from_editable_coordinates():
             h._service_window(e, set(), dict(window, **{k: window[k] + 1}))
     with pytest.raises(ValueError, match="crosses"):
         h._service_window(e, {(-4, 76, 28)}, window)
+
+
+def test_discarded_lamp_bed_cannot_hide_an_unrouted_functional_block():
+    bare, board = _dense_package(False, True)
+    bed = next(r for r in board["blocks"] if r[:3] == [8, 21, 6])
+    bed[3] = "cyan_concrete"
+    with pytest.raises(ValueError, match="outside a verified output route"):
+        h.audit(bare, board)
+
+
+def test_lamp_bed_must_be_unobserved_and_have_no_other_support_role():
+    bare, _ = _dense_package(False, True)
+    e = lvs.Extractor(bare)
+    bed, diode, side = (8, 21, 6), (8, 22, 6), (9, 21, 6)
+    assert h._private_lamp_bed(e, bed, diode)
+    e.kinds[side] = lvs.WALL
+    assert not h._private_lamp_bed(e, bed, diode)
+    e.kinds[side] = "observer"
+    e.b[side] = "observer[facing=west]"
+    assert not h._private_lamp_bed(e, bed, diode)
+    e.kinds[side] = "redstone_wall_torch"
+    e.dirs[side] = lvs.SIDE["west"]
+    assert not h._private_lamp_bed(e, bed, diode)
