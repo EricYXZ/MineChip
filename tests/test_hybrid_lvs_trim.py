@@ -8,8 +8,8 @@ from rededa.pnr.io_package import measure
 from rededa.verify import hybrid_package, lvs
 
 
-def _fixture(weak):
-    base = {(0, 15, 1): "glass", (15, 30, 13): "glass"}
+def _fixture(weak, *, elbow=False):
+    base = {(0, 15, 3 if elbow else 1): "glass", (15, 30, 13): "glass"}
     north = "repeater[delay=1,facing=north]"
     lever = "lever[face=wall,facing=north]"
     initial, seat = (8, 20, -16), (8, 20, -15)
@@ -33,17 +33,23 @@ def _fixture(weak):
     old = 8, 32, 19
     base[old] = lvs.LAMP
     packed = {p: v for p, v in base.items() if p[2] >= 3 and p[1] <= 22 or p[0] != 8}
-    packed[8, 20, 3] = lvs.BULB
-    packed[8, 20, 4] = "comparator[facing=north,mode=compare]"
-    contact, socket = (8, 26, 1), (8, 26, 2)
+    x, z = (10, 5) if elbow else (8, 3)
+    reader = (9, 20, 5) if elbow else (8, 20, 4)
+    if elbow:
+        for q in ((8, 20, 3), (8, 20, 4), (8, 19, 4)):
+            del packed[q]
+        packed[9, 19, 5] = "glass"
+    packed[x, 20, z] = lvs.BULB
+    packed[reader] = "comparator[mode=compare,facing=" + ("east" if elbow else "north") + "]"
+    contact, socket = (x, 26, z - 2), (x, 26, z - 1)
     packed[contact], packed[socket] = lever, "cyan_concrete"
-    door, head = (8, 25, 2), (8, 25, 3)
+    door, head = (x, 25, z - 1), (x, 25, z)
     packed[door] = "iron_trapdoor[facing=north]"
-    packed[8, 21, 3] = "observer[facing=up]"
+    packed[x, 21, z] = "observer[facing=up]"
     for y in range(22, 26):
-        packed[8, y, 3] = "deepslate_brick_wall[east=low,west=low,up=false]"
-        for x in (7, 9):
-            packed[x, y, 3] = "gray_stained_glass"
+        packed[x, y, z] = "deepslate_brick_wall[east=low,west=low,up=false]"
+        for offset in (-1, 1):
+            packed[x + offset, y, z] = "gray_stained_glass"
     for y, z in ((22, 8), (23, 9)):
         packed[8, y, z] = "redstone_wall_torch[facing=south]"
         packed[8, y + 1, z] = "cyan_concrete"
@@ -91,12 +97,12 @@ def _fixture(weak):
         cap=socket,
         source=door,
         head=head,
-        observer=(8, 21, 3),
-        receiver=(8, 20, 3),
-        reader=(8, 20, 4),
+        observer=(head[0], 21, head[2]),
+        receiver=(head[0], 20, head[2]),
+        reader=reader,
         destination=(8, 20, 5),
         actuator="north",
-        toe="trim",
+        toe="elbow" if elbow else "trim",
         feed="lever",
     )
     in_route = dict(
@@ -206,3 +212,16 @@ def test_trim_does_not_authorize_unrelated_core_edits_or_branch_deletion(defect)
     meta["bare"] = measure(a)
     with pytest.raises(ValueError):
         hybrid_package.audit(a, deepcopy(b))
+
+
+def test_side_inserted_reader_preserves_every_original_load():
+    bare, packed = _fixture(True, elbow=True)
+    result = hybrid_package.audit(bare, packed)
+    assert result["paths"][0]["delta_rt"] == -8
+    # This extra powered diode has no Boolean consumer, but it changes the
+    # real loading of the entry electrode and cannot be hidden by trim.
+    packed["blocks"].extend(
+        ([8, 20, 4, "repeater[facing=south]", "x", "x"], [8, 19, 4, "glass", "x", "x"])
+    )
+    with pytest.raises(ValueError, match="core load"):
+        hybrid_package.audit(bare, packed)

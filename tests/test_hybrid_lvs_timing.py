@@ -58,3 +58,93 @@ def test_path_cross_check_fails_closed(fault):
         result.stats["cts"]["feedback_rt"] -= 1
     with pytest.raises(lvs.RuleError, match="HYBRID.TIMING"):
         hybrid_timing.audit(e, result)
+
+
+def _registered_rom():
+    """Two real master/slave returns, a staggered input and four editable digits."""
+    from types import SimpleNamespace
+    from rededa.pnr import hex_program
+    from rededa.pnr.clocktree import straight
+    from rededa.pnr.die import Geometry
+    from rededa.synth import registers
+
+    cell = Geometry(clock="edge", base=50)
+    cell.depth, cell.top, cell.pins = 2, 58, {}
+    cell.plan.c = SimpleNamespace(state={"left": 1, "right": 2}, outputs={})
+    registers.close(cell)
+    for z in (0, 4):
+        cell.solid((0, 58, z), "input")
+        cell.solid((0, 50, z), "register")
+        cell.put((1, 58, z), "lever[face=wall,facing=east]")
+        cell.inputs[f"x{z}"] = (1, 58, z)
+    for x in (-3, -7):
+        point = x, 58, 1
+        cell.blocks[point] = cell.blocks[point].replace("delay=1", "delay=3")
+
+    def reflect(p):
+        return 24 - p[0], p[1], p[2]
+
+    board = Geometry(clock=cell.clock, base=50)
+    for p, raw in cell.blocks.items():
+        board.put(
+            reflect(p),
+            raw.replace("facing=east", "facing=tmp")
+            .replace("facing=west", "facing=east")
+            .replace("facing=tmp", "facing=west"),
+        )
+    board.registers = {
+        name: {k: reflect(p) for k, p in r.items()} for name, r in cell.registers.items()
+    }
+    board.inputs = {name: reflect(p) for name, p in cell.inputs.items()}
+    pins = dict(x=0, y=50, address_z=[0, 6], data_z=[12, 14, 16, 18])
+    tile = hex_program.make([0, 15, 8, 2], balanced=True, **pins)
+    for x, y, z, raw, *_ in tile["blocks"]:
+        board.put((x, y, z), raw)
+    for z in (4, 6):
+        board.solid((12, 50, z), "input")
+    straight(board, (24, 50, 0), (0, 50, 0))
+    straight(board, (24, 50, 4), (12, 50, 4))
+    straight(board, (12, 50, 4), (12, 50, 6))
+    straight(board, (12, 50, 6), (0, 50, 6))
+    board.blocks[1, 50, 6] = board.blocks[1, 50, 6].replace("delay=1", "delay=3")
+    for i, (x, y, z) in enumerate(tile["outputs"]):
+        p = x - 1, y, z
+        board.diode(p, (-1, 0), "support_io")
+        board.outputs[f"out{i}"] = p
+    layout = board.layout("registered_table")
+    layout.update(
+        distributed_io=True,
+        program_rom=dict(
+            **pins,
+            hex=tile["hex"],
+            size=tile["size"],
+            direct=True,
+            address_q=list(cell.plan.c.state),
+            address_probes=[(1, 50, 0), (1, 50, 6)],
+        ),
+    )
+    return layout
+
+
+def test_address_phase_is_derived_at_final_signoff_only(tmp_path):
+    from rededa.verify import hybrid_rom
+
+    layout = _registered_rom()
+    original = lvs.extract(layout)
+    proof = hybrid_rom.certify(layout, tmp_path / "good")
+    assert proof == hybrid_rom.certify(layout, tmp_path / "good", replay=True)
+    phase = proof["address_phase"]
+    assert phase["offsets_rt"] == [0, 3]
+    assert phase["first_rt"][1] - phase["first_rt"][0] == 3
+    assert phase["selectors"] == 4
+    # Removing exactly one RT retains every Boolean endpoint. Initial LVS
+    # must still succeed so that the placement phase optimizer can run.
+    for site in ((1, 50, 6), (-2, 54, 11)):
+        broken = lvs.layout_blocks(layout)
+        broken[site] = broken[site].replace("delay=3", "delay=2")
+        other = lvs.extract(layout, broken)
+        assert other.graph["nodes"] == original.graph["nodes"]
+        with pytest.raises(lvs.RuleError, match="HYBRID.TIMING"):
+            hybrid_rom.certify(layout, tmp_path / "bad", blocks=broken)
+        with pytest.raises(lvs.RuleError, match="HYBRID.TIMING"):
+            hybrid_rom.certify(layout, tmp_path / "good", blocks=broken, replay=True)

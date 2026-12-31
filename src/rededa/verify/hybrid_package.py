@@ -131,7 +131,7 @@ def prepare(e):
 
 
 def _return_turn(e, reader, end, contact):
-    """Find the two actual positive diodes returning to a stacked pad."""
+    """Find the lateral diode run and its final turn into a stacked pad."""
     normal = e.facing(contact)
     inward = tuple(-a for a in normal)
     _check(
@@ -145,29 +145,44 @@ def _return_turn(e, reader, end, contact):
             continue
         bend = lvs.shift(end, side)
         if e.kind(bend) == "repeater" and e.dirs[bend] == tuple(-a for a in side):
-            turns.append((bend, lvs.shift(bend, side)))
+            turns.append((bend, side))
     _check(len(turns) == 1, end, "missing or ambiguous lateral input turn")
-    bend, corner = turns[0]
+    corner, side = turns[0]
+    bends = []
+    source = reader
+    while e.kind(corner) == "repeater":
+        _check(
+            lvs.shift(corner, e.dirs[corner]) == lvs.shift(corner, side, -1)
+            and e.pin(corner) == (source,)
+            and corner not in e.locks
+            and e.delay[corner] == 1
+            and lvs.glass(e.kind(lvs.shift(corner, lvs.DOWN))),
+            corner,
+            "misaligned, branched or delayed lateral escape",
+        )
+        bends.append(corner)
+        source = corner
+        corner = lvs.shift(corner, side)
     seat = lvs.shift(corner, inward)
     first = lvs.shift(seat, inward)
     _check(
         lvs.conductor(e.kind(corner))
         and e.kind(corner) not in (lvs.TIE, lvs.LAMP)
-        and e.driven[corner] == [bend]
-        and e.pin(bend) == (reader,)
+        and e.driven[corner] == [source]
         and e.kind(seat) == "repeater"
         and e.dirs[seat] == normal
-        and e.pin(seat) == (bend,)
+        and e.pin(seat) == (source,)
         and e.kind(first) == "repeater"
         and e.dirs[first] == normal
         and e.pin(first) == (seat,)
-        and all(q not in e.locks and e.delay[q] == 1 for q in (bend, seat))
+        and seat not in e.locks
+        and e.delay[seat] == 1
         and first not in e.locks
-        and all(lvs.glass(e.kind(lvs.shift(q, lvs.DOWN))) for q in (reader, bend, seat)),
+        and all(lvs.glass(e.kind(lvs.shift(q, lvs.DOWN))) for q in (reader, seat)),
         end,
-        "crossed or unclocked stacked input turn",
+        "crossed or locked stacked input turn",
     )
-    return bend, corner, seat, first
+    return (*bends, corner, seat, first)
 
 
 def decode(e, reader, observer, pin):
@@ -181,7 +196,7 @@ def decode(e, reader, observer, pin):
     _check(feed in ("below", "side", "direct", "lever"), reader, "unknown actuator feed")
     toe = link.get("toe", "inline")
     _check(
-        toe in ("inline", "trim") or (toe == "turn" and feed == "lever"),
+        toe in ("inline", "trim") or (toe in ("turn", "elbow", "socket") and feed == "lever"),
         reader,
         "unknown shaft landing",
     )
@@ -329,8 +344,8 @@ def decode(e, reader, observer, pin):
         e.external_links[reader]["feed"] = feed
     if toe == "turn":
         turn = _return_turn(e, reader, pin, contact)
-        e.external_links[reader].update(toe=toe, turn=turn, delay_rt=4)
-    if toe == "trim":
+        e.external_links[reader].update(toe=toe, turn=turn, delay_rt=len(turn))
+    if toe in ("trim", "elbow", "socket"):
         e.external_links[reader]["toe"] = toe
     e.inputs_by_device[reader] = (launch,)
     # Observer and restoring comparator each take one RT. The physical
@@ -349,11 +364,15 @@ def validate(e):
             "external control has a hidden fanout or no receiver",
         )
         _check(loads[reader] > 0, reader, "unused external transfer")
-        if link.get("feed") == "lever":
+        if link.get("feed") == "lever" and link.get("toe") != "elbow":
             _check(loads[reader] == 1, reader, "shared inline package receiver")
         if link.get("toe") == "turn":
-            bend, _, seat, _ = link["turn"]
-            _check(loads[bend] == loads[seat] == 1, reader, "shared lateral package receiver")
+            *bends, _, seat, _ = link["turn"]
+            _check(
+                all(loads[p] == 1 for p in (*bends, seat)),
+                reader,
+                "shared lateral package receiver",
+            )
         _check(
             all(
                 e.prop(p, "powered", "false") == "false"
@@ -423,7 +442,7 @@ def output_path(surface, p, socket, route):
             "invalid elevated lamp contact",
         )
         _check(route["points"], p, "missing output path")
-        root = _point(route["points"][0]) if trim else lvs.shift(root, normal, -2)
+        root = _point(route["points"][0])
         drivers = surface.strong(socket)
         _check(len(drivers) == 1 and drivers == surface.lamp_sources(p), p, "crossed lamp feed")
         if socket != p:
@@ -482,7 +501,7 @@ def output_path(surface, p, socket, route):
     _check(
         list(map(_point, route["points"])) == [*reversed(conductors), p]
         and route["delay_rt"] == len(devices)
-        and (trim or route["delta_rt"] == len(devices) - 1),
+        and (trim or lift or route["delta_rt"] == len(devices) - 1),
         p,
         "package output path or timing differs from physical contacts",
     )
@@ -517,6 +536,46 @@ def _logic_ids(result, symbols):
         k: {name: read(n) for name, n in g.get(k, {}).items()}
         for k in ("inputs", "outputs", "state", "next", "write_enable")
     }
+
+
+def _service_window(e, frame, declared):
+    """Project actual editable sites to the nearest top beam of the active die."""
+    from .socket_proof import mask_positions
+
+    info = e.layout.get("program_rom")
+    _check(
+        info
+        and isinstance(declared, dict)
+        and all(type(value) is int for value in declared.values()),
+        None,
+        "invalid service aperture record",
+    )
+    sites = {p for _, _, p in mask_positions(info)}
+    if e.hybrid_rom:
+        sites.update(e.hybrid_rom.contacts)
+    _check(bool(sites), None, "service aperture without an editable program contact")
+    active = e.b.keys() - frame
+    low = [min(p[k] for p in active) for k in range(3)]
+    high = [max(p[k] for p in active) for k in range(3)]
+    _, axis, plane = min(
+        (abs(q[k] - v), k, v) for q in sites for k in (0, 2) for v in (low[k], high[k])
+    )
+    along = 2 - axis
+    positions = [q[along] for q in sites]
+    start, end = max(min(positions) - 1, low[along] + 3), min(max(positions) + 1, high[along] - 3)
+    _check(
+        start <= end
+        and declared
+        == dict(axis=axis, plane=plane, start=start, end=end, y=high[1], contacts=len(sites)),
+        None,
+        "service aperture differs from real program contacts",
+    )
+    for q in frame:
+        _check(
+            not (q[1] == high[1] and q[axis] == plane and start <= q[along] <= end),
+            q,
+            "frame crosses the program service aperture",
+        )
 
 
 def _rom(bare, before, after, added):
@@ -585,6 +644,7 @@ def audit(bare_layout, packaged_layout):
     bare_surface = None
     routes = {(row["kind"], row["name"]): row for row in meta["routes"]}
     trimming = any(row["mode"] == "trim" or row.get("trimmed") for row in routes.values())
+    bare_loads = None
     if trimming:
         from . import hybrid_trim
 
@@ -596,6 +656,8 @@ def audit(bare_layout, packaged_layout):
         "missing or duplicated package path",
     )
     frame = _frame(shell, meta)
+    if "service_window" in meta:
+        _service_window(shell, frame, meta["service_window"])
     _check(frame.isdisjoint(before), None, "functional die falsely counted as frame")
     removable = set()
     owned = set()
@@ -654,25 +716,79 @@ def audit(bare_layout, packaged_layout):
                 )
                 owned.add(p)
             elif row["mode"] == "lift":
-                diode = lvs.shift(old, lvs.SIDE[row["facing"]], -1)
-                bed = lvs.shift(diode, lvs.DOWN)
+                if bare_loads is None:
+                    from . import hybrid_trim
+
+                    bare_loads = hybrid_trim.users(base)
+                old_face = row.get("old_facing", row["facing"])
                 _check(
-                    pa[key]["facing"] == row["facing"]
-                    and initial == old
+                    old_face == pa[key]["facing"] and old_face in lvs.SIDE,
+                    old,
+                    "wrong outward normal for the old lamp",
+                )
+                normal = lvs.SIDE[old_face]
+                diode = lvs.shift(old, normal, -1)
+                previous = old
+                consumer = old
+                count = 0
+                while diode != root:
+                    if lvs.conductor(base.kind(diode)):
+                        if bare_surface is None:
+                            bare_surface = padcheck._Surface(bare_layout)
+                        source = lvs.shift(diode, normal, -1)
+                        _check(
+                            base.kind(diode) not in (lvs.TIE, lvs.LAMP)
+                            and previous == consumer
+                            and base.kind(consumer) == "repeater"
+                            and base.kind(source) == "repeater"
+                            and base.driven[diode] == [source]
+                            and bare_surface.loads(diode) == {consumer},
+                            diode,
+                            "intermediate lamp conductor is not private",
+                        )
+                        removable.add(diode)
+                        previous, diode = diode, source
+                        continue
+                    bed = lvs.shift(diode, lvs.DOWN)
+                    _check(
+                        base.kind(diode) == "repeater"
+                        and diode not in base.locks
+                        and base.delay[diode] == 1
+                        and lvs.shift(diode, base.dirs[diode], -1) == previous
+                        and bare_loads[diode] == {consumer}
+                        and lvs.glass(base.kind(bed))
+                        and (
+                            before.get(bed) == after.get(bed)
+                            or (
+                                bed not in after
+                                and all(
+                                    base.kind(lvs.shift(bed, d)) != lvs.WALL
+                                    for d in lvs.SIDE.values()
+                                )
+                            )
+                        ),
+                        diode,
+                        "shared, reversed or delayed lamp feed",
+                    )
+                    removable.add(diode)
+                    if bed not in after:
+                        removable.add(bed)
+                    consumer = diode
+                    previous, diode = diode, lvs.shift(diode, normal, -1)
+                    count += 1
+                _check(
+                    initial == old
                     and base.kind(old) == lvs.LAMP
-                    and base.pin(old) == (diode,)
-                    and base.kind(diode) == "repeater"
-                    and diode not in base.locks
-                    and base.delay[diode] == 1
-                    and lvs.shift(diode, base.dirs[diode]) == root
+                    and count > 0
+                    and base.pin(old) == (lvs.shift(old, normal, -1),)
+                    and diode == root
+                    and previous == consumer
+                    and row["delta_rt"] == len(chain) - count
                     and lvs.conductor(base.kind(root))
-                    and before.get(root) == after.get(root)
-                    and lvs.glass(base.kind(bed))
-                    and before.get(bed) == after.get(bed),
+                    and before.get(root) == after.get(root),
                     old,
                     "elevated output did not replace the original lamp and buffer",
                 )
-                removable.add(diode)
                 owned.add(p)
             else:
                 support = lvs.shift(old, lvs.DOWN)
@@ -687,7 +803,7 @@ def audit(bare_layout, packaged_layout):
             reader, link = candidates[0]
             first = reader
             tail = []
-            trim = link.get("toe") == "trim"
+            trim = link.get("toe") in ("trim", "elbow")
             _check(trim == (row.get("trimmed") is True), p, "unbound shortened input lead")
             if trim:
                 removable.update(
@@ -695,8 +811,10 @@ def audit(bare_layout, packaged_layout):
                         base, shell, bare_loads, shell_loads, old, initial, reader, link, row
                     )
                 )
+                if link.get("toe") == "elbow":
+                    owned.add(lvs.shift(reader, lvs.DOWN))
             elif link.get("toe") == "turn":
-                bend, corner, seat, first = link["turn"]
+                *bends, corner, seat, first = link["turn"]
                 _check(
                     old == corner
                     and seat == initial
@@ -705,13 +823,24 @@ def audit(bare_layout, packaged_layout):
                     and first not in base.locks
                     and base.dirs[first] == shell.dirs[first]
                     and before.get(first) == after.get(first)
-                    and row["delay_rt"] == row["delta_rt"] == link["delay_rt"] == 4,
+                    and row["delay_rt"] == row["delta_rt"] == link["delay_rt"] == len(bends) + 3,
                     reader,
                     "stacked input changed its original first data receiver",
                 )
-                owned.update((bend, corner, seat))
-                owned.update(lvs.shift(q, lvs.DOWN) for q in (reader, bend, seat))
+                owned.update((*bends, corner, seat))
+                owned.update(lvs.shift(q, lvs.DOWN) for q in (reader, *bends, seat))
                 tail = [corner, first]
+            elif link.get("toe") == "socket":
+                _check(
+                    link["receiver"] == initial
+                    and base.kind(reader) == "repeater"
+                    and base.delay[reader] == 1
+                    and link["delay_rt"] == 2
+                    and base.driven[link["destination"]] == [reader]
+                    and before.get(link["destination"]) == after.get(link["destination"]),
+                    reader,
+                    "direct control did not retain the original landing",
+                )
             elif link.get("feed") == "lever":
                 if bare_surface is None:
                     bare_surface = padcheck._Surface(bare_layout)
@@ -774,7 +903,7 @@ def audit(bare_layout, packaged_layout):
                 "incorrect external control waypoints",
             )
             removable.update((old, initial))
-            if not tail:
+            if not tail and not trim:
                 removable.add(reader)
             used.add(reader)
             owned.update(

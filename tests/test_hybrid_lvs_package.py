@@ -115,13 +115,15 @@ def test_package_evidence_rejects_real_and_metadata_faults(failure):
         h.audit(bare, pack)
 
 
-def _dense_package(turn, lift):
+def _dense_package(turn, lift, *, distance=2, second=False):
     """A two-stage inlet and optional same-face raised lamp, without the emitter."""
     from rededa.pnr.die_shape import from_layout
 
     north = "repeater[delay=1,facing=north]"
     lever = "lever[face=wall,facing=north]"
     high, edge = (25, 7) if lift else (26, 6)
+    if second:
+        high, edge = 26, 8
     old_in, old_seat = (8, 20, 0), (8, 20, 1)
     base = {
         (0, 15, 0): "glass",
@@ -142,6 +144,8 @@ def _dense_package(turn, lift):
     old_out = (8, height, edge)
     if lift:
         base[old_out] = lvs.LAMP
+        if second:
+            base[8, height, 7], base[8, height - 1, 7] = north, "glass"
     old_driver = old_out if lift else (8, height, 5)
 
     def rows(blocks):
@@ -174,7 +178,7 @@ def _dense_package(turn, lift):
     )
     after = base.copy()
     del after[old_in], after[old_seat]
-    x = 10 if turn else 8
+    x = 8 + distance if turn else 8
     contact, seat = (x, high, 0), (x, high, 1)
     reader = (x, 20, 1 if turn else 3)
     head, door = (x, high - 1, 2), (x, high - 1, 1)
@@ -196,6 +200,9 @@ def _dense_package(turn, lift):
             after[x + dx, y, 2] = "gray_stained_glass"
     destination = (x, 20, 0 if turn else 4)
     if turn:
+        for i in range(10, x):
+            after[i, 20, 0] = "repeater[delay=1,facing=east]"
+            after[i, 19, 0] = "glass"
         after.update(
             {
                 destination: "cyan_concrete",
@@ -209,7 +216,25 @@ def _dense_package(turn, lift):
     new_out, new_driver = old_out, old_driver
     out_mode, out_delay, out_delta = "keep", 0, 0
     out_points = [old_out, old_driver]
-    if lift:
+    if second:
+        del after[old_out], after[8, 22, 7]
+        new_out, new_driver = (8, 26, 8), (8, 26, 7)
+        after.update(
+            {
+                (8, 22, 6): "redstone_wall_torch[facing=south]",
+                (8, 23, 6): "cyan_concrete",
+                (9, 23, 6): "redstone_wall_torch[facing=east]",
+                (9, 24, 6): "cyan_concrete",
+                (9, 24, 7): "redstone_wall_torch[facing=south]",
+                (9, 25, 7): "cyan_concrete",
+                (8, 25, 7): "redstone_wall_torch[facing=west]",
+                new_driver: "cyan_concrete",
+                new_out: lvs.LAMP,
+            }
+        )
+        out_mode, out_delay, out_delta = "lift", 4, 2
+        out_points = [(8, 22, 5), (8, 23, 6), (9, 24, 6), (9, 25, 7), new_driver, new_out]
+    elif lift:
         del after[old_out]
         new_out, new_driver = (8, 25, 7), (8, 25, 6)
         after.update(
@@ -257,8 +282,8 @@ def _dense_package(turn, lift):
         old_socket=old_seat,
         facing="north",
         mode="wall",
-        delay_rt=4 if turn else 2,
-        delta_rt=4 if turn else 1,
+        delay_rt=distance + 2 if turn else 2,
+        delta_rt=distance + 2 if turn else 1,
         points=[contact, seat, seat, door, head, sensor, bulb, destination]
         + ([old_in, (8, 20, 2)] if turn else []),
     )
@@ -381,3 +406,35 @@ def test_word_cell_package_still_accounts_for_all_feedback_mechanisms(fault):
         e.memory_walls.add(link["head"])
     with pytest.raises(lvs.RuleError, match="RAM.EDGE|RAM.ORPHAN"):
         wordcells.extract(e)
+
+
+@pytest.mark.parametrize("distance", [2, 3, 4, 5])
+def test_dense_input_traces_the_entire_inline_run_and_lamp_prefix(distance):
+    bare, packaged = _dense_package(True, True, distance=distance, second=True)
+    report = h.audit(bare, packaged)
+    assert [p["delta_rt"] for p in report["paths"]] == [distance + 2, 2]
+    assert report["packaged_delay_rt"] - report["bare_delay_rt"] == distance + 4
+    bad = deepcopy(packaged)
+    bad["io_package"]["routes"][1]["delta_rt"] += 1
+    with pytest.raises(ValueError, match="original lamp"):
+        h.audit(bare, bad)
+    bad = deepcopy(packaged)
+    row = next(v for v in bad["blocks"] if v[:3] == [8 + distance - 1, 20, 0])
+    row[3] = row[3].replace("delay=1", "delay=2")
+    with pytest.raises(ValueError):
+        h.audit(bare, bad)
+
+
+def test_program_service_aperture_recomputed_from_editable_coordinates():
+    from test_hybrid_lvs_rom import _tile
+
+    layout, _ = _tile(9)
+    e = lvs.Extractor(layout)
+    e.extract()
+    window = dict(axis=2, plane=28, start=-9, end=-2, y=76, contacts=20)
+    h._service_window(e, set(), window)
+    for k in window:
+        with pytest.raises(ValueError):
+            h._service_window(e, set(), dict(window, **{k: window[k] + 1}))
+    with pytest.raises(ValueError, match="crosses"):
+        h._service_window(e, {(-4, 76, 28)}, window)

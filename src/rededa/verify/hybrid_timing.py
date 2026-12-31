@@ -221,7 +221,7 @@ def _contacts(e):
     return deps, costs, shafts, ring_half
 
 
-def _capture(e, order, deps, costs):
+def _capture(e, order, deps, costs, *, reported=True):
     """Independent edge schedule from the physical manual clock electrode."""
     clock = _sole((p for p, k in e.inputs.items() if k == e.clock), None)
     edges = {clock: (0, 0)}
@@ -252,7 +252,11 @@ def _capture(e, order, deps, costs):
             q = _sole(controls, p)
             opened, closed = edges[q]
             idle[p] = idle[q] != (e.kind(p) in lvs.TORCH)
-        edges[p] = (opened + costs[p], closed + costs[p])
+        if costs is None:
+            delay = _return(e, p, None)[1] if p in e.rec else _delay(e, p)
+        else:
+            delay = costs[p]
+        edges[p] = (opened + delay, closed + delay)
     windows = {}
     for r in e.reg.values():
         q = r["q"]
@@ -262,7 +266,8 @@ def _capture(e, order, deps, costs):
                 not idle[master]
                 and idle[slave]
                 and edges[master] == edges[slave]
-                and edges[master] == (r["master_rt"], r["slave_rt"]),
+                and edges[master][0] == edges[master][1]
+                and (not reported or edges[master] == (r["master_rt"], r["slave_rt"])),
                 q,
                 "physical clock phases differ from the paired cut",
             )
@@ -270,7 +275,7 @@ def _capture(e, order, deps, costs):
         else:
             gate = r.get("gate", r.get("lock"))
             _require(
-                edges[gate] == (r["open_rt"], r["close_rt"])
+                (not reported or edges[gate] == (r["open_rt"], r["close_rt"]))
                 and edges[gate][1] - edges[gate][0] == 4,
                 q,
                 "incorrect write window",
@@ -279,7 +284,7 @@ def _capture(e, order, deps, costs):
     starts = {opening for opening, _ in windows.values()}
     _require(len(starts) == 1, clock, "misaligned aperture")
     launch = starts.pop()
-    origin = edges[tuple(e.oscillator["root"])][0]
+    origin = edges[tuple(e.oscillator["root"])][0] if e.oscillator else 0
     return windows, edges, origin, launch
 
 
@@ -423,3 +428,142 @@ def audit(e, physical):
 def inspect(layout, blocks=None):
     e = lvs.Extractor(layout, blocks)
     return audit(e, e.extract())
+
+
+def _decoder_phase(e, endpoints, arrivals):
+    """All actual address arms must meet at every select and every voltage merge."""
+    m = e.hybrid_rom
+    signals = {p: (t, t, 1 << i) for i, (p, t) in enumerate(zip(endpoints, arrivals, strict=True))}
+    full = (1 << len(endpoints)) - 1
+
+    def trace(p):
+        if p in signals:
+            return signals[p]
+        _require(
+            e.kind(p) in lvs.TORCH | {"repeater"} and p not in e.locks,
+            p,
+            "unexpected input in the instruction decoder",
+        )
+        early, late, covered = None, None, 0
+        for parent in e.pin(p):
+            lo, hi, bits = trace(parent)
+            early = lo if early is None else min(early, lo)
+            late = hi if late is None else max(late, hi)
+            covered |= bits
+        delay = _delay(e, p)
+        signals[p] = early + delay, late + delay, covered
+        return signals[p]
+
+    times = {}
+    for channel in m.channels:
+        for row in channel.rows:
+            lo, hi, bits = trace(row.select)
+            _require(bits == full and lo == hi, row.select, "unequal physical row-select arrivals")
+            times[row.mask] = lo + _delay(e, row.mask)
+    collector = set().union(*m.collectors.values())
+    for p in m.order:
+        if p not in collector or p in times:
+            continue
+        driven = [times[q] for q in m.eq[p][1] if q in times]
+        if not driven:
+            continue
+        _require(min(driven) == max(driven), p, "skew at a physical word merge")
+        times[p] = driven[0] + _delay(e, p)
+    return [times[c.bus] for c in m.channels]
+
+
+def address_phase(layout, blocks=None):
+    """Recover the released address vector without any placement timing report.
+
+    The actual clock arm lengths, Q return shafts and private nets determine
+    both bounds. The common clock insertion is subtracted for a phase record
+    that remains valid when an external STEP or RUN lead is repackaged.
+    """
+    from ..pnr import near_bank_lvs
+
+    e = lvs.Extractor(layout, blocks)
+    e.trace_devices()
+    if layout.get("near_banks") or any(
+        r.get("storage") == "locked_repeater" for r in e.reg.values()
+    ):
+        near_bank_lvs._cut(e)
+    else:
+        if e.oscillator:
+            e.clock_source()
+        e.order = tuple(TopologicalSorter(e.inputs_by_device).static_order())
+    windows, _, _, launch = _capture(e, e.order, e.inputs_by_device, None, reported=False)
+    info = layout["program_rom"]
+    tags = info.get("address_q", ())
+    endpoints = tuple(map(tuple, info.get("address_probes", ())))
+    rows = info["address_z"]
+    _require(
+        len(tags) == len(set(tags)) == len(endpoints) == len(rows) > 0
+        and endpoints == tuple((info["x"] + 1, info["y"], z) for z in rows)
+        and all(b > a and not (b - a) % 2 for a, b in zip(rows, rows[1:])),
+        None,
+        "missing, duplicated or displaced address contact",
+    )
+    first, last = [], []
+    paths = []
+    for name, probe in zip(tags, endpoints, strict=True):
+        _require(
+            name in e.reg and e.kind(probe) == "repeater",
+            probe,
+            "address does not bind an actual registered bit",
+        )
+        register = e.reg[name]
+        state = register["q"]
+        p = probe
+        chain = []
+        inverted = False
+        seen = set()
+        while True:
+            _require(p not in seen, p, "cyclic address leg")
+            seen.add(p)
+            if p in e.rec:
+                _require(
+                    p == register.get("receiver", state), p, "address crosses another Q return"
+                )
+                fan, delay, _ = _return(e, p, register)
+            elif p == state:
+                _require(
+                    e.kind(p) == "repeater" and p in e.locks,
+                    p,
+                    "address starts outside the real storage cut",
+                )
+                fan, delay = (), _delay(e, p)
+            else:
+                _require(
+                    e.kind(p) in lvs.TORCH | {"repeater"} and p not in e.locks,
+                    p,
+                    "non-unary or unregistered address source",
+                )
+                fan, delay = e.pin(p), _delay(e, p)
+                inverted ^= e.kind(p) in lvs.TORCH
+            chain.append([*p, delay])
+            if p == state:
+                break
+            p = _sole(fan, p)
+        _require(not inverted, probe, "inverted address endpoint")
+        length = sum(step[-1] for step in chain)
+        paths.append(chain)
+        first.append(windows[state][0] - launch + length)
+        last.append(windows[state][1] - launch + length)
+    spacing = [(z - rows[0]) // 2 for z in rows]
+    for i, q in enumerate(endpoints):
+        _require(
+            first[i] - first[0] == last[i] - last[0] == spacing[i],
+            q,
+            "address arrival differs from the physical decoder pitch",
+        )
+    bus = _decoder_phase(e, endpoints, first)
+    return dict(
+        format="minechip/registered-address-phase-1",
+        status="PASS",
+        first_rt=first,
+        last_rt=last,
+        offsets_rt=spacing,
+        bus_rt=bus,
+        selectors=len(e.hybrid_rom.selects),
+        paths_sha256=sha256(json.dumps(paths, separators=(",", ":")).encode()).hexdigest(),
+    )

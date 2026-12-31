@@ -62,23 +62,44 @@ def input_route(base, shell, loads, live, old, seat, reader, link, row):
     """Count the real original pad-to-reader delay, including the replaced diode."""
     landing = link["receiver"]
     end = link["destination"]
+    _check(len(base.driven[end]) == 1, end, "the old control contact has multiple drivers")
+    (original,) = base.driven[end]
+    if link.get("toe") == "elbow":
+        axis = base.dirs.get(original)
+        direction = shell.dirs[reader]
+        _check(
+            axis
+            and sum(x * y for x, y in zip(axis, direction, strict=True)) == 0
+            and link.get("feed") == "lever"
+            and link["delay_rt"] == 2
+            and lvs.glass(shell.kind(lvs.shift(reader, lvs.DOWN))),
+            end,
+            "not an orthogonal passive lever descent",
+        )
+    else:
+        _check(
+            link.get("toe") == "trim"
+            and original == reader
+            and lvs.shift(reader, base.dirs[reader]) == landing
+            and base.dirs[reader] == shell.dirs[reader]
+            and lvs.conductor(base.kind(landing)),
+            end,
+            "altered inline contact",
+        )
     _check(
         row.get("trimmed") is True
-        and link.get("toe") == "trim"
-        and base.kind(reader) == "repeater"
-        and base.delay[reader] == 1
-        and lvs.shift(reader, base.dirs[reader]) == landing
-        and base.dirs[reader] == shell.dirs[reader]
-        and lvs.conductor(base.kind(landing))
-        and lvs.shift(reader, base.dirs[reader], -1) == end
-        and base.driven[end] == [reader]
+        and base.kind(original) == "repeater"
+        and base.delay[original] == 1
+        and lvs.shift(original, base.dirs[original], -1) == end
+        and lvs.shift(reader, shell.dirs[reader], -1) == end
+        and shell.driven[end] == [reader]
         and base.b.get(end) == shell.b.get(end)
-        and loads[reader] == live[reader]
-        and bool(loads[reader]),
+        and loads[original] == live[reader]
+        and bool(loads[original]),
         reader,
         "altered exit direction or core load",
     )
-    p = reader
+    p = original
     path = []
     conductors = []
     elapsed = 0

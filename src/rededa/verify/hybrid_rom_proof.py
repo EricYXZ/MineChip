@@ -109,6 +109,8 @@ def _gold(m):
             diff = g.add([*logic.const(weight, 4), -1], [*level, -1], sub=True)
             terms[j, weight, "threshold"] = tuple(g.make("AND", -diff[4], bit) for bit in diff[:4])
             terms[j, weight, "restore"] = (-bus[k],) * 4
+            for step in range(1, len(m.restore_chains[j, weight])):
+                terms[j, weight, "restore", step] = (-bus[k],) * 4
             terms[j, weight, "correction"] = tuple(bus[k] if b == k else -1 for b in range(4))
             terms[j, weight, "residue"] = bus[:k] + (-1,) * (4 - k)
         for k in range(4):
@@ -209,7 +211,7 @@ def _integer(m):
     return dict(words=m.depth, adc_levels=16, sha256=digest.hexdigest())
 
 
-def verify(m, folder, *, replay=False):
+def verify(m, folder, *, replay=False, phase=None):
     folder = Path(folder)
     if not replay:
         folder.mkdir(parents=True, exist_ok=True)
@@ -237,6 +239,8 @@ def verify(m, folder, *, replay=False):
         "reference.json": asdict(gold),
         "physical.json": net,
     }
+    if phase is not None:
+        records["boundaries.json"]["address_phase"] = phase
     hashes = {k: _emit(folder / k, data, replay) for k, data in records.items()}
     integer = _integer(m)
     if not replay:
@@ -279,5 +283,7 @@ def verify(m, folder, *, replay=False):
             )
         },
     )
+    if phase is not None:
+        report["address_phase"] = phase
     _emit(folder / "summary.json", report, replay)
     return report

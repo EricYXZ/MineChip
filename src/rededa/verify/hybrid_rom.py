@@ -204,6 +204,16 @@ class Socket:
         self.words = tuple(words)
         self._trace()
         self._banks()
+        if not partial:
+            depths = {len(chain) for chain in self.restore_chains.values()}
+            lengths = {x - c.out[0][0] + 2 for c in self.channels}
+            _check(
+                len(depths) == len(lengths) == 1, None, "inconsistent physical receiver profiles"
+            )
+            profile = "compact" if depths == {1} else "balanced"
+            _check(doc.get("receiver", "compact") == profile, None, "wrong receiver profile")
+            if "size" in info:
+                _check(info["size"][0] in lengths, None, "incorrect physical socket span")
 
     def _trace(self):
         nodes = {}
@@ -280,6 +290,7 @@ class Socket:
     def _banks(self):
         self.collectors = {}
         self.adc_sites = {}
+        self.restore_chains = {}
         self.points = {}
         for channel in self.channels:
             j = channel.bits[0] // 4
@@ -364,21 +375,41 @@ class Socket:
             )
             restore = self.eq[q][1][1]
             _check(
-                self.eq[restore][0] == "repeater" and len(self.eq[restore][1]) == 1,
+                self.eq[restore][0] == "repeater",
                 restore,
                 "invalid threshold restoration",
             )
-            (threshold,) = self.eq[restore][1]
+            # A balanced digitizer can delay the restored polarity through
+            # several buffers. Trace the entire private leg to the raw
+            # threshold, without treating any intermediate bit as an input.
+            next_load, threshold = q, restore
+            relays = []
+            while self.eq[threshold][0] in ("repeater", "max"):
+                kind, sources, _, delay = self.eq[threshold]
+                _check(
+                    len(sources) == 1
+                    and self.fanout[threshold] == {next_load}
+                    and delay == int(kind == "repeater"),
+                    threshold,
+                    "branched, retimed or mixed restoration leg",
+                )
+                if kind == "repeater":
+                    relays.append(threshold)
+                next_load, threshold = threshold, sources[0]
             _check(
                 self.eq[threshold][0] in ("compare", "subtract")
-                and len(self.eq[threshold][1]) == 2,
+                and len(self.eq[threshold][1]) == 2
+                and self.fanout[threshold] == {next_load},
                 threshold,
                 "missing raw digitizer threshold",
             )
+            self.restore_chains[j, k] = tuple(reversed(relays))
             self.points[j, k, "residue"] = p
             self.points[j, k, "threshold"] = threshold
             self.points[j, k, "correction"] = q
-            self.points[j, k, "restore"] = restore
+            self.points[j, k, "restore"] = relays[-1]
+            for n, contact in enumerate(self.restore_chains[j, k][1:], 1):
+                self.points[j, k, "restore", n] = contact
         for bit, p in enumerate(channel.out):
             _check(
                 p in self.eq and self.eq[p][0] == "repeater" and self.eq[p][3] == 1,
@@ -430,7 +461,9 @@ class Socket:
                     _check(
                         levels[self.points[j, k, "residue"]] == value % k
                         and levels[self.points[j, k, "threshold"]] == max(0, k - value % (2 * k))
-                        and levels[self.points[j, k, "restore"]] == (0 if value & k else 15)
+                        and all(
+                            levels[p] == (0 if value & k else 15) for p in self.restore_chains[j, k]
+                        )
                         and levels[self.points[j, k, "correction"]] == value & k,
                         bus,
                         "incorrect ADC amplitude",
@@ -528,4 +561,12 @@ def inspect(layout, blocks=None, *, partial=False):
 def certify(layout, folder, *, blocks=None, replay=False):
     from .hybrid_rom_proof import verify
 
-    return verify(inspect(layout, blocks), folder, replay=replay)
+    socket = inspect(layout, blocks)
+    phase = None
+    if socket.info["hex"].get("receiver") == "balanced" and (
+        layout.get("registers") or socket.info.get("direct") or socket.info.get("address_q")
+    ):
+        from .hybrid_timing import address_phase
+
+        phase = address_phase(layout, socket.view.cells)
+    return verify(socket, folder, replay=replay, phase=phase)

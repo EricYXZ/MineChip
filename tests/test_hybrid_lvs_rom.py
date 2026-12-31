@@ -222,3 +222,60 @@ def test_dormant_open_socket_rejects_hidden_observer_at_a_programmable_site():
     layout["blocks"].append([x + 1, y, z, "observer[facing=west]"])
     with pytest.raises(lvs.RuleError, match="drive an external mechanism"):
         lvs.extract(layout)
+
+
+def _balanced_tile():
+    from rededa.pnr import hex_adc_balanced
+
+    geometry = dict(x=8, y=71, address_z=[0, 6], data_z=[12, 14, 16, 18])
+    words = (9, 14, 3, 4)
+    tile = hex_program.make(words, partial=True, **geometry)
+    tile["hex"]["receiver"] = "balanced"
+    (lane,) = tile["hex"]["channels"]
+    converter = hex_adc_balanced.build(tuple(lane["bus"]))
+    lane.update(adc=[list(p) for p in converter.adc], out=[list(p) for p in converter.out])
+    blocks = [row[:4] for row in tile["blocks"]]
+    blocks.extend([*p, raw] for p, raw in converter.blocks.items())
+    inputs, outputs = {}, {}
+    for i, z in enumerate(geometry["address_z"]):
+        p = geometry["x"] + 1, geometry["y"], z
+        inputs[f"a{i}"] = p
+        blocks.append([*p, "lever[face=wall,facing=east]"])
+    for i, (x, y, z) in enumerate(converter.outputs):
+        p = x - 1, y, z
+        outputs[f"v{i}"] = p
+        blocks.extend(([*p, "repeater[facing=east]"], [x - 1, y - 1, z, "glass"]))
+    return dict(
+        format="weave/3",
+        inputs=inputs,
+        outputs=outputs,
+        distributed_io=True,
+        blocks=blocks,
+        registers={},
+        clock=None,
+        cells=[],
+        program_rom=dict(**geometry, hex=tile["hex"]),
+    ), words
+
+
+def test_delayed_threshold_leg_binds_every_physical_restoration(tmp_path):
+    layout, words = _balanced_tile()
+    model = hybrid_rom.inspect(layout)
+    assert [len(model.restore_chains[0, k]) for k in (8, 4, 2)] == [4, 4, 4]
+    mislabeled = deepcopy(layout)
+    del mislabeled["program_rom"]["hex"]["receiver"]
+    with pytest.raises(ValueError, match="wrong receiver profile"):
+        hybrid_rom.inspect(mislabeled)
+    baseline = 4 * (8 * len(words) + 17)
+    report = hybrid_rom.certify(layout, tmp_path / "balanced")
+    assert report["checked_bits"] == baseline + 4 * 9
+    assert report == hybrid_rom.certify(layout, tmp_path / "balanced", replay=True)
+    phy = lvs.extract(layout)
+    for i, w in enumerate(words):
+        outputs = phy.values({"a0": i & 1, "a1": i >> 1})["outputs"]
+        assert sum(int(outputs[k]) << j for j, k in enumerate(layout["outputs"])) == w
+    blocks = lvs.layout_blocks(layout)
+    for site in model.restore_chains[0, 4]:
+        altered = blocks[site].replace("delay=1", "delay=2")
+        with pytest.raises(ValueError, match="restoration leg"):
+            hybrid_rom.inspect(layout, blocks | {site: altered})
