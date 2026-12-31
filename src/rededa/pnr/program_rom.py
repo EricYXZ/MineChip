@@ -19,10 +19,11 @@ class Shape:
     width: int
     strength: bool = False
     balanced: bool = False
+    folded: bool = False
 
     def __post_init__(self):
-        if type(self.strength) is not bool or type(self.balanced) is not bool or (
-                self.balanced and not self.strength):
+        if (any(type(flag) is not bool for flag in (self.strength, self.balanced, self.folded))
+                or self.balanced and not self.strength or self.folded and not self.balanced):
             raise ValueError("invalid digital/strength receiver contract")
         if (type(self.address_bits) is not int or type(self.width) is not int
                 or not 1 <= self.address_bits <= 16 or not 1 <= self.width
@@ -34,16 +35,16 @@ class Shape:
         if "hex" in info and type(info["hex"]) is not dict:
             raise ValueError("invalid physical ROM encoding")
         profile = info.get("hex", {}).get("receiver", "compact")
-        if profile not in ("compact", "balanced"):
+        if profile not in ("compact", "balanced", "balanced22"):
             raise ValueError("unknown physical ROM receiver")
         return cls(len(info["address_z"]), len(info["data_z"]), "hex" in info,
-                   profile == "balanced")
+                   profile != "compact", profile == "balanced22")
 
     @classmethod
     def circuit(cls, program):
         address = program["address"] if "address" in program else program["projected_address"]
         return cls(len(address), len(program["data"]), "hex" in program,
-                   program.get("balanced", False))
+                   program.get("balanced", False), program.get("folded", False))
 
     @property
     def depth(self):
@@ -51,6 +52,9 @@ class Shape:
 
     @property
     def span(self):
+        if self.folded:
+            from .hex_adc_folded import SPAN
+            return 2 * self.depth + SPAN
         if self.balanced:
             from .hex_adc_balanced import SPAN
             return 2 * (self.depth + 1) + SPAN

@@ -140,6 +140,8 @@ def bind(c, rom):
             c.program["hex"] = True
             if rom.get("balanced"):
                 c.program["balanced"] = True
+            if rom.get("folded"):
+                c.program["folded"] = True
     return c
 
 
@@ -221,6 +223,8 @@ def attach(p):
         from . import hex_program
         factory = hex_program.make
     arguments = {"balanced": True} if shape.balanced else {}
+    if shape.folded:
+        arguments["folded"] = True
     tile = factory(timing_words, x=x, y=y, address_z=az, data_z=dz, **arguments)
     for u, h, z, block, tag, role in tile["blocks"]:
         p.tag, p.role = tag, role

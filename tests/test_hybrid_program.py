@@ -163,3 +163,35 @@ def test_checkpoint_rejects_invented_voltage_receivers(tmp_path, value):
                                      hybrid_receiver=value)), encoding="utf8")
     with pytest.raises(ValueError, match="voltage receiver"):
         checkpoint.settings(route)
+
+
+@pytest.mark.parametrize("bits,width", [(2, 4), (3, 11), (4, 17), (6, 32)])
+def test_folded_readout_matches_cut_back_collector_and_every_reference(bits, width):
+    from tools.hybrid4 import folded_rom
+
+    shape = program_rom.Shape(bits, width, True, True, True)
+    opts = dict(x=27, y=64, address_z=[6*i-2 for i in range(bits)],
+                data_z=[2*i for i in shape.data_rows])
+    image = tuple((i * 8934211) % (1 << width) for i in range(shape.depth))
+    original = folded_rom.make(image, **opts)
+    tile = hex_program.make(image, **opts, balanced=True, folded=True)
+    assert tile["size"][0] == 2*shape.depth + 23 == shape.span+1
+    assert all(v == original[k] for k,v in tile.items() if k != "blocks")
+    actual = {tuple(row[:3]): row[3] for row in tile["blocks"]}
+    assert len(actual) == len(tile["blocks"])
+    assert actual == {tuple(row[:3]): row[3] for row in original["blocks"]}
+    info = dict(**opts, **{k:tile[k] for k in ("size", "hex", "inputs", "outputs")},
+                direct=True, socket=True)
+    assert program_rom.Shape.pins(info) == shape
+    assert hex_program.decode(actual, info) == image
+    for fill in ((1 << width)-1, 0):
+        words = (fill,) * shape.depth
+        for p, raw in hex_program.edits(info, words):
+            if raw == "air":
+                actual.pop(p, None)
+            else:
+                actual[p] = raw
+        assert hex_program.decode(actual, info) == words
+    info["hex"]["receiver"] = "balanced"
+    with pytest.raises(ValueError):
+        hex_program.decode(actual, info)

@@ -230,7 +230,7 @@ def _bundle_addresses(info, e, demands, floor):
     The ordinary order statistic then accounts for the full number of posts.
     If a shaft is physically blocked, keep the whole column bank together.
     """
-    if info.get("hex", {}).get("receiver") != "balanced":
+    if info.get("hex", {}).get("receiver") not in ("balanced", "balanced22"):
         return floor
     bases = set()
     for name in info["address_q"]:

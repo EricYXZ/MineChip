@@ -312,8 +312,10 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
         domains = hybrid_domains.partition(placement_graph)
         if domains["mode"] == "mixed":
             placement_graph.program_rom["hex"] = True
-            if replay.get("hybrid_receiver", "balanced") == "balanced":
+            if replay.get("hybrid_receiver", "balanced") != "compact":
                 placement_graph.program_rom["balanced"] = True
+            if replay.get("hybrid_receiver") == "balanced22":
+                placement_graph.program_rom["folded"] = True
         elif "hybrid_receiver" in replay:
             raise ValueError("the registered table no longer qualifies for a voltage domain")
         dump(out / "domains.json", domains)

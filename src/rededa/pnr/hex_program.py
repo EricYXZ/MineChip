@@ -90,7 +90,7 @@ def _aligned_rows(x, y, data, depth):
             yield x - 2 * (i + 1), y + 4, data[0 if i % 2 == 0 else last] - 1
 
 
-def make(words, *, x, y, address_z, data_z, partial=False, balanced=False):
+def make(words, *, x, y, address_z, data_z, partial=False, balanced=False, folded=False):
     """Emit the real decoder, nibble channels and any ungrouped binary tail."""
     address, data = program_rom._geometry(x, y, address_z, data_z)
     shape = program_rom.Shape(len(address), len(data))
@@ -98,13 +98,19 @@ def make(words, *, x, y, address_z, data_z, partial=False, balanced=False):
         raise ValueError("Hex ROM requires a complete four-bit group at pitch two")
     image = shape.validate(words)
     blocks, inputs, outputs, lanes = [], [], [], []
-    if balanced:
+    if folded:
+        if not balanced or partial:
+            raise ValueError("folded receiver requires a complete aligned channel")
+        from . import hex_adc_folded as converter
+        adc_span = converter.SPAN
+    elif balanced:
         from . import hex_adc_balanced as converter
         adc_span = converter.SPAN
     else:
         from . import hex_adc as converter
         adc_span = ADC_SPAN
-    span = shape.span + (0 if partial else adc_span)
+    bus_end = shape.span - (2 if folded else 0)
+    span = bus_end + (0 if partial else adc_span)
     occupied = set()
 
     def place(point, raw, tag, role):
@@ -160,8 +166,13 @@ def make(words, *, x, y, address_z, data_z, partial=False, balanced=False):
             comparator(u - 1, z, "east", tag)
             put(u, 6, z, "light_blue_concrete", tag, "x")
             rows.append(dict(select=select, mask=mask, hi=hi, lo=lo))
-        comparator(shape.span - 1, z, "east", tag)
-        bus = put(shape.span, 6, z, "light_blue_concrete", tag, "x")
+        if folded:
+            # The last ordinary merge already carries the selected digit.
+            # Let its two real driven faces feed the equal-delay branches.
+            bus = [x - bus_end, y + 6, z]
+        else:
+            comparator(shape.span - 1, z, "east", tag)
+            bus = put(shape.span, 6, z, "light_blue_concrete", tag, "x")
         lane = dict(bits=list(range(bit, bit + 4)), rows=rows, bus=bus)
         if not partial:
             adc = converter.build(tuple(bus))
@@ -192,7 +203,7 @@ def make(words, *, x, y, address_z, data_z, partial=False, balanced=False):
         raise ValueError("Hex channel exceeds the allocated instruction plane")
     details = dict(format=FORMAT, channels=lanes)
     if balanced:
-        details["receiver"] = "balanced"
+        details["receiver"] = "balanced22" if folded else "balanced"
     return dict(blocks=blocks, inputs=inputs, outputs=outputs, low=low, high=high,
                 size=[span + 1, 7, data[-1] - address[0] + 1],
                 hex=details)
