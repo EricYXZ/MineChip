@@ -1,0 +1,138 @@
+--- a/src/minechip/lab/java/eda/LabPlan.java
++++ b/src/minechip/lab/java/eda/LabPlan.java
+@@ -32,6 +32,7 @@
+     final Oscillator osc;
+     final RomProbe rom;
+     final boolean levelTrace;
++    final String voltageTrace;
+     final String assembly;
+     record Step(int line, BlockPos pos, Spec spec, String command) {}
+     static final class Spec {
+@@ -116,7 +117,10 @@
+         if(assembly==null)parseSource();
+         rom=config.has("romProbe") ? new RomProbe(config.getAsJsonObject("romProbe")) : null;
+         levelTrace=config.has("levelTrace");
+-        if(levelTrace && (rom!=null || buildOnly || assembly!=null || !force || !fast ||
++        voltageTrace=config.has("voltageTrace") ? config.get("voltageTrace").getAsString() : null;
++        if(voltageTrace!=null && (levelTrace || requireZero || !voltageTrace.matches("[0-9a-f]{64}")))
++            throw new IOException("voltage observer needs an exclusive signed contact map");
++        if((levelTrace || voltageTrace!=null) && (rom!=null || buildOnly || assembly!=null || !force || !fast ||
+                 !dynamic || !failFast || Files.exists(Path.of("osc.json")) || config.has("clockIndex")))
+             throw new IOException("passive levels require an isolated vector trial");
+         period=parseTests();
+@@ -494,7 +498,7 @@
+             if(text.isEmpty()||text.startsWith("#"))continue;
+             String[] a=text.split("\\s+");
+             try {
+-                if(rom!=null || levelTrace) {
++                if(rom!=null || levelTrace || voltageTrace!=null) {
+                     int fields=switch(a[0]) {
+                         case "in","out","probe","watch" -> 4;
+                         case "wait","observe","program" -> 2;
+@@ -547,7 +551,7 @@
+                         cases.add(new Vector(a[1].equals("-")?"":a[1],a[2].equals("-")?"":a[2],a.length==4?a[3]:""));
+                     }
+                     case "observe" -> {
+-                        if((rom==null && !levelTrace) || a.length!=2)
++                        if((rom==null && !levelTrace && voltageTrace==null) || a.length!=2)
+                             throw new IllegalArgumentException("observe requires a passive trial");
+                         cases.add(new Vector(a[1],"",""));
+                     }
+@@ -569,7 +573,7 @@
+         for(int i=0;i<cases.size();i++) {
+             var v=cases.get(i);
+             if(!validDrive(v.drive) ||
+-               !(rom!=null || levelTrace ? v.expected.isEmpty() :
++               !(rom!=null || levelTrace || voltageTrace!=null ? v.expected.isEmpty() :
+                    (hexOutputs ? hex(v.expected,outputs.size()) : binary(v.expected,outputs.size()))) ||
+                (!v.state.isEmpty() && !binary(v.state,states.size())))
+                 throw new IOException("bad vector widths or nonbinary payload at test "+i+
+--- a/src/minechip/lab/java/eda/Harness.java
++++ b/src/minechip/lab/java/eda/Harness.java
+@@ -27,6 +27,8 @@
+     private final AutoClock osc;
+     private final PrintWriter samples, states, timing, initial, events;
+     private final PrintWriter romLog;
++    private VoltageMonitor voltage;
++    private VoltageMonitorWorld voltageWorld;
+     private int romWrites;
+     private final Map<BlockPos,String> names=new HashMap<>();
+     private volatile boolean done;
+@@ -181,7 +183,8 @@
+         j.addProperty("min_ticks",plan.minTicks);
+         j.addProperty("max_ticks",plan.maxTicks);
+         j.addProperty("settle_ticks",plan.settleTicks);
+-        j.addProperty("q_bits",plan.states.size());
++        j.addProperty("q_bits",voltage==null ? plan.states.size() : voltage.logicalWidth());
++        if(voltage!=null)j.addProperty("voltage_contacts_sha256",plan.voltageTrace);
+         Path tmp=Path.of("status.tmp"),dest=Path.of("status.json");
+         Files.writeString(tmp,j+"\n");
+         // Windows readers, including the status monitor, can briefly deny
+@@ -238,7 +241,14 @@
+                     install(server);
+                     return;
+                 }
+-                String a=inputs(),o=outputs(),q=bits(plan.states);
++                if(plan.voltageTrace!=null) {
++                    voltageWorld=new VoltageMonitorWorld(level);
++                    voltage=new VoltageMonitor(Path.of("contacts.txt"),Path.of("voltage.csv"),
++                                               voltageWorld,plan.voltageTrace);
++                    VoltageMonitorWorld.bind(voltage,plan.probes,plan.inputs,plan.outputs);
++                    voltage.capture(t,-1,true);
++                }
++                String a=inputs(),o=outputs(),q=voltage==null?bits(plan.states):voltage.stateBits(t);
+                 boolean ok=plan.initialQ!=null
+                     ? a.chars().allMatch(c->c=='0') && q.equals(plan.initialQ)
+                     : !plan.requireZero || a.chars().allMatch(c->c=='0') && q.indexOf('1')<0;
+@@ -252,22 +262,28 @@
+                 else {phase=Phase.DRIVE;status("RUNNING","ready to drive");}
+             }
+             case AUTO -> {osc.tick();Meter.oscillatorSample();}
+-            case DRIVE -> drive(server);
++            case DRIVE -> {
++                drive(server);
++                if(voltage!=null)voltage.capture(t,index,false);
++            }
+             case SAMPLE -> {
+                 if(plan.bursts.containsKey(index))pulseInputs(server);
+                 Meter.endTick();
+-                if(!ready(plan.maxTicks,false))return;
++                boolean settled=ready(plan.maxTicks,false);
++                if(voltage!=null)voltage.capture(t,index,settled);
++                if(!settled)return;
+                 Meter.finish(index);
+                 var v=plan.cases.get(index);
+-                String a=inputs(),o=outputs(),q=bits(plan.states);
++                String a=inputs(),o=outputs(),q=voltage==null?bits(plan.states):voltage.stateBits(t);
+                 boolean qok=v.state().isEmpty()||v.state().equals(q);
+                 // Blank expected output in observation mode. PASS covers the
+                 // physical I/O protocol only. The separate verifier checks all outputs.
+-                boolean outputsOk=plan.rom==null && !plan.levelTrace ? o.equals(v.expected()) : v.expected().isEmpty();
++                boolean outputsOk=plan.rom==null && !plan.levelTrace && voltage==null ? o.equals(v.expected()) : v.expected().isEmpty();
+                 String result=(a.equals(v.drive())&&outputsOk&&qok)?"PASS":"FAIL";
+                 if(plan.rom!=null && !plan.rom.timed)romSample("settled",0);
+                 states.println(index+","+t+","+a+","+clock()+","+v.state()+","+q+","+result+","+(!v.state().isEmpty()));
+-                String probes=Probe.read(level,plan.probes);
++                String probes=voltage==null ? Probe.read(level,plan.probes)
++                        : voltageWorld.readProbes(voltage,t,plan.probes);
+                 if(probes.indexOf('?')>=0)throw new IllegalStateException("missing internal probe at vector "+index);
+                 samples.println(t+","+a+","+v.expected()+","+o+","+probes+","+result);
+                 interval(result);
+@@ -520,6 +536,7 @@
+     }
+
+     private void finish() throws IOException {
++        if(voltage!=null)voltage.close();
+         phase=Phase.READBACK;
+         status("RUNNING","reading block states");
+         if(plan.rom!=null) {
+@@ -540,6 +557,9 @@
+
+     private void abort(Throwable e) {
+         try {
++            if(voltage!=null)try {voltage.close();} catch(IOException traceFailure) {
++                e.addSuppressed(traceFailure);
++            }
+             if(osc!=null)osc.failed(e);
+             if(assembling && level!=null)level.getServer().tickRateManager().setFrozen(false);
+             if(Meter.active())Meter.finish(index);
