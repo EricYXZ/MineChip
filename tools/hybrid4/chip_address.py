@@ -20,15 +20,41 @@ from tools.weave3_micro.meter import digest, require
 from . import chip_lab_board as boards, chip_transitions as wave, lab_io as io
 
 FORMAT = "minechip/address-transition-suite-1"
+PROFILE_FORMAT = "minechip/address-transition-suite-2"
 IMAGES = ("boot", "random", "replacement")
 ORDERS = ("forward", "reverse")
 SEED = 42130503
 BATCH = 128
 
 
-def _images(path, project, source, seed, replay):
+def _closed_image(path):
+    """A separate diagnostic input for designs whose historical die had no socket."""
+    seal = io.read(path / "closure.json")
+    sign = io.read(path / "signoff.json")
+    proof = sign["program_rom"]
+    socket = proof["socket"]
+    shape = program_rom.Shape.pins(io.read(path / "program-rom.json"))
+    require(
+        seal["status"] == "CLOSED"
+        and seal["signoff_sha256"] == digest(path / "signoff.json")
+        and seal["top"] == sign["top"] == socket["top"]
+        and proof["status"] == "PASS"
+        and socket["status"] == "PROVED"
+        and socket["address_bits"] == shape.address_bits
+        and socket["free_instruction_bits"] == proof["width"] == shape.width
+        and proof["depth"] == shape.depth
+        and proof["all_masks_timing"]["contacts"] == shape.contacts
+        and proof["program_sha256"]
+        == socket["program_sha256"]
+        == digest(path / "firmware/program.hex"),
+        "not a CLOSED, fully quantified source socket",
+    )
+
+
+def _images(path, project, source, seed, replay, *, closed=False):
+    verify = _closed_image if closed else boards.verify_anchor
     if not replay:
-        boards.verify_anchor(project)
+        verify(project)
         require(
             source.suffix.lower() in (".s", ".hex") and not source.is_symlink(),
             "expected assembly or a complete word image",
@@ -36,7 +62,7 @@ def _images(path, project, source, seed, replay):
         for key in ("closure.json", "signoff.json", "program-rom.json", "firmware/program.hex"):
             boards.copy(project, path, key)
         boards.copy(source.parent, path / "replacement", source.name)
-    boards.verify_anchor(path)
+    verify(path)
     sign = io.read(path / "signoff.json")
     for key in ("program-rom.json", "firmware/program.hex"):
         require(digest(path / key) == sign["bindings"][key], "changed signed array material")
@@ -98,10 +124,10 @@ def _batch(section, walk, words, delay, start, end, reverse):
     )
 
 
-def _array(folder, pins, shape, words, walk, reverse, replay, resume):
+def _array(folder, pins, shape, words, walk, reverse, replay, resume, profile=None):
     if not replay:
         folder.mkdir(parents=True, exist_ok=resume)
-    tile = wave._tile(pins, words, balanced=True)
+    tile = wave._tile(pins, words, balanced=True, profile=profile)
     info = tile["program_rom"]
     devices = {tuple(r[:3]): r[3] for r in tile["blocks"]}
     require(
@@ -179,19 +205,57 @@ def _array(folder, pins, shape, words, walk, reverse, replay, resume):
     return io.freeze(path, result, replay or (resume and path.exists()))
 
 
-def run(folder, *, project=None, source=None, seed=SEED, replay=False, resume=False):
+def _profile(header, requested):
+    require(requested in (None, "balanced22"), "unknown requested ADC profile")
+    if header is None:
+        return requested
+    if header.get("format") == FORMAT:
+        require("profile" not in header and requested is None, "changed historical ADC profile")
+        return None
+    require(
+        header.get("format") == PROFILE_FORMAT and header.get("profile") == "balanced22",
+        "unbound ADC profile",
+    )
+    return header["profile"]
+
+
+def run(
+    folder,
+    *,
+    project=None,
+    source=None,
+    seed=SEED,
+    replay=False,
+    resume=False,
+    profile=None,
+    closed=False,
+):
     folder = Path(folder)
     require(not (resume and replay), "choose one replay mode")
     saved = resume or replay
+    original = io.read(folder / "header.json") if saved else None
+    profile = _profile(original, profile)
+    identity = (
+        {"format": FORMAT} if profile is None else {"format": PROFILE_FORMAT, "profile": profile}
+    )
     if saved:
-        seed = io.read(folder / "header.json")["seed"]
+        seed = original["seed"]
+        archived = original.get("source_kind")
+        require(
+            archived in (None, "closed-candidate") and (not closed or archived),
+            "different address input class",
+        )
+        closed = archived is not None
     else:
         project, source = Path(project), Path(source)
         folder.mkdir(parents=True, exist_ok=False)
-    pins, shape, programs = _images(folder / "inputs", project, source, seed, saved)
+    if closed:
+        require(profile == "balanced22", "candidate input requires the explicit isolated profile")
+        identity["source_kind"] = "closed-candidate"
+    pins, shape, programs = _images(folder / "inputs", project, source, seed, saved, closed=closed)
     walk = wave._walk(shape.depth)
     header = dict(
-        format=FORMAT,
+        **identity,
         seed=seed,
         depth=shape.depth,
         width=shape.width,
@@ -210,7 +274,15 @@ def run(folder, *, project=None, source=None, seed=SEED, replay=False, resume=Fa
         output = []
         for name in ORDERS:
             row = _array(
-                folder / kind / name, pins, shape, words, walk, name == "reverse", replay, resume
+                folder / kind / name,
+                pins,
+                shape,
+                words,
+                walk,
+                name == "reverse",
+                replay,
+                resume,
+                profile=profile,
             )
             require(
                 expected == row["clean_output_edges"], "incomplete address or expected-bit census"
@@ -239,7 +311,7 @@ def run(folder, *, project=None, source=None, seed=SEED, replay=False, resume=Fa
     return io.freeze(
         path,
         dict(
-            format=FORMAT,
+            **identity,
             status="PASS" if all(x["status"] == "PASS" for x in results.values()) else "REDESIGN",
             header_sha256=digest(folder / "header.json"),
             images=results,
@@ -257,6 +329,12 @@ def main(argv=None):
     parser.add_argument("--project", type=Path)
     parser.add_argument("--source", type=Path)
     parser.add_argument("--seed", type=int, default=SEED)
+    parser.add_argument("--profile", choices=("balanced22",))
+    parser.add_argument(
+        "--closed-input",
+        action="store_true",
+        help="use a separate CLOSED source socket for the isolated profile",
+    )
     args = parser.parse_args(argv)
     if args.action == "run" and (not args.project or not args.source):
         parser.error("supply a historically signed --project and --source")
@@ -265,6 +343,8 @@ def main(argv=None):
         project=args.project,
         source=args.source,
         seed=args.seed,
+        profile=args.profile,
+        closed=args.closed_input,
         replay=args.action == "replay",
         resume=args.action == "resume",
     )

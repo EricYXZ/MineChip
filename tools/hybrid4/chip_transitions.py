@@ -22,7 +22,7 @@ from tools.weave3_micro.meter import digest, require
 from . import chip_activity as activity, chip_lab_board as boards, lab_io as io
 
 
-def _tile(info, words, *, balanced):
+def _tile(info, words, *, balanced, profile=None):
     """Test one native replacement on the signed array pitch, without placing a CPU."""
     z = info["address_z"][0]
     geometry = dict(
@@ -31,13 +31,20 @@ def _tile(info, words, *, balanced):
         address_z=[p - z for p in info["address_z"]],
         data_z=[p - z for p in info["data_z"]],
     )
+    require(
+        profile is None or (balanced and profile == "balanced22"),
+        "invalid isolated receiver profile",
+    )
+    options = {"folded": True} if profile == "balanced22" else {}
     if balanced:
-        tile = hex_program.make(words, balanced=True, **geometry)
+        tile = hex_program.make(words, balanced=True, **options, **geometry)
+        if options:
+            require(tile["hex"].get("receiver") == profile, "different physical ADC profile")
     else:
         tile = program_rom.make(words, **geometry)
     inputs = {f"a{i}": [x + 1, y, z] for i, (x, y, z) in enumerate(tile["inputs"])}
     outputs = {f"d{i}": [x - 1, y, z] for i, (x, y, z) in enumerate(tile["outputs"])}
-    shape = program_rom.Shape(len(inputs), len(outputs), balanced, balanced)
+    shape = program_rom.Shape(len(inputs), len(outputs), balanced, balanced, **options)
     pins = dict(
         format="minechip/program-rom-1",
         direct=True,

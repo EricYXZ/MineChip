@@ -16,12 +16,14 @@ from rededa.verify import hybrid_rom
 from test_program_readback import save_level, state, write_region, write_zip
 
 
-def _tile(width=17, *, x=172, y=70, words=None, bits=4, balanced=False):
+def _tile(width=17, *, x=172, y=70, words=None, bits=4, balanced=False, folded=False):
     if words is None:
         words = tuple(((i & 1) << 16) | ((0x1111 * i) & 0xFFFF) for i in range(16))
     address = [20 + 6 * i for i in range(bits)]
     data = [address[-1] + 4 + 2 * i for i in range(width)]
-    tile = hex_program.make(words, x=x, y=y, address_z=address, data_z=data, balanced=balanced)
+    tile = hex_program.make(
+        words, x=x, y=y, address_z=address, data_z=data, balanced=balanced, folded=folded
+    )
     info = dict(
         format="minechip/program-rom-1",
         x=x,
@@ -83,15 +85,15 @@ def _world(tmp_path, *, stale=False, **geometry):
     return src, info, words
 
 
-@pytest.mark.parametrize("changed", ["all", "all-balanced", "unselected", "no-op"])
+@pytest.mark.parametrize("changed", ["all", "all-balanced", "all-folded", "unselected", "no-op"])
 def test_mixed_reference_pairs_and_the_binary_tail_are_the_only_editable_cells(tmp_path, changed):
-    balanced = changed == "all-balanced"
-    src, info, words = _world(tmp_path, balanced=balanced)
+    balanced = changed in ("all-balanced", "all-folded")
+    src, info, words = _world(tmp_path, balanced=balanced, folded=changed == "all-folded")
     before = sha256(src.read_bytes()).hexdigest()
     original, lo, hi = program_readback._pins(json.dumps(info).encode())
-    assert (lo, hi) == ((108 if balanced else 118, 70, 20), (172, 76, 74))
+    assert (lo, hi) == ((108 if changed == "all-balanced" else 118, 70, 20), (172, 76, 74))
     image = list(words)
-    if changed in ("all", "all-balanced"):
+    if changed in ("all", "all-balanced", "all-folded"):
         image = [w ^ 0x1FFFF for w in words]
     elif changed == "unselected":
         image[8] ^= 0x1000B
@@ -132,7 +134,7 @@ def test_mixed_reference_pairs_and_the_binary_tail_are_the_only_editable_cells(t
         if tick["i"] == "minecraft:comparator"
     }
     assert got == {readers[p] for p in delta if p in readers}
-    if changed in ("all", "all-balanced"):
+    if changed in ("all", "all-balanced", "all-folded"):
         assert result["changed_bits"] == 272 and 0 < result["changed_contacts"] <= 144
         assert sum(t["i"] == "minecraft:redstone_torch" for t in result["scheduled_ticks"]) == 1
     elif changed == "unselected":
@@ -229,12 +231,15 @@ def test_reference_and_tail_edits_across_a_vertical_section_boundary():
         program_patch._change_mask(root, {(1, 96, 1): "redstone_block"})
 
 
-def test_full_width_blind_replacement_binds_logical_bits_to_real_wakes(tmp_path):
+@pytest.mark.parametrize("folded", [False, True])
+def test_full_width_blind_replacement_binds_logical_bits_to_real_wakes(tmp_path, folded):
     from examples.picorv32 import firmware, verify_flash
 
     old = firmware.boot().words
     program, _, _ = flash.load_image(firmware.HERE / "ram.S", target="raw")
-    src, pins, _ = _world(tmp_path, x=186, bits=6, width=32, words=old)
+    src, pins, _ = _world(
+        tmp_path, x=186, bits=6, width=32, words=old, balanced=folded, folded=folded
+    )
     dest = tmp_path / "replacement.zip"
     patch = program_patch.patch(src, dest, pins, program.words)
     burn = {

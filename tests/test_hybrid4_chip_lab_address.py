@@ -32,7 +32,8 @@ def test_large_matrix_euler_edges_are_independent_of_signal_spellings():
 
 
 @pytest.mark.parametrize("image", trials.IMAGES)
-def test_real_six_address_input_32bit_voltage_cone_in_both_event_orders(image):
+@pytest.mark.parametrize("profile", [None, "balanced22"])
+def test_real_six_address_input_32bit_voltage_cone_in_both_event_orders(image, profile):
     from examples.picorv32 import firmware
 
     rng = Random(trials.SEED)
@@ -41,7 +42,8 @@ def test_real_six_address_input_32bit_voltage_cone_in_both_event_orders(image):
         "random": tuple(rng.getrandbits(32) for _ in range(64)),
         "replacement": flash.load_image(firmware.HERE / "ram.S", target="raw")[0].words,
     }[image]
-    tile = wave._tile(_ports(), words, balanced=True)
+    tile = wave._tile(_ports(), words, balanced=True, profile=profile)
+    assert tile["program_rom"]["hex"]["receiver"] == (profile or "balanced")
     section = wave._extract(tile)
     delay = wave._phases(tile["program_rom"], section[3])
     assert len(section[0]) == 6 and len(section[1]) == 32
@@ -56,6 +58,21 @@ def test_real_six_address_input_32bit_voltage_cone_in_both_event_orders(image):
     assert a["clean_output_edges"] == sum(
         (words[x] ^ words[y]).bit_count() for x, y in zip(walk[1:], walk[2:])
     )
+
+
+def test_immutable_profile_discrimination():
+    assert trials._profile({"format": trials.FORMAT}, None) is None
+    modern = {"format": trials.PROFILE_FORMAT, "profile": "balanced22"}
+    assert trials._profile(modern, None) == "balanced22"
+    for forged in (
+        {"format": trials.PROFILE_FORMAT},
+        dict(modern, profile="compact"),
+        dict(modern, format=trials.FORMAT),
+    ):
+        with pytest.raises(ValueError, match="profile"):
+            trials._profile(forged, None)
+    with pytest.raises(ValueError, match="profile"):
+        trials._profile({"format": trials.FORMAT}, "balanced22")
 
 
 def _package(folder):
