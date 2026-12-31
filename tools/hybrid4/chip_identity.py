@@ -12,12 +12,10 @@ import subprocess
 import sys
 
 from minechip.paths import ROOT
-from rededa.frontend import reference_rtl_parse as sv
 from rededa.frontend.source_set import resolve
 from tools.quiet_host import QuietHost, clean_record
-from tools.weave3_identity import declared, permutation, rename
 from tools.weave3_micro.meter import require
-from . import lab_io as io
+from . import identity_source, lab_io as io
 
 
 def _geometry(path):
@@ -113,19 +111,15 @@ def _compile(entries, folder, seed):
 
 def _permutation(entries, seed):
     """A closed list can span several input directories and several libraries."""
-    if len(entries) == 1:
-        return permutation(entries[0], seed)
     files, top = resolve(entries)
-    identifiers = sorted(set(declared(tuple(sv.parse_modules(files).values()))))
+    identifiers, external = identity_source.scope(files)
     rng = random.Random(seed)
-    mapping = {name: f"n{rng.getrandbits(64):016x}" for name in identifiers}
+    mapping = {name: f"n{rng.getrandbits(64):016x}" for name in sorted(identifiers)}
     inverse = {v: k for k, v in mapping.items()}
     require(len(inverse) == len(mapping) and set(mapping).isdisjoint(inverse), "identifier collision")
     renamed = {}
     for path in files:
-        before = path.read_bytes()
-        after = rename(before, mapping)
-        require(rename(after, inverse) == before, "renaming is not reversible")
+        after = identity_source.transform(path, mapping, inverse, external.get(path.resolve()))
         renamed[f"f{rng.getrandbits(64):016x}{path.suffix}"] = after
     require(len(renamed) == len(files), "filename collision")
     return renamed, mapping, mapping[top]
@@ -151,7 +145,7 @@ def run(entry, original, folder, *, seed=9503, hash_seed=1729, replay=False):
         paths, root = resolve(source)
         require(root == after and [p.name for p in paths] == list(renamed)
                 and [p.read_bytes() for p in paths] == list(renamed.values())
-                and set(declared(tuple(sv.parse_modules(paths).values()))) == set(mapping.values()),
+                and identity_source.scope(paths)[0] == set(mapping.values()),
                 "renamed RTL or source closure changed")
     else:
         source, paths, mapping, after = entries, files, {}, top

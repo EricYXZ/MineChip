@@ -336,6 +336,13 @@ def _shaft(p, tiers, ax, az, order, available):
     from the nearest safe odd/odd hole.
     """
     cx, cz = ax.location, az.location
+    # Standalone clock trees have no routed pack.plan. Inspect the
+    # circuit first, and require the exact routed launch for a Hex table.
+    voltage = (getattr(p.plan.c, "program", None) or {}).get("hex")
+
+    def clear(x, z):
+        return not voltage or _clock_socket_clear(p.pack, x, z)
+
     used = set()
     raw = tuple(p.pack.sites.values())
     skip_x = {x + 7 for x, _ in raw}
@@ -383,7 +390,7 @@ def _shaft(p, tiers, ax, az, order, available):
                     if (x, z) not in p.strip_roots:
                         used.update((x + i, z + 3) for i in (1, 2, 3))
     first = order[0][1]
-    if (cx, cz) not in used and cx not in skip_x and _clock_socket_clear(p.pack, cx, cz):
+    if (cx, cz) not in used and cx not in skip_x and clear(cx, cz):
         return cx, cz, first
     for step in range(2, max(az.leaves + ax.leaves) + 10, 2):
         for axis in ("X", "Z"):
@@ -397,7 +404,7 @@ def _shaft(p, tiers, ax, az, order, available):
             for d in (step, -step):
                 x, z = (cx + d, cz) if axis == "X" else (cx, cz + d)
                 if (x in skip_x or z in skip_z or (x, z) in used or z < 2
-                        or not _clock_socket_clear(p.pack, x, z)):
+                        or not clear(x, z)):
                     continue
                 return x, z, inlet
     raise ValueError("no safe rising clock shaft through the intermediate tiers")

@@ -67,3 +67,40 @@ def test_failures_have_their_own_terminal_receipts(tmp_path, monkeypatch):
         fleet.run(tmp_path, batch, [0])
     with pytest.raises(ValueError, match="invalid family"):
         fleet.run(tmp_path, batch / "next", [0, 0])
+
+
+def test_external_formals_and_local_actuals_have_distinct_scopes(tmp_path):
+    from tools.hybrid4.identity_source import scope
+
+    source = tmp_path / "gen.sv"
+    raw = (
+        "module unit #(parameter WIDTH=1) (input clk, output q);\r\n"
+        "  external_cell #(. /*WIDTH*/ WIDTH(WIDTH)) mem(.clk, .q(q)); // .clk\r\n"
+        "endmodule\r\n"
+        "module top(input clk, output [1:0] q);\r\n"
+        "  for (genvar i=0; i<2; i=i+1) begin : bank\r\n"
+        "    unit #(.WIDTH(1)) u(.clk, .q(q[i]));\r\n"
+        "  end\r\n"
+        "endmodule\r\n"
+    )
+    source.write_bytes(b"\xef\xbb\xbf" + raw.encode())
+    data, mapping, top = chip_identity._permutation([source], 15)
+    file, body = next(iter(data.items()))
+    text = body.decode()
+    assert f". /*WIDTH*/ WIDTH({mapping['WIDTH']})" in text
+    assert f".clk({mapping['clk']}), .q({mapping['q']})" in text
+    assert f".{mapping['WIDTH']}(1)" in text and f".{mapping['clk']}," in text
+    assert f"genvar {mapping['i']}" in text and "// .clk\r\n" in text
+    assert text.count("\r\n") == raw.count("\r\n") and text.startswith("\ufeff")
+    path = tmp_path / file
+    path.write_bytes(body)
+    assert scope([path])[0] == set(mapping.values())
+    assert resolve([path]) == ([path], top)
+
+
+def test_external_positional_use_never_protects_a_same_spelling_wire(tmp_path):
+    source = tmp_path / "in.sv"
+    source.write_bytes(b"module top(input u,output x); external u0(u,x); endmodule\n")
+    data, mapping, _ = chip_identity._permutation([source], 15)
+    text = next(iter(data.values())).decode()
+    assert f"external {mapping['u0']}({mapping['u']},{mapping['x']})" in text
