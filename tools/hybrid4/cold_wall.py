@@ -161,10 +161,10 @@ class WallAudit:
         self.previous = drive
         self.transitions.clear()
 
-    def result(self):
+    def result(self, *, parked=True):
         for entry in self.paths:
             require(
-                len(entry["edges"]) >= 2 and not entry["edges"][-1]["high"],
+                not parked or (len(entry["edges"]) >= 2 and not entry["edges"][-1]["high"]),
                 "wall must be exercised and then parked low",
             )
         return dict(

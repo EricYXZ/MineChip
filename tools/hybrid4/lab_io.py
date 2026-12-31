@@ -88,7 +88,7 @@ def settings(board, cold, limit):
     )
 
 
-def source(board, probes, air=()):
+def source(board, probes, air=(), *, observe=False):
     """Observe points only. Never substitute direct drives for real lever operations."""
     placement, script = meter.source(board)
     require(
@@ -99,6 +99,10 @@ def source(board, probes, air=()):
     before, tests = script.split("test ", 1)
     watches = "".join(f"watch {x} {y} {z}\n" for x, y, z in air)
     taps = "".join(f"probe {x} {y} {z}\n" for x, y, z in probes)
+    if observe:
+        return placement, before + watches + taps + "".join(
+            f"observe {drive}\n" for drive, _ in board.vectors
+        )
     return placement, before + watches + taps + "test " + tests
 
 
@@ -118,7 +122,7 @@ def identity(board):
 def _collect(local, path):
     """Retain original SHA-256 plus filtered lifecycle lines, never client logs or saves."""
     files = {}
-    for name in (*STANDARD, "reload.txt", "failure.txt", "teardown-stall.txt"):
+    for name in (*STANDARD, "reload.txt", "failure.txt", "teardown-stall.txt", "levels.csv"):
         original = local / name
         if not original.is_file():
             continue
@@ -202,6 +206,10 @@ def validate(path, board, tag, sources, config, chunks, *, reload=False):
     )
     files = hashes(path)
     names = set(STANDARD) | {"latest.log"} | ({"reload.txt"} if reload else set())
+    if "levelTrace" in config:
+        names.add("levels.csv")
+    else:
+        require("levels.csv" not in files, "additional trace in an uninstrumented trial")
     require(set(record["raw_sha256"]) == names, "missing evidence or failed Java trial")
     for key in names - {"latest.log"}:
         require(

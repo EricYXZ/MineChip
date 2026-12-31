@@ -253,7 +253,7 @@ final class Harness {
                 boolean qok=v.state().isEmpty()||v.state().equals(q);
                 // Blank expected output in observation mode. PASS covers the
                 // physical I/O protocol only. The separate verifier checks all outputs.
-                boolean outputsOk=plan.rom==null?o.equals(v.expected()):v.expected().isEmpty();
+                boolean outputsOk=plan.rom==null && !plan.levelTrace ? o.equals(v.expected()) : v.expected().isEmpty();
                 String result=(a.equals(v.drive())&&outputsOk&&qok)?"PASS":"FAIL";
                 if(plan.rom!=null && !plan.rom.timed)romSample("settled",0);
                 states.println(index+","+t+","+a+","+clock()+","+v.state()+","+q+","+result+","+(!v.state().isEmpty()));

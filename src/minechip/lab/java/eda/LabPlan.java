@@ -31,6 +31,7 @@ final class LabPlan {
     record EdgeSpec(String q,String out) {}
     final Oscillator osc;
     final RomProbe rom;
+    final boolean levelTrace;
     final String assembly;
     record Step(int line, BlockPos pos, Spec spec, String command) {}
     static final class Spec {
@@ -114,6 +115,10 @@ final class LabPlan {
         assembly=Files.isRegularFile(Path.of("assembly.txt")) ? parseAssembly() : null;
         if(assembly==null)parseSource();
         rom=config.has("romProbe") ? new RomProbe(config.getAsJsonObject("romProbe")) : null;
+        levelTrace=config.has("levelTrace");
+        if(levelTrace && (rom!=null || buildOnly || assembly!=null || !force || !fast ||
+                !dynamic || !failFast || Files.exists(Path.of("osc.json")) || config.has("clockIndex")))
+            throw new IOException("passive levels require an isolated vector trial");
         period=parseTests();
         quiet=number("quietTicks",14,12,10_000_000);
         minTicks=number("minTicks",Math.max(16,quiet),quiet,10_000_000);
@@ -489,12 +494,12 @@ final class LabPlan {
             if(text.isEmpty()||text.startsWith("#"))continue;
             String[] a=text.split("\\s+");
             try {
-                if(rom!=null) {
+                if(rom!=null || levelTrace) {
                     int fields=switch(a[0]) {
                         case "in","out","probe","watch" -> 4;
                         case "wait","observe","program" -> 2;
                         default -> throw new IllegalArgumentException(
-                            "no expectations, pulses or alternate drives in ROM mode");
+                            "no expectations, pulses or alternate drives in observation mode");
                     };
                     if(a.length!=fields)throw new IllegalArgumentException("extra ROM test operands");
                 }
@@ -542,8 +547,8 @@ final class LabPlan {
                         cases.add(new Vector(a[1].equals("-")?"":a[1],a[2].equals("-")?"":a[2],a.length==4?a[3]:""));
                     }
                     case "observe" -> {
-                        if(rom==null || a.length!=2)
-                            throw new IllegalArgumentException("observe requires a sealed ROM trial");
+                        if((rom==null && !levelTrace) || a.length!=2)
+                            throw new IllegalArgumentException("observe requires a passive trial");
                         cases.add(new Vector(a[1],"",""));
                     }
                     case "program" -> {
@@ -564,7 +569,7 @@ final class LabPlan {
         for(int i=0;i<cases.size();i++) {
             var v=cases.get(i);
             if(!validDrive(v.drive) ||
-               !(rom!=null ? v.expected.isEmpty() :
+               !(rom!=null || levelTrace ? v.expected.isEmpty() :
                    (hexOutputs ? hex(v.expected,outputs.size()) : binary(v.expected,outputs.size()))) ||
                (!v.state.isEmpty() && !binary(v.state,states.size())))
                 throw new IOException("bad vector widths or nonbinary payload at test "+i+

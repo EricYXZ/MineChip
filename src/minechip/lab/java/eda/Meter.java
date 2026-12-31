@@ -3,9 +3,12 @@ package eda;
 import java.io.*;
 import java.nio.file.*;
 import java.lang.management.*;
+import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.ComparatorBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.server.level.ServerLevel;
 
 /** Passive server-side counters. Never cancel, redirect or schedule a game update. */
@@ -33,6 +36,7 @@ public final class Meter {
     private static PrintWriter csv;
     private static PrintWriter events;
     private static Sprint sprint;
+    private static Levels levels;
     private static int entityChanges;
     private static int minX,maxX,minZ,maxZ;
 
@@ -83,10 +87,103 @@ public final class Meter {
                 (writes-c0)+","+(neighbors-n0)+","+(rails-r0)+","+(dust-d0)+","+(wireNeighbors-wn0)+","+(entityChanges-b0));
         }
     }
+    /** Non-scoring trace. Comparators may change magnitude without changing
+     * block state. Read the already installed entities at the end of each GT.
+     * An unchanged frame still has its own row. Bit 4 denotes repeater LOCKED. */
+    private static final class Levels {
+        final ServerLevel world;
+        final Map<BlockPos,Integer> groups=new HashMap<>();
+        final long[] calls;
+        final BlockPos[] points;
+        final ComparatorBlockEntity[] sensors;
+        final int[] previous;
+        final PrintWriter log;
+        final int limit;
+        int rows;
+
+        Levels(ServerLevel w,LabPlan plan) throws IOException {
+            world=w;
+            limit=plan.vectorSprintLimit;
+            var spec=plan.config.getAsJsonObject("levelTrace");
+            if(!spec.keySet().equals(Set.of("format","mode","sections","probeCount")) ||
+                    !spec.get("format").getAsString().equals("minechip/level-trace-1") ||
+                    !Set.of("cold","observe").contains(spec.get("mode").getAsString()) ||
+                    (plan.reload && spec.get("mode").getAsString().equals("observe")))
+                throw new IOException("unknown level trace contract");
+            var installed=new HashSet<>(plan.readback);
+            var areas=spec.getAsJsonArray("sections");
+            if(areas.size()<1 || areas.size()>256)throw new IOException("invalid trace sections");
+            calls=new long[areas.size()+1];
+            for(int j=0;j<areas.size();j++)for(var element:areas.get(j).getAsJsonArray()) {
+                var xyz=element.getAsJsonArray();
+                if(xyz.size()!=3)throw new IOException("invalid section contact");
+                int[] value=new int[3];
+                for(int k=0;k<3;k++)value[k]=xyz.get(k).getAsBigDecimal().intValueExact();
+                var p=new BlockPos(value[0],value[1],value[2]);
+                if(!installed.contains(p) || groups.putIfAbsent(p,j+1)!=null)
+                    throw new IOException("duplicate or nonphysical section contact");
+            }
+            points=plan.probes.toArray(BlockPos[]::new);
+            if(points.length==0 || points.length!=spec.get("probeCount").getAsBigDecimal().intValueExact()
+                    || new HashSet<>(plan.probes).size()!=points.length || !installed.containsAll(plan.probes)
+                    || !new HashSet<>(plan.watches).containsAll(installed))
+                throw new IOException("passive trace requires full physical coverage");
+            sensors=new ComparatorBlockEntity[points.length];
+            previous=new int[points.length];
+            Arrays.fill(previous,-1);
+            for(int i=0;i<points.length;i++) {
+                var p=points[i];
+                var state=w.getBlockState(p);
+                if(state.is(Blocks.COMPARATOR) && w.getBlockEntity(p) instanceof ComparatorBlockEntity sensor)
+                    sensors[i]=sensor;
+                else if(!state.is(Blocks.REPEATER))throw new IOException("invalid level probe at "+p);
+            }
+            log=new PrintWriter(new BufferedWriter(Files.newBufferedWriter(Path.of("levels.csv")),131072));
+            log.println("gt,vector,delta,calls");
+            record(-1);
+        }
+
+        void record(int vector) {
+            if(vector>=0 && ++rows>limit)throw new IllegalStateException("incomplete level trace");
+            var delta=new StringBuilder();
+            for(int i=0;i<points.length;i++) {
+                int value;
+                if(sensors[i]!=null) {
+                    if(sensors[i].isRemoved())throw new IllegalStateException("replaced comparator");
+                    value=sensors[i].getOutputSignal();
+                    if(value<0 || value>15)throw new IllegalStateException("invalid comparator output");
+                } else {
+                    var state=world.getBlockState(points[i]);
+                    if(!state.is(Blocks.REPEATER))throw new IllegalStateException("replaced repeater");
+                    value=(state.getValue(BlockStateProperties.POWERED)?15:0)
+                        | (state.getValue(BlockStateProperties.LOCKED)?16:0);
+                }
+                if(previous[i]!=value) {
+                    if(!delta.isEmpty())delta.append(' ');
+                    delta.append(i).append('=').append(Integer.toHexString(value));
+                    previous[i]=value;
+                }
+            }
+            var totals=new StringBuilder();
+            for(int i=0;i<calls.length;i++) {
+                if(i>0)totals.append(' ');
+                totals.append(calls[i]);
+                calls[i]=0;
+            }
+            log.println(tick+","+vector+","+delta+","+totals);
+            if((rows&1023)==0 && log.checkError())throw new IllegalStateException("level trace I/O");
+        }
+    }
+
     public static void profile(ServerLevel w,LabPlan plan) {
         if(plan.buildOnly||sprint!=null)return;
         try {sprint=new Sprint(w,plan);}
         catch(IOException e){System.err.println("Optional wallclock trace unavailable: "+e.getMessage());}
+        if(plan.levelTrace) {
+            if(sprint==null)throw new IllegalStateException("missing GT counter");
+            try {levels=new Levels(w,plan);}
+            catch(IOException e){throw new UncheckedIOException(e);}
+        }
     }
 
     public static void begin(ServerLevel w,int t) {
@@ -108,6 +205,7 @@ public final class Meter {
         totalCpu+=cpu.getCurrentThreadCpuTime()-started;
         peak=Math.max(peak,writes-prev);prev=writes;
         if(sprint!=null&&sprint.mode.equals("vectors"))sprint.record();
+        if(levels!=null)levels.record(sprint.segment);
     }
     // Automatic trials can pull RUN low after endTick() while processing
     // a falling root. Include that change without altering activity.csv.
@@ -122,6 +220,7 @@ public final class Meter {
     }
     public static void close(){
         level=null;monitor=null;listener=null;
+        if(levels!=null){levels.log.close();levels=null;}
         if(sprint!=null){sprint.trace.close();sprint=null;}
         if(csv!=null)csv.close();
         if(events!=null)events.close();
@@ -148,6 +247,7 @@ public final class Meter {
     public static void neighbor(Object w,BlockPos p,BlockState s) {
         if(w!=level || level==null || !inside(p))return;
         neighbors++;
+        if(levels!=null)levels.calls[levels.groups.getOrDefault(p,0)]++;
         if(s.is(Blocks.REDSTONE_WIRE))wireNeighbors++;
     }
 }

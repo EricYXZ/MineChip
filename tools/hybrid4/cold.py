@@ -243,7 +243,10 @@ def _snapshot(board, vectors, image, image_at, stage_no, cmp_pins, locks):
     return phase
 
 
-def _verify(path, board, bounds, air, stage, previous, snapshot, cmp_pins, locks, config, capture):
+def _verify(
+    path, board, bounds, air, stage, previous, snapshot, cmp_pins, locks, config, capture,
+    trace=None,
+):
     launch = io.read(path / "launch.json")
     required = {"level.dat"} | {f"r.{x // 32}.{z // 32}.mca" for x, z in chunks(bounds)}
     require(
@@ -256,7 +259,12 @@ def _verify(path, board, bounds, air, stage, previous, snapshot, cmp_pins, locks
         "incomplete save fingerprint",
     )
     probes = cmp_pins + locks
-    sources = io.source(board, probes, air)
+    sources = io.source(board, probes, air, observe=trace is not None)
+    tracker = None
+    if trace is not None:
+        from .bridge_trace import Tracker
+
+        tracker = Tracker(path, board, trace, probes, config)
     row = io.validate(
         path, board, f"cold_{stage}", sources, config, len(chunks(bounds)), reload=bool(stage)
     )
@@ -276,6 +284,8 @@ def _verify(path, board, bounds, air, stage, previous, snapshot, cmp_pins, locks
         reload=bool(stage),
         air=air,
         snapshot=snapshot,
+        blind=trace is not None,
+        tracker=tracker,
     )
     actual, levels = _decode(io.read(path / "anvil.json"), bounds)
     require(state_hash(actual, levels) == launch["anvil_crosscheck"], "Anvil crosscheck mismatch")
@@ -308,7 +318,8 @@ def _verify(path, board, bounds, air, stage, previous, snapshot, cmp_pins, locks
 
 
 def cold(
-    folder, board, image, stages, *, capture=1, image_at=None, replay=False, limit=io.DEFAULT_LIMIT
+    folder, board, image, stages, *, capture=1, image_at=None, replay=False, limit=io.DEFAULT_LIMIT,
+    trace=None,
 ):
     """Verify a chain of four isolated launches, with all five parking boundaries bound.
 
@@ -323,6 +334,9 @@ def cold(
     cmp_pins, locks = _pins(board)
     require(cmp_pins or locks, "storage or signal probes required")
     config = io.settings(board, True, limit)
+    if trace is not None:
+        require(capture == 3 and board.group == 5, "expected a synchronous bridge")
+        config["levelTrace"] = trace.settings(board, cmp_pins, locks, "cold")
     if replay and "stagingSettleSeconds" not in io.read(folder / "header.json")["config"]:
         require(io.read(folder / "result.json")["status"] == "INVALID",
                 "a release cannot omit the registered staging delay")
@@ -340,6 +354,9 @@ def cold(
         vectors_sha256=io.sha(stages),
         probes_sha256=io.sha(cmp_pins + locks),
     )
+    if trace is not None:
+        header["trace_sha256"] = io.sha(trace.identity())
+        header["trace_manifest"] = trace.manifest()
     io.freeze(folder / "header.json", header, replay)
     rows, world = [], None
     for n, vectors in enumerate(stages):
@@ -348,7 +365,7 @@ def cold(
         path = folder / f"stage{n}"
         try:
             if not replay:
-                script = io.source(current, cmp_pins + locks, air)[1]
+                script = io.source(current, cmp_pins + locks, air, observe=trace is not None)[1]
                 world = io.capture(
                     path, current, f"cold_{n}", script, config, world=world, bounds=bounds
                 )
@@ -364,6 +381,7 @@ def cold(
                 locks,
                 config,
                 capture,
+                trace,
             )
             require(record["take"] not in {r["take"] for r in rows}, "duplicated cold launch")
         except Exception as exc:

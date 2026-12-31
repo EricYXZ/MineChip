@@ -152,6 +152,7 @@ def _events(
     air=(),
     snapshot=None,
     blind=False,
+    tracker=None,
 ):
     cold = snapshot is not None
     full = list(dict.fromkeys([*board.outputs, *board.watches, *air]))
@@ -212,7 +213,12 @@ def _events(
                 "missing, reordered or substituted drive",
             )
             if i == 0 and cold:
-                check_image(now, snapshot(0)[0], "startup physical image")
+                if tracker is None or not tracker.standalone:
+                    check_image(now, snapshot(0)[0], "startup physical image")
+                if tracker is not None:
+                    tracker.start(
+                        now, int(initial["tick"]), None if tracker.standalone else snapshot(0)[1]
+                    )
             if not i % board.group:
                 begin = tick
             active, seen = i, 0
@@ -227,6 +233,8 @@ def _events(
             if cold:
                 if i >= 0 and p in wall.fields:
                     wall.note(p, tick, now[p], state)
+                if i >= 0 and tracker is not None:
+                    tracker.note(p, tick, now.get(p, "air"), state)
                 if state == "air":
                     now.pop(p, None)
                 else:
@@ -285,6 +293,8 @@ def _events(
                 image, levels = snapshot(i)
                 check_image(now, image, f"physical image at phase {i}")
                 wanted = "".join(format(levels[p], "x") for p in probes)
+                if tracker is not None:
+                    tracker.sample(i, timing[i], drive, lights, image, levels)
             else:
                 wanted = expected[i]
             require(
@@ -341,7 +351,7 @@ def _events(
         capture_delay_rt=phase_delay / 2 if phase_delay >= 0 else None,
         end_to_end_delay_rt=full_delay / 2 if full_delay >= 0 else None,
         probe_levels=[len(bucket) for bucket in coverage],
-        wall=wall.result() if cold else None,
+        wall=wall.result(parked=tracker is None or not tracker.standalone) if cold else None,
     ), changes
 
 
@@ -359,11 +369,17 @@ def audit(
     air=(),
     snapshot=None,
     blind=False,
+    tracker=None,
 ):
     """Audit one complete raw directory. A cold chain never supplies throughput samples."""
     cold = snapshot is not None
-    require(blind == ("romProbe" in config) and (not blind or cold or reload),
-            "unbound observation-only mode")
+    require(
+        (tracker is not None) == ("levelTrace" in config)
+        and (tracker is None or (cold and "romProbe" not in config))
+        and blind == ("romProbe" in config or tracker is not None)
+        and (not blind or cold or reload),
+        "unbound observation-only mode",
+    )
     first = board.group * warmup
     stop = len(board.vectors) - (0 if cold else board.group)
     require(
@@ -387,6 +403,7 @@ def audit(
         air=air,
         snapshot=snapshot,
         blind=blind,
+        tracker=tracker,
     )
     traffic = counters(path, timing, activity, chunks, first, stop, changes)
     require(sum(phase_calls) == traffic["neighbor_calls"], "call accounting mismatch")
@@ -406,11 +423,14 @@ def audit(
             not edges["all_extra_edge_pairs"] and not edges["all_outside_capture_edges"],
             "spurious or unclocked output in cold run",
         )
-        require(
-            all(int(timing[i]["changes"]) == 0 for i in range(board.group))
-            and all(int(timing[-i]["changes"]) == 0 for i in range(1, board.group)),
-            "non-quiescent parking",
-        )
+        if tracker is None or not tracker.standalone:
+            require(
+                all(int(timing[i]["changes"]) == 0 for i in range(board.group))
+                and all(int(timing[-i]["changes"]) == 0 for i in range(1, board.group)),
+                "non-quiescent parking",
+            )
+        if tracker is not None:
+            result["bridge"] = tracker.result(traffic["neighbor_calls"])
         image_readback(path, board, snapshot(len(timing) - 1)[0])
     else:
         raw._readback(path / "readback.txt", board)
