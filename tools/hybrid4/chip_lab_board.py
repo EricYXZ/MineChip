@@ -43,6 +43,7 @@ BASE_FILES = (
     "audit.json",
     "initial.csv",
     "readback.txt",
+    "readback.csv",
     "pin-audit.json",
     "source-map.json",
     "macro-audit.json",
@@ -309,7 +310,14 @@ def _manual(folder, layout, report, seal):
 
 def _clock(folder, seal, report):
     if not (folder / "osc.json").is_file():
-        require(not report["game"].get("autonomous"), "missing oscillator plan")
+        require(
+            not report["game"].get("autonomous")
+            and not report.get("autonomous")
+            and not seal.get("clock")
+            and not seal.get("timing", {}).get("oscillator_gt")
+            and not any((folder / key).exists() for key in ("osc-status.json", "clock-audit.json")),
+            "missing oscillator plan",
+        )
         return {}
     from rededa import bankaudit
 

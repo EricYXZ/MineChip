@@ -16,12 +16,12 @@ from rededa.verify import hybrid_rom
 from test_program_readback import save_level, state, write_region, write_zip
 
 
-def _tile(width=17, *, x=172, y=70, words=None, bits=4):
+def _tile(width=17, *, x=172, y=70, words=None, bits=4, balanced=False):
     if words is None:
         words = tuple(((i & 1) << 16) | ((0x1111 * i) & 0xFFFF) for i in range(16))
     address = [20 + 6 * i for i in range(bits)]
     data = [address[-1] + 4 + 2 * i for i in range(width)]
-    tile = hex_program.make(words, x=x, y=y, address_z=address, data_z=data)
+    tile = hex_program.make(words, x=x, y=y, address_z=address, data_z=data, balanced=balanced)
     info = dict(
         format="minechip/program-rom-1",
         x=x,
@@ -83,14 +83,15 @@ def _world(tmp_path, *, stale=False, **geometry):
     return src, info, words
 
 
-@pytest.mark.parametrize("changed", ["all", "unselected", "no-op"])
+@pytest.mark.parametrize("changed", ["all", "all-balanced", "unselected", "no-op"])
 def test_mixed_reference_pairs_and_the_binary_tail_are_the_only_editable_cells(tmp_path, changed):
-    src, info, words = _world(tmp_path)
+    balanced = changed == "all-balanced"
+    src, info, words = _world(tmp_path, balanced=balanced)
     before = sha256(src.read_bytes()).hexdigest()
     original, lo, hi = program_readback._pins(json.dumps(info).encode())
-    assert (lo, hi) == ((118, 70, 20), (172, 76, 74))
+    assert (lo, hi) == ((108 if balanced else 118, 70, 20), (172, 76, 74))
     image = list(words)
-    if changed == "all":
+    if changed in ("all", "all-balanced"):
         image = [w ^ 0x1FFFF for w in words]
     elif changed == "unselected":
         image[8] ^= 0x1000B
@@ -131,7 +132,7 @@ def test_mixed_reference_pairs_and_the_binary_tail_are_the_only_editable_cells(t
         if tick["i"] == "minecraft:comparator"
     }
     assert got == {readers[p] for p in delta if p in readers}
-    if changed == "all":
+    if changed in ("all", "all-balanced"):
         assert result["changed_bits"] == 272 and 0 < result["changed_contacts"] <= 144
         assert sum(t["i"] == "minecraft:redstone_torch" for t in result["scheduled_ticks"]) == 1
     elif changed == "unselected":

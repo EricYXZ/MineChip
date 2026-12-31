@@ -103,7 +103,11 @@ def _links(board, role, key):
     if role == "cold":
         target = board / "cold" / key
         role = "retained"
+    elif role == "retained":
+        target = board / "retention" / key
     names = {"samples.csv": role + ".csv"}
+    if role == "retained":
+        names["readback.txt"] = "retained_readback.txt"
     for k in (
         "initial.csv",
         "events.csv",
@@ -121,6 +125,13 @@ def check_launches(board, folder):
     game = io.read(board / "report.json")["game"]
     key = game["lab"]
     require(re.fullmatch("[a-f0-9]{10}", key), "invalid production lab key")
+    require(
+        game["runs"] == list(boards.MANUAL)
+        and bool(game.get("autonomous")) == (board / "osc.json").is_file()
+        and bool(game.get("retention")) == (board / "memory.json").is_file()
+        and bool(game.get("cold_reload")) == (board / "cold-program.json").is_file(),
+        "missing or extraneous qualification protocol",
+    )
     roles = ["fab", *(["osc"] if (board / "osc.json").exists() else []), *boards.MANUAL]
     if game.get("cold_reload"):
         roles.append("cold")
