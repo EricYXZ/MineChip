@@ -103,9 +103,12 @@ def _physical(n, fault=None):
 
 def _spines(board):
     """Each physical shaft must have its own command and distinct receivers."""
-    allowed=board.inputs[-3::2] if getattr(board,"reads",1)==2 else board.inputs[-1:]
+    bridge=(len(board.outputs)==2*getattr(board,"width",0)+1
+            and len(board.inputs)==len(board.outputs)+2)
+    allowed=(board.inputs[-3:] if bridge else
+             board.inputs[-3::2] if getattr(board,"reads",1)==2 else board.inputs[-1:])
     _,links,spines=wallclock.recover_many(board.blocks,allowed)
-    require(board.inputs[-1] in spines and spines.keys()==set(links.values())
+    require((bridge or board.inputs[-1] in spines) and spines.keys()==set(links.values())
             and spines.keys()<=set(allowed),"unbound or foreign wall command")
     require(sum(len(s.readers) for s in spines.values())==len(links)
             and len(set(board.inputs))==len(board.inputs),"ambiguous wall terminal")
@@ -182,12 +185,12 @@ def _select(board,layouts,pin):
 
 
 def certify(board,folder,*,pin=None,replay=False):
-    """The two inductions have disjoint commands, phase variables and tap identities."""
+    """Independent inductions have disjoint commands, phase variables and tap identities."""
     from . import lab_io as io
     folder=Path(folder)
     layouts=_spines(board)
     if pin is not None or len(layouts)==1:
-        return _column(layouts[_select(board,layouts,-1 if pin is None else pin)],folder,replay)
+        return _column(layouts[_select(board,layouts,next(iter(layouts)) if pin is None else pin)],folder,replay)
     if not replay:
         folder.mkdir(parents=True,exist_ok=True)
         require(not any(folder.iterdir()),"refusing to replace a multi-wall witness")
@@ -214,7 +217,7 @@ def audit_cold(board, folder, *, pin=None, port=None):
     layouts=_spines(board)
     reports={i:_audit_column(board,folder,layout,layouts,port) for i,layout in layouts.items()}
     if pin is not None or len(reports)==1:
-        return reports[_select(board,layouts,-1 if pin is None else pin)]
+        return reports[_select(board,layouts,next(iter(layouts)) if pin is None else pin)]
     columns=[dict(pin=i,control=layouts[i]["control"],head=layouts[i]["head"],**r)
              for i,r in reports.items()]
     return dict(status="PASS",columns=columns,taps=sum(r["taps"] for r in columns),
