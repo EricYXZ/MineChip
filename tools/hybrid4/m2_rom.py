@@ -20,10 +20,14 @@ from . import (
 )
 
 
-def _port(path, key, verify):
+def _port(path, key, verify, aligned):
     mod = binary_mem_rom if key == "A" else rom_proof
     board = mod.load(path / "open")
-    fresh = (binary_mem_rom if key == "A" else rom).build(board.depth, board.width)
+    fresh = (
+        binary_mem_rom.build(board.depth, board.width)
+        if key == "A"
+        else rom.build(board.depth, board.width, aligned=aligned)
+    )
     require(
         all(
             getattr(board, k) == getattr(fresh, k)
@@ -90,9 +94,11 @@ def _port(path, key, verify):
 
 def _selection(folder, replay=False, verify=False):
     dest = folder / "proofs"
+    path = folder / "selection.json"
+    aligned = not replay or "read_control_proof" in io.read(path)
     boards, ports = {}, {}
     for key in "AB":
-        boards[key], ports[key] = _port(dest / key, key, verify)
+        boards[key], ports[key] = _port(dest / key, key, verify, aligned)
     a, b = (v.fixture for v in ports.values())
     require(
         a.vectors == b.vectors
@@ -123,6 +129,22 @@ def _selection(folder, replay=False, verify=False):
         orders=["ABBA", "BAAB"],
         attempts=12,
     )
+    if aligned:
+        from . import rf_balance
+
+        route = dest / "read-controls.json"
+        if verify:
+            report = rf_balance.audit(boards["B"])
+            require(
+                report["contacts_sha256"]
+                == io.read(dest / "B" / "open" / "summary.json")["contacts_sha256"]
+                and not report["integer"]["spurious_edges"]
+                and not report["integer"]["missing_edges"]
+                and report["ports"][0]["max_adc_skew_rt"] == 0,
+                "unbalanced or incomplete ROM selection",
+            )
+            io.freeze(route, report, replay)
+        spec["read_control_proof"] = digest(route)
     io.freeze(path, spec, replay)
     return boards, ports
 
@@ -196,6 +218,9 @@ def execute(folder, action, key=None):
         require(latest < first < last, "overlapping cold chains or unregistered trial")
         latest = last
     wall = proof_strobe.audit_cold(boards["B"], releases["B"], port=pair["B"])
+    from .m2 import _select_edges
+
+    sense = _select_edges(folder, boards["B"], releases["B"], replay=replay)
     require(
         wall["graph_sha256"]
         == io.read(folder / "proofs" / "strobe" / "summary.json")["graph_sha256"],
@@ -208,6 +233,7 @@ def execute(folder, action, key=None):
         selection=digest(folder / "selection.json"),
         attempts=sorted(attempts),
         strobe=wall,
+        read_controls_sha256=sense,
         timing=digest(folder / "timing" / "result.json"),
         metrics=trial["metrics"],
         tracks=trial["tracks"],

@@ -52,5 +52,11 @@ class Rom(Memory):
         return self
 
 
-def build(depth=16, width=32):
-    return Rom(depth, width).build()
+def build(depth=16, width=32, *, aligned=False):
+    layout = Rom(depth, width)
+    if not aligned:
+        return layout.build()
+    from .rf_balance import balance
+
+    layout.read_origin = -4
+    return balance(layout.build())

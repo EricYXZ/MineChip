@@ -50,10 +50,11 @@ class Memory(Tiles):
     PITCH = 8
     OFFSET = 9
 
-    def __init__(self, depth, width, reads, variant=2):
+    def __init__(self, depth, width, reads, variant=2, *, read_origin=None):
         super().__init__()
         require(variant in (1, 2, 3, 4, 5, 6, 7), "unknown physical array variant")
         self.variant = variant
+        self.read_origin = read_origin
         if variant >= 3:
             self.PITCH = 4
         if variant >= 4:
@@ -101,6 +102,8 @@ class Memory(Tiles):
         rail = output_height - 6
         center = self.variant >= 2
         start = self._middle() + dz if center else -8
+        if not write and self.read_origin is not None:
+            start = self.read_origin
         lines = {}
         for i, x in enumerate((-6, -2, 2)):
             self.block(x, start, rail - 2)
@@ -363,4 +366,15 @@ class Memory(Tiles):
 
 
 def build(depth=16, width=8, reads=1, *, variant=2):
+    if variant == 10:
+        from .rf_balance import balance
+
+        require(reads == 1, "one independent return required")
+        return balance(Memory(depth, width, reads, 4, read_origin=-4).build())
+    if variant in (8, 9):
+        from . import rf_compact
+        from .rf_balance import equalize_banks
+
+        layout = rf_compact.build(depth, width, reads)
+        return equalize_banks(layout) if variant == 9 else layout
     return Memory(depth, width, reads, variant).build()

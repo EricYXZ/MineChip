@@ -178,6 +178,22 @@ def _plan(folder, dim, *, replay=False, reprove=False):
             )
             io.freeze(audit, dict(A=control, B=physical, margins=bounds), replay)
         spec["release_sha256"] = digest(audit)
+    if dim["variant"] >= 8:
+        from . import rf_balance
+
+        route = folder / "proofs" / "read-controls.json"
+        if reprove:
+            check = rf_balance.audit(pair["B"][1])
+            require(
+                check["contacts_sha256"] == main["contacts_sha256"]
+                and not check["integer"]["spurious_edges"]
+                and not check["integer"]["missing_edges"]
+                and all(p["max_adc_skew_rt"] == 0 for p in check["ports"]),
+                "unbalanced read path or selection hazard",
+            )
+            io.freeze(route, check, replay)
+        spec["read_control_proof"] = digest(route)
+        spec["criteria"].append("exact_read_select_edges")
     io.freeze(path, spec, replay)
     return pair
 
@@ -241,12 +257,32 @@ def retention(folder, src):
     return records
 
 
+def _select_edges(folder, src, path, *, replay):
+    from . import rf_trace
+
+    check = rf_trace.check(src, path)
+    io.freeze(folder / "sense.json", check, replay)
+    print(
+        "read controls",
+        check["terminals"],
+        "terminals",
+        [(r["observed"], r["unexpected"], r["missing"]) for r in check["stages"]],
+        flush=True,
+    )
+    require(check["status"] == "PASS", "unexpected physical read-select edges")
+    return digest(folder / "sense.json")
+
+
 def _measure(folder, pair, replay):
     releases, after = m1.verify_cold(folder, pair, replay, cold_runner=_cold)
     src = pair["B"][1]
     path = folder / releases["B"]["name"]
     strobe = proof_strobe.audit_cold(src, path)
     levels = retention(path, src)
+    selection = io.read(folder / "selection.json")
+    sense = (
+        _select_edges(folder, src, path, replay=True) if "read_control_proof" in selection else None
+    )
     require(
         strobe["graph_sha256"]
         == io.read(folder / "proofs" / "strobe" / "summary.json")["graph_sha256"],
@@ -286,6 +322,9 @@ def _measure(folder, pair, replay):
         pairs=trial["adjacent_hz_gains"],
         classification="PASS" if all(gates.values()) else "REDESIGN",
     )
+    if sense is not None:
+        result["read_controls_sha256"] = sense
+        gates["exact_read_select_edges"] = True
     io.freeze(folder / "result.json", result, replay)
     print("M2", src.depth, src.width, src.reads, result["classification"], gates, flush=True)
     return result
@@ -307,10 +346,16 @@ def execute(folder, action, *, key=None):
                     "unexpected cold attempt or failed electrical test",
                 )
             if done and io.read(done[-1] / "result.json")["status"] == "CLOSED":
+                if label == "B" and "read_control_proof" in spec:
+                    _select_edges(
+                        folder, pair[label][1], done[-1], replay=(folder / "sense.json").exists()
+                    )
                 continue
             for i in range(len(done) + 1, RETRIES + 1):
                 dest = folder / f"cold-{label}-{i:03d}"
                 if _cold(dest, pair[label])["status"] == "CLOSED":
+                    if label == "B" and "read_control_proof" in spec:
+                        _select_edges(folder, pair[label][1], dest, replay=False)
                     break
             else:
                 raise ValueError("no complete uncontaminated cold sequence")

@@ -1,4 +1,4 @@
-"""M2 writes and same-cycle paired reads at a six-phase binary boundary."""
+"""M2 writes and same-cycle paired reads on five- or six-phase binary ports."""
 
 from __future__ import annotations
 
