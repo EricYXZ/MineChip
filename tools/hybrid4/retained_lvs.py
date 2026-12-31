@@ -40,8 +40,12 @@ class Array:
             todo.extend(src)
         for p in set(view.cells) - eq.keys():
             up = ss._add(p, ss._UP)
+            # A floor lever can drive a neighboring diode directly. Its
+            # actual support remains mandatory, without being a signal.
+            floor = (up in view.controls and ss._add(up, view.at(up)[1]) == p)
             require(
-                view.at(p)[0] in ("glass", "solid") and up in eq and view.at(up)[0] in ss._DIODES,
+                view.at(p)[0] in ("glass", "solid") and up in eq
+                and (view.at(up)[0] in ss._DIODES or floor),
                 f"unattached macro device at {p}",
             )
         require(set(board.probes.values()) <= eq.keys(), "unconnected internal endpoint")

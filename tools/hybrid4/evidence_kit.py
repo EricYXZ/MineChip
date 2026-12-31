@@ -27,7 +27,10 @@ RECEIPTS = {"release": "result.json", "components": "stage1.json", "reference": 
             "wiring-floor": "result.json", "history": "result.json",
             "domain-study": "result.json", "rejected-socket": "result.json",
             "short-study": "study.json", "short-installation": "receipt.json",
-            "short-wave": "summary.json", "pad-study": "index.json"}
+            "short-wave": "summary.json", "pad-study": "index.json",
+            "voltage-q": "result.json", "voltage-samples": "result.json",
+            "observation-interop": "interop.json", "byte-control": "result.json",
+            "capture": "summary.json", "mesh-cut": "receipt.json", "mesh-pair": "result.json"}
 
 DIAGNOSTIC_INPUTS = {
     "short-study": "minechip/staggered-array-study-1",
@@ -96,6 +99,9 @@ def _trial(index, folder, protocol, expected, **extra):
     data = io.read(target)
     if protocol == "components":
         require(data["qualified"] == 6, "incomplete admission set")
+    elif protocol == "capture":
+        require(data["format"] == "minechip/address-hold-screen-1" and data["status"] == "SCREENED"
+                and data["verdict"] == expected == "DEFER", "unverified physical address capture")
     elif protocol in DIAGNOSTIC_INPUTS:
         require(data["format"] == DIAGNOSTIC_INPUTS[protocol] and expected in
                 (("REPLAYED",) if protocol == "pad-study" else ("SCREENED", "REJECT")),

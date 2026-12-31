@@ -94,6 +94,56 @@ def replay(root, record):
                 "domain projections cannot replace Java observations")
         status = result["status"]
         output = "result.json"
+    elif mode in ("voltage-q", "voltage-samples"):
+        if mode == "voltage-q":
+            from . import voltage_q_evidence
+            result = voltage_q_evidence.run(path, replay=True)
+        else:
+            from . import voltage_monitor_archive
+            result = voltage_monitor_archive.run(path, replay=True)
+            require(result["every_gt"] is False, "sampled phases cannot certify intermediate GT")
+        require(result["admission"] == "DEFER" and result["scored"] is False,
+                "unsupported voltage-state admission")
+        status = result["status"]
+        output = "result.json"
+    elif mode == "observation-interop":
+        from . import voltage_monitor_chain
+        output = "interop.json"
+        result = voltage_monitor_chain.interop(path / "synthetic")
+        require(io.sha(result) == io.sha(io.read(path / output)) and result["scored"] is False,
+                "not the recorded synthetic Java observation")
+        status = result["status"]
+    elif mode == "mesh-cut":
+        from . import mesh_cut_screen
+        result = mesh_cut_screen.replay(path)
+        status = result["status"]
+        output = "receipt.json"
+    elif mode == "mesh-pair":
+        from . import paired_mesh
+        result = paired_mesh.run(path, boards.safe(root, record["source"]), replay=True)
+        status = result["status"]
+        output = "result.json"
+    elif mode == "capture":
+        from . import address_capture_study, address_capture_sweep
+        result = address_capture_study.replay(path, expected_sha256=record["inventory"])
+        require(result["status"] == "REPLAYED" and result["negative"] == "COUNTEREXAMPLE"
+                and result["report_sha256"] == record["sha256"], "incomplete address negative control")
+        for reverse, key in enumerate(("forward", "reverse")):
+            trace = boards.safe(root, record[key])
+            sweep = address_capture_sweep.replay(path, trace)
+            require(io.read(trace)["reverse"] is bool(reverse) and sweep["ordered_pairs"] == 1024
+                    and sweep["extra_edges"] == 0 and sweep["evidence_sha256"] == digest(trace),
+                    "incomplete or mismatched address stress sweep")
+        status = result["verdict"]
+        output = "summary.json"
+    elif mode == "byte-control":
+        from . import banked_evidence
+        params = {k: boards.safe(root, record[k]) for k in ("proof", "exposure", "mask", "control")}
+        result = banked_evidence.run(path, **params, replay=True)
+        require(result["qualified"] is False and result["java"] is False,
+                "local byte controls have no Java admission")
+        status = result["status"]
+        output = "result.json"
     elif mode in ("short-study", "short-installation", "short-wave"):
         from . import evidence_kit, short_bank_replay
         output = evidence_kit.RECEIPTS[mode]
