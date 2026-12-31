@@ -1,4 +1,4 @@
-"""A monotone capture strobe with passive, vertically repeated wall listeners.
+"""Independent monotone command strobes with vertically repeated wall listeners.
 
 Every edge toggles one bulb per tap once. Stability of this phase invariant
 is separately tested from the command barrier through three disk reloads.
@@ -7,6 +7,7 @@ No combinational or data wires may drive the wall.
 
 from __future__ import annotations
 
+from collections import defaultdict
 from dataclasses import dataclass
 
 from rededa.export import anvil
@@ -46,26 +47,27 @@ class Spine:
     readers: tuple
 
 
-def recover(blocks, capture):
-    """Trace and validate the entire shaft, actuator, initial phase and each tap."""
+def _shaft(blocks, x, z, heights, controls):
+    """Check one actuator against the original layout, including adjacent columns."""
     def kind(q):
         return blocks.get(q,"air").partition("[")[0]
 
-    shaft = {p for p in blocks if kind(p)==WALL}
-    require(shaft and len({(x,z) for x,_,z in shaft})==1, "not one straight shaft")
-    x,high,z = max(shaft,key=lambda p:p[1])
-    lo = min(p[1] for p in shaft)
-    require(len(shaft)==high-lo+1 and kind((x,high+1,z))=="air","broken or capped shaft")
+    lo,high = min(heights),max(heights)
+    require(len(heights)==high-lo+1 and kind((x,high+1,z))=="air","broken or capped shaft")
     raw = {}
-    links = {}
+    kept = set()
+    readers = []
 
     def check(q,material,keep=False):
         require(blocks.get(q)==material,f"missing or altered clock primitive {q} {material}")
-        if not keep:
+        if keep:
+            kept.add(q)
+        else:
             raw[q]=material
 
-    require(capture==(x-4,high-1,z),"wall command is not the isolated capture input")
-    check(capture,"lever[face=wall,facing=west]",True)
+    control = (x-4,high-1,z)
+    require(control in controls,"wall command is not an isolated input")
+    check(control,"lever[face=wall,facing=west]",True)
     check((x-3,high-1,z),"cyan_concrete",True)
     check((x-2,high-2,z),"glass")
     check((x-2,high-1,z),"repeater[delay=1,facing=west]")
@@ -99,14 +101,58 @@ def recover(blocks, capture):
         for dx,dy in ((1,0),(-1,0),(0,1),(0,-1)):
             require(kind((x+dx,y+dy,z-2))=="air","foreign bulb contact")
         require(all(kind((x+d,y,z-3))=="air" for d in (-1,1)), "clock reader side input")
-        links[reader]=capture
-    require(links and min(p[1] for p in links)==lo, "unobserved wall tail")
-    require(all(p in raw for p in blocks if kind(p) in {WALL,"observer",BULB,"iron_trapdoor"}),
-            "unverified wall receiver")
+        readers.append(reader)
+    require(readers and readers[0][1]==lo, "unobserved wall tail")
+    # The input repeater vanishes in the reduced network. A hidden side lock
+    # or an additional strong driver at its rear must be rejected here.
+    require(all(kind(p)=="air" for p in ((x-2,high-1,z-1),(x-2,high-1,z+1),
+                                        (x-3,high-1,z-1),(x-3,high-1,z+1),
+                                        (x-3,high-2,z),(x-3,high,z))),
+            "wall command has another contact")
     require(all(kind(p)=="air" for p in ((x-1,high+1,z),(x-1,high,z-1),(x-1,high,z+1),
                                         (x-2,high,z),(x-1,high-1,z-1),(x-1,high-1,z+1),
                                         (x-1,high-2,z))), "wall actuator has another contact")
-    return ({p:s for p,s in blocks.items() if p not in raw},links,Spine(raw,(x,high,z),tuple(links)))
+    return control, Spine(raw,(x,high,z),tuple(readers)), kept
+
+
+def recover_many(blocks, controls):
+    """Recover every wall from its physical column and direct lever.
+
+    Controls can include unrelated inputs in any order. Each column is
+    checked before *any* block is removed, so a neighbouring assembly can
+    neither hide a contact nor lend a brace to another shaft.
+    """
+    candidates = frozenset(controls)
+    columns = defaultdict(list)
+    devices = set()
+    for p,state in blocks.items():
+        kind = state.partition("[")[0]
+        if kind == WALL:
+            x,y,z = p
+            columns[x,z].append(y)
+        if kind in {WALL,"observer",BULB,"iron_trapdoor"}:
+            devices.add(p)
+    require(columns, "no wall shaft")
+    links,spines = {},{}
+    owned,removed = set(),set()
+    for (x,z),heights in sorted(columns.items()):
+        control,spine,kept = _shaft(blocks,x,z,heights,candidates)
+        require(control not in spines, "one command assigned to multiple wall shafts")
+        require(owned.isdisjoint(spine.raw) and owned.isdisjoint(kept),
+                "wall shafts share a physical contact")
+        owned.update(spine.raw)
+        owned.update(kept)
+        removed.update(spine.raw)
+        links.update(dict.fromkeys(spine.readers,control))
+        spines[control] = spine
+    require(devices <= removed, "unverified wall receiver")
+    return {p:s for p,s in blocks.items() if p not in removed},links,spines
+
+
+def recover(blocks, capture):
+    """Single-command interface retained for the ALU and single-wall memories."""
+    clean,links,spines = recover_many(blocks,(capture,))
+    return clean,links,spines[capture]
 
 
 def expand(spine, active, image):
