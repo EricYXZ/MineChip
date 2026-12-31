@@ -19,7 +19,7 @@ from rededa.verify import (
 )
 
 
-def _tile(width=5, depth=4, words=None):
+def _tile(width=5, depth=4, words=None, *, make=hex_program.make):
     if words is None:
         words = tuple(((i * 29) ^ (i >> 1)) & ((1 << width) - 1) for i in range(depth))
     geometry = dict(
@@ -28,7 +28,7 @@ def _tile(width=5, depth=4, words=None):
         address_z=[6 * i for i in range(depth.bit_length() - 1)],
         data_z=[6 * (depth.bit_length() - 1) + 2 * i for i in range(width)],
     )
-    tile = hex_program.make(words, **geometry)
+    tile = make(words, **geometry)
     info = dict(**geometry, hex=tile["hex"], size=tile["size"])
     blocks = [row[:4] for row in tile["blocks"]]
     inputs, outputs = {}, {}
@@ -279,3 +279,56 @@ def test_delayed_threshold_leg_binds_every_physical_restoration(tmp_path):
         altered = blocks[site].replace("delay=1", "delay=2")
         with pytest.raises(ValueError, match="restoration leg"):
             hybrid_rom.inspect(layout, blocks | {site: altered})
+
+
+@pytest.mark.parametrize("width", [4, 5, 6, 7])
+def test_direct_final_merge_supplies_two_physical_adc_arms(width):
+    from tools.hybrid4 import folded_rom
+
+    layout, words = _tile(width, make=folded_rom.make)
+    model = hybrid_rom.inspect(layout)
+    c, = model.channels
+    assert c.bus == model.points[0, len(words) - 1, "merge"]
+    assert {model.points[0, i, "entry"] for i in range(2)} == model.fanout[c.bus]
+    assert [model.arr[p] - model.arr[c.bus] for p in c.adc] == [7, 14, 21]
+    assert model.stats()["binary_tail"] == width % 4
+    physical = lvs.extract(layout)
+    for i, expected in enumerate(words):
+        drive = {k: i >> j & 1 for j, k in enumerate(layout["inputs"])}
+        pins = physical.values(drive)["outputs"]
+        assert sum(pins[k] << j for j, k in enumerate(layout["outputs"])) == expected
+    wrong = deepcopy(layout)
+    wrong["program_rom"]["hex"]["receiver"] = "compact"
+    with pytest.raises(ValueError, match="receiver profile"):
+        hybrid_rom.inspect(wrong)
+    wrong = deepcopy(layout)
+    wrong["program_rom"]["hex"]["channels"][0]["bus"][0] += 2
+    with pytest.raises(ValueError, match="displaced bus"):
+        hybrid_rom.inspect(wrong)
+    raw = lvs.layout_blocks(layout)
+    for arm in model.fanout[c.bus]:
+        with pytest.raises(ValueError):
+            hybrid_rom.inspect(layout, raw | {arm: "glass"})
+    relay = model.points[0, 4, "restore"]
+    with pytest.raises(ValueError, match="restoration"):
+        hybrid_rom.inspect(layout, raw | {relay: raw[relay].replace("delay=1", "delay=2")})
+
+
+def test_two_real_arms_are_proved_at_the_same_free_strength(tmp_path):
+    from rededa.verify import hybrid_rom_proof
+    from tools.hybrid4 import folded_rom
+
+    layout, words = _tile(4, make=folded_rom.make)
+    model = hybrid_rom.inspect(layout)
+    c, = model.channels
+    _, _, cuts = hybrid_rom_proof.miter(model)
+    a, b = sorted(model.fanout[c.bus])
+    assert cuts[a][0] == cuts[b][0] == c.bus and cuts[a][1] == cuts[b][1]
+    result = hybrid_rom.certify(layout, tmp_path / "direct")
+    assert result == hybrid_rom.certify(layout, tmp_path / "direct", replay=True)
+    assert result["checked_bits"] == 4 * (len(words) * 8 + 19)
+    assert result["cuts"] == len(words) + 1
+    assert result["free_content_bits"] == 4 * len(words)
+    model.fanout[c.bus].remove(a)
+    with pytest.raises(ValueError, match="unbound receiver"):
+        hybrid_rom_proof.miter(model)

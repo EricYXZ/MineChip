@@ -149,6 +149,7 @@ class Socket:
         self.output_bits = {}
         words = [0] * self.depth
         x, y = info["x"], info["y"]
+        self.direct_bus = None
         for raw in doc["channels"]:
             bits = tuple(raw["bits"])
             _check(
@@ -164,11 +165,15 @@ class Socket:
             self.bit_columns.update(bits)
             z = info["data_z"][bits[0]] + 2
             bus = _point(raw["bus"])
+            direct = bus == (x - 2 * self.depth, y + 6, z)
             _check(
-                bus == (x - 2 * (self.depth + 1), y + 6, z) and self.view.at(bus)[0] == "solid",
+                (direct or bus == (x - 2 * (self.depth + 1), y + 6, z))
+                and self.view.at(bus)[0] == "solid"
+                and self.direct_bus in (None, direct),
                 bus,
                 "displaced bus endpoint",
             )
+            self.direct_bus = direct
             cells = []
             for i, row in enumerate(raw["rows"]):
                 expected = (x - 2 * (i + 1), y + 5, z + (-2 if not i % 2 else 2))
@@ -211,6 +216,11 @@ class Socket:
                 len(depths) == len(lengths) == 1, None, "inconsistent physical receiver profiles"
             )
             profile = "compact" if depths == {1} else "balanced"
+            if self.direct_bus:
+                _check(depths == {1}, None, "wrong direct receiver restoration depth")
+                profile = "balanced22"
+                for channel in self.channels:
+                    self._direct_receiver(channel)
             _check(doc.get("receiver", "compact") == profile, None, "wrong receiver profile")
             if "size" in info:
                 _check(info["size"][0] in lengths, None, "incorrect physical socket span")
@@ -349,8 +359,11 @@ class Socket:
                 ):
                     self.points[j, i, role] = q
                 previous = junction
-            end = _one(self.eq[channel.bus][1], channel.bus)
-            _check(self.eq[end][:2] == ("compare", (previous,)), end, "disconnected bus tail")
+            if self.direct_bus:
+                _check(channel.bus == previous, channel.bus, "bypassed final word merge")
+            else:
+                end = _one(self.eq[channel.bus][1], channel.bus)
+                _check(self.eq[end][:2] == ("compare", (previous,)), end, "disconnected bus tail")
             self.points[j, "bus"] = channel.bus
             self.collectors[channel.bus] = frozenset(seen)
             if not self.partial:
@@ -445,6 +458,44 @@ class Socket:
             "two digitizers share internal circuitry",
         )
         self.adc_sites[channel.bus] = frozenset(domain)
+
+    def _direct_receiver(self, channel):
+        """Check two physical voltage readers at the final word junction.
+
+        Both paths of every residue must arrive together. Measure from the
+        true final collector and ignore only level references with no path
+        from it. The two first readers are distinct proof endpoints.
+        """
+        bus = channel.bus
+        j = channel.bits[0] // 4
+        peers = sorted(self.fanout[bus])
+        _check(
+            len(peers) == 2
+            and all(self.eq[q][:2] == ("compare", (bus,)) for q in peers)
+            and all(q in self.adc_sites[bus] for q in peers)
+            and bus[0] - channel.out[0][0] + 1 == 22,
+            bus,
+            "invalid direct receiver span or branched ADC entry",
+        )
+        for i, q in enumerate(peers):
+            self.points[j, i, "entry"] = q
+        arrival = {bus: 0}
+        for p in self.order:
+            if p not in self.adc_sites[bus]:
+                continue
+            op, pins, _, delay = self.eq[p]
+            _check(delay == int(op not in ("max", "constant")), p, "retimed ADC branch")
+            times = [arrival[q] for q in pins if q in arrival]
+            if p in channel.adc:
+                _check(len(times) == 2 and times[0] == times[1], p,
+                       "unequal main and correction paths")
+            if times:
+                arrival[p] = max(times) + delay
+        _check(
+            [arrival.get(p) for p in channel.adc] == [7, 14, 21]
+            and all(p in arrival for p in channel.out),
+            bus, "wrong measured ADC transfer time",
+        )
 
     def adc_sweep(self):
         """Exercise every analog level even for a blank or constant ROM."""
@@ -563,7 +614,7 @@ def certify(layout, folder, *, blocks=None, replay=False):
 
     socket = inspect(layout, blocks)
     phase = None
-    if socket.info["hex"].get("receiver") == "balanced" and (
+    if socket.info["hex"].get("receiver") in ("balanced", "balanced22") and (
         layout.get("registers") or socket.info.get("direct") or socket.info.get("address_q")
     ):
         from .hybrid_timing import address_phase

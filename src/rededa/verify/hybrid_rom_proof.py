@@ -102,7 +102,14 @@ def _gold(m):
             )
             terms.update({(j, i, role): value for role, value in values.items()})
         bus = tuple(g.inputs[f"adc{j}_{bit}"] for bit in range(4))
-        terms[j, "bus"] = bus
+        if m.direct_bus:
+            # The row induction proves the actual shared collector. Both
+            # receiver legs then see the same arbitrary ADC input.
+            terms[j, "bus"] = terms[j, m.depth - 1, "merge"]
+            for i in range(2):
+                terms[j, i, "entry"] = bus
+        else:
+            terms[j, "bus"] = bus
         for k in (1, 2, 3):
             weight = 1 << k
             level = bus[: k + 1] + (-1,) * (3 - k)
@@ -159,10 +166,19 @@ def _physical(m):
                 (cut,) = m.eq[p][1]
                 _check(cut == m.points[j, i - 1, "merge"], p, "wrong incoming word boundary")
                 cuts[p] = (cut, prior)
-        (tail,) = m.eq[c.bus][1]
-        (origin,) = m.eq[tail][1]
-        _check(origin == m.points[j, m.depth - 1, "merge"], tail, "missing final word transfer")
-        cuts[tail] = (origin, tuple(inputs[f"adc{j}_{k}"] for k in range(4)))
+        word = tuple(inputs[f"adc{j}_{k}"] for k in range(4))
+        if m.direct_bus:
+            origin = m.points[j, m.depth - 1, "merge"]
+            ends = {m.points[j, i, "entry"] for i in range(2)}
+            _check(origin == c.bus and m.fanout[origin] == ends and len(ends) == 2,
+                   origin, "unbound receiver leg after final merge")
+            for p in sorted(ends):
+                cuts[p] = (origin, word)
+        else:
+            (tail,) = m.eq[c.bus][1]
+            (origin,) = m.eq[tail][1]
+            _check(origin == m.points[j, m.depth - 1, "merge"], tail, "missing final word transfer")
+            cuts[tail] = (origin, word)
     for p in m.order:
         if p in values:
             continue
