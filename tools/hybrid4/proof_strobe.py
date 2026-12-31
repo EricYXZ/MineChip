@@ -101,25 +101,37 @@ def _physical(n, fault=None):
                 next=next_state,initial_state=dict.fromkeys(stored,0))
 
 
-def _spine(board, pin):
-    control=board.inputs[pin]
-    _,links,spine=wallclock.recover(board.blocks,control)
-    require(links and all(v==control for v in links.values()),"unbound capture button")
-    readers=sorted(links)
+def _spines(board):
+    """Each physical shaft must have its own command and distinct receivers."""
+    allowed=board.inputs[-3::2] if getattr(board,"reads",1)==2 else board.inputs[-1:]
+    _,links,spines=wallclock.recover_many(board.blocks,allowed)
+    require(board.inputs[-1] in spines and spines.keys()==set(links.values())
+            and spines.keys()<=set(allowed),"unbound or foreign wall command")
+    require(sum(len(s.readers) for s in spines.values())==len(links)
+            and len(set(board.inputs))==len(board.inputs),"ambiguous wall terminal")
+    result={}
+    digest_board=redproof._digest(sorted(board.blocks.items()))
+    for control,spine in spines.items():
+        readers=sorted(q for q,v in links.items() if v==control)
+        require(readers==sorted(spine.readers) and readers,"misbound wall readers")
+        index=board.inputs.index(control)
+        result[index]=_layout(board,control,spine,readers,digest_board)
+    return dict(sorted(result.items()))
+
+
+def _layout(board,control,spine,readers,digest_board):
     taps=[]
     for x,y,z in readers:
         bulb=(x,y,z+1)
         require(bulb in board.late,"bulb installed before stabilization")
         taps.append([[x,y,z+i] for i in (3,2,1,0)])
     return dict(control=list(control),head=list(spine.head),taps=taps,
-                assembly_sha256=redproof._digest(sorted(board.blocks.items())),
+                assembly_sha256=digest_board,
                 words=["post","observer","bulb","reader"])
 
 
-def certify(board, folder, *, pin=-1, replay=False):
+def _column(geometry,folder,replay):
     """Certify the phase criterion, and replay all four deliberately faulty receivers."""
-    folder=Path(folder)
-    geometry=_spine(board,pin)
     taps=len(geometry["taps"])
     reference=_reference(taps)
     if not replay:
@@ -163,7 +175,54 @@ def certify(board, folder, *, pin=-1, replay=False):
     return freeze(folder/"summary.json",result,replay)
 
 
-def audit_cold(board, folder, *, pin=-1):
+def _select(board,layouts,pin):
+    index=board.inputs.index(board.inputs[pin])
+    require(index in layouts,"selected terminal does not control a wall")
+    return index
+
+
+def certify(board,folder,*,pin=None,replay=False):
+    """The two inductions have disjoint commands, phase variables and tap identities."""
+    from . import lab_io as io
+    folder=Path(folder)
+    layouts=_spines(board)
+    if pin is not None or len(layouts)==1:
+        return _column(layouts[_select(board,layouts,-1 if pin is None else pin)],folder,replay)
+    if not replay:
+        folder.mkdir(parents=True,exist_ok=True)
+        require(not any(folder.iterdir()),"refusing to replace a multi-wall witness")
+    records=[]
+    for index,layout in layouts.items():
+        path=folder/f"pin-{index}"
+        proof=_column(layout,path,replay)
+        records.append(dict(pin=index,control=layout["control"],head=layout["head"],
+                            taps=proof["taps"],checked_bits=proof["checked_bits"],
+                            spine_sha256=proof["spine_sha256"],
+                            summary_sha256=digest(path/"summary.json")))
+    result=dict(format="minechip/hybrid4-strobe-set-1",status="PROVED",columns=records,
+                checked_bits=sum(r["checked_bits"] for r in records),
+                taps=sum(r["taps"] for r in records),
+                pins_sha256=io.sha([board.inputs,board.outputs]),
+                graph_sha256=next(iter(layouts.values()))["assembly_sha256"],
+                scope="Independent phase inductions. Java must witness both pulse sequences.")
+    return io.freeze(folder/"summary.json",result,replay)
+
+
+def audit_cold(board, folder, *, pin=None, port=None):
+    """Audit every shaft before returning a requested column or the complete set."""
+    from .lab_io import sha
+    layouts=_spines(board)
+    reports={i:_audit_column(board,folder,layout,layouts,port) for i,layout in layouts.items()}
+    if pin is not None or len(reports)==1:
+        return reports[_select(board,layouts,-1 if pin is None else pin)]
+    columns=[dict(pin=i,control=layouts[i]["control"],head=layouts[i]["head"],**r)
+             for i,r in reports.items()]
+    return dict(status="PASS",columns=columns,taps=sum(r["taps"] for r in columns),
+                result_sha256=digest(Path(folder)/"result.json"),
+                pins_sha256=sha([board.inputs,board.outputs]),graph_sha256=columns[0]["graph_sha256"])
+
+
+def _audit_column(board,folder,layout,layouts,port):
     """Bind a checked cold_wall trace to the exact RedProof pulse interface.
 
     Run after cold.cold(..., replay=True). That audit recovers the wall trace
@@ -173,9 +232,13 @@ def audit_cold(board, folder, *, pin=-1):
     from . import cold, lab_io as io
     from rededa.export import anvil
     folder=Path(folder)
-    layout=_spine(board,pin)
     header=io.read(folder/"header.json")
     data=io.read(folder/"result.json")
+    if port is not None:
+        require(port.bits==4 and io.sha(port.identity())==io.sha(header["board"])
+                and io.sha(board.cells)==io.sha(port.cells)
+                and io.sha(header["second"])==data["second_sha256"],
+                "cold trace uses another ROM or program")
     # The lab binds flat [x,y,z,state] rows. The strobe trace separately
     # hashes [(x,y,z),state] pairs. Rebuild both from this very same board.
     voxels = io.sha([[*p,raw] for p,raw in sorted(board.blocks.items())])
@@ -198,8 +261,16 @@ def audit_cold(board, folder, *, pin=-1):
                 and launch["raw_sha256"]["events.csv"]==digest(path/"events.csv"),
                 "unbound strobe evidence")
         wall=r["wall"]
-        column,=wall["columns"]
+        columns={c["pin"]:c for c in wall["columns"]}
+        require(len(columns)==len(wall["columns"]) and columns.keys()==layouts.keys(),
+                "missing, repeated or unrelated control column")
+        column=columns[control]
+        head_x,top,head_z=layout["head"]
+        first=layout["taps"][0][0][1]
         require(column["taps"]==layout["taps"] and column["lever"]==layout["control"]
+                and column["repeater"]==[head_x-2,top-1,head_z]
+                and column["trapdoor"]==[head_x-1,top,head_z]
+                and column["posts"]==[[head_x,y,head_z] for y in range(first,top+1)]
                 and column["pin"]==control and wall["max_tap_skew_gt"]==0,
                 "different physical wall or skewed readout")
         assert_edges=iter(column["edges"])
@@ -212,6 +283,7 @@ def audit_cold(board, folder, *, pin=-1):
                 ev=next(assert_edges,None)
                 require(ev and ev["phase"]==i and ev["high"]==bool(wanted)
                         and ev["lever_gt"]==0 and ev["driver_gt"]==ev["door_gt"]
+                        and len(ev["posts_gt"])==len(column["posts"])
                         and all(t==ev["driver_gt"] for t in ev["posts_gt"])
                         and len(ev["taps_gt"])==len(readers), "missed wall transition")
                 for start,end,rise,fall,toggle,report in ev["taps_gt"]:
@@ -224,10 +296,21 @@ def audit_cold(board, folder, *, pin=-1):
                 int(sample["cell_power_hex"][j],16)==15*wanted for j in cols),
                 "wrong physical tap amplitude")
             phases+=1
+        totals=sum(len(c["edges"])*len(c["taps"]) for c in columns.values())
         require(not active and phases==r["phases"] and changes>0 and next(assert_edges,None) is None
-                and wall["observer_pulses"]==wall["bulb_toggles"]==changes*len(readers),
+                and wall["observer_pulses"]==wall["bulb_toggles"]==totals,
                 "extra pulse, missing toggle or unparked phase")
-        material,levels=cold._decode(io.read(path/"anvil.json"),cold.extent(board.blocks))
+        anvil_rows=io.read(path/"anvil.json")
+        bounds=cold.extent(board.blocks)
+        if port is None:
+            material,levels=cold._decode(anvil_rows,bounds)
+        else:
+            from .flash_records import _split_projection
+            require(digest(path/"inventory.json")==r["inventory_sha256"]
+                    and r["saved_program_sha256"]==data["second_sha256"],
+                    "stale or unbound ROM inventory")
+            material,levels=_split_projection(anvil_rows,bounds,port,io.read(path/"inventory.json"),
+                                               header["second"])
         require(cold.state_hash(material,levels)==launch["anvil_crosscheck"]
                 and all(levels[q]==0 for q in readers)
                 and all(anvil._parse(material[tuple(t[2])])[1]["lit"]=="false"

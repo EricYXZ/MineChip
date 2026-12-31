@@ -53,6 +53,8 @@ def integer_check(e):
     raw=[targets[q,idx] for q in ra]
     if e.reads==2:
         raw[0]=np.where(we,d,raw[0])
+        if 1 in e.read_inhibited:
+            raw[1]=np.where(we,0,raw[1])
     output=[np.where(capture,word,last) for word,last in zip(raw,held,strict=True)]
     expected={}
     for j in range(e.lanes):
@@ -68,7 +70,7 @@ def integer_check(e):
             expected["write",r,j]=chosen*nib
             expected["feedback",r,j]=(~chosen)*(old[r]>>shift&15)
             for port,address in enumerate(ra):
-                enabled=(address==r) & ((we==0) if not port and e.reads==2 else True)
+                enabled=(address==r) & ((we==0) if port in e.read_inhibited else True)
                 expected["read",port,r,j]=enabled*stored
         for port,word in enumerate(raw):
             v=word>>shift&15
@@ -180,7 +182,9 @@ def observed(e):
             require(memory[wa]==data,"memory did not capture addressed word")
         if capture:
             for port,addr in enumerate(ra):
-                live=data if e.reads==2 and not port and we else memory[addr]
+                live=memory[addr]
+                if we and port in e.read_inhibited:
+                    live=0 if port else data
                 require(int(held[port*e.width:(port+1)*e.width][::-1],2)==live,
                         "captured output disagrees with the read address")
         levels=[]
@@ -188,7 +192,7 @@ def observed(e):
             for i,r in enumerate(rows):
                 active=bool(we and clk and wa==r)
                 port=i%e.reads
-                selected=ra[port]==r and not (e.reads==2 and not port and we)
+                selected=ra[port]==r and not (port in e.read_inhibited and we)
                 q=memory[r]>>(4*j)&15
                 levels.extend((q if active else 0,0 if active else q,q,q if selected else 0))
         return "".join(format(v,"x") for v in levels)

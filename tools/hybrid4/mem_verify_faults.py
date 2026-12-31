@@ -192,9 +192,12 @@ def biased_threshold(board):
     return changed
 
 
-def adc_study(board,folder,*,replay=False,inject=True):
+def adc_study(board,folder,*,replay=False,inject=True,basis=None):
     """Supplement the primary witnesses with all physical ADC threshold magnitudes."""
     folder=Path(folder)
+    if basis is not None or (replay and (folder/"converters").is_dir()):
+        require(not inject,"converter composition is for nominal evidence only")
+        return _partitioned_adc(board,folder,replay,basis)
     if not replay:
         folder.mkdir(parents=True,exist_ok=False)
     nominal=Extracted(board)
@@ -228,3 +231,75 @@ def adc_study(board,folder,*,replay=False,inject=True):
         save(folder/"summary.json",result)
     require(redproof._read(folder/"summary.json")==result,"altered ADC masking witness")
     return result
+
+
+def _converter_miter(e):
+    """Prove all extra ADC goals with arbitrary levels on already-checked bus terminals."""
+    from rededa import logic,rtl
+    from rededa.synth import cluster_logic
+    from .proof import _entry,_blast,_positive,_tap_ports
+    buses={(p,j):e._bus(p,j) for p in range(e.reads) for j in range(e.lanes)}
+    require(len(set(buses.values()))==len(buses),"aliased ADC boundary")
+    normal=_points(e)
+    extra={k:v for k,v in _points(e,adc=True).items() if k not in normal}
+    require(all(normal["bus",p,j]==q for (p,j),q in buses.items()),"unproved converter input")
+    names=[f"digit{p}_{j}_{i}" for p,j in buses for i in range(4)]
+    ref,net=rtl.Graph(),rtl.Graph()
+    ref.inputs={n:ref.make("IN",n) for n in names}
+    pins=_entry(net,"IN",names)
+    op=logic.Logic(net,"ripple")
+    actual={}
+    expected={}
+    for (p,j),q in buses.items():
+        wires=[f"digit{p}_{j}_{i}" for i in range(4)]
+        actual[q]=tuple(pins[n] for n in wires)
+        word=tuple(ref.inputs[n] for n in wires)
+        for k in (1,2,3):
+            expected["gap",p,j,1<<k]=_positive(ref,logic.const(1<<k,4),word[:k+1]+(-1,)*(3-k))
+            expected["weight_out",p,j,1<<k]=tuple(word[k] if i==k else -1 for i in range(4))
+    needed=set()
+    pending=list(extra.values())
+    while pending:
+        q=pending.pop()
+        if q in actual or q in needed:
+            continue
+        needed.add(q)
+        require(q not in e.cuts and e.eq[q][0] not in {"lever","lock","lamp"},
+                "converter depends on unproved external input")
+        pending.extend(e.eq[q][1])
+    for q in e.order:
+        if q in needed:
+            kind,parents,arg,_=e.eq[q]
+            actual[q]=_blast(net,op,kind,[actual[v] for v in parents],arg)
+    require(extra.keys()==expected.keys(),"incomplete converter partition")
+    ref.outputs=_tap_ports(expected)
+    candidate=dict(inputs=pins,nodes=net.nodes,outputs=_tap_ports({k:actual[q] for k,q in extra.items()}))
+    return cluster_logic._reference(ref),candidate,4*len(extra),sorted(buses.items())
+
+
+def _partitioned_adc(board,folder,replay,basis):
+    """Compose the unrestricted converter lemma with a separately replayed full array."""
+    from shutil import copyfile
+    from .lab_io import freeze,hashes
+    e=Extracted(board)
+    p=folder/"nominal"
+    q=folder/"converters"
+    if not replay:
+        require(not folder.exists(),"refuse to overwrite a converter proof")
+        p.mkdir(parents=True,exist_ok=False)
+        for k in ("redproof.json","redproof.trace"):
+            copyfile(Path(basis)/k,p/k)
+    gold,graph,bits=miter(e)
+    ref,net,extra,contacts=_converter_miter(e)
+    if not replay:
+        redproof.prove(ref,net,q,lemmas=True,timeout_ms=60000)
+    lemma=redproof.replay(ref,net,q)
+    main=redproof.replay(gold,graph,p,timeout_ms=240000)
+    require(lemma["status"]==main["status"]=="PROVED" and main["checked_bits"]==bits
+            and lemma["checked_bits"]==extra and lemma["data_bits"]==4*len(contacts),
+            "partial converter composition")
+    record=dict(case="nominal",result="PROVED",checked_bits=bits+extra,contacts_sha256=e.digest,
+                array_bits=bits,converter_bits=extra,free_bus_inputs=contacts,
+                hashes=hashes(p),converter_hashes=hashes(q))
+    return freeze(folder/"summary.json",dict(format="minechip/hybrid4-memory-adc-2",
+                  status="PASS",edits=[],proofs=[record],original_sha256=e.digest),replay)

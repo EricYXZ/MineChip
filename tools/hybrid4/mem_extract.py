@@ -129,12 +129,16 @@ class Extracted:
             separators=(",",":")).encode()).hexdigest()
 
     def _contacts(self):
-        self.wall = None
+        self.walls = {}
         links = {}
         if any(raw.partition("[")[0]=="deepslate_brick_wall" for raw in self.blocks.values()):
             from . import wallclock
-            self.blocks,links,self.wall=wallclock.recover(self.blocks,self.capture)
-            require(links and set(links.values())=={self.capture}, "unattached capture wall")
+            commands=[self.capture]
+            if self.reads==2:
+                commands.append(self.we)
+            self.blocks,links,self.walls=wallclock.recover_many(self.blocks,commands)
+            require(self.capture in self.walls and set(links.values())==self.walls.keys()
+                    and self.walls.keys()<=set(commands), "unattached or foreign control wall")
         lamps={p for p,v in self.blocks.items() if v=="redstone_lamp"}
         require(lamps==set(self.outputs),"extra or missing lamp")
         require(not any("powered=true" in raw or "locked=true" in raw or "lit=false" in raw
@@ -167,9 +171,11 @@ class Extracted:
             for q in src:
                 fanout[q].add(p)
             todo.extend(src)
+        supports={ss._add(pin,view.at(pin)[1]):pin for pin in self.walls}
+        require(len(supports)==len(self.walls),"two wall commands share an attachment")
         for p in view.cells.keys()-eq.keys():
-            if links and p==ss._add(self.capture,view.at(self.capture)[1]):
-                require(view.at(p)[0]=="solid" and set(view.drivers(p))=={self.capture},
+            if p in supports:
+                require(view.at(p)[0]=="solid" and set(view.drivers(p))=={supports[p]},
                         "wall lever contacts another driver")
                 continue
             above=ss._add(p,ss._UP)
@@ -236,6 +242,7 @@ class Extracted:
         lo,hi=_phase_distance({p:(k,self.deps[p],a,d) for p,(k,_,a,d) in self.eq.items()},
                               self.order,self.clock)
         seen_reads=set()
+        masked=[set() for _ in range(self.reads)]
         for (r,j),cell in self.cells.items():
             wsrc,wgate=self.eq[cell.write][1]
             fgate=self.eq[cell.feedback][1][1]
@@ -271,10 +278,16 @@ class Extracted:
                     src,=parents
                 offset=self.width+(port+1)*self.aw
                 select=set(self.inputs[offset:offset+self.aw])
-                if self.reads==2 and port==0:
+                inhibited=self.we in self.support[control]
+                masked[port].add(inhibited)
+                if inhibited:
                     select.add(self.we)
                 require(self.support[control]==select and not self.upstream[control],
                         f"wrong read control, port {port} row {r} lane {j}")
+        require(all(len(states)==1 for states in masked),"a read port only partly inhibits on WE")
+        self.read_inhibited=frozenset(i for i,v in enumerate(masked) if True in v)
+        require((not self.read_inhibited if self.reads==1 else 0 in self.read_inhibited),
+                "write isolation disagrees with the data bus")
         if self.reads==2:
             # Infer the sub-banks from the contacts. Each connected segment
             # is a directed chain and each cell may see only preceding rows.
@@ -363,7 +376,8 @@ class Extracted:
             elif kind in ("redstone_torch","redstone_wall_torch","redstone_lamp"):
                 attrs["lit"]=str(bool(values[p])).lower()
             states[p]=anvil._state(kind,attrs)
-        if self.wall is not None:
+        if self.walls:
             from . import wallclock
-            wallclock.expand(self.wall,drive[-1]=="1",states)
+            for pin,spine in self.walls.items():
+                wallclock.expand(spine,drive[self.inputs.index(pin)]=="1",states)
         return states,{p:values[p] for p in self.comparators}

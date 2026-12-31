@@ -66,7 +66,7 @@ def _reference(e,*,adc=False):
         rd=[]
         for port,address in enumerate(addresses[1:]):
             match=_match(g,address,r)
-            if port==0 and e.reads==2:
+            if port in e.read_inhibited:
                 match=g.make("AND",-we,match)
             rd.append(match)
             buses[port].append(_mask(g,after,match))
@@ -250,6 +250,8 @@ def certify(board,folder,*,replay=False):
                 **{k:check[k] for k in ("physical_graph_sha256","miter_sha256",
                                          "reference_sha256","evidence_sha256")})
     result["hashes"]={k:digest(folder/k) for k in (*records,"redproof.json","redproof.trace")}
+    if len(e.read_inhibited)>1:
+        result["we_inhibits_reads"]=sorted(e.read_inhibited)
     if not replay:
         save(folder/"summary.json",result)
     require(redproof._read(folder/"summary.json")==result,"changed memory certificate summary")
