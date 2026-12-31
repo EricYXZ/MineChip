@@ -61,7 +61,7 @@ final class LabPlan {
     final JsonObject config;
     final boolean reload,buildOnly,fast,force,keep,dynamic,failFast,requireZero;
     final int warmup,quiet,minTicks,maxTicks,settleTicks,period,maxChunks,loadTimeout;
-    final int chunksPerTick,blocksPerTick,readyTicks,timeoutSeconds;
+    final int chunksPerTick,blocksPerTick,readyTicks,timeoutSeconds,vectorSprintLimit;
     final List<Step> commands=new ArrayList<>();
     final List<BlockPos> readback=new ArrayList<>(),inputs=new ArrayList<>(),
         outputs=new ArrayList<>(),probes=new ArrayList<>(),states=new ArrayList<>();
@@ -107,6 +107,9 @@ final class LabPlan {
         loadTimeout=number("loadTimeoutTicks",4800,1,10_000_000);
         readyTicks=number("readyTicks",4,1,10000);
         timeoutSeconds=number("timeoutSeconds",1800,5,86400);
+        // Only the passive CSV's length changes. This never changes how long
+        // vectors run or how the server decides that a drive has settled.
+        vectorSprintLimit=number("vectorSprintLimit",250_000,250_000,10_000_000);
         assembly=Files.isRegularFile(Path.of("assembly.txt")) ? parseAssembly() : null;
         if(assembly==null)parseSource();
         period=parseTests();

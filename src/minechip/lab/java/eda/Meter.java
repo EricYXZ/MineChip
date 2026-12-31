@@ -69,7 +69,7 @@ public final class Meter {
             chunks=plan.chunkCount();
             entities=(int)plan.readback.stream().filter(p->w.getBlockState(p).hasBlockEntity()).count();
             mode=plan.osc==null?"vectors":"oscillator";
-            limit=plan.osc==null?250_000:plan.osc.sprintLimit;
+            limit=plan.osc==null?plan.vectorSprintLimit:plan.osc.sprintLimit;
         }
         void snapshot() {
             c0=writes;r0=rails;d0=dust;b0=entityChanges;

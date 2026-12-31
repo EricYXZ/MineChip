@@ -9,8 +9,10 @@ PITCH = 8
 
 
 class Alu(Tiles):
-    def __init__(self, width):
+    def __init__(self, width, variant=3):
         super().__init__()
+        require(variant in (1,2,3), "unknown ALU variant")
+        self.variant = variant
         require(width >= 4 and width % 4 == 0, "whole nibble required")
         self.width, self.count = width, width//4
         self.last = BASE+(self.count-1)*PITCH
@@ -27,6 +29,8 @@ class Alu(Tiles):
         self.rise(18, 0, 0, 4)
 
     def operand(self, j):
+        if self.variant>=3:
+            return self.short_operand(j)
         self.dac(0,0,E,"a",4*j)
         self.dac(28,0,W,"b",4*j)
         self.tap((j,"a"), self.point(-1,0))
@@ -55,6 +59,35 @@ class Alu(Tiles):
         self.wire(12,0,W,4)
         self.tap((j,"threshold"), self.point(9,0))
         if j+1<self.count:
+            self.rise(18,0,-4,PITCH)
+
+    def short_operand(self, j):
+        """Two straight arms sharing a four-site return to the diamond."""
+        self.dac(0,0,E,"a",4*j)
+        self.dac(22,0,W,"b",4*j)
+        self.tap((j,"a"),self.point(-1,0))
+        self.tap((j,"b"),self.point(23,0))
+        self.line([(22,0),(22,-4),(15,-4)],end=False)
+        self.wire(22,0,S,4,end=False)
+        self.ref(23,4)
+        self.diode(22,4,W,sub=True)
+        self.block(21,4)
+        self.wire(21,4,W,6,end=False)
+        self.wire(18,0,W,3,-4,bit=True)
+        self.wire(15,0,N,4,-4,bit=True)
+        self.bend_up(15,-4,N,-4)
+        self.bend_up(15,-5,N,-3)
+        self.rise(15,-6,-2,2)
+        self.wire(15,0,S,6,-4,bit=True)
+        self.rise(15,6,-4,4)
+        for z,toward,channel in ((-4,S,"raw"),(4,N,"complement")):
+            self.diode(15,z-toward[1],toward,delay=1)
+            self.tap((j,channel),self.diode(15,z,W,sub=True))
+            self.block(14,z)
+            self.line([(14,z),(10,z),(10,0)],end=z<0)
+        self.wire(10,0,W,2)
+        self.tap((j,"threshold"),self.point(9,0))
+        if j+1 < self.count:
             self.rise(18,0,-4,PITCH)
 
     def controls(self, j):
@@ -152,7 +185,7 @@ class Alu(Tiles):
         for i in range(4):
             self.rise(-34-4*i,2,0,4)
 
-    def parity(self, a, b, dest, height):
+    def parity(self, a, b, dest, height, z_out=0):
         """Real full-swing exclusive-or with unequal input coordinates."""
         x,z = a
         u,v = b
@@ -163,8 +196,42 @@ class Alu(Tiles):
             self.line([side,(side[0],t+d),(mid,t+d)],height,bit=True,end=False)
             self.diode(mid,t+d,(0,d),height,sub=True)
             self.block(mid,t+2*d,height)
-            self.line([(mid,t+2*d),(dest,t+2*d),(dest,0)],height,bit=True,end=d<0)
-        return self.point(dest,0,height)
+            self.line([(mid,t+2*d),(dest,t+2*d),(dest,z_out)],height,bit=True,end=d<0)
+        return self.point(dest,z_out,height)
+
+    def early_parity(self):
+        """Precompute the sign correction while the ADC and carry chain settle."""
+        self.y=self.last
+        self.rise(4,0,4,4)
+        self.rise(18,0,-4,12)
+        sb = 27 if self.variant>=3 else 33
+        for x in (-5,sb):
+            self.wire(x,1,S,2,bit=True)
+            self.rise(x,3,0,4)
+            self.wire(x,3,S,7,4,bit=True)
+            self.rise(x,10,4,4)
+        self.rise(-34,2,4,16)
+        self.rise(-30,-2,0,4)
+        self.wire(-30,-2,W,12,4,bit=True)
+        self.rise(-42,-2,4,14)
+        self.bend_up(-42,-2,S,18)
+        self.bend_up(-42,-1,S,19)
+        self.wire(-42,0,S,2,20,bit=True)
+        self.tap("a_xor_b",self.parity((-5,10),(sb,10),-22,8,10))
+        self.wire(-22,10,W,2,8,bit=True)
+        self.wire(-24,10,N,10,8,bit=True)
+        self.rise(-24,0,8,4)
+        self.tap("borrow_or_carry",self.parity((4,0),(18,0),0,8))
+        self.wire(0,0,W,16,8,bit=True)
+        self.rise(-16,0,8,4)
+        self.line([(-16,0),(-16,-6),(-46,-6)],8,bit=True)
+        self.rise(-46,-6,8,12)
+        self.wire(-46,-6,S,8,20,bit=True)
+        self.tap("sign_mask",self.parity((-24,0),(-16,0),-28,12,2))
+        self.rise(-28,2,12,4)
+        self.tap("overflow",self.parity((-34,2),(-28,2),-38,16))
+        self.rise(-38,0,16,4)
+        self.wire(-38,0,S,2,20,bit=True)
 
     def flags(self):
         """Borrow is active high. V = sign(A) xor sign(B) xor sign(S) xor C/B."""
@@ -205,12 +272,20 @@ class Alu(Tiles):
         total = (self.count-1)*PITCH + 16
         length = max(6, 2*((total//2+2)//3))
         z = 3+length
-        self.block(-38,z,2)
-        self.pin("capture",-38,z,2,side=S)
-        self.rise(-38,z,2,total)
+        levels=[*(PITCH*i for i in range(self.count)),total]
+        if self.variant==1:
+            self.block(-38,z,2)
+            self.pin("capture",-38,z,2,side=S)
+            self.rise(-38,z,2,total)
+        else:
+            from .wallclock import install
+            install(self,-38,10,[h+2 for h in levels])
         ends=[]
-        for j,h in enumerate([*(PITCH*i for i in range(self.count)),total]):
-            self.wire(-38,z,N,length,h+2,bit=True,extra=(total-h)//2)
+        for j,h in enumerate(levels):
+            if self.variant==1:
+                self.wire(-38,z,N,length,h+2,bit=True,extra=(total-h)//2)
+            else:
+                self.wire(-38,6,N,3,h+2,bit=True)
             self.wire(-38,3,W,6,h+2,bit=True)
             self.wire(-38,3,E,6,h+2,bit=True)
             row=[]
@@ -221,7 +296,8 @@ class Alu(Tiles):
                 self.diode(x-2,3,S,h+4,delay=1,late=True)
                 row.append(self.put(x-2,4,"redstone_lamp",h+4))
             if j==self.count:
-                ends.extend([row[1],row[2],row[0],row[3]])
+                ends.extend([row[1],row[2],row[0],row[3]] if self.variant==1
+                            else [row[3],row[2],row[0],row[1]])
             else:
                 ends.extend(reversed(row))
         self.outputs=ends
@@ -231,7 +307,10 @@ class Alu(Tiles):
         for j in range(self.count):
             self.y=BASE+PITCH*j
             self.decode(j)
-        self.flags()
+        if self.variant==1:
+            self.flags()
+        else:
+            self.early_parity()
         self.capture()
         self.inputs=[self.pins[k,i] for k in "ab" for i in range(self.width)]
         self.inputs.extend(self.pins[k] for k in ("sub","cin","capture"))
