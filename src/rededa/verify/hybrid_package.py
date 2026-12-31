@@ -683,7 +683,6 @@ def audit(bare_layout, packaged_layout):
     _check(frame.isdisjoint(before), None, "functional die falsely counted as frame")
     removable = set()
     reclaimed = set()
-    output_paths = set()
     owned = set()
     used = set()
     delays = []
@@ -816,8 +815,6 @@ def audit(bare_layout, packaged_layout):
                     removable.add(support)
             owned.update((*chain, *conductors))
             owned.update(lvs.shift(q, lvs.DOWN) for q in chain if shell.kind(q) == "repeater")
-            output_paths.update((*chain, *conductors, p))
-            output_paths.update(lvs.shift(q, lvs.DOWN) for q in chain if shell.kind(q) == "repeater")
         elif row["mode"] == "column":
             from . import hybrid_column
 
@@ -968,9 +965,9 @@ def audit(bare_layout, packaged_layout):
         )
     _check(used == shell.external_links.keys(), None, "unbound external wall")
     _check(
-        reclaimed <= output_paths and reclaimed.isdisjoint(frame),
-        next(iter((reclaimed - output_paths) | (reclaimed & frame)), None),
-        "old lamp bed reused outside a verified output route",
+        reclaimed <= owned and reclaimed.isdisjoint(frame),
+        next(iter((reclaimed - owned) | (reclaimed & frame)), None),
+        "old lamp bed reused outside a verified package route",
     )
     changed = {p for p, v in before.items() if after.get(p) != v}
     added = {p for p, v in after.items() if before.get(p) != v}

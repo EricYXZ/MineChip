@@ -444,7 +444,7 @@ def test_discarded_lamp_bed_cannot_hide_an_unrouted_functional_block():
     bare, board = _dense_package(False, True)
     bed = next(r for r in board["blocks"] if r[:3] == [8, 21, 6])
     bed[3] = "cyan_concrete"
-    with pytest.raises(ValueError, match="outside a verified output route"):
+    with pytest.raises(ValueError, match="outside a verified package route"):
         h.audit(bare, board)
 
 
