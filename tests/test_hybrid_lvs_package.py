@@ -461,3 +461,64 @@ def test_lamp_bed_must_be_unobserved_and_have_no_other_support_role():
     e.kinds[side] = "redstone_wall_torch"
     e.dirs[side] = lvs.SIDE["west"]
     assert not h._private_lamp_bed(e, bed, diode)
+
+
+def _split_bank():
+    """One control fans out below a glass partition on the outlet shelf."""
+    b = demo()
+    body = {tuple(r[:3]): r[3] for r in b["blocks"]}
+    for x in range(9, 27):
+        body[x, 20, 3] = "repeater[delay=1,facing=west]" if x % 2 else "cyan_concrete"
+        if x % 2:
+            body[x, 19, 3] = "glass"
+    for i, x in enumerate((18, 26)):
+        for y in range(21, 27):
+            body[x, y, 3] = "redstone_torch" if y % 2 else "cyan_concrete"
+        body[x, 26, 4] = "repeater[delay=1,facing=north]"
+        body[x, 25, 4] = "glass"
+        name = f"r{i}"
+        b["outputs"][name] = [x, 26, 4]
+        b["pads"].append(dict(kind="output", name=name, contact=[x, 26, 4],
+                              socket=[x, 26, 3], facing="south", source="logic"))
+    for k in range(16):
+        body[15, 26, k] = body[k + 16, 26, 0] = "gray_stained_glass"
+    body[31, 30, 15] = "glass"
+    b.update(high=[31, 30, 15], size=[32, 16, 16],
+             blocks=[[*q, s, "wire", "signal"] for q, s in sorted(body.items())])
+    return b
+
+
+def test_bank_restarts_after_partial_removal_and_turns_outside_in():
+    from rededa.pnr.io_package_route import Routing
+
+    bare = _split_bank()
+    failed = Routing(bare, set())
+    with pytest.raises(ValueError, match="no output escape"):
+        failed.run()
+    assert (18, 26, 4) in failed.removed
+    board = io_package.package(bare)
+    assert io_package.restore(board) == bare
+    report = h.audit(bare, board)
+    assert report["status"] == "PASS" and report["contacts"] == 4 and report["pad_y"] == 26
+    info = board["io_package"]
+    assert info["bare"]["loaded_chunks"] == info["finished"]["loaded_chunks"] == 2
+    assert [r["old_socket"][0] for r in info["routes"] if r["facing"] == "east"] == [26, 18]
+    assert all(p["contact"][2] == 0 if p["facing"] == "north" else p["contact"][0] == 31
+               for p in board["pads"])
+    permuted = deepcopy(bare)
+    permuted["pads"].reverse()
+    for p in permuted["pads"]:
+        aliases = permuted[p["kind"] + "s"]
+        p["name"], old = "v_" + p["name"], p["name"]
+        aliases[p["name"]] = aliases.pop(old)
+    assert io_package.package(permuted)["blocks"] == board["blocks"]
+
+
+def test_no_inset_pad_when_both_perpendicular_faces_are_blocked():
+    bare = _split_bank()
+    for z in range(1, 16):
+        bare["blocks"].append([31, 26, z, "gray_stained_glass", "wire", "signal"])
+    original = deepcopy(bare)
+    with pytest.raises(ValueError, match="no output escape"):
+        io_package.package(bare)
+    assert bare == original

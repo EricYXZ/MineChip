@@ -226,21 +226,25 @@ def package(layout, *, trim=None, phase=False):
             r.run()
         except ValueError as first:
             if layout.get("distributed_io"):
-                raise
-            from .io_package_shelf import turn_crowded_face
-
-            for height in range(r.y, r.high[1] + 1):
-                trial = Routing(layout, r.protected, height=height)
-                try:
-                    if height == r.y and not turn_crowded_face(trial):
-                        continue
-                    trial.run()
-                except ValueError:
-                    continue
+                trial = r.turn_bank()
+                if trial is None:
+                    raise
                 r = trial
-                break
             else:
-                raise first
+                from .io_package_shelf import turn_crowded_face
+
+                for height in range(r.y, r.high[1] + 1):
+                    trial = Routing(layout, r.protected, height=height)
+                    try:
+                        if height == r.y and not turn_crowded_face(trial):
+                            continue
+                        trial.run()
+                    except ValueError:
+                        continue
+                    r = trial
+                    break
+                else:
+                    raise first
     result = _finish(layout, r, cells, shortened)
     if shortened and phase:
         from .io_package_phase import improve

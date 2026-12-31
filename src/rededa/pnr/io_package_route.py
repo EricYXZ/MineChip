@@ -669,7 +669,36 @@ class Routing:
             self.branches[name] = list(terminal)
         self.finish(pad, contact, terminal, normal, "route", rt, [*points, contact], 1)
 
-    def run(self):
+    def turn_bank(self):
+        """Retry a blocked bank from the nearest perpendicular edge, outside in.
+
+        Every trial starts from the bare voxels. In particular the failed
+        search may already have removed a diode and installed an inverter.
+        Preserve the completed prefix, never its partially written next tap.
+        """
+        pins = self.layout["pads"]
+        controls = Counter(p["facing"] for p in pins if p["kind"] != "output")
+        if not controls or sum(controls.values()) != sum(
+            row["kind"] != "output" for row in self.routes
+        ):
+            return None
+        face = lvs.SIDE[min(controls, key=lambda f: (-controls[f], f))]
+        done = sum(row["kind"] == "output" for row in self.routes)
+        ordered = sorted(tuple(p["socket"]) for p in pins if p["kind"] == "output")
+        tail = ordered[done:]
+        if not tail:
+            return None
+        along = 2 - axis(face)
+        sides = [d for d in DIRS if axis(d) == along]
+        for d in sorted(sides, key=lambda n: sum(abs(p[along] - self.edge(n)) for p in tail)):
+            trial = Routing(self.layout, self.protected, height=self.y)
+            try:
+                return trial.run(turn=(done, d))
+            except ValueError:
+                continue
+        return None
+
+    def run(self, *, turn=None):
         inputs = [p for p in self.pads if p["kind"] != "output"]
         finished = {tuple(row["contact"]) for row in self.routes if row["kind"] == "output"}
         outputs = [p for p in self.pads if p["kind"] == "output" and tuple(p["contact"]) not in finished]
@@ -699,9 +728,16 @@ class Routing:
                     raise problem
         from .io_package_shelf import route
 
-        for pad in sorted(route(self, outputs), key=lambda p: tuple(p["socket"])):
+        bank = sorted(route(self, outputs), key=lambda p: tuple(p["socket"]))
+        prefix = len(bank) if turn is None else turn[0]
+        for pad in bank[:prefix]:
             direction = pad["facing"]
             if count and self.layout.get("distributed_io"):
                 direction = min(count, key=lambda f: (-count[f], f))
             self.output(pad, lvs.SIDE[direction])
+        if turn is not None:
+            side = turn[1]
+            i = axis(side)
+            for pad in sorted(bank[prefix:], key=lambda p: abs(self.edge(side) - p["socket"][i])):
+                self.output(pad, side)
         return self
