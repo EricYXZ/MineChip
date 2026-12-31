@@ -193,6 +193,10 @@ def decode(e, reader, observer, pin):
     link = e.package_links[reader]
     bulb, sensor = e.rec[reader]
     feed = link.get("feed", "below")
+    if feed == "column":
+        from . import hybrid_column
+
+        return hybrid_column.recover(e, reader, observer, pin)
     _check(feed in ("below", "side", "direct", "lever"), reader, "unknown actuator feed")
     toe = link.get("toe", "inline")
     _check(
@@ -662,7 +666,8 @@ def audit(bare_layout, packaged_layout):
     routes = {(row["kind"], row["name"]): row for row in meta["routes"]}
     trimming = any(row["mode"] == "trim" or row.get("trimmed") for row in routes.values())
     bare_loads = None
-    if trimming:
+    columns = any(row["mode"] == "column" for row in routes.values())
+    if trimming or columns:
         from . import hybrid_trim
 
         bare_surface = padcheck._Surface(bare_layout)
@@ -813,11 +818,25 @@ def audit(bare_layout, packaged_layout):
             owned.update(lvs.shift(q, lvs.DOWN) for q in chain if shell.kind(q) == "repeater")
             output_paths.update((*chain, *conductors, p))
             output_paths.update(lvs.shift(q, lvs.DOWN) for q in chain if shell.kind(q) == "repeater")
+        elif row["mode"] == "column":
+            from . import hybrid_column
+
+            link = shell.external_links.get(old)
+            _check(
+                link and link.get("feed") == "column" and link["contact"] == p,
+                p,
+                "missing vertical transfer or mismatched control",
+            )
+            hybrid_column.audit(base, shell, bare_loads, shell_loads, link, row, old, initial)
+            removable.add(old)
+            owned.update(hybrid_column.sites(link))
+            used.add(old)
         else:
             _check(row["mode"] == "wall", p, "unverified external input")
             candidates = [(q, v) for q, v in shell.external_links.items() if v["contact"] == p]
             _check(len(candidates) == 1, p, "missing or duplicated control wall")
             reader, link = candidates[0]
+            _check(link.get("feed") != "column", p, "an observer column is not a wall")
             first = reader
             tail = []
             trim = link.get("toe") in ("trim", "elbow")
@@ -1021,6 +1040,11 @@ def audit(bare_layout, packaged_layout):
     clearance = set()
     if not bare_layout.get("distributed_io"):
         for link in shell.external_links.values():
+            if link.get("feed") == "column":
+                from . import hybrid_column
+
+                clearance.update(hybrid_column.sites(link))
+                continue
             clearance.update((link["head"], link["source"]))
             for i in range(1, link["height"] + 1):
                 origin = lvs.shift(link["observer"], lvs.UP, i)

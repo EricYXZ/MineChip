@@ -335,6 +335,16 @@ class _Surface:
                 f"{name} is not the unique strong source of its socket",
             )
             loads = self.loads(s)
+            for link in (self.package or {}).get("links", ()):
+                if link.get("feed") != "column" or _pos(link["contact"]) != p:
+                    continue
+                source = _pos(link["source"])
+                require(
+                    self.at(source)[0] == lvs.TRAP
+                    and source in {lvs.shift(p, d) for d in lvs.SIDE.values()},
+                    "LOAD", p, "the observer column has no adjacent trigger",
+                )
+                loads.add(source)
         return {
             **details,
             "name": name,
@@ -493,9 +503,11 @@ def verify(layout, result=None):
             # load is the hinge beneath the lever seat. LVS has recovered
             # that wall, so the first data node is the physical reader.
             via_wall = any(
-                link.get("feed") == "lever"
+                (link.get("feed") == "column" or (
+                    link.get("feed") == "lever"
+                    and _pos(link["source"]) == lvs.shift(_pos(pin["socket"]), lvs.DOWN)
+                ))
                 and _pos(link["contact"]) == p
-                and _pos(link["source"]) == lvs.shift(_pos(pin["socket"]), lvs.DOWN)
                 and list(link["source"]) in pin["loads"]
                 and surface.at(_pos(link["source"]))[0] == lvs.TRAP
                 and result.deps.get(_pos(link["reader"])) == (p,)
