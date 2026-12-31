@@ -75,6 +75,8 @@ MANUAL_SUFFIXES = (
 )
 PLACEMENT = "place.mcfunction"
 FIRMWARE = "firmware/program.bin"
+IMAGE_ROOTS = {FIRMWARE: "", "bare/" + FIRMWARE: "bare"}
+NONPORTABLE = {".zip", ".dat", ".mca", ".bin", ".exe", ".jar"}
 
 
 def safe(root, name):
@@ -131,7 +133,7 @@ def copy_board(source, target):
     names.update(role + suffix for role in MANUAL for suffix in MANUAL_SUFFIXES)
     # Master manifests also bind their human-readable views. The production
     # signoff table omits those and the separate, post-release retention run.
-    for sub in ("cold", "retention", "masters"):
+    for sub in ("cold", "retention", "masters", "bare/masters"):
         names.update(
             p.relative_to(source).as_posix()
             for p in (source / sub).rglob("*")
@@ -143,13 +145,14 @@ def copy_board(source, target):
                 digest(safe(source, name)) == sign["bindings"][name],
                 f"changed signed artifact {name}",
             )
-        if name == FIRMWARE:
+        if name in IMAGE_ROOTS:
             require(
-                _program_bytes(source) == (source / name).read_bytes(), "changed firmware bytes"
+                _program_bytes(source / IMAGE_ROOTS[name]) == (source / name).read_bytes(),
+                f"changed firmware bytes at {name}",
             )
             continue
         require(
-            Path(name).suffix.lower() not in {".zip", ".dat", ".mca", ".bin", ".exe", ".jar"},
+            Path(name).suffix.lower() not in NONPORTABLE,
             "nonportable release content",
         )
         copy(
@@ -166,6 +169,7 @@ def materialize(folder):
         for p in sorted(folder.rglob("*")):
             require(not p.is_symlink(), "linked receipt")
             if p.is_file():
+                require(p.suffix.lower() not in NONPORTABLE, "nonportable receipt input")
                 key = p.relative_to(folder).as_posix()
                 copy(
                     folder,
@@ -173,9 +177,14 @@ def materialize(folder):
                     key,
                     key[:-4] if key.endswith((".html.txt", ".mcfunction.txt")) else key,
                 )
-        if FIRMWARE in sign["bindings"]:
-            with (root / FIRMWARE).open("xb") as out:
-                out.write(_program_bytes(root))
+        for key, sub in IMAGE_ROOTS.items():
+            if key in sign["bindings"]:
+                with (root / key).open("xb") as out:
+                    out.write(_program_bytes(root / sub))
+                require(
+                    digest(root / key) == sign["bindings"][key],
+                    f"reconstructed image differs at {key}",
+                )
         yield root
 
 

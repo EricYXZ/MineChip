@@ -188,3 +188,84 @@ def test_diagnostic_never_issues_promotion_and_replays_all_eight_independent_run
     groups[-1]["runs"][-1]["take"] = groups[0]["runs"][0]["take"]
     with pytest.raises(ValueError, match="duplicate"):
         diag.summarize(head, groups)
+
+
+@pytest.mark.parametrize(
+    "key",
+    [
+        "fast",
+        "dynamic",
+        "forceChunks",
+        "keepChunks",
+        "heapMB",
+        "lowImpact",
+        "chunksPerTick",
+        "blocksPerTick",
+    ],
+)
+def test_all_launch_controls_match_but_manual_settle_budgets_are_physical(tmp_path, key):
+    cfg = dict(
+        fast=True,
+        dynamic=True,
+        forceChunks=True,
+        keepChunks=True,
+        heapMB=1536,
+        lowImpact=True,
+        chunksPerTick=6,
+        blocksPerTick=4096,
+        maxTicks=1800,
+        settleTicks=2700,
+    )
+    a, b = tmp_path / "left", tmp_path / "right"
+    a.mkdir()
+    b.mkdir()
+    (a / "lab.json").write_text(json.dumps(cfg))
+    right = dict(cfg, maxTicks=2700, settleTicks=4050)
+    (b / "lab.json").write_text(json.dumps(right))
+    policy = lab._launch_match(a, b)
+    assert policy[key] == cfg[key] and "maxTicks" not in policy and "settleTicks" not in policy
+    right[key] = not cfg[key] if type(cfg[key]) is bool else cfg[key] + 1
+    (b / "lab.json").write_text(json.dumps(right))
+    with pytest.raises(ValueError, match="JVM launch policy"):
+        lab._launch_match(a, b)
+    right.pop(key)
+    (b / "lab.json").write_text(json.dumps(right))
+    with pytest.raises(ValueError, match="JVM launch policy"):
+        lab._launch_match(a, b)
+
+
+def test_package_and_nested_bare_images_use_their_own_signed_pins_and_words(tmp_path):
+    source = tmp_path / "source"
+    raw = tmp_path / "portable"
+    for i, sub in enumerate(("", "bare")):
+        board = source / sub
+        (board / "firmware").mkdir(parents=True)
+        pins = dict(address_z=list(range(4)), data_z=list(range(17)))
+        (board / "program-rom.json").write_text(json.dumps(pins))
+        (board / "place.mcfunction").write_text(f"setblock {i} 0 0 stone\n")
+        words = [(1 << 16) | (n + i) for n in range(16)]
+        shape = program_rom.Shape.pins(pins)
+        (board / "firmware/program.hex").write_bytes(shape.hex(words))
+        (board / "firmware/program.bin").write_bytes(shape.binary(words))
+    bindings = boards.inventory(source)
+    (source / "signoff.json").write_text(json.dumps(dict(bindings=bindings)))
+    for role in boards.MANUAL:
+        for suffix in boards.MANUAL_SUFFIXES:
+            (source / (role + suffix)).touch()
+    boards.copy_board(source, raw)
+    assert not list(raw.rglob("*.bin")) and not list(raw.rglob("*.mcfunction"))
+    assert len(list(raw.rglob("place.mcfunction.txt"))) == 2
+    with boards.materialize(raw) as copied:
+        assert all((copied / k).read_bytes() == (source / k).read_bytes() for k in bindings)
+    (raw / "bare/firmware/program.hex").write_bytes((raw / "firmware/program.hex").read_bytes())
+    with pytest.raises(ValueError, match="reconstructed image differs"):
+        with boards.materialize(raw):
+            pytest.fail("the wrong nested firmware was accepted")
+
+
+def test_non_rom_modification_must_be_bound_to_a_real_address_or_oscillator_site():
+    pos = (1, 2, 3)
+    source = {pos: ("repeater", "join", "repeater[delay=1]")}
+    target = {pos: ("repeater", "join", "repeater[delay=2]")}
+    with pytest.raises(ValueError, match="outside Q bends"):
+        diag._delta(source, target)
