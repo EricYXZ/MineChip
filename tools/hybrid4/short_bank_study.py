@@ -105,20 +105,43 @@ class _Readings:
             self.counts[p] += 1
 
 
-def activity(contract, pair, tests, step):
+def activity(contract, pair, tests, step, *, read_delay=None, read_wave=None):
     e, phy = pair
-    values = levels.settled(e, {}, {})
+    ready = {}
+    if read_wave is not None:
+        check(read_delay is None and len(read_wave["frames"]) == len(tests),
+              "ambiguous read launch protocol")
+        ready = {key: read_wave["initial"] >> bit & 1
+                 for bit, key in enumerate(contract.read_address)}
+    values = levels.settled(e, ready, {})
     levels.passive_levels(e, values)
     devices = preview.devices_for(e, values)
     watch = _Readings(e, phy, devices, contract, tests, step)
     pins = {name: q for q, name in e.inputs.items()}
+    offsets = {}
+    if read_delay is not None:
+        check(len(read_delay) == len(contract.read_address)
+              and all(type(t) is int and 0 <= 2*t < step for t in read_delay),
+              "invalid physical read launch")
+        offsets = dict(zip(contract.read_address, read_delay, strict=True))
     drive = []
     for i, (d, wa, ra, enable) in enumerate(tests):
         start = 3*i*step
         for bus, word in ((contract.data, d), (contract.write_address, wa),
                           (contract.read_address, ra), ((contract.enable,), enable)):
-            drive.extend((start, pins[key], 15 * (word >> bit & 1)) for bit, key in enumerate(bus))
+            if bus is contract.read_address and read_wave is not None:
+                frame = read_wave["frames"][i]
+                check(frame["final"] == ra, "bank stimulus disagrees with address cut")
+                for gt, bit, value in frame["events"]:
+                    check(0 <= gt < step and 0 <= bit < len(bus) and value in (0, 15),
+                          "invalid read wavefront")
+                    drive.append((start + gt, pins[bus[bit]], value))
+                continue
+            drive.extend((start + 2 * offsets.get(key, 0), pins[key], 15 * (word >> bit & 1))
+                         for bit, key in enumerate(bus))
         drive.extend(((start+step, pins[e.clock], 15), (start+2*step, pins[e.clock], 0)))
+    if offsets or read_wave is not None:
+        drive.sort(key=lambda event: event[0])
     network = ticks.Network(devices, monitor=watch, event_limit=10_000_000, trace_limit=2)
     events = network.run(drive, 3*len(tests)*step)
     watch.finish(3*len(tests))
@@ -195,13 +218,15 @@ def crossfeed(master, original, contract, folder, replay):
 
 
 def run(folder, rows, width, *, packed=True, align=True, count=32, pad=0,
-        seed=0x53424B, taps=(), replay=False, full=False, negative=False):
+        seed=0x53424B, taps=(), replay=False, full=False, negative=False,
+        shared=False, share_data=False):
     folder = Path(folder)
     if not replay:
         folder.mkdir(parents=True, exist_ok=False)
     args = dict(rows=tuple(rows), width=width, q_y=40, clock_pad_rt=pad)
     baseline = near_bank.make(**args, groups=1, south_read=True)
-    master = short_bank.make(**args, packed=packed, align=align, read_taps=taps)
+    master = short_bank.make(**args, packed=packed, align=align, read_taps=taps,
+                             shared=shared, share_data=share_data)
     old = near_bank_lvs._probe(baseline)
     contract = evidence.boundary(baseline, old)
     left = evidence.metrics(baseline, old)
@@ -228,6 +253,9 @@ def run(folder, rows, width, *, packed=True, align=True, count=32, pad=0,
         baseline_events=before, proposed_events=after, phase_gt=step,
         stimuli_sha256=sha256(_json(stimuli)).hexdigest(),
     )
+    # Keep the original study's exact replay schema when neither fork is used.
+    if shared or share_data:
+        report["recipe"].update(shared=shared, share_data=share_data)
     body = dict(clock=master.clock, inputs=master.inputs, outputs=master.outputs,
                 registers=master.registers, blocks=[[*p, raw] for p, raw in sorted(master.blocks.items())])
     report["body_sha256"] = _file(folder / "electrodes.json", body, replay)
@@ -258,12 +286,15 @@ def main(argv=None):
     parser.add_argument("--negative", action="store_true")
     parser.add_argument("--unpacked", action="store_true")
     parser.add_argument("--unaligned", action="store_true")
+    parser.add_argument("--shared", action="store_true")
+    parser.add_argument("--share-data", action="store_true")
     parser.add_argument("--replay", action="store_true")
     args = parser.parse_args(argv)
     rows = range(args.first_row, args.first_row + args.rows)
     record = run(
         args.out, rows, args.width, packed=not args.unpacked, align=not args.unaligned,
         count=args.count, pad=args.pad, replay=args.replay, full=args.full, negative=args.negative,
+        shared=args.shared, share_data=args.share_data,
     )
     print(json.dumps({k: v for k, v in record.items() if k not in ("native", "contract", "read_delays")},
                      indent=2, sort_keys=True))

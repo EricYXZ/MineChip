@@ -75,24 +75,28 @@ def clearance(spec, *, packed=True):
     return tuple(depth), frozenset(holes), basement
 
 
-def build(master, *, offset=(12, 8, 16), mirror=False, lead_rt=12):
+def build(master, *, offset=(12, 8, 16), mirror=False, lead_rt=12,
+          exits=None, base=None):
     """Wire native ingress turns, actual clock heights and actual output rises."""
     tile = deepcopy(master) if mirror else master
     if mirror:
         near_bank.reflect(tile, tile.low[0] + tile.high[0])
-    board = Geometry(clock=tile.clock, base=tile.high[1] + offset[1] + 20)
+    board = Geometry(clock=tile.clock, base=tile.high[1] + offset[1] + 20 if base is None else base)
     board.near_banks, board.bank_masters = {}, {}
     names = {name: f"state_{i}" for i, name in enumerate(tile.registers)}
     instance = near_emit._paste(board, tile, "boundary", offset, names)
     board.pack = SimpleNamespace(read_lanes={}, read_turns={}, grid=(128, 128))
+    if exits is not None:
+        check(set(exits) == set(instance["outputs"]), "a physical escape is missing or aliased")
     for i, (name, start) in enumerate(instance["outputs"].items()):
         x, _, z = start
+        turn, target, level = (z, z, -10) if exits is None else exits[name]
         board.tag, board.role = f"read_{i}", "register"
-        board.pack.read_lanes[name] = x, z
-        board.pack.read_turns[name] = z, -10
-        board.solid((x, board.base, z), "register")
+        board.pack.read_lanes[name] = x, target
+        board.pack.read_turns[name] = turn, level
+        board.solid((x, board.base, target), "register")
         near_emit._read(board, name, start)
-        pin = x, board.base, z + 1
+        pin = x, board.base, target + 1
         board.diode(pin, SOUTH, "support_register")
         board.outputs[name] = pin
     for i, (name, end) in enumerate(instance["inputs"].items()):
@@ -121,6 +125,9 @@ def build(master, *, offset=(12, 8, 16), mirror=False, lead_rt=12):
     e = lvs.Extractor(layout)
     phy = e.extract()
     cts = phy.stats["cts"]
+    for name, socket in instance["outputs"].items():
+        _check_escape(e, socket, board.outputs[name], board.pack.read_lanes[name],
+                      board.pack.read_turns[name][0], board.base)
     check(
         cts["skew_rt"] == 0 and cts["insertion_rt"] == master.clock_delay_rt + lead_rt
         and cts["sinks"] == len(tile.registers)
@@ -128,6 +135,28 @@ def build(master, *, offset=(12, 8, 16), mirror=False, lead_rt=12):
         "physical write timing changed across the fixture",
     )
     return layout, board.bank_masters, e, phy
+
+
+def _check_escape(e, socket, endpoint, destination, turn, base):
+    """Recover the actual contact-to-grid sign, delay and final output diode."""
+    start, = e.driven[socket]
+    x, y, z = socket
+    u, target = destination
+    check(u == x and endpoint == (x, base, target + 1), "displaced readout")
+    expected = (abs(z - turn) + abs(turn - target) + base - y) // 2 + 1
+    point, total, odd = endpoint, 0, False
+    seen = set()
+    while point != start:
+        check(point not in seen and point not in e.locks
+              and e.kind(point) in lvs.TORCH | {"repeater"},
+              "readout path has another source, state or loop")
+        seen.add(point)
+        prev, = e.pin(point)
+        total += int(e.prop(point, "delay", "1"))
+        odd ^= e.kind(point) in lvs.TORCH
+        point = prev
+    check(not odd and total == expected, "incorrect sign or delay at readout endpoint")
+    return total - 1
 
 
 def exercise(folder, master, *, replay=False, mirror=False, lead_rt=12):

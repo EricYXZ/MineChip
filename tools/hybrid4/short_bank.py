@@ -149,10 +149,13 @@ def plan(rows, width=32, *, q_y=40, clock_pad_rt=0, read_taps=()):
 
 
 class Array(near_bank.Array):
-    def __init__(self, spec, process=None, *, packed=True, align=True):
+    def __init__(self, spec, process=None, *, packed=True, align=True, shared=False,
+                 share_data=False):
         self.lower_bits = _postpone(spec.bits[0], RISE)
         self.packed_clock = packed
         self.aligned = align
+        self.shared_read = shared
+        self.shared_data = share_data
         if packed:
             self.upper_bits = forest.plan(spec.bits[0].leaves)
             if (
@@ -216,27 +219,46 @@ class Array(near_bank.Array):
                 self._line(pin, root)
                 if read:
                     root = self._rise(root)
+                split = read and self.shared_read
+                extra = 2 * (a.addr_bits - 1 - i) if self.aligned else 0
+                if split and extra > 6:
+                    # Share the launch and first two edits before the
+                    # physical fork. A full 31-row address uses eight RT.
+                    step = min(3, extra - 6)
+                    launch = *pin[:2], 1
+                    self.blocks[launch] = self.blocks[launch].replace("delay=1", f"delay={1 + step}")
+                    extra -= step
                 for polarity in (0, 1):
                     uses = [j for j, row in enumerate(a.rows)
                             if ((row >> i) & 1) == (polarity ^ int(read))]
                     if not uses:
                         continue
                     head = self._pair(root, EAST) if polarity else self._rise(root)
-                    self._line(head, (*head[:2], _z(uses[-1]) - int(read)))
+                    if split:
+                        # Lift one copy per literal before the first read
+                        # aperture. All upper rows use this shared Z line.
+                        lo = [j for j in uses if not j % 2]
+                        hi = [j for j in uses if j % 2]
+                        self._line(head, (*head[:2], _z(lo[-1]) - 1 if lo else 6))
+                        if hi:
+                            upper = forest.rise(self, (*head[:2], 6), RISE)
+                            self._line(upper, (*upper[:2], _z(hi[-1]) - 1))
+                    else:
+                        self._line(head, (*head[:2], _z(uses[-1]) - int(read)))
                     if self.aligned:
                         # Each less distant literal loses exactly two RT
                         # per bit index on the horizontal merge. The three
                         # real approach diodes provide nine RT of tuning.
-                        extra = 2 * (a.addr_bits - 1 - i)
-                        for step in (1, 3, 5):
+                        remaining = extra
+                        for step in ((1, 3) if split else (1, 3, 5)):
                             p = (*head[:2], head[2] + step)
                             original = self.blocks[p]
                             if not original.startswith("repeater[delay=1,"):
                                 raise ValueError("address approach is not a free one-RT diode")
-                            use = min(extra, 3)
+                            use = min(remaining, 3)
                             self.blocks[p] = original.replace("delay=1", f"delay={1 + use}")
-                            extra -= use
-                        if extra:
+                            remaining -= use
+                        if remaining:
                             raise ValueError("address delay exceeds the physical approach")
         if not a.early_strobe:
             pin = self.inputs["we"]
@@ -253,12 +275,24 @@ class Array(near_bank.Array):
             self.tag, self.role = "IN." + name, "z"
             entry = self.inputs[name]
             x = entry[0]
-            high = forest.rise(self, entry, RISE)
-            for deck, start in enumerate((entry, high)):
+            if self.shared_data:
+                # The first trunk inverter and three input diodes feed both
+                # decks. The upper four lifts retain their full true delay.
+                fork = x, entry[1], _z(0) - 3
+                self._line(entry, fork)
+                start = self._rise(fork)
+                high = forest.rise(self, start, RISE)
+            else:
+                start = entry
+                high = forest.rise(self, entry, RISE)
+            for deck, start in enumerate((start, high)):
                 last_index = (len(a.rows) - 1 - deck) // 2 * 2 + deck
-                bend = *start[:2], _z(deck) - 3
-                self._line(start, bend)
-                trunk = self._rise(bend)
+                if self.shared_data:
+                    trunk = start
+                else:
+                    bend = *start[:2], _z(deck) - 3
+                    self._line(start, bend)
+                    trunk = self._rise(bend)
                 self._line(trunk, (*trunk[:2], _z(last_index) - 1))
             out = port("dout", b, a.width)
             self.tag, self.role = "OUT." + out, "z"
@@ -335,7 +369,7 @@ class Array(near_bank.Array):
             if not read and not a.early_strobe:
                 taps.append(28 + a.write_offset)
             for x in taps:
-                if read and top:
+                if read and top and not self.shared_read:
                     forest.rise(self, (x, self.base, k), RISE)
                 self.put((x, y - 1, k), TORCH)
             if not read:
@@ -387,6 +421,6 @@ class Array(near_bank.Array):
 
 
 def make(rows, width=32, *, q_y=40, clock_pad_rt=0, process=None, packed=True, read_taps=(),
-         align=True):
+         align=True, shared=False, share_data=False):
     spec = plan(rows, width, q_y=q_y, clock_pad_rt=clock_pad_rt, read_taps=read_taps)
-    return Array(spec, process, packed=packed, align=align)
+    return Array(spec, process, packed=packed, align=align, shared=shared, share_data=share_data)
