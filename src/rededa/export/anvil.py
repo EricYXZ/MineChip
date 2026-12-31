@@ -48,6 +48,7 @@ _DEFAULTS = {
         "powered": "false",
     },
     "comparator": {"facing": "north", "mode": "compare", "powered": "false"},
+    "composter": {"level": "0"},
     "observer": {"facing": "south", "powered": "false"},
     "lever": {"face": "wall", "facing": "north", "powered": "false"},
     "redstone_torch": {"lit": "true"},

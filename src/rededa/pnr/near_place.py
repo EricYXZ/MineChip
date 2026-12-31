@@ -212,9 +212,10 @@ def _mask_size(c):
         return 0, 0
     from .program_bus import direct_rows
 
-    words, address = len(c.program["words"]), len(c.program["address"])
+    from .program_rom import Shape
+    shape = Shape.circuit(c.program)
     # Decoder pitch, data lift, ordered address bends and one service gap.
-    return 2 * words + 8 + 2 * (address + 1) + 28, 2 * direct_rows(c.program).stop
+    return shape.lift_span + shape.turns + 28, 2 * direct_rows(c.program).stop
 
 
 def _tiles(c):

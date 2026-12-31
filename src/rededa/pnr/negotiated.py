@@ -93,6 +93,8 @@ class Packed(RouteGeometry):
         # Register tile is 8 x 4 blocks. Q return riser and D riser are
         # separated by two grid units. Unused external inputs still get pins.
         self.edge_contacts = edge_rows is not None
+        direct_socket = (not lamp_panel and not checkpoint and not pinout
+                         and (getattr(plan.c, "program", None) or {}).get("direct"))
         if self.edge_contacts:
             if columns or padding or front or pinout or plan.returns or getattr(plan.c, "write_enable", {}):
                 raise ValueError("incompatible bank options for fixed perimeter contacts")
@@ -105,7 +107,7 @@ class Packed(RouteGeometry):
                 if 2 * j >= nz or (plan.depth, v) in self.fixed:
                     raise ValueError("invalid west-edge return rows")
                 self.fixed[plan.depth, v], self.left[plan.depth, v] = 2 * j, 0
-        elif plan.c.next:
+        elif plan.c.next and not direct_socket:
             from ..synth.word_gate import pitch
             spacing = pitch(plan.c) // 2 if p.compact and hasattr(plan.c, 'partition') else 4
             if not columns or (columns-1)*spacing+4>nx or math.ceil(len(plan.c.state)/columns)*2>nz:
@@ -154,8 +156,7 @@ class Packed(RouteGeometry):
         if lamp_panel and (not checkpoint or pinout):
             from .pixel_panel import switch_sites
             switch_sites(self,nx,nz)
-        if (not lamp_panel and not checkpoint and not pinout
-                and (getattr(plan.c, "program", None) or {}).get("direct")):
+        if direct_socket:
             from .program_bus import standalone_sites
             standalone_sites(self)
         if pinout:

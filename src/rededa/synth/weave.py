@@ -89,7 +89,9 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
             and not opts.lamp_panel and not opts.clock_gating and not replay
             and not opts.grid and not opts.input_span and not opts.clock_span):
         from . import near_flow
-        native_graph, opened = near_flow.infer(files, top, adder=adder, case_style=case_style, **opts_kw)
+        native_graph, opened = near_flow.infer(
+            files, top, prefer_socket=macro == "auto" and opts.schedule == "auto",
+            adder=adder, case_style=case_style, **opts_kw)
         if opened is not None:
             opts = near_flow.defaults(opts, opened)
             macro, display = 'logic', False
@@ -130,13 +132,21 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if (macro == 'auto' and opened is None and native_graph and native_graph.clock
             and opts.io == 'pads' and opts.clock_source in ('auto', 'ring')
             and opts.cts in ('auto', 'htree') and opts.topology in ('auto', 'grid')
-            and not (out / 'phase').exists() and not replay and not opts.grid
-            and not any('][' in key for key in native_graph.state_bits)):
+            and not (out / 'phase').exists() and not replay and not opts.grid):
         from ..pnr import near_rom
         opened = near_rom.open_design(native_graph, files, top, adder=adder,
                                       case_style=case_style, **opts_kw)
         if opened is not None:
             macro = 'logic'
+            from . import hybrid_domains
+            if hybrid_domains.partition(opened)["state"]:
+                # A program-dependent write cone cannot cross the storage
+                # partition. Retain its actual state and fold the entire
+                # synchronous machine beside the independently opened table.
+                opts = near_flow.defaults(opts, opened)
+                display = False
+                power_on = True
+                timeout_ms = max(timeout_ms, 600_000)
             opts = replace(opts, schedule='weave3', topology='grid', clock_source='ring',
                            cts='htree', base=max(opts.base, 88))
     request=constraints.prepare(out,top,tech,opts)
@@ -271,6 +281,13 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
             raise ValueError('clustered storage needs the original native design and RedProof')
         from ..pnr import near_rom
         placement_graph=opened or near_rom.open_design(g,files,top,adder=adder,case_style=case_style,**opts_kw) or g
+    domains = None
+    if frontend == "native" and proof_engine == "redproof-native" and not phase and not replay:
+        from . import hybrid_domains
+        domains = hybrid_domains.partition(placement_graph)
+        if domains["mode"] == "mixed":
+            placement_graph.program_rom["hex"] = True
+        dump(out / "domains.json", domains)
     print(f'{top} | {len(g.nodes)} RTL nodes | {len(g.inputs)} data inputs | {len(g.state_bits)} state bits | {len(g.outputs)} outputs',flush=True)
     rows=[]
     try:
@@ -337,6 +354,12 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     if getattr(chip,'program_rom',{}).get('direct'):
         from ..pnr import near_rom
         near_rom.prove(out,top,physical,chip.program_rom,files=files,timeout_ms=timeout_ms)
+        if "hex" in chip.program_rom:
+            from ..verify import hybrid_rom
+            report["strength_proof"] = hybrid_rom.certify(
+                vars(chip), out / "firmware" / "strength", blocks=chip.blocks)
+    if domains is not None:
+        report["domains"] = domains
     oracle=patterns.Oracle(out,top,c)
     prog=oracle.generate(limit,trace,cycles)
     if not prog.vectors or any(len(a)!=len(chip.inputs) or len(b)!=len(chip.outputs) for a,b in prog.vectors):
@@ -370,7 +393,13 @@ def compile_chip(paths,top,out,opts=None,*,process=PDK,parameters=None,include_d
     cfg=dict(fast=True,dynamic=True,forceChunks=True,keepChunks=True,
              maxTicks=max(period*2,512),settleTicks=max(period*3,1024),quietTicks=14,minTicks=16,
              failFast=True,heapMB=2700 if chip.area>10000 else 2200,timeoutSeconds=1800)
-    if opts.lamp_panel or data.get('distributed_io'):
+    # A folded table with a shared write deck is qualified in the same
+    # low-impact Java profile as the clustered implementation it competes
+    # with. Renderer distance, JVM CPU count, heap and ticket batches
+    # must not change merely because a different storage cut was selected.
+    low_impact_socket = (data.get("program_rom", {}).get("direct")
+                         and opts.objective == "wallclock" and "chunk_fit" in row)
+    if opts.lamp_panel or data.get('distributed_io') or low_impact_socket:
         cfg.update(lowImpact=True,heapMB=1536,chunksPerTick=6,blocksPerTick=4096,timeoutSeconds=7200)
         from ..verify.evidence_audit import required_chunks
         actual=len(required_chunks((out/'place.mcfunction').read_text(encoding='utf8').splitlines()))
@@ -475,7 +504,7 @@ def install_release(out):
     return dest
 
 
-def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,runs=2,target_version='26.4',pipeline_stages=None,clock_periods=None,internal_span=None,reset_span=None,no_clock_gating=False,**kwargs):
+def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,runs=2,target_version='26.4',pipeline_stages=None,clock_periods=None,internal_span=None,reset_span=None,no_clock_gating=False,package=False,**kwargs):
     """Single API for trusted local RTL, proof, game acceptance and delivery.
 
     Each implicit output directory is unique. A failed signoff never invokes
@@ -529,8 +558,28 @@ def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,run
     if not desktop_mode() and not r.get('core',{}).get('distributed_io'):
         inspector.render(path)
         print(path/'index.html',flush=True)
-    if not offline:r=release(path,install,runs)
-    return dict(directory=path,report=r,closure=qualify.read(path/'closure.json'),implementation=artifacts)
+    result = dict(directory=path, implementation=artifacts)
+    final = None
+    if package and profile == DEFAULT:
+        # Finish the independently signed bare project first. Its measured
+        # envelope and proof are immutable inputs to post-route packaging.
+        from . import package_flow
+        packaged = result["packaging"] = package_flow.automatic(
+            path, timeout_ms=max(600_000, kwargs.get("timeout_ms", 60_000)))
+        if packaged["status"] == "UNSUPPORTED":
+            print("I/O package unavailable |", packaged["reason"], flush=True)
+        else:
+            final = packaged["directory"]
+            print("I/O package |", final, "|", packaged["closure"]["blocks"], "blocks", flush=True)
+            for file in delivery.paths(final, packaged["implementation"]):
+                print(file, flush=True)
+    if not offline:
+        r = release(path, install and final is None, runs)
+        if final is not None:
+            packaged["report"] = release(final, install, runs)
+            packaged["closure"] = qualify.read(final / "closure.json")
+            packaged["status"] = packaged["closure"]["status"]
+    return dict(**result, report=r, closure=qualify.read(path / "closure.json"))
 
 
 def _parameter(arg):
@@ -706,7 +755,7 @@ def main(argv=None):
     install=a.add_mutually_exclusive_group()
     install.add_argument('--install',action='store_true',help='also qualify and install a new single-player world')
     install.add_argument('--no-install',action='store_true',help='leave the save outside the game directory (default)')
-    a.add_argument('--bare',action='store_true')
+    a.add_argument('--bare',action='store_true',help='omit the display and the separate post-route I/O package')
     a.add_argument('--runs',type=int,default=2,choices=range(1,21))
     opt=a.parse_args(args)
     top=opt.top
@@ -716,6 +765,7 @@ def main(argv=None):
     opts=optimize.Options(**{f.name:getattr(opt,f.name) for f in fields(optimize.Options)})
     if opt.offline and opt.install:a.error('--offline cannot install a world')
     build(opt.rtl,top=top,out=opt.out,target_version=opt.target_version,physical=opts,offline=not (opt.world or opt.install),install=opt.install,runs=opt.runs,
+                 package=not opt.bare and opt.macro == 'auto' and opt.mapper == 'auto' and not opts.floorplan,
                  process=opt.pdk,parameters=dict(opt.parameter),pipeline_stages=opt.pipeline_stages,
                  clock_periods=dict(opt.clock_period),internal_span=opt.internal_span,reset_span=opt.reset_span,no_clock_gating=opt.no_clock_gating,
                  include_dirs=opt.include,defines=opt.define,adder=opt.adder,case_style=opt.case_style,

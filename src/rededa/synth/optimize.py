@@ -324,6 +324,8 @@ def _evaluate(place,pdk,opt,front,grid,ring,row,return_path,wall_budget):
                     raise ValueError("placed footprint differs from the selected chunk phase")
         pins=dict(inputs=p.inputs,outputs=p.outputs,registers=p.registers,clock=p.clock,
                   oscillator=p.oscillator,pads=p.pads,clock_link=p.clock_link)
+        if getattr(p, "program_rom", None):
+            pins["program_rom"] = p.program_rom
         if getattr(p,'near_banks',None):
             pins['near_banks']=p.near_banks
         if p.distributed_io:

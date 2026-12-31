@@ -30,6 +30,7 @@ final class Harness {
     private int romWrites;
     private final Map<BlockPos,String> names=new HashMap<>();
     private volatile boolean done;
+    private boolean closing;
     private Phase phase=Phase.LOADING;
     private int t,streak,start,nextBlock,index=-1,errors,pending=-1;
     private long baseline;
@@ -84,7 +85,16 @@ final class Harness {
                 abort(e);
             }
         });
-        ClientTickEvents.END_CLIENT_TICK.register(m->{if(done)m.stop();});
+        ClientTickEvents.END_CLIENT_TICK.register(m->{
+            if(!done || closing)return;
+            closing=true;
+            // Leave through the ordinary save screen while the integrated
+            // server can still service its stop request. Closing the window
+            // first can disconnect the last player and race the server exit.
+            // All meters and evidence streams are already closed at this cut.
+            if(m.hasSingleplayerServer())m.disconnectWithSavingScreen();
+            m.stop();
+        });
         // A rare vanilla integrated-server shutdown race can leave the render
         // thread parked in halt() after the server has already disappeared.
         // Mark that trial failed and let the caller run it in a fresh JVM.

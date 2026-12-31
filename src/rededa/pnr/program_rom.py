@@ -17,6 +17,7 @@ class Shape:
 
     address_bits: int
     width: int
+    strength: bool = False
 
     def __post_init__(self):
         if (type(self.address_bits) is not int or type(self.width) is not int
@@ -26,12 +27,12 @@ class Shape:
 
     @classmethod
     def pins(cls, info):
-        return cls(len(info["address_z"]), len(info["data_z"]))
+        return cls(len(info["address_z"]), len(info["data_z"]), "hex" in info)
 
     @classmethod
     def circuit(cls, program):
         address = program["address"] if "address" in program else program["projected_address"]
-        return cls(len(address), len(program["data"]))
+        return cls(len(address), len(program["data"]), "hex" in program)
 
     @property
     def depth(self):
@@ -39,6 +40,9 @@ class Shape:
 
     @property
     def span(self):
+        if self.strength:
+            from .hex_program import ADC_SPAN
+            return 2 * (self.depth + 1) + ADC_SPAN
         return 2 * (self.depth + 1)
 
     @property
@@ -349,6 +353,59 @@ def _feedthroughs(blocks, x, y, first, last, span):
     return excluded
 
 
+def _read_decoder(local, x, y, address, depth, row_end):
+    """Independently discover polarity taps and check every address code."""
+    def require(a, height, z, *allowed):
+        pos = a, y + height, z
+        kind = local.pop(pos, None)
+        if kind not in allowed:
+            raise ValueError(f"program ROM at {pos}: expected {allowed}, found {kind!r}")
+
+    def west(a, height, z):
+        require(a, height, z, "repeater/east")
+        require(a, height - 1, z, "cyan_stained_glass")
+
+    # Lane i in this truth table is the settled response to input address i.
+    full = (1 << depth) - 1
+    signals = {}
+    for bit, z in enumerate(address):
+        require(x, 0, z, "lime_concrete")
+        require(x, 1, z, "redstone_torch")
+        require(x, 0, z + 1, "redstone_wall_torch/south")
+        require(x, 1, z + 1, "yellow_concrete")
+        require(x, 1, z + 2, "redstone_wall_torch/south")
+        high = sum(1 << i for i in range(depth) if i >> bit & 1)
+        signals[z], signals[z + 2] = full ^ high, high
+
+    # Discover the decoder taps from each standing torch. The truth table
+    # must select one unique physical row at exactly its own address.
+    limits = {}
+    for row in range(depth):
+        a = x - 2 * (row + 1)
+        taps = {z for z in signals if local.get((a, y + 3, z)) == "redstone_torch"}
+        if len(taps) != len(address):
+            raise ValueError(f"program ROM decoder row {row} does not have {len(address)} taps")
+        mismatch = 0
+        for z in taps:
+            require(a, 3, z, "redstone_torch")
+            mismatch |= full ^ signals[z]
+            limits[z] = a
+        if full ^ mismatch != 1 << row:
+            raise ValueError(f"program ROM decoder selects the wrong row {row}")
+        start = min(taps)
+        for z in range(row_end(row), start - 1, -2):
+            require(a, 4, z, "orange_concrete" if z in taps else "blue_concrete")
+            if z > start:
+                require(a, 4, z - 1, "repeater/north")
+                require(a, 3, z - 1, "blue_stained_glass")
+    for z in signals:
+        # Follow a track from its last observed consumer back to the source.
+        for a in range(limits[z], x + 1, 2):
+            require(a, 2, z, "cyan_concrete", "light_blue_concrete")
+            if a != x:
+                west(a + 1, 2, z)
+
+
 def decode(blocks, *, x, y, address_z, data_z):
     """Recover the words from coordinates and vanilla states alone.
 
@@ -388,46 +445,7 @@ def decode(blocks, *, x, y, address_z, data_z):
         require(a, height, z, "repeater/east")
         require(a, height - 1, z, "cyan_stained_glass")
 
-    # Lane i in this truth table is the settled response to input address i.
-    full = (1 << depth) - 1
-    signals = {}
-    for bit, z in enumerate(address):
-        require(x, 0, z, "lime_concrete")
-        require(x, 1, z, "redstone_torch")
-        require(x, 0, z + 1, "redstone_wall_torch/south")
-        require(x, 1, z + 1, "yellow_concrete")
-        require(x, 1, z + 2, "redstone_wall_torch/south")
-        high = sum(1 << i for i in range(depth) if i >> bit & 1)
-        signals[z], signals[z + 2] = full ^ high, high
-
-    # Discover the decoder taps from each standing torch. The truth table
-    # must select one unique physical row at exactly its own address.
-    limits = {}
-    for row in range(depth):
-        a = x - 2 * (row + 1)
-        taps = {z for z in signals if local.get((a, y + 3, z)) == "redstone_torch"}
-        if len(taps) != len(address):
-            raise ValueError(f"program ROM decoder row {row} does not have {len(address)} taps")
-        mismatch = 0
-        for z in taps:
-            require(a, 3, z, "redstone_torch")
-            mismatch |= full ^ signals[z]
-            limits[z] = a
-        if full ^ mismatch != 1 << row:
-            raise ValueError(f"program ROM decoder selects the wrong row {row}")
-        start = min(taps)
-        for z in range(data[-1], start - 1, -2):
-            require(a, 4, z, "orange_concrete" if z in taps else "blue_concrete")
-            if z > start:
-                require(a, 4, z - 1, "repeater/north")
-                require(a, 3, z - 1, "blue_stained_glass")
-    for z in signals:
-        # Follow a track from its last observed consumer back to the source.
-        for a in range(limits[z], x + 1, 2):
-            require(a, 2, z, "cyan_concrete", "light_blue_concrete")
-            if a != x:
-                west(a + 1, 2, z)
-
+    _read_decoder(local, x, y, address, depth, lambda row: data[-1])
     words = [0] * depth
     for bit, z in enumerate(data):
         require(x - span, 6, z, "yellow_concrete")

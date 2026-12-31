@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from hashlib import sha256
+from itertools import product
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -78,19 +79,60 @@ def _fresh(base, reserved):
     return base
 
 
-def _image_of(modules, instance, reserved=()):
+def _specialized_table(modules, parent, instance, parameters, *, shape_only):
+    """Evaluate actual parameter expressions in the declaring module's scope.
+
+    The reference elaborator preserves packed constant widths, including
+    arbitrarily wide images. Never reconstruct a payload from a signal name.
+    """
+    native = reference_rtl_native
+    child = modules[instance.module]
+    if not instance.parameters:
+        return native._Design(modules, shape_only).compile(instance.module, None)
+    design = native._Design(modules, shape_only)
+    context = native._Scope(design, "")
+    overrides = native._top_overrides(parameters)
+    for p in parent.parameters:
+        context.parameter(p, context, overrides.get(p.name, p.init))
+    for item in parent.items:
+        if item is instance:
+            break
+        if isinstance(item, reference_rtl_parse.Decl) and item.kind in ("parameter","localparam"):
+            context.parameter(item, context, item.init)
+    bindings = native._pairs(instance.parameters,
+                             [p.name for p in child.parameters if p.kind == "parameter"])
+    native._Scope(design, "").module(child, bindings, context)
+    if shape_only:
+        return design.ports, design.storage, design.sequential
+    _require(not design.sequential and not design.presets, "state in ROM table")
+    return design.net.encode()
+
+
+def _known_gate(op, inputs):
+    """An out-of-range slice may feed an unselected branch. No unknown
+    value may influence an actual word, even via a reconvergent path."""
+    if None not in inputs:
+        return formal._gold_gate(redproof._Boolean,op,inputs)
+    choices=product(*((False,True) if x is None else (x,) for x in inputs))
+    outcomes={formal._gold_gate(redproof._Boolean,op,values) for values in choices}
+    return next(iter(outcomes)) if len(outcomes)==1 else None
+
+
+def _image_of(modules, instance, reserved=(), *, module=None):
     """Interpret the entire function, including sparse cases and defaults."""
-    module = reference_rtl_native._Design(modules, False).compile(instance.module, None)
+    if module is None:
+        module = reference_rtl_native._Design(modules, False).compile(instance.module, None)
     ref = gold.decode(module, (), tool=gold.SELF_REFERENCE)
     _require(not ref.clock, "expected an asynchronous read port")
     shape = Shape(len(ref.inputs), len(ref.outputs))
     words = []
     for row in range(shape.depth):
-        values = {"0": False, "1": True}
+        values = {"0": False, "1": True, "x": None, "z": None}
         values.update({k: bool(row & (1 << i)) for i, k in enumerate(ref.inputs.values())})
         try:
             for key, op, args in ref.gates:
-                values[key] = formal._gold_gate(redproof._Boolean, op, [values[a] for a in args])
+                values[key] = _known_gate(op, [values[a] for a in args])
+            _require(all(values[k] is not None for k in ref.outputs.values()), "undefined word")
             words.append(sum(int(values[k]) << i for i, k in enumerate(ref.outputs.values())))
         except KeyError as exc:
             raise ValueError("undefined bit in instruction table") from exc
@@ -105,23 +147,24 @@ def _image_of(modules, instance, reserved=()):
     )
 
 
-def _find(modules, top):
+def _find(modules, top, parameters=None):
     """Bound enumeration by the native router’s horizontal resource capacity."""
     candidates = []
     for item in modules[top].items:
-        if not isinstance(item, reference_rtl_parse.Instance) or item.parameters:
+        if not isinstance(item, reference_rtl_parse.Instance):
             continue
         child = modules.get(item.module)
         if child is None or sorted(p.direction for p in child.ports) != ["input", "output"]:
             continue
-        shape, _, sequential = reference_rtl_native._Design(modules, True).compile(
-            item.module, None
-        )
+        shape, _, sequential = _specialized_table(
+            modules, modules[top], item, parameters, shape_only=True)
         sizes = dict(shape)
         if not sequential and 1 <= sizes["input"] < 9 and 1 <= sizes["output"] <= 512:
             candidates.append(item)
     _require(len(candidates) == 1, "no unique combinational table within routing capacity")
-    return _image_of(modules, candidates[0], {pin.name for pin in modules[top].ports})
+    instance = candidates[0]
+    module = _specialized_table(modules, modules[top], instance, parameters, shape_only=False)
+    return _image_of(modules, instance, {pin.name for pin in modules[top].ports}, module=module)
 
 
 def open_design(
@@ -149,7 +192,7 @@ def open_design(
         modules = reference_rtl_parse.parse_modules(
             files, include_dirs=include_dirs, defines=defines
         )
-        tile = _find(modules, top)
+        tile = _find(modules, top, parameters)
         synth = native_hdl.Synthesis(modules, top, adder or g.adder, case_style, max_unroll)
         values = {}
         for key, raw in (parameters or {}).items():
@@ -206,7 +249,7 @@ class _OpenEquations(Equations):
 
 def _reference(modules, top, parameters, state):
     """Recover the actual wiring again, without the signed mapper or its graph."""
-    tile = _find(modules, top)
+    tile = _find(modules, top, parameters)
     design = reference_rtl_native._Design(modules, False)
     design.net = _OpenEquations(tile)
     module = design.compile(top, parameters)

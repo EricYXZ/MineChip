@@ -370,9 +370,16 @@ def _bindings(out):
         "route.json",
         "trace.csv",
         "memory-models.v",
+        "io-package.json",
     )
     files = {name: digest(out / name) for name in roots if (out / name).is_file()}
-    for folder in ("formal", "masters", "phase", "socket-formal", "firmware", "reuse", "pipeline", "banks"):
+    if (out / "domains.json").is_file() and read(out / "domains.json").get(
+        "format") == "minechip/hybrid-domains-2":
+        files["domains.json"] = digest(out / "domains.json")
+    folders = ("formal", "masters", "phase", "socket-formal", "firmware", "reuse", "pipeline", "banks")
+    if (out / "io-package.json").is_file():
+        folders += ("bare",)
+    for folder in folders:
         for item in sorted((out / folder).rglob("*")):
             if item.is_file() and item.suffix not in (".log", ".html"):
                 _check(
@@ -626,6 +633,29 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
     }
     if prediction is not None:
         contract["wallclock"] = prediction
+    if ("domains.json" in contract["bindings"] or
+            r.get("domains", {}).get("format") == "minechip/hybrid-domains-2"):
+        from . import hybrid_census
+
+        domains = read(out / "domains.json")
+        _check("domains.json" in contract["bindings"] and domains == r.get("domains")
+               and domains.get("mode") in ("binary", "mixed")
+               and (domains["mode"] == "mixed") == bool(extractor.hybrid_rom),
+               "declared domains differ from installed voltage channels")
+        if extractor.hybrid_rom:
+            port = domains["read_port"]
+            physical_groups = [list(c.bits) for c in extractor.hybrid_rom.channels]
+            _check(port["strength_groups"] == physical_groups and port["eligible"] is True
+                   and port["depth"] == extractor.hybrid_rom.depth
+                   and port["lanes"] == len(physical_groups)
+                   and port["tail"] == extractor.hybrid_rom.width % 4,
+                   "unbound or incomplete voltage grouping")
+            contract["hybrid_census"] = hybrid_census.audit(extractor, actual)
+    if ("io_package" in layout or "io_package" in recipe or "io_package" in r
+            or (out / "io-package.json").exists()):
+        from ..synth.package_flow import audit_contract
+
+        contract["io_package"] = audit_contract(out, layout, recipe, r)
     if "pipeline" in recipe or "pipeline" in r or "latency" in r["formal"] or (out / "pipeline").exists():
         from ..synth import pipeline
         contract["pipeline"] = pipeline.audit(out, r, recipe, actual.graph)
@@ -672,6 +702,9 @@ def implementation(out, r, layout, recipe, *, derive=False, legacy_unsealed=Fals
     program = program_bus.audit(out, layout, contract.get("phase"), extractor, actual,
                                 reprove=reprove_socket)
     if program is not None:
+        if "strength" in program:
+            _check(r.get("strength_proof") == program["strength"],
+                   "strength endpoint certificate differs from the signed report")
         if bounds is not None:
             program["all_masks_timing"] = bounds
         if layout["program_rom"].get("direct"):

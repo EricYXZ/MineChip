@@ -127,8 +127,14 @@ def _rom(pack, q_rt, drop):
     # Westward travel on both sides of a selected row totals depth + 1
     # RT, independently of the programmed address. Add the decoder, mask
     # and the actual three-turn output lift.
-    for node in values:
-        yield (0, node), worst + shape.depth + 16 + pack.coord[0, node]
+    for bit, node in enumerate(values):
+        extra = 0
+        if shape.strength:
+            # The selected row drives a real masking subtractor. A
+            # threshold chain then restores four distinct binary paths.
+            # The binary tail merely crosses the conversion shelf.
+            extra = (30, 28, 26, 18)[bit % 4] if bit < shape.width // 4 * 4 else 10
+        yield (0, node), worst + shape.depth + 16 + pack.coord[0, node] + extra
 
 
 def reserve_vertical(pack, blocks):

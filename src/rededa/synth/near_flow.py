@@ -12,7 +12,7 @@ from ..verify import lvs
 from . import storage_cut
 
 
-def infer(files, top, **kwargs):
+def infer(files, top, *, prefer_socket=False, **kwargs):
     """Try the signed storage cut before conventional hierarchical inference.
 
     Reject unsupported port shapes without losing the original graph. A
@@ -33,7 +33,17 @@ def infer(files, top, **kwargs):
     try:
         cut = storage_cut.split(opened, toggle_count=None)
     except storage_cut.Unsupported:
-        return g, None
+        # A table used by the independent write deck cannot be cut across
+        # both regions. Keep the closed array mapping available to explicit
+        # clustered callers. Automatic placement may instead retain the
+        # socket and put the register strips on the common compute grid.
+        if opened is g or prefer_socket:
+            return g, None
+        try:
+            cut = storage_cut.split(g, toggle_count=None)
+        except storage_cut.Unsupported:
+            return g, None
+        opened = g
     # A full clock forest and an independent write deck are economical
     # only when enough compute state remains to populate multiple rows.
     if (not cut.main.state_bits or len(cut.main.state_bits) < 2 * max(b.width for b in cut.banks)

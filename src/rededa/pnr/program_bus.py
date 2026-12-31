@@ -29,6 +29,7 @@ def standalone_sites(pack):
     """
     from ..synth import word_gate
     from .pixel_panel import switch_sites
+    from . import gated_word
 
     c = pack.plan.c
     nx, nz = pack.grid
@@ -37,34 +38,45 @@ def standalone_sites(pack):
     shape = program_rom.Shape.circuit(c.program)
     # Leave the ring generator and its arming leads inside the east edge.
     # Only the last register column needs to clear the decoder bends.
-    last = max((shape.lift_span + shape.turns) // 2, (nx + 4 * columns - 8) // 2)
+    step = word_gate.pitch(c) // 2
+    last = max((shape.lift_span + shape.turns) // 2, (nx + step * columns - 8) // 2)
     slots = {(i + 1) * columns - 1: key for i, key in enumerate(address)}
-    if max(slots) >= len(c.state):
+    capacity = columns * (nz // 3)
+    if max(slots) >= capacity or len(c.state) > capacity:
         raise ValueError("insufficient rows for the complete address column")
-    remaining = iter(name for name in c.state if name not in address)
+    # Reserve the decoder and the shared write apertures together. An
+    # incomplete final row need not be packed against the western edge.
+    loc = [(2 * (last - step * (columns - 1 - i % columns)), 6 * (i // columns))
+           for i in range(capacity)]
+    gated_word.place(c, (nx, nz, columns), loc, slots, set(range(capacity)))
+    placed = set(slots.values())
+    free = (i for i in range(capacity) if i not in slots)
+    for name in c.state:
+        if name not in placed:
+            slots[next(free)] = name
     pack.sites.clear()
     anchors = word_gate.anchors(c)
-    for i in range(len(c.state)):
-        name = slots[i] if i in slots else next(remaining)
-        row, column = divmod(i, columns)
-        x = last - 4 * (columns - 1 - column)
-        z = 3 * row
+    for i, name in sorted(slots.items()):
+        x, z = (u // 2 for u in loc[i])
         if x < 0 or z + 2 >= nz:
             raise ValueError("register contacts do not fit beside the mask")
-        q, d = (0, c.state[name]), (pack.plan.end(name), c.next[name])
+        q = (getattr(pack.plan, "state_layers", {}).get(c.state[name], 0), c.state[name])
+        d = (pack.plan.end(name), c.next[name])
         pack.fixed[q] = pack.fixed[d] = z
-        pack.left[q], pack.left[d] = x + 2, x
+        pack.left[q], pack.left[d] = x + 2, x + word_gate.data_offset(c, name) // 2
         pack.sites[name] = (2 * x, 2 * z)
         if name in anchors:
-            key = pack.plan.end(name), c.write_enable[name]
-            pack.fixed[key], pack.left[key] = z + 2, x + 2
+            key = pack.plan.end(name), anchors[name]
+            pack.fixed[key], pack.left[key] = z + 2, x + word_gate.control_offset(c) // 2
+    if getattr(c, "word_strips", None):
+        gated_word.validate(c, pack.sites)
     switch_sites(pack, nx, nz)
 
 
 def mask_map(info):
     """Absolute reprogramming coordinates, in least-significant-bit order."""
     shape = program_rom.Shape.pins(info)
-    return dict(
+    result = dict(
         depth=shape.depth,
         width=shape.width,
         word_0_x=info["x"] - 2,
@@ -77,6 +89,10 @@ def mask_map(info):
         word_bytes=shape.word_bytes,
         byte_order="little",
     )
+    if shape.strength:
+        result.update(format="minechip/hex-mask-1", first_binary_bit=shape.width // 4 * 4,
+                      reference_order=["hi", "lo"])
+    return result
 
 
 class ProgramCircuit(Circuit):
@@ -120,6 +136,8 @@ def bind(c, rom):
         if not rom.get("socket") or rom.get("address") != address:
             raise ValueError("invalid direct program socket")
         c.program["direct"] = True
+        if rom.get("hex"):
+            c.program["hex"] = True
     return c
 
 
@@ -196,7 +214,11 @@ def attach(p):
     if any(u != xt for u, _ in tracks) or xt > x - shape.lift_span:
         raise ValueError("invalid instruction lift column")
     timing_words = [(1 << shape.width) - 1] * shape.depth if c.program.get("socket") else c.program["words"]
-    tile = program_rom.make(timing_words, x=x, y=y, address_z=az, data_z=dz)
+    factory = program_rom.make
+    if shape.strength:
+        from . import hex_program
+        factory = hex_program.make
+    tile = factory(timing_words, x=x, y=y, address_z=az, data_z=dz)
     for u, h, z, block, tag, role in tile["blocks"]:
         p.tag, p.role = tag, role
         p.put((u, h, z), block)
@@ -206,6 +228,8 @@ def attach(p):
     # Publish the emitter's tag namespace. Consumers must not assume an RTL
     # hierarchy or infer storage classes from instance or signal spelling.
     info["tag_prefix"] = tile["blocks"][0][4].partition(".")[0] + "."
+    if shape.strength:
+        info["hex"] = tile["hex"]
     def probe(kind, pos, net):
         info[kind + "_probes"].append(pos)
         p.cells.append(dict(stage=0, id=net, pins=(net,), kind="ROM_" + kind.upper(),
@@ -292,6 +316,17 @@ def translate(info, dx, dz):
         info[key] = [z+dz for z in info[key]]
     for key in ("inputs","outputs","address_probes","data_probes","rails"):
         info[key] = [(x+dx,y,z+dz) for x,y,z in info[key]]
+    if "hex" in info:
+        def shift(point):
+            x, y, z = point
+            return [x + dx, y, z + dz]
+        for lane in info["hex"]["channels"]:
+            lane["bus"] = shift(lane["bus"])
+            for key in ("adc", "out"):
+                lane[key] = [shift(p) for p in lane[key]]
+            for row in lane["rows"]:
+                for key in ("select", "mask", "hi", "lo"):
+                    row[key] = shift(row[key])
     if info.get("direct"):
         info["mask"] = mask_map(info)
 
@@ -367,6 +402,19 @@ def _check_port(info, nets, layout, e, words):
         return levels[p]
     for i,p in enumerate(address):
         _require(level(p) == pc[i], f"address line {i} detached from PC")
+    if shape.strength:
+        # Derive word selection from the extracted address cone. Solve
+        # the voltage network at each address before entering the lifts.
+        analog = e.hybrid_rom
+        selects = {row.select: level(row.select) for lane in analog.channels for row in lane.rows}
+        for lane in analog.channels:
+            _require(all(selects[row.select] == 1 << i for i, row in enumerate(lane.rows)),
+                     "decoder selects an incorrect Hex row")
+        results = [analog.levels({p: (v >> i) & 1 for p, v in selects.items()})
+                   for i in range(shape.depth)]
+        for lane in analog.channels:
+            for p in lane.out:
+                levels[p] = sum((result[p] == 15) << i for i, result in enumerate(results))
     for bit,(p,r) in enumerate(zip(data,rails,strict=True)):
         want = sum(1 << n for n,word in enumerate(words) if word >> bit & 1)
         _require(level(p) == want == level(r), f"mismatch on data line {bit}")
@@ -426,7 +474,14 @@ def audit(project, layout, phase, extractor, physical=None, *, reprove=False):
              and mapped.get("direct") == info.get("direct")
              and list(mapped["data"]) == spec["data"] and not (nets["inputs"].keys() & mapped["data"].keys()),
              "physical instruction bus is not internal")
-    words = program_rom.decode(extractor.b, **{k:info[k] for k in ("x","y","address_z","data_z")})
+    if "hex" in info:
+        from . import hex_program
+        from ..verify import hybrid_rom
+        words = hex_program.decode(extractor.b, info)
+        extra["strength"] = hybrid_rom.certify(layout, project / "firmware" / "strength",
+                                                blocks=extractor.b, replay=True)
+    else:
+        words = program_rom.decode(extractor.b, **{k:info[k] for k in ("x","y","address_z","data_z")})
     _require(list(words) == spec["words"], "physical mask differs from machine code")
     folder = project/("firmware" if socket else "phase")
     assembly = folder/source_name(folder)
@@ -442,7 +497,8 @@ def audit(project, layout, phase, extractor, physical=None, *, reprove=False):
         consumers.update(nets["next"].values())
     live = [i for i,v in enumerate(mapped["data"].values()) if v in consumers]
     _require(len(live) == shape.width if info.get("direct") else bool(live), "unconsumed instruction bus")
-    return dict(status="PASS", depth=shape.depth, width=shape.width, mask_torches=sum(w.bit_count() for w in words),
+    first = shape.width // 4 * 4 if shape.strength else 0
+    return dict(status="PASS", depth=shape.depth, width=shape.width, mask_torches=sum((w >> first).bit_count() for w in words),
                 size=info["size"], program_sha256=spec["program_sha256"], read_bits=shape.contacts,
                 address_pins=shape.address_bits, data_pins=shape.width, used_data_bits=live, latest_rail_rt=latency,
                 assembly="PASS" if assembly.is_file() else "NOT_PROVIDED", **extra)
