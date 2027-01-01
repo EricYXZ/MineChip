@@ -18,7 +18,7 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 from minechip.paths import ROOT
 from tools.check_repository import staged
 from tools.weave3_micro.meter import digest, require
-from . import evidence_kit as kit, lab_io as io, review_book
+from . import acceptance_matrix, evidence_kit as kit, lab_io as io, review_book, rom_review
 
 
 FORMAT = "minechip/portable-set-1"
@@ -54,16 +54,46 @@ def _copy(z, entries, name, src, expected=None):
     entries[name.casefold()] = dict(name=name, bytes=info.file_size, sha256=value)
 
 
-def _product(path, pair):
+def _bundles(boards):
+    """Write each world pair once while retaining all linked measurements."""
+    grouped, assigned = {}, {}
+    for row in boards:
+        if "product" not in row:
+            continue
+        name = kit._safe(row["product"]["file"])
+        key = review_book._world_key(review_book._worlds(row))
+        require(Path(name).name == name and assigned.setdefault(key, name) == name,
+                "multiple products for the same pair of worlds")
+        grouped.setdefault(name, []).append(row)
+    for name, rows in grouped.items():
+        first = rows[0]
+        worlds = review_book._worlds(first)
+        require(all(review_book._worlds(row) == worlds and row["product"] == first["product"]
+                    and row["top"] == first["top"] for row in rows), "inconsistent product association")
+        observations = [review_book._observation(row) for row in rows]
+        grades = sorted({r["grade"] for r in observations})
+        yield dict(name=name, sha256=first["product"]["sha256"], top=first["top"],
+                   boards=worlds, signoff=worlds["packaged"]["signoff"],
+                   grade=grades[0] if len(grades) == 1 else None, grades=grades,
+                   observations=observations), rows
+
+
+def _product(path, pair, *others):
+    rows = (pair, *others)
     signed = io.read(path.with_suffix(".sha256.json"))
     require(path.stat().st_size == signed["bytes"] and digest(path) == signed["sha256"]
-            == pair["product"]["sha256"], "changed product archive")
+            and all(row["product"]["sha256"] == signed["sha256"] for row in rows),
+            "changed product archive")
     with ZipFile(path) as z:
         header = json.loads(z.read("manifest.json"))
         require(header["format"] == "minechip/two-worlds-1" and header["base"] == io.BASE
                 and header["status"] == "CLOSED" and header["boards"] == signed["boards"]
-                and header["top"] == pair["top"] and header["y"] == pair["y"]
-                and header["pins"] == pair["contacts"], "wrong construction pairing")
+                and all(header["top"] == row["top"] and header["y"] == row["y"]
+                        and header["pins"] == row["contacts"] for row in rows),
+                "wrong construction pairing")
+        bound = review_book._world_key(header["boards"])
+        require(all(bound == review_book._world_key(review_book._worlds(row)) for row in rows),
+                "measured and packaged worlds differ")
         require(len(z.namelist()) == len(header["files"]) + 2 and
                 set(z.namelist()) == {"README.txt", "manifest.json", *header["files"]},
                 "extra or duplicate construction file")
@@ -74,24 +104,25 @@ def _product(path, pair):
             board = pair["devices"][role]
             world = label + "/world/" + header["top"] + ".zip"
             proof = label + "/receipts/signoff.json"
-            require(header["boards"][label]["signoff"] == board["signoff_sha256"]
-                    and header["boards"][label]["archive"] == board["archive_sha256"]
-                    and header["files"].get(world, {}).get("sha256") == board["archive_sha256"]
+            require(header["files"].get(world, {}).get("sha256") == board["archive_sha256"]
                     and header["files"].get(proof, {}).get("sha256") == board["signoff_sha256"],
                     "measured and packaged worlds differ")
         needed = {"pads/index.html", "pads/contacts.json"}
-        if pair["views"]:
+        projections = [row["views"] for row in rows if row["views"]]
+        if projections:
             needed.update(("views/index.html", "views/views.json"))
-            needed.update("views/" + tag + ".png" for tag in pair["views"])
+            needed.update("views/" + tag + ".png" for views in projections for tag in views)
         require(needed <= header["files"].keys(), "incomplete product guide or projection")
         pins = json.loads(z.read("pads/contacts.json"))
+        guides = [row["pins"] for row in rows if "pins" in row]
         require(pins["signoff"] == pair["devices"]["package"]["signoff_sha256"]
-                and pins["contacts"] == pair.get("pins"), "unbound product pin guide")
-        if pair["views"]:
+                and guides and all(pins["contacts"] == g for g in guides), "unbound product pin guide")
+        if projections:
             from base64 import b64decode
 
             require(all(z.read("views/" + tag + ".png") == b64decode(uri.split(",", 1)[1], validate=True)
-                        for tag, uri in pair["views"].items()), "projection differs from the review")
+                        for views in projections for tag, uri in views.items()),
+                    "projection differs from the review")
         return {k: z.read(k) for k in header["files"] if k.startswith(("views/", "pads/"))
                 and k.endswith((".png", "/index.html", "contacts.json", "views.json"))}
 
@@ -103,6 +134,9 @@ def _readme(db, head):
         "开发快照 " + head,
         "已签核基线 " + db["baseline"], "",
         "完整五代对比在 source/" + REPORT + "。",
+        "逐项验收表在 acceptance.csv 和 acceptance.json。功能闭合与性能通过分开记录。",
+        "在「ROM 与盲测」可逐拍核对取址、指令和输出。可刷写坐标表只供查看。",
+        "施工包中的世界保留原始镜像。切勿在运行中根据坐标表手工改动保持环或比较器。",
         "构件记录在 source/docs/weave4-hybrid-qualification.md。",
         "每个产品包都分别包含裸片和成品。解压产品后，请先看 README.txt 和接点图。",
         "CLOSED 表示通过两轮功能验收。性能裁决另列，未净赢的试验没有晋升。",
@@ -111,8 +145,12 @@ def _readme(db, head):
     ]
     for b in db["boards"]:
         if b.get("product"):
-            rows.append(f"{b['top']} · {b['grade']} · {b['contacts']} 个接点 · Y={b['y']} · "
+            rows.append(f"{b['top']} · {b['kit']}/{b['name']} · {b['grade']} · "
+                        f"{b['contacts']} 个接点 · Y={b['y']} · "
                         f"products/{b['product']['file']}")
+    if db["unmatched_boards"]:
+        rows.extend(["", "仅保留测量证据的历史实物", ""])
+        rows.extend(f"{r['kit']}/{r['name']} · {r['grade']}" for r in db["unmatched_boards"])
     rows.extend(["", "Windows x64 离线复核", "",
                  "先运行 replay/Check.cmd 核对各证据卷，再运行 replay/Replay.cmd 重新计算原裁决。",
                  "逐卷命令见 replay/README.txt。重放成功表示原裁决可复核，淘汰项仍为淘汰。",
@@ -185,6 +223,8 @@ def issue(player, products, dest):
     with ZipFile(dest, "x", allowZip64=True, compresslevel=5) as z:
         _copy(z, entries, "index.html", page)
         _copy(z, entries, "README.txt", _readme(db, gate["commit"]))
+        _copy(z, entries, "acceptance.json", kit._text(db["acceptance"]))
+        _copy(z, entries, "acceptance.csv", acceptance_matrix.sheet(db["acceptance"]))
         with ZipFile(full) as pack:
             require(len(pack.infolist()) == holder["files"], "incorrect runtime inventory")
             for key in pack.namelist():
@@ -197,21 +237,23 @@ def issue(player, products, dest):
             require(source.name == data["file"] and data["draft"] is False, "draft or misplaced kit")
             _copy(z, entries, "replay/evidence/" + source.name, source, data["sha256"])
             print("EVIDENCE", label, data["bytes"], flush=True)
-        issued, copied = [], set()
-        for row in db["boards"]:
-            if "product" not in row:
-                continue
-            file = products / kit._safe(row["product"]["file"])
-            if file.name in copied:
-                continue
-            copied.add(file.name)
-            for member, body in _product(file, row).items():
+        issued = []
+        for item, rows in _bundles(db["boards"]):
+            file = products / item["name"]
+            for member, body in _product(file, *rows).items():
                 _copy(z, entries, f"guides/{file.stem}/{member}", body)
-            _copy(z, entries, "products/" + file.name, file, row["product"]["sha256"])
-            issued.append(dict(name=file.name, signoff=row["devices"]["package"]["signoff_sha256"],
-                               grade=row["grade"], top=row["top"]))
+            for pair in rows:
+                if "rom" not in pair:
+                    continue
+                label = kit._safe(pair["kit"] + "/" + pair["name"])
+                base = f"guides/{file.stem}/rom/{label}/"
+                _copy(z, entries, base + "contacts.csv", rom_review.coordinates(pair["rom"]))
+                _copy(z, entries, base + "observations.json", kit._text(pair["rom"]))
+            _copy(z, entries, "products/" + file.name, file, item["sha256"])
+            issued.append(item)
         _source(z, entries, gate["commit"])
-        meta = dict(format=FORMAT, baseline=io.BASE, gates=gate, products=issued, files=entries)
+        meta = dict(format=FORMAT, baseline=io.BASE, gates=gate, products=issued, files=entries,
+                    unmatched_products=db["unmatched_products"], unmatched_boards=db["unmatched_boards"])
         z.writestr(_item(INDEX), kit._text(meta))
     stamp = digest(dest)
     require(verify(dest, stamp) == meta, "delivery inventory did not round-trip")

@@ -12,6 +12,7 @@ from base64 import b64encode
 from hashlib import sha256
 import json
 from pathlib import Path
+import re
 from zipfile import ZipFile
 
 from minechip.paths import WEB
@@ -27,6 +28,42 @@ def _body(archive, name, checksum):
     raw = archive.read(kit._safe(name))
     require(sha256(raw).hexdigest() == checksum, "substituted review data")
     return raw
+
+
+def _world_key(boards):
+    """The two signed projects and the two actual Java archives, in order."""
+    require(isinstance(boards, dict) and all(isinstance(boards.get(k), dict)
+            for k in ("bare", "packaged")), "missing world pair")
+    values = tuple(boards[side].get(field) for side in ("bare", "packaged")
+                   for field in ("signoff", "archive"))
+    require(all(isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v) for v in values),
+            "invalid world or signoff digest")
+    return values
+
+
+def _worlds(row):
+    return {side: dict(signoff=row["devices"][role]["signoff_sha256"],
+                       archive=row["devices"][role]["archive_sha256"])
+            for side, role in (("bare", "bare"), ("packaged", "package"))}
+
+
+def _observation(row):
+    """Keep each decision addressable even when it shares a construction ZIP."""
+    return dict(kit=row["kit"], name=row["name"], aliases=row["aliases"], role=row["role"],
+                family=row["family"], top=row["top"],
+                default=row["default"], grade=row["grade"],
+                trials={mode: dict(status=trial["status"], header_sha256=trial["header"],
+                                   receipt_sha256=trial["receipt_sha256"])
+                        for mode, trial in row["trials"].items()})
+
+
+def _check_meter_worlds(mode, boards, releases):
+    expected = {"B": "bare" if mode == "reference" else "package"}
+    if mode in ("packaging", "meter"):
+        expected["A"] = "bare"
+    require(all(boards[side][field] == releases[role][field]
+                for side, role in expected.items() for field in ("signoff_sha256", "archive_sha256")),
+            "wrong board or world for measured throughput")
 
 
 def _timing(header, value):
@@ -72,7 +109,7 @@ def _timing(header, value):
                 header=value["header_sha256"])
 
 
-def _board(archive, ledger, spec, alias, key):
+def _board(archive, ledger, spec, alias, key, files):
     binds = spec["bindings"]
     summary = spec["report"]
 
@@ -106,14 +143,28 @@ def _board(archive, ledger, spec, alias, key):
     require(actual["pin_y"] == [summary["y"]] and actual["top"] == summary["top"]
             and actual["blocks"] == summary["geometry"]["finished"]["blocks"]
             and actual["io_contacts"] == summary["terminals"], "product labels are stale")
-    row = dict(name=alias, kit=key, role=binds["role"], top=summary["top"], grade=summary["status"],
+    row = dict(name=alias, kit=key, role=binds["role"], family=summary["family"],
+               top=summary["top"], grade=summary["status"],
                devices=releases, geometry=summary["geometry"], identifiers=summary["identifiers"],
                contacts=summary["terminals"], y=summary["y"], trials={}, views={},
                default="public_match" in binds or binds["role"] != "medium")
     if "blind_package" in binds:
+        from . import rom_review
+
+        def rom(label):
+            kind = "blind_" + label
+
+            def get(relative):
+                name = kit._safe(path(kind)["path"] + "/" + relative)
+                return _body(archive, name, files[name]["sha256"])
+
+            return rom_review.inspect(get, read(kind), releases[label])
+
         blind = read("blind_package")
-        require(blind["signoff_sha256"] == actual["signoff_sha256"], "wrong blind release")
+        require(blind["signoff_sha256"] == actual["signoff_sha256"]
+                and blind["master_sha256"] == actual["archive_sha256"], "wrong blind release")
         row["blind"] = dict(status=blind["status"], edges=blind["edges"])
+        row["rom"] = rom_review.pair(rom("bare"), rom("package"))
     if "hash_seed" in binds:
         row["repeat"] = read("hash_seed")["hash_seed"]
     for mode in ("finished", "reference", "packaging", "meter"):
@@ -121,10 +172,8 @@ def _board(archive, ledger, spec, alias, key):
             continue
         value = read(mode)
         header = json.loads(part(mode, "header.json", value["header_sha256"]))
-        selected = "bare" if mode == "reference" else "package"
-        require(header["boards"]["B"]["signoff_sha256"] == releases[selected]["signoff_sha256"],
-                "wrong board for measured throughput")
-        row["trials"][mode] = _timing(header, value)
+        _check_meter_worlds(mode, header["boards"], releases)
+        row["trials"][mode] = dict(_timing(header, value), receipt_sha256=path(mode)["sha256"])
         for group in value["groups"]:
             filename = kit._safe(path(mode)["path"] + "/" + group["id"] + "/result.json")
             require(io.sha(json.loads(archive.read(filename))) == io.sha(group),
@@ -149,8 +198,7 @@ def _board(archive, ledger, spec, alias, key):
 
 def _record(matched, row):
     """Coalesce aliases only when every displayed observation is identical."""
-    signature = row["devices"]["package"]["signoff_sha256"]
-    previous = matched.setdefault(signature, [])
+    previous = matched.setdefault(_world_key(_worlds(row)), [])
     ignored = {"kit", "name", "default", "aliases"}
     for old in previous:
         if ({k: v for k, v in old.items() if k not in ignored}
@@ -163,6 +211,25 @@ def _record(matched, row):
             old["aliases"].append(dict(name=row["name"], kit=row["kit"]))
         return
     previous.append(dict(row, aliases=[]))
+
+
+def _match_products(matched, products):
+    unused = []
+    for file in sorted(Path(products).glob("*.zip")):
+        meta = io.read(file.with_suffix(".sha256.json"))
+        require(meta["sha256"] == digest(file), "modified construction product")
+        with ZipFile(file) as z:
+            header = json.loads(z.read("manifest.json"))
+        require(header["format"] == "minechip/two-worlds-1" and header["status"] == "CLOSED"
+                and header["base"] == io.BASE and header["boards"] == meta["boards"],
+                "unrecognized construction product")
+        rows = matched.get(_world_key(header["boards"]), ())
+        if not rows:
+            unused.append(file.name)
+        for item in rows:
+            require("product" not in item, "duplicate product for the same pair of worlds")
+            item["product"] = dict(file=file.name, sha256=meta["sha256"])
+    return unused
 
 
 def books(catalog, products, *, require_products=False):
@@ -189,35 +256,18 @@ def books(catalog, products, *, require_products=False):
                             "incomplete component campaign")
                     parts = result["components"]
             for alias, spec in ledger.get("links", {}).items():
-                row = _board(z, ledger, spec, alias, key)
+                row = _board(z, ledger, spec, alias, key, manifest["files"])
                 _record(matched, row)
-    unused = []
-    for file in sorted(Path(products).glob("*.zip")):
-        meta = io.read(file.with_suffix(".sha256.json"))
-        require(meta["sha256"] == digest(file), "modified construction product")
-        with ZipFile(file) as z:
-            header = json.loads(z.read("manifest.json"))
-        require(header["format"] == "minechip/two-worlds-1" and header["status"] == "CLOSED"
-                and header["base"] == io.BASE and header["boards"] == meta["boards"],
-                "unrecognized construction product")
-        rows = matched.get(header["boards"]["packaged"]["signoff"], ())
-        if not rows:
-            unused.append(file.name)
-        for item in rows:
-            require(not item.get("product") and all(
-                header["boards"][key]["signoff"] == item["devices"][role]["signoff_sha256"]
-                and header["boards"][key]["archive"] == item["devices"][role]["archive_sha256"]
-                for key, role in (("bare", "bare"), ("packaged", "package"))),
-                    "product mismatch")
-            item["product"] = dict(file=file.name, sha256=meta["sha256"])
+    unused = _match_products(matched, products)
     boards = sorted((r for rows in matched.values() for r in rows), key=lambda r: (
         {"full": 0, "medium": 1, "family": 2}[r["role"]], "finished" not in r["trials"],
         not r["default"], r["top"], r["name"]))
     require(boards and all(row["trials"] for row in boards), "at least one complete comparison required")
+    missing = [dict(boards=_worlds(row), **_observation(row)) for row in boards if "product" not in row]
     if require_products:
-        require(not unused and any(row["default"] for row in boards)
-                and all("product" in row for row in boards if row["default"]),
-                "missing or unmatched default products")
+        required = [r["kit"] + "/" + r["name"] for r in missing if r["default"]]
+        require(not unused and any(row["default"] for row in boards) and not required,
+                f"missing or unmatched default products (trials={required}, files={unused})")
     for row in boards:
         if row["role"] == "full":
             from minechip.paths import ROOT
@@ -225,8 +275,13 @@ def books(catalog, products, *, require_products=False):
 
             source = ROOT / "docs/weave4-picorv32-comparison.md"
             row["history"] = read(source.read_bytes(), row, final=require_products)
-    return dict(format="minechip/review-1", baseline=io.BASE, boards=boards, entries=ledger_rows,
-                kits=issued, parts=parts, catalog=digest(catalog), unmatched_products=unused)
+    from . import acceptance_matrix
+
+    result = dict(format="minechip/review-1", baseline=io.BASE, boards=boards, entries=ledger_rows,
+                  kits=issued, parts=parts, catalog=digest(catalog), unmatched_products=unused,
+                  unmatched_boards=missing)
+    result["acceptance"] = acceptance_matrix.summarize(result)
+    return result
 
 
 def render(data):

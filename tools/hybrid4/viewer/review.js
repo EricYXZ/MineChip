@@ -72,6 +72,64 @@ function plate(small=false) {
   const switcher=small?'<button data-show="geometry">查看三视图</button>':'<select id="angle" aria-label="视图方向">'+options(Object.entries(viewNames))+'</select>';
   return article('实物投影','<button class="plate" data-enlarge="'+view+'" title="原始尺寸"><img src="'+record.views[view]+'" alt="同尺度的 Weave 3、Weave 4 裸片与开放封装"></button><div class="captions">'+cap+'</div>'+(!small?caption('所有实物使用相同相机尺度，每格 '+fmt(record.scale,3)+' 像素。图像来自双轮验收后的世界。'):''),switcher,!small);
 }
+function firmware() {
+  const board=current(), pair=board.rom;
+  if(!pair)return;
+  let shape='package', edge=0, address=pair.package.trace[0][2];
+  const switcher='<select id="romBoard" aria-label="存档形态">'+options([['package','开放封装'],['bare','裸片']])+'</select>';
+  const slider='<div class="trace-seek"><button id="traceBack">上一拍</button>'+
+    '<input type="range" id="traceEdge" min="0" max="39" value="0" step="1" aria-label="盲测采样序号">'+
+    '<button id="traceNext">下一拍</button></div>';
+  const files=board.product&&db.shipped?'guides/'+encodeURIComponent(board.product.file.slice(0,-4))+
+    '/rom/'+encodeURIComponent(board.kit)+'/'+encodeURIComponent(board.name)+'/':'';
+  const exportButton=files?'<a class="action" href="'+files+'contacts.csv" download>保存坐标表</a>':'';
+  $('rom').innerHTML=article('40 拍盲测','<div id="traceHead" aria-live="polite"></div>'+slider+
+    '<div id="traceRead"></div>'+caption('记录来自 Java 盲观察。取指字为采样时刻端口读到的值，执行阶段可能正在处理另一条指令。灯位按原始采集顺序显示。'),switcher)
+    +article('程序存储区','<div id="romCoverage"></div><div id="romMap" aria-label="按地址选择"></div>'+
+    caption('每格是一个字地址，右下角为 40 拍中的读取次数。下划线标记刷写过的字。选择地址可查看物料，时间轴仍保留当前采样。'))
+    +article('可刷写接点','<div id="romWord"></div><div id="romSites"></div>'+
+    caption('坐标来自签核世界。高、低参考共同编码四位强度。施工包保留原始程序，实际刷写还要按协议更新接收器，坐标表仅供核对。'),exportButton);
+  function word(){
+    const m=pair[shape];
+    const chosen=m.sites.filter(row=>row[0]===address);
+    const rows=chosen.map(([,bit,role,x,y,z,a,b])=>[
+      role==='binary'?fmt(bit):fmt(bit+3)+'–'+fmt(bit),
+      {hi:'高参考',lo:'低参考',binary:'二值'}[role],
+      '<code>'+[x,y,z].join(', ')+'</code>',escapeText(a),escapeText(b),
+      a===b?tx('保持'):'<span class="modified">已改写</span>'
+    ]);
+    $('romWord').innerHTML='<p>地址 '+fmt(address)+'　<code>'+escapeText(m.before[address])+' → '+escapeText(m.after[address])+'</code></p>';
+    $('romSites').innerHTML=table(['位','用途','X, Y, Z','原始方块','刷写后','变化'],rows,[1,2,3,4]);
+    $('romMap').querySelectorAll('button').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.addr)===address)));
+  }
+  function read(){
+    const m=pair[shape], [,gt,addr,opcode,lamps,flips]=m.trace[edge];
+    address=addr;
+    $('traceBack').disabled=edge===0;$('traceNext').disabled=edge===39;
+    $('traceEdge').value=edge;
+    $('traceHead').innerHTML='<div class="trace-label"><strong>第 '+(edge+1)+' / 40 拍</strong><span>采样 GT '+fmt(gt)+'</span></div>';
+    $('traceRead').innerHTML='<div class="trace-values"><div>'+tx('字地址')+'<b>'+addr+'</b></div>'+
+      '<div>'+tx('取指字')+'<b><code>'+escapeText(opcode)+'</code></b></div>'+
+      '<div>'+tx('相邻样本的 Q 变化')+'<b>'+(flips==null?'首个样本':fmt(flips)+' 位')+'</b></div>'+
+      '<div>'+tx('输出灯')+'<b><code>'+escapeText(lamps)+'</code></b></div></div>';
+    word();
+  }
+  function map(){
+    const m=pair[shape], visits=Array(m.depth).fill(0);
+    for(const sample of m.trace)visits[sample[2]]++;
+    $('romCoverage').innerHTML='<p>'+m.depth+' 字 × '+m.width+' 位，改写 '+fmt(m.words)+' 字、'+fmt(m.bits)+' 位、'+
+      fmt(m.edits)+' 个物理接点。盲测实际读到 '+fmt(visits.filter(Boolean).length)+' 个地址。</p>';
+    $('romMap').innerHTML=visits.map((v,i)=>'<button data-addr="'+i+'" class="'+
+      (m.before[i]===m.after[i]?'':'was-edited')+'" aria-label="地址 '+i+'，读取 '+v+' 次">'+i+'<small>'+v+'</small></button>').join('');
+    read();
+  }
+  $('romBoard').onchange=e=>{shape=e.target.value;map()};
+  $('traceBack').onclick=()=>{edge=Math.max(0,edge-1);read()};
+  $('traceNext').onclick=()=>{edge=Math.min(39,edge+1);read()};
+  $('traceEdge').oninput=e=>{edge=Number(e.target.value);read()};
+  $('romMap').onclick=e=>{const pick=e.target.closest('button[data-addr]');if(pick){address=Number(pick.dataset.addr);word()}};
+  map();
+}
 function diagnostics() {
   const c=current(), d=c.devices;
   return article('封装核对','<dl>'+[
@@ -205,6 +263,24 @@ function components(){
   });
   $('parts').innerHTML=article('独立构件',table(['构件','裁决','二值方块','Hex 方块','二值次/秒','Hex 次/秒','速率变化','二值调用/次','Hex 调用/次','Hex 额外沿对'],rows)+caption('各项采用自己的等价事务。这里的每秒操作数与整片频率分开计量。旧版 RF 作为独立失败对照保留。'),tx(fmt(rows.length)+' 组配对'));
 }
+function coverage(){
+  const m=db.acceptance;
+  if(!m)return '';
+  const rows=m.hardware.map(d=>{
+    const rec=d.comparisons, direct=rec.meter||rec.packaging;
+    const label=escapeText(d.top);
+    const source=Object.values(rec).reduce((n,k)=>n+k.launches,0);
+    return [label,fmt(d.bare),fmt(d.package),fmt(d.checked),
+      fmt(d.bare_loads)+' / '+fmt(d.package_loads),fmt(d.terminals)+' · Y='+fmt(d.y),
+      fmt(d.identifiers),fmt(source),badge(direct.status),badge(d.verdict)];
+  });
+  const note='仅统计默认入口的实物。重载列依次列裸片和成品。'+fmt(m.default_comparisons)+' 组对照共启动 '+
+    fmt(m.default_launches)+' 个 JVM，其中 '+fmt(m.scored_launches)+' 次计分，'+fmt(m.invalid_launches)+
+    ' 次随所在组作废。构件与历史试验单独归档。';
+  const download=db.shipped?'<a class="action" href="acceptance.csv" download>导出验收表</a>':'';
+  const body=table(['设计','裸片方块','成品方块','证明位','重载','引脚','置换数','计时启动','封装速度','综合裁决'],rows)+caption(note);
+  return article('默认入口 · '+fmt(m.distinct_families)+' 类 RTL',body,download);
+}
 function evidence(){
   const optionsList=[...new Set(db.entries.map(x=>x.status))].sort();
   const selector='<div class="toolbar"><input id="search" type="search" aria-label="查找试验" placeholder="按试验名、协议或路径查找"><select id="choice" aria-label="按裁决筛选">'+options([['all','全部裁决'],...optionsList.map(k=>[k,results[k]||k])])+'</select></div>';
@@ -213,7 +289,7 @@ function evidence(){
   const ci=db.checks;
   const checks=ci?article('仓库门禁','<p>全仓 pytest 通过 '+fmt(ci.pytest.passed)+' 项，跳过 '+fmt(ci.pytest.skipped)+' 项，失败 '+fmt(ci.pytest.failures)+' 项，错误 '+fmt(ci.pytest.errors)+' 项。</p>'+
     caption('源码版本 <code>'+escapeText(ci.commit)+'</code>。此项只验证软件仓库，实机性能另行裁决。'),badge('PASS')):'';
-  $('ledger').innerHTML=checks+article('离线重放','<p>本板的签核关联使用 <code>.\\Replay.cmd '+escapeText(b.kit)+' --case '+escapeText(b.name)+'</code>。'+(db.shipped?'在解压后的 replay 目录中执行，保留 evidence 子目录。':'完整解压播放器，和证据 ZIP 放在一起。')+'</p>'+links)
+  $('ledger').innerHTML=coverage()+checks+article('离线重放','<p>本板的签核关联使用 <code>.\\Replay.cmd '+escapeText(b.kit)+' --case '+escapeText(b.name)+'</code>。'+(db.shipped?'在解压后的 replay 目录中执行，保留 evidence 子目录。':'完整解压播放器，和证据 ZIP 放在一起。')+'</p>'+links)
     +article('逐项裁决','<div id="matches"></div>',selector);
   $('choice').value=state.filter;$('search').value=state.search;
   $('choice').onchange=e=>{state.filter=e.target.value;filterRows()};
@@ -249,10 +325,13 @@ function show(page){
     (failed.length?'本组有 '+failed.length+' 项未通过，包括「'+(gates[failed[0][0]]||failed[0][0])+'」。':'ABBA 和 BAAB 两组均有效。')+
     (c.grade===t.status?'':'该实物的综合裁决为「'+(results[c.grade]||c.grade)+'」。');
   $('footer').textContent='只读快照　·　'+fmt(db.entries.length)+' 条收据';
-  ({measures:overview,geometry:exposure,runs:launches,parts:components,ledger:evidence})[page]();
+  ({measures:overview,geometry:exposure,rom:firmware,runs:launches,parts:components,ledger:evidence})[page]();
 }
 function changeBoard(){
   const c=current();
+  $('romTab').hidden=!c.rom;
+  if(!c.rom && state.page==='rom')state.page='geometry';
+  $('rom').replaceChildren();
   state.view='oblique';state.logs='all';
   const labels=Object.keys(c.trials).map(k=>[k,modeNames[k]]);
   $('comparison').innerHTML=options(labels);state.mode=labels[0][0];

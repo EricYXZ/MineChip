@@ -1,0 +1,116 @@
+"""Default deployments, diagnostic histories and hard results stay distinct."""
+
+import csv
+from io import StringIO
+
+import pytest
+
+from tools.hybrid4 import acceptance_matrix as ledger, lab_io as io
+
+
+def _timing(key, *, negative=False):
+    groups = []
+    for tag, good in (("ABBA-001", False), ("ABBA-002", True), ("BAAB-001", True)):
+        rows = [dict(board=k, clean=good, take=f"{key}-{tag}-{i}") for i, k in enumerate(tag[:4])]
+        groups.append(dict(rows=rows, valid=good, id=tag, jitter=dict(A=0.01, B=0.02)))
+    return dict(header=key, attempts=groups, gates={"gain": not negative},
+                status="REDESIGN" if negative else "PASS")
+
+
+def _board(name, *, negative=False):
+    role = ledger.PROCESSORS.get(name, "family")
+    modes = ["meter"] if role == "family" else ["finished", "reference", "packaging"]
+    blocks = dict(bare=30, package=44)
+    devices = {key: dict(blocks=n, status="CLOSED", archive_sha256=name+key, checked_bits=1803,
+                         socket_bits=1809, loads=2, skew_gt=0, output_bits=24, state_bits=1779,
+                         io_contacts=1, pin_y=[88], chunks=4) for key, n in blocks.items()}
+    shapes = {k: dict(loaded_chunks=4, blocks=n)
+              for k, n in [("bare", 30), ("wired", 34), ("finished", 44)]}
+    return dict(family=name, role=role, top=name, devices=devices, geometry=dict(shapes, frame=10),
+                contacts=1, y=88, pins=[1], identifiers=247, grade="REDESIGN" if negative else "PASS",
+                name=name, kit="lab", default=True, product=dict(sha256=name), repeat=87211,
+                scale=3.125, views=dict.fromkeys(("plan", "elevation", "side")),
+                blind={"status": "PASS", "edges": 40}, shapes=True,
+                trials={k: _timing(name+k, negative=negative and k == modes[0]) for k in modes})
+
+
+def _library():
+    records = [_board(k) for k in ledger.FAMILIES]
+    return dict(baseline=io.BASE, boards=records, catalog="source",
+                parts={k: {"status": "PASS"} for k in ledger.COMPONENTS},
+                entries=[{"status": "INVALID"}, {"status": "PASS"}])
+
+
+def test_complete_evidence_does_not_turn_a_measured_loss_into_a_win():
+    db = _library()
+    db["boards"][-1] = _board("rv32", negative=True)
+    db["boards"].append(dict(default=False, family="rv32", grade="PASS"))
+    row = ledger.summarize(db)
+    assert row["disposition"] == "REDESIGN" and row["complete_evidence"]
+    assert row["distinct_families"] == 8 and row["default_comparisons"] == 12
+    assert (row["default_launches"], row["scored_launches"], row["invalid_launches"]) == (144, 96, 48)
+    assert row["trial_statuses"]["INVALID"] == 1
+    data = list(csv.DictReader(StringIO(ledger.sheet(row).decode("utf-8-sig"))))
+    assert len(data) == 12
+    failed, = [r for r in data if r["family"] == "rv32" and r["comparison"] == "finished"]
+    assert failed["failed_gates"] == "gain"
+    assert failed["bare_world_sha256"] != failed["package_world_sha256"]
+    assert failed["status"] == failed["verdict"] == "REDESIGN"
+
+
+def test_missing_results_and_unmatched_worlds_are_named():
+    db = _library()
+    db["boards"].pop()
+    del db["boards"][2]["product"]
+    del db["parts"]["bridge"]
+    row = ledger.summarize(db)
+    assert row["missing_families"] == ["rv32"] and row["missing_products"] == ["array"]
+    assert row["components"]["bridge"] == "MISSING" and not row["complete_evidence"]
+    assert row["disposition"] == "DEFER"
+
+
+def test_no_launch_or_host_pass_can_be_credited_twice():
+    db = _library()
+    chosen = db["boards"][-1]["trials"]
+    x, y = (chosen[k]["attempts"][0]["rows"][1] for k in ("reference", "packaging"))
+    y["take"] = x["take"]
+    with pytest.raises(ValueError, match="two comparisons"):
+        ledger.summarize(db)
+
+
+def test_csv_text_is_not_a_formula():
+    db = _library()
+    db["boards"][0]["top"] = "  =A5"
+    row = ledger.summarize(db)
+    assert row["disposition"] == "PASS"
+    assert "'  =A5" in ledger.sheet(row).decode("utf-8-sig")
+
+
+@pytest.mark.parametrize("fault", ["jitter", "status", "controls", "repeat", "dose", "plane",
+                                   "volume", "blind", "shape", "identifier"])
+def test_an_inconsistent_release_cannot_become_a_scorecard(fault):
+    db = _library()
+    sample = db["boards"][-1]
+    timing = sample["trials"]["finished"]
+    if fault == "jitter":
+        timing["attempts"][-1]["jitter"]["B"] = .100001
+    if fault == "status":
+        timing["status"] = "REDESIGN"
+    if fault == "controls":
+        del sample["trials"]["reference"]
+    if fault == "repeat":
+        sample["repeat"] = None
+    if fault == "dose":
+        sample["devices"]["package"]["loads"] = 1
+    if fault == "plane":
+        sample["devices"]["package"]["pin_y"].append(92)
+    if fault == "volume":
+        sample["geometry"]["wired"]["blocks"] += 1
+    if fault == "blind":
+        sample["blind"]["edges"] -= 1
+    if fault == "shape":
+        sample["shapes"] = False
+    if fault == "identifier":
+        sample["identifiers"] -= 1
+    with pytest.raises(ValueError):
+        ledger.summarize(db)
