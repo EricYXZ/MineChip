@@ -55,9 +55,10 @@ def check(root, *, expected=None):
     _need(data["format"] == "minechip/portable-set-1" and data["gates"]["commit"]
           and data["files"] and data["products"], "incomplete handoff")
     entries = data["files"]
-    _need({"index.html", "acceptance.json", "acceptance.csv", "replay/catalog.json",
-           "replay/replay.cmd", "replay/check.cmd", "source/docs/weave4-picorv32-comparison.md"}
-          <= entries.keys(), "missing release documents or player")
+    comparisons = [k for k in entries if re.fullmatch(r"source/docs/weave4-[a-z0-9_-]+-comparison\.md", k)]
+    _need(len(comparisons) == 1 and {"index.html", "acceptance.json", "acceptance.csv",
+          "replay/catalog.json", "replay/replay.cmd", "replay/check.cmd"} <= entries.keys(),
+          "missing or ambiguous release documents or player")
     total = 0
     for key, entry in entries.items():
         name = entry["name"]

@@ -19,11 +19,12 @@ from minechip.paths import ROOT
 from tools.check_repository import staged
 from tools.weave3_micro.meter import digest, require
 from . import acceptance_matrix, evidence_kit as kit, lab_io as io, portable_inventory, review_book, rom_review
+from .published_cpu import REPORT as CPU_REPORT
 
 
 FORMAT = "minechip/portable-set-1"
 INDEX = "inventory.json"
-REPORT = "docs/weave4-picorv32-comparison.md"
+REPORT = CPU_REPORT.relative_to(ROOT).as_posix()
 CHECK = (
     '@echo off\r\nsetlocal\r\n'
     '"%~dp0replay\\python\\python.exe" -I -B -X utf8 -u "%~dp0verify-delivery.py" %*\r\n'

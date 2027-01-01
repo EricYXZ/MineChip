@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from .. import lvs
-from .io_package_route import DIRS, GLASS, METAL, _diode, _material, axis, move, reverse
+from .io_package_route import DIRS, GLASS, METAL, _diode, _material, axis, exterior, move, reverse
 from .io_package_trim import _diode as valid_diode, _loads
 
 
@@ -63,6 +63,8 @@ def _lane(r, pad, tap, face):
     end = move(first, face, span)
     socket = move(end, lvs.UP, height - 2) if height else end
     lamp = move(socket, face)
+    if not exterior(r.layout, lamp):
+        return None
     if any(sum(abs(a-b) for a,b in zip(lamp, other["contact"], strict=True)) < 2
            for other in r.pads):
         return None

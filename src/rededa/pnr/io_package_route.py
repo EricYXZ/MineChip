@@ -37,6 +37,13 @@ def axis(d):
     return 0 if d[0] else 2
 
 
+def exterior(layout, point):
+    """A flush face can cross the Core. Reject that site before committing a path."""
+    core = layout.get("core")
+    return not core or any(v < lo or v > hi for v, lo, hi in
+                           zip(point, core["low"], core["high"], strict=True))
+
+
 def _material(raw):
     return raw.partition("[")[0]
 

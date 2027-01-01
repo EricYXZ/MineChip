@@ -8,7 +8,7 @@ from itertools import count
 from .. import lvs
 from .io_package_route import (
     DIRS, FACES, GLASS, MECHANISMS, METAL, _diode, _material, _supporting_source,
-    axis, check, move, reverse,
+    axis, check, exterior, move, reverse,
 )
 
 
@@ -35,6 +35,8 @@ def _edges(p, y):
 
 def _endpoint(r, socket, normal, parts):
     lamp = move(socket, normal)
+    if not exterior(r.layout, lamp):
+        return None
     if lamp in parts or not r.free(lamp) or move(lamp, normal) in r.b:
         return None
     if any(sum(abs(a - b) for a, b in zip(lamp, pad["contact"], strict=True)) < 2

@@ -25,7 +25,7 @@ from . import chip_lab_board as boards, chip_views, evidence_kit as kit, generat
 from . import joint_receipt as joint, lab_io as io, physical_delta, published_tables, review_book, rom_review
 
 DEFAULT = boards.PUBLISHED.parent / "weave4"
-REPORT = ROOT / "docs/weave4-picorv32-comparison.md"
+REPORT = ROOT / "docs" / f"weave4-{DEFAULT.parent.name}-comparison.md"
 FORMAT = "minechip/measured-cpu-summary-1"
 ART = ("views/index.html", "guide/index.html", "guide/contacts.json", "views/views.json",
        *("views/" + v + ".png" for v in chip_views.VIEWS))
