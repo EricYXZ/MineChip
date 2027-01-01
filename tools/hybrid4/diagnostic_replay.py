@@ -7,6 +7,9 @@ from . import lab_io as io
 
 
 NAMES = {
+    "async-retiming": "result.json",
+    "async-observation": "result.json",
+    "async-interrupted": "failed.json",
     "identity-rejected": "result.json",
     "pad-phase": "result.json",
     "mux-coverage": "result.json",
@@ -37,6 +40,36 @@ NAMES = {
 
 
 def grade(mode, row):
+    if mode == "async-retiming":
+        require(row["format"] == "minechip/async-retiming-screen-1" and row["java"] is False
+                and row["status"] in {"SCREENED", "REJECT"} and row["kind"] in {"byte", "file"}
+                and row["scored"] is False and row["admission"] == "DEFER",
+                "incorrect asynchronous scope")
+        seen = {(v["variant"], v["mode"], v["reverse"]): v["status"] for v in row["runs"]}
+        expected = {(variant, scenario, reverse):
+                    ("SCREENED" if variant == "candidate" and scenario != "staggered" else "REJECT")
+                    for variant in ("original", "candidate")
+                    for scenario in ("payload", "all_pairs", "staggered")
+                    if scenario != "staggered" or variant == "candidate"
+                    for reverse in (False, True)}
+        require(len(row["runs"]) == len(seen) == 10 and set(seen) == set(expected)
+                and (seen == expected) == (row["status"] == "SCREENED"),
+                "missing retiming run or concealed staggered address failure")
+        return row["status"]
+    if mode in ("async-observation", "async-interrupted"):
+        require(row["format"] == "minechip/async-read-observation-1" and row["scored"] is False
+                and row["admission"] == "DEFER", "retiming check is not a speed trial")
+        if mode == "async-interrupted":
+            require(row["status"] == "FAILED" and "original" in row, "missing Java failure")
+            return "FAILED"
+        require(row["status"] == row["take"]["status"] and row["status"] in {"PASS", "REJECT", "INVALID"},
+                "inconsistent retimed observation")
+        if row["status"] == "PASS":
+            control = row["take"]["physical"]["read_cone"]
+            require(control["watched"] > 0 and not control["extra"] and not control["off_time"]
+                    and not control["first"], "an internal transition was missed")
+            return "SCREENED"
+        return row["status"]
     if mode == "identity-rejected":
         require(row["format"] == "minechip/permutation-failure-1" and row["status"] == "FAILED"
                 and row["recovered"] == "ELABORATED" and row["cold_claim"] is False
@@ -186,7 +219,18 @@ def replay(root, record, folder):
     mode = record["protocol"]
     got = io.read(folder / NAMES[mode])
     status = grade(mode, got)
-    if mode == "identity-rejected":
+    if mode == "async-retiming":
+        from . import async_decode_study
+        require(async_decode_study.run(folder, replay=True) == got,
+                "different electrical replay of the address change")
+    elif mode in ("async-observation", "async-interrupted"):
+        from . import async_decode_lab
+        parent = input_dir("source")
+        require(folder.resolve() == (parent / "observation").resolve()
+                and digest(parent / "result.json") == record["screen_sha256"]
+                and async_decode_lab.observe(parent, replay=True) == got,
+                "wrong electrical reference for blind observation")
+    elif mode == "identity-rejected":
         from . import identity_reject
         require(identity_reject.run(input_dir("source"), folder, replay=True) == got,
                 "different rejected RTL elaboration")

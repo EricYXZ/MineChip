@@ -5,6 +5,37 @@ import pytest
 from tools.hybrid4 import diagnostic_replay as check, evidence_kit as kit, lab_io as io
 
 
+def test_staggered_input_ambiguity_is_retained_even_on_a_clean_candidate():
+    sample = dict(format="minechip/async-retiming-screen-1", kind="file", admission="DEFER",
+                  scored=False, java=False, status="SCREENED", runs=[])
+    for reverse in (False, True):
+        for variant, scenarios in (("original", ("payload", "all_pairs")),
+                                   ("candidate", ("payload", "all_pairs", "staggered"))):
+            for case in scenarios:
+                grade = "REJECT" if case == "staggered" or variant == "original" else "SCREENED"
+                sample["runs"].append(dict(reverse=reverse, variant=variant, mode=case, status=grade))
+    assert check.grade("async-retiming", sample) == "SCREENED"
+    sample["runs"][-1]["status"] = "SCREENED"
+    with pytest.raises(ValueError, match="staggered"):
+        check.grade("async-retiming", sample)
+    sample["runs"].pop()
+    with pytest.raises(ValueError, match="staggered"):
+        check.grade("async-retiming", sample)
+
+
+def test_binary_monitors_include_internal_controls_and_never_earn_admission():
+    cone = dict(watched=20, extra={}, first={}, off_time={})
+    take = dict(status="PASS", physical=dict(read_cone=cone))
+    row = dict(format="minechip/async-read-observation-1", status="PASS", scored=False,
+               admission="DEFER", take=take)
+    assert check.grade("async-observation", row) == "SCREENED"
+    for field in ("extra", "first", "off_time"):
+        bad = dict(cone, **{field: {"gate": 1}})
+        wrong = dict(row, take=dict(take, physical=dict(read_cone=bad)))
+        with pytest.raises(ValueError, match="internal transition"):
+            check.grade("async-observation", wrong)
+
+
 def test_observation_and_capture_are_separate_from_clocked_performance(tmp_path):
     trial = dict(format="minechip/byte-observation-1", admission="DEFER",
                  side="A", scored=False, status="PASS", take={"status": "PASS"})
