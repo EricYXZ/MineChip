@@ -1,5 +1,7 @@
 # PicoRV32 裸 die 的版图与墙钟对照
 
+> 完整回放需先[恢复历史计时包](../benchmarks/wallclock/README.md#历史计时包)。当前源码保留汇总和校验值。
+
 本次使用[原有 RV32I 设计](../examples/picorv32/pico_board.sv)、同一份启动程序、同一份手动写入序列和相同的 Java 26.4 实验设置。A 是[上一轮 398 区块的裸 die](next-eda-results.md)，B 是本轮选用的九层写入网格。二者都用受保护铁轨和墙柱快线。比较反映整套架构改动的共同效果，无法将收益全部归给某一种器件。
 
 ## 物理结果
@@ -55,11 +57,11 @@
 
 三个视图均为左 A、右 B。斜视图右侧可看到旧版伸出主体的蓝色回路线，新版把相关支路收在铜灯接点附近。立面图中间的竖向通道变短，左右两块存储阵列仍可辨认。点击图片可放大。每个视图在两侧使用同一组正交相机轴、相同的每格 3.125 像素和相同光照，只把两颗芯片的包围盒中心对齐。[渲染器](../tools/pico_render/die_pair.py)读取 Java 自身保存的区块，复核 ZIP 及逐坐标快照摘要，再按方块状态生成三维几何。每像素取 16 个深度样本。玻璃采用不透明色标，便于辨读支撑面。没有裁掉毛刺、隐藏底层、拼接线路或添加外壳。
 
-![同一斜上方视角下的裸 die 左右对照](images/stacked/die-oblique.png)
+![同一斜上方视角下的裸 die 左右对照](https://raw.githubusercontent.com/EricYXZ/MineChip/e4a96d94b2a1256cda698c2fcda4ef680b860fc0/docs/images/stacked/die-oblique.png)
 
-![沿 Z 轴观察跨层间距与空腔](images/stacked/die-elevation.png)
+![沿 Z 轴观察跨层间距与空腔](https://raw.githubusercontent.com/EricYXZ/MineChip/e4a96d94b2a1256cda698c2fcda4ef680b860fc0/docs/images/stacked/die-elevation.png)
 
-![沿 Y 轴观察顶部寄存器和总线走向](images/stacked/die-plan.png)
+![沿 Y 轴观察顶部寄存器和总线走向](https://raw.githubusercontent.com/EricYXZ/MineChip/e4a96d94b2a1256cda698c2fcda4ef680b860fc0/docs/images/stacked/die-plan.png)
 
 [相机轴和图像摘要](images/stacked/die-pair.json) · [新旧三维几何、模块逐项数据和门数](../examples/picorv32/evidence/stacked/shape.json)
 

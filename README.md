@@ -1,8 +1,8 @@
 # MineChip
 
-**面向 Minecraft Java 26.4 的红石 EDA。用 SystemVerilog 或 Verilog 描述电路，生成能在原版世界中搭建的方块版图。**
+**面向 Minecraft Java 26.4 / 26.4.1 的红石 EDA。用 SystemVerilog 或 Verilog 描述电路，生成能在原版世界中搭建的方块版图。**
 
-[快速开始](#快速开始) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [墙钟优化](docs/wallclock.md) · [流水线](docs/pipeline.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [Hex 信号强度](docs/hex.md) · [独立时钟](docs/events.md) · [硬宏互联](docs/logic-links.md) · [本轮优化与验证](docs/optimization-results.md) · [时序优化实测](docs/feedback-optimization.md) · [投影与 NBT](docs/implementation.md)
+[快速开始](#快速开始) · [macOS 与 Codex MCP](docs/macos-mcp.md) · [桌面工作台](docs/studio.md) · [RTL 支持范围](docs/rtl.md) · [红石工艺](docs/physical.md) · [物理约束](docs/constraints.md) · [墙钟优化](docs/wallclock.md) · [流水线](docs/pipeline.md) · [存储宏](docs/memory-pdk.md) · [等价验证](docs/equivalence.md) · [逐刻预检](docs/gt-preview.md) · [Hex 信号强度](docs/hex.md) · [独立时钟](docs/events.md) · [硬宏互联](docs/logic-links.md) · [本轮优化与验证](docs/optimization-results.md) · [时序优化实测](docs/feedback-optimization.md) · [投影与 NBT](docs/implementation.md)
 
 ![MineChip 空工程工作台，左侧添加 RTL 源文件，右侧选择顶层、优化目标和时钟源](docs/images/eda-workbench.png)
 
@@ -11,6 +11,12 @@ MineChip 从 RTL 推导组合逻辑、寄存器和存储阵列，在三维网格
 **默认编译与签核使用 MineChip HDL 和 RedProof。** 项目自主实现所支持 RTL 子集的解析、综合、存储推断、映射、布局布线、时序、参考求值和等价证明。原生模式遇到未支持的语义会停止。Slang、Yosys、ABC 和 Z3 供显式对照与历史复核使用。[算法来源及验证边界](docs/redstone-algorithms.md)列出了仍需扩展的能力。
 
 ## 快速开始
+
+### macOS 与 Codex
+
+按[安装说明](docs/macos-mcp.md)配置好 Python 3.11+ 和 `minechip[mcp]` 后，运行 `minechip minecraft setup --codex`。新开 Codex 会话，输入「用 minecraft_start 打开游戏，读取玩家位置，在附近空地放一盏通电的红石灯」。支持 Java 26.4.1，默认新建独立的单人创造世界。也可以直接放置已编译的组合电路，拨动拉杆并读取输出灯。
+
+### Windows 工作台
 
 完整解压 [Windows x64 便携包](desktop/README.md)，双击 `MineChip.exe`。程序在本机 WPF 窗口中打开**空工程**。工作台采用 Java 版背包式灰石浮雕按键、像素图标和深色编辑区。离线编译、仿真和导出无需启动 Minecraft。
 

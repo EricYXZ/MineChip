@@ -15,6 +15,10 @@ def main(argv=None):
             print(f"MineChip {__version__}")
             return 0
         mode = args[0] if args else ""
+        if mode == "minecraft":
+            from .minecraft.__main__ import main as minecraft
+
+            return minecraft(args[1:])
         if mode in ("doctor", "prepare"):
             from rededa.runtime import main as runtime
 

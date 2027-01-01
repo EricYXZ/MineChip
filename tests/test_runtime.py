@@ -572,3 +572,26 @@ def test_shell_cache_never_uses_an_executable_in_the_project(tmp_path, monkeypat
     monkeypatch.setattr(shutil, "which", lambda name: None)
     with pytest.raises(ValueError, match="PowerShell"):
         rt.shell_path()
+
+
+def test_mac_patch_client_can_use_separate_loader_without_a_launcher_profile(env, tmp_path):
+    version = "26.4.1"
+    fabric = tmp_path / "private loader"
+    for jar in (env.loader, env.mixin, env.asm):
+        target = fabric / jar.relative_to(env.game)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        jar.rename(target)
+    meta = json.loads(env.base.read_bytes())
+    meta["id"] = version
+    folder = env.game / "versions" / version
+    client = write(folder / (version + ".jar"), archive({
+        "version.json": {"id": version},
+        "net/minecraft/client/Minecraft.class": b"fake",
+    }))
+    meta["downloads"]["client"] = info(client)
+    write(folder / (version + ".json"), meta)
+    before = snapshot(env.game)
+    jars, game = rt._game(env.game, version=version, fabric_root=fabric)
+    assert jars[0].is_relative_to(fabric) and jars[-1] == client
+    assert env.native in jars and game["asset_index"] == "36"
+    assert snapshot(env.game) == before

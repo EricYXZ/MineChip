@@ -37,6 +37,7 @@ def project(root, state="redstone_wall_torch[facing=east]", *, clock=False):
 @pytest.mark.parametrize(
     "java,version,pack,plural,strict",
     [
+        ("26.4.1", 5141, 129, False, True),
         ("26.4", 5136, 129, False, True),
         ("1.21.4", 4189, 61, False, False),
         ("1.21.1", 3955, 48, False, False),

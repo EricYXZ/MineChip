@@ -318,7 +318,7 @@ FIXTURES = (
     "benchmarks/wallclock/evidence.zip",
     "benchmarks/wallclock/section/evidence.zip",
     "benchmarks/wallclock/trials.zip",
-    "benchmarks/wallclock/picorv32/*/take-[0-3].zip",
+    "benchmarks/wallclock/picorv32/weave4/take-[0-3].zip",
     "benchmarks/mapping/data/evidence.zip",
     "benchmarks/selection/data/evidence.zip",
     "benchmarks/portfolio/data/points/*.zip",

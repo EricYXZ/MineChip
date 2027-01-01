@@ -23,6 +23,7 @@ Repository = "https://github.com/EricYXZ/MineChip"
 Issues = "https://github.com/EricYXZ/MineChip/issues"
 
 [project.optional-dependencies]
+mcp = ["mcp>=1.12,<2"]
 comparison = ["pyslang==12.3.0", "z3-solver>=4.12"]
 test = ["pytest>=8", "pyslang==12.3.0", "z3-solver>=4.12"]
 browser = ["playwright>=1.48"]
@@ -32,6 +33,7 @@ bench = ["psutil>=6"]
 dev = ["pytest>=8", "ruff>=0.11", "psutil>=6", "pyslang==12.3.0", "z3-solver>=4.12"]
 
 [tool.hatch.build.targets.wheel]
+dev-mode-dirs = ["src"]
 include = [
     "src/minechip/**",
     "src/rededa/**",

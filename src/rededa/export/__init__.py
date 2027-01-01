@@ -1,5 +1,11 @@
-"""Interchange formats and construction aids, including read-only archive viewing."""
+"""Shared output helpers for MineChip layouts and construction files."""
 
-from .legacy import dump, render, xyz
+import json
 
-__all__ = ["dump", "render", "xyz"]
+
+def dump(path, obj):
+    path.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf8")
+
+
+def xyz(p):
+    return " ".join(map(str, p))

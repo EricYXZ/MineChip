@@ -181,6 +181,8 @@ def main(argv=None):
     parser.add_argument("--hosts", type=Path, help="directory of release/flash *.host.json logs")
     parser.add_argument("--pack", nargs=5, type=Path, metavar=("A", "B", "ABBA", "FLASH", "VIEWS"))
     args = parser.parse_args(argv)
+    if not args.pack and not (args.out / "take-0.zip").is_file():
+        parser.error("missing raw telemetry, see benchmarks/wallclock/README.md")
     if args.pack:
         if not args.repeat or not args.hosts:
             parser.error("packing a complete campaign requires --repeat and --hosts")

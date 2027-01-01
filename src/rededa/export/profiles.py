@@ -16,7 +16,7 @@ class Target:
 
     @property
     def palette(self):
-        return ("id", "properties") if self.data_version == 5136 else ("Name", "Properties")
+        return ("id", "properties") if self.data_version >= 5136 else ("Name", "Properties")
 
     @property
     def structures(self):
@@ -64,6 +64,7 @@ class Target:
 PROFILES = {
     p.java: p
     for p in (
+        Target("26.4.1", 5141, 129, True, strict=True),
         Target("26.4", 5136, 129, True, strict=True),
         Target("1.21.4", 4189, 61, True),
         Target("1.21.1", 3955, 48, True),
