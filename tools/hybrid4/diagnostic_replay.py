@@ -7,6 +7,7 @@ from . import lab_io as io
 
 
 NAMES = {
+    "identity-rejected": "result.json",
     "pad-phase": "result.json",
     "mux-coverage": "result.json",
     "nested-hold": "result.json",
@@ -36,6 +37,12 @@ NAMES = {
 
 
 def grade(mode, row):
+    if mode == "identity-rejected":
+        require(row["format"] == "minechip/permutation-failure-1" and row["status"] == "FAILED"
+                and row["recovered"] == "ELABORATED" and row["cold_claim"] is False
+                and row["memories"] and row["negative"]["formal"] != row["negative"]["rewritten"],
+                "scope correction cannot retroactively qualify a previous release")
+        return "FAILED"
     if mode == "pad-phase":
         require(row["format"] == "minechip/pad-phase-witness-1" and row["status"] == "REPRODUCED"
                 and row["installation_status"] == "FAILED" and row["release_qualified"] is False
@@ -179,7 +186,11 @@ def replay(root, record, folder):
     mode = record["protocol"]
     got = io.read(folder / NAMES[mode])
     status = grade(mode, got)
-    if mode == "pad-phase":
+    if mode == "identity-rejected":
+        from . import identity_reject
+        require(identity_reject.run(input_dir("source"), folder, replay=True) == got,
+                "different rejected RTL elaboration")
+    elif mode == "pad-phase":
         from . import pad_phase_witness
         before = safe(root, record["prior"])
         require(before.is_file() and digest(before) == record["prior_sha256"]
