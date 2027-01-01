@@ -43,6 +43,34 @@ def test_budget_excludes_missing_and_differently_facing_material():
         check.grade("mesh-rescue", dict(local, production=True))
 
 
+def test_reference_last_keeps_the_first_blind_contract_separate():
+    record = dict(format="minechip/byte-observation-2", admission="DEFER", side="B",
+                  scored=False, status="REJECT", take={"status": "REJECT"}, startup_sha256="c"*64)
+    assert check.grade("byte-armed", record) == "REJECT"
+    assert check.grade("byte-armed", dict(record, status="PASS", take={"status": "PASS"})) == "SCREENED"
+    for change in ({"side": "A"}, {"format": "minechip/byte-observation-1"}, {"scored": True},
+                   {"startup_sha256": ""}, {"admission": "PASS"}, {"take": {"status": "PASS"}}):
+        with pytest.raises(ValueError):
+            check.grade("byte-armed", {**record, **change})
+    with pytest.raises(ValueError):
+        check.grade("byte-observe", record)
+
+
+def test_six_step_traces_may_not_be_substituted_with_a_smoke_or_clock_receipt():
+    order = ("forward", "reverse")
+    shapes = ("base", "returns", "guarded")
+    record = dict(format="minechip/address-install-crossover-1", status="REJECT", verdict="DEFER",
+                  states=1779, edges=24, differences=[{"order": k} for k in order],
+                  cases=dict.fromkeys(shapes), measurements={f"{v}-{o}": "f"*64 for v in shapes for o in order})
+    assert check.grade("address-orders", record) == "REJECT"
+    assert check.grade("address-orders", dict(record, status="SCREENED")) == "SCREENED"
+    partial = {k: v for k, v in record["measurements"].items() if k != "returns-reverse"}
+    for change in ({"status": "PASS"}, {"verdict": "PASS"}, {"states": 1778}, {"edges": 2},
+                   {"differences": record["differences"][::-1]}, {"measurements": partial}, {"cases": {}}):
+        with pytest.raises(ValueError, match="STEP"):
+            check.grade("address-orders", {**record, **change})
+
+
 def test_satisfied_address_slack_cannot_certify_whole_board():
     raw = dict(format="minechip/address-fast-transfer-1", fault={"status": "REJECT"},
                verdict="DEFER", status="SCREENED")
@@ -67,3 +95,38 @@ def test_no_credit_for_failed_arms_or_writes_under_a_different_protocol():
     assert check.grade("mesh-collective", proposal) == "ANALYSIS"
     with pytest.raises(ValueError):
         check.grade("mesh-collective", dict(proposal, status="SCREENED"))
+
+
+def test_recovered_false_positive_still_requires_fresh_release():
+    row = dict(format="minechip/pad-phase-witness-1", status="REPRODUCED", installation_status="FAILED",
+               release_qualified=False, current_audit="PASS", false_positives=26, actual_negative_controls=2)
+    assert check.grade("pad-phase", row) == "FAILED"
+    for change in ({"release_qualified": True}, {"false_positives": 25}, {"actual_negative_controls": 0},
+                   {"current_audit": "FAIL"}, {"installation_status": "CLOSED"}):
+        with pytest.raises(ValueError):
+            check.grade("pad-phase", {**row, **change})
+
+
+def test_material_credit_cannot_be_presented_as_a_completed_implementation():
+    bounds = dict(bare=100, catalogue_union=15, free_catalogue_floor=85)
+    row = dict(format="minechip/mux-islands-1", status="ANALYSIS", baseline=io.BASE,
+               production=False, lower=bounds)
+    assert check.grade("mux-coverage", row) == "ANALYSIS"
+    for change in ({"production": True}, {"lower": dict(bounds, free_catalogue_floor=84)}):
+        with pytest.raises(ValueError):
+            check.grade("mux-coverage", {**row, **change})
+
+
+def test_both_negative_proofs_are_required_for_nested_write_apertures():
+    traces = {k: {"status": "COUNTEREXAMPLE"} for k in ("guard", "masked")}
+    traces["positive"] = {"status": "PROVED"}
+    proof = dict(status="PROVED", total=43, original=11, exposed=32, proofs=traces)
+    row = dict(format="minechip/paired-aperture-1", status="CUT_PROVED", full={"switched": 8},
+               scored=False, production=False, verdict="DEFER", proof=proof)
+    assert check.grade("nested-hold", row) == "CUT_PROVED"
+    for change in ({"proof": dict(proof, exposed=31)}, {"scored": True}, {"verdict": "PASS"}):
+        with pytest.raises(ValueError):
+            check.grade("nested-hold", {**row, **change})
+    traces["masked"]["status"] = "PROVED"
+    with pytest.raises(ValueError):
+        check.grade("nested-hold", row)

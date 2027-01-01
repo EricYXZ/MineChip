@@ -7,8 +7,14 @@ from . import lab_io as io
 
 
 NAMES = {
+    "pad-phase": "result.json",
+    "mux-coverage": "result.json",
+    "nested-hold": "result.json",
+    "rf-stream": "result.json",
+    "rf-blind": "plan.json",
     "address-transfer": "transfer.json",
     "address-install": "summary.json",
+    "address-orders": "result.json",
     "relay-budget": "budget.json",
     "mesh-rescue": "result.json",
     "mesh-radius": "result.json",
@@ -19,6 +25,8 @@ NAMES = {
     "byte-interfaces": "result.json",
     "byte-observe": "result.json",
     "byte-interrupted": "failed.json",
+    "byte-armed": "result.json",
+    "byte-arm-failed": "failed.json",
     "byte-release": "result.json",
     "rf-topology": "result.json",
     "rf-dual": "result.json",
@@ -28,6 +36,51 @@ NAMES = {
 
 
 def grade(mode, row):
+    if mode == "pad-phase":
+        require(row["format"] == "minechip/pad-phase-witness-1" and row["status"] == "REPRODUCED"
+                and row["installation_status"] == "FAILED" and row["release_qualified"] is False
+                and row["current_audit"] == "PASS" and row["false_positives"] == 26
+                and row["actual_negative_controls"] == 2, "wrong phase failure or retroactive admission")
+        return "FAILED"
+    if mode == "mux-coverage":
+        bounds = row["lower"]
+        require(row["format"] == "minechip/mux-islands-1" and row["status"] == "ANALYSIS"
+                and row["baseline"] == io.BASE and row["production"] is False
+                and 0 <= bounds["bare"] - bounds["catalogue_union"] == bounds["free_catalogue_floor"],
+                "inconsistent fixed-interface material credit")
+        return "ANALYSIS"
+    if mode == "nested-hold":
+        p = row["proof"]
+        require(row["format"] == "minechip/paired-aperture-1" and row["status"] == "CUT_PROVED"
+                and row["scored"] is row["production"] is False and row["verdict"] == "DEFER"
+                and p["status"] == "PROVED" and p["total"] == p["original"] + p["exposed"]
+                and p["exposed"] == 4 * row["full"]["switched"] > 0
+                and p["proofs"]["positive"]["status"] == "PROVED"
+                and all(p["proofs"][k]["status"] == "COUNTEREXAMPLE" for k in ("guard", "masked")),
+                "not a qualified open-state logical cut")
+        return "CUT_PROVED"
+    if mode == "rf-stream":
+        require(row["format"] == "minechip/offline-file-monitor-1" and row["hardware"] is False
+                and row["scored"] is False and row["admission"] == "DEFER"
+                and [(p["side"], p["reverse"]) for p in row["profiles"]]
+                == [(s, r) for s in "BA" for r in (False, True)], "missing offline sensor control")
+        return "ANALYSIS"
+    if mode == "rf-blind":
+        require(row["format"] == "minechip/native-file-observation-1" and row["base"] == io.BASE
+                and row["game"] == "Java 26.4" and row["scored"] is False
+                and row["admission"] == "DEFER" and set(row["bindings"]) == {"A", "B"},
+                "the storage observation is not a scored comparison")
+        return "DEFER"
+    if mode == "address-orders":
+        variants = {"base", "returns", "guarded"}
+        orders = ("forward", "reverse")
+        require(row["format"] == "minechip/address-install-crossover-1"
+                and row["status"] in {"SCREENED", "REJECT"} and row["verdict"] == "DEFER"
+                and set(row["cases"]) == variants and row["edges"] == 24 and row["states"] == 1779
+                and set(row["measurements"]) == {v + "-" + d for v in variants for d in orders}
+                and [item["order"] for item in row["differences"]] == list(orders),
+                "incomplete or improperly promoted STEP comparison")
+        return row["status"]
     if mode == "address-install":
         require(row["format"] == "minechip/address-install-screen-1"
                 and (row["status"], row["verdict"]) in {("SCREENED", "DEFER"), ("REJECT", "REJECT")},
@@ -74,11 +127,16 @@ def grade(mode, row):
         require(row["format"] == "minechip/byte-read-interfaces-1" and row["status"] == "DEFER"
                 and row["java"] is False and row["scored"] is False, "unsupported read interface")
         return row["status"]
-    if mode == "byte-interrupted":
+    if mode in ("byte-interrupted", "byte-arm-failed"):
         require("original" in row and "reason" in row, "missing original launch failure")
         return "FAILED"
-    if mode == "byte-observe":
-        require(row["format"] == "minechip/byte-observation-1" and row["scored"] is False
+    if mode in ("byte-observe", "byte-armed"):
+        if mode == "byte-armed":
+            require(row["format"] == "minechip/byte-observation-2" and row["side"] == "B"
+                    and row["startup_sha256"], "missing independent reference-last startup")
+        else:
+            require(row["format"] == "minechip/byte-observation-1", "different observation format")
+        require(row["scored"] is False
                 and row["admission"] == "DEFER" and row["side"] in {"A", "B"}
                 and row["status"] == row["take"]["status"]
                 and row["status"] in {"PASS", "INVALID", "REJECT"}, "unscored observation required")
@@ -121,7 +179,39 @@ def replay(root, record, folder):
     mode = record["protocol"]
     got = io.read(folder / NAMES[mode])
     status = grade(mode, got)
-    if mode == "address-transfer":
+    if mode == "pad-phase":
+        from . import pad_phase_witness
+        before = safe(root, record["prior"])
+        require(before.is_file() and digest(before) == record["prior_sha256"]
+                and pad_phase_witness.run(input_dir("source"), input_dir("failed"), before, folder) == got,
+                "missing failed audit or different initial state")
+    elif mode == "mux-coverage":
+        from . import mux_island_screen
+        require(mux_island_screen.run(folder) == got, "different selector wiring coverage")
+    elif mode == "nested-hold":
+        from . import pulse_cover_trial
+        require(pulse_cover_trial.run(input_dir("source"), folder, replay=True) == got,
+                "changed shared hold selection")
+    elif mode == "rf-stream":
+        from . import byte_rf_observe_stream
+        require(byte_rf_observe_stream.run(folder, input_dir("source"), replay=True) == got,
+                "different offline voltage sensor replay")
+    elif mode == "rf-blind":
+        from . import byte_rf_observe
+        result = byte_rf_observe.replay(folder)
+        require(result["plan"] == got and result["observations"] == record["observations"],
+                "missing array observation or changed grade")
+    elif mode == "address-orders":
+        from . import address_install_meter_batch
+        result = address_install_meter_batch.replay(
+            input_dir("source"), input_dir("transfer"), input_dir("installed"), folder,
+            expected_sha256=record["inventory"])
+        require(result["status"] == "REPLAYED" and result["cases"] == 6
+                and result["evidence_sha256"] == record["inventory"]
+                and result["measured"] == status and result["verdict"] == "DEFER"
+                and result["trace_sha256"] == got["trace_sha256"]
+                and result["differences"] == got["differences"], "changed STEP comparison")
+    elif mode == "address-transfer":
         from . import address_fast_study
         result = address_fast_study.replay(folder, expected_sha256=record["inventory"])
         require(result["status"] == "REPLAYED" and result["verdict"] == status
@@ -178,6 +268,24 @@ def replay(root, record, folder):
         result = byte_lab_interfaces.run(folder, direct, replay=True)
         require(result == got and got["selection"] == pair["selection_sha256"],
                 "wrong direct reference for capture comparison")
+    elif mode in ("byte-armed", "byte-arm-failed"):
+        from . import byte_lab_arm, byte_lab_observe
+        former = input_dir("former")
+        direct = input_dir("source")
+        first = byte_lab_observe.run(former, replay=True)
+        require(first["side"] == "B" and first["status"] == "FAILED"
+                and first["failure"]["reason"] == "lost output state on cold startup"
+                and digest(former / "failed.json") == record["former_sha256"]
+                and digest(former / "selection.json") == digest(direct / "selection.json")
+                and all(digest(folder / "contract" / f) == digest(former / f)
+                        for f in ("header.json", "board-B.json", "selection.json")),
+                "different physical array, blind workload or prior cold failure")
+        obs = byte_lab_arm.run(folder, replay=True)
+        if mode == "byte-arm-failed":
+            require(obs["status"] == "FAILED" and obs["failure"] == got, "different startup failure")
+        else:
+            require(obs == got and got["startup_sha256"] == digest(folder / "startup.json"),
+                    "changed analog startup observation")
     elif mode in ("byte-observe", "byte-interrupted"):
         from . import byte_lab_observe
         obs = byte_lab_observe.run(folder, replay=True)
