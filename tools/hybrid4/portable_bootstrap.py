@@ -5,6 +5,7 @@ from __future__ import annotations
 from argparse import ArgumentParser
 from hashlib import file_digest, sha256
 import json
+import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import shutil
 import subprocess
@@ -40,6 +41,44 @@ def _source(home, name):
     return valid[0]
 
 
+def _units(path):
+    return len(str(path).encode("utf-16-le")) // 2
+
+
+def _preflight(root, names):
+    """Try real path creation on the chosen volume, including non-BMP filenames.
+
+    Some Windows hosts support ordinary long paths, others do not. Probe the
+    longest leaf, longest directory and longest component before expanding a
+    multi-GB collection. Only operate on validated paths in the new temp tree.
+    """
+    root = root.resolve()
+    entries = [PurePosixPath(_member(n)) for n in names]
+    require_empty = root.is_dir() and not any(root.iterdir())
+    need(require_empty and entries, "Path preflight requires an empty private directory")
+    probes = dict.fromkeys((
+        max(entries, key=_units), max(entries, key=lambda n: _units(n.parent)),
+        max(entries, key=lambda n: max(map(_units, n.parts))),
+    ))
+    for item in probes:
+        path = root.joinpath(*item.parts)
+        need(path.is_relative_to(root), "Unsafe path during extraction preflight")
+        try:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("xb"):
+                pass
+            path.unlink()
+            parent = path.parent
+            while parent != root:
+                parent.rmdir()
+                parent = parent.parent
+        except OSError as error:
+            raise ValueError(
+                f"Cannot create a {_units(path)}-unit path. "
+                "Choose a short writable directory with --work-dir."
+            ) from error
+
+
 def unpack(source, spec, target=None):
     """Inspect and read the exact same open file, bound to the issued catalogue."""
     with Path(source).open("rb") as stream:
@@ -60,6 +99,8 @@ def unpack(source, spec, target=None):
                  and table["commit"] == spec["commit"] and table["baseline"] == spec["baseline"]
                  and set(names) == {"manifest.json", *table["files"]} and "replay.py" in table["files"],
                  "Unexpected release or inventory")
+            if target is not None:
+                _preflight(target, names)
             for entry in info:
                 key = entry.filename
                 with archive.open(entry) as reader:
@@ -79,21 +120,28 @@ def unpack(source, spec, target=None):
     return len(info)
 
 
-def execute(home, spec, *, checks_only=False, cases=()):
+def execute(home, spec, *, checks_only=False, cases=(), work_dir=None):
     source = _source(home, spec["file"])
     print(f"Checking {source.name} / {spec['commit'][:12]}", flush=True)
     if checks_only:
         print("Verified", unpack(source, spec), "members", flush=True)
         return
-    with TemporaryDirectory(prefix="w4-") as tmp:
-        run = Path(tmp)
+    if work_dir is not None:
+        work_dir = Path(work_dir).resolve()
+        need(work_dir.is_dir(), "Choose an existing working directory with --work-dir")
+    with TemporaryDirectory(prefix="w4-", dir=work_dir) as tmp:
+        run = Path(tmp).resolve()
         need(shutil.disk_usage(run).free >= spec["expanded"] + 512 * 1024**2,
-             "Insufficient space in the temporary directory")
+             "Insufficient space in the temporary directory. Use --work-dir on a larger volume.")
         print("Verified", unpack(source, spec, run), "members", flush=True)
         command = [sys.executable, "-I", "-B", "-X", "utf8", "-u", str(run / "replay.py")]
         for case in cases:
             command.extend(["--case", case])
-        subprocess.run(command, check=True, cwd=run)
+        # Keep temporary proof material on the same volume, outside the
+        # extracted manifest. Unrelated files in work_dir are never touched.
+        with TemporaryDirectory(prefix="w4t-", dir=run.parent) as scratch:
+            child = dict(os.environ, TMPDIR=scratch, TEMP=scratch, TMP=scratch)
+            subprocess.run(command, check=True, cwd=run, env=child)
 
 
 def main(argv=None):
@@ -101,6 +149,7 @@ def main(argv=None):
     parser.add_argument("kit", nargs="*")
     parser.add_argument("--integrity-only", action="store_true")
     parser.add_argument("--case", action="append", default=[])
+    parser.add_argument("--work-dir", type=Path, help="existing writable parent for temporary files")
     parser.add_argument("--list", action="store_true")
     args = parser.parse_args(argv)
     home = Path(__file__).resolve().parent
@@ -118,7 +167,8 @@ def main(argv=None):
                            and set(args.case) <= set(entries[chosen[0]]["cases"])),
          "A case must belong to exactly one selected kit")
     for key in chosen:
-        execute(home, entries[key], checks_only=args.integrity_only, cases=args.case)
+        execute(home, entries[key], checks_only=args.integrity_only, cases=args.case,
+                work_dir=args.work_dir)
     print("All selected archives checked." if args.integrity_only
           else "All requested verdicts reproduced.", flush=True)
 
