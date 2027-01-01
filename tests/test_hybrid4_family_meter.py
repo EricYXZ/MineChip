@@ -2,6 +2,7 @@
 
 from copy import deepcopy
 from datetime import datetime, timedelta, timezone
+from hashlib import sha256
 import json
 from types import SimpleNamespace
 
@@ -160,6 +161,8 @@ def _group(order, slot=0, slower=0):
             dict(
                 board=key,
                 take=f"{slot}_{i}",
+                files={"raw.json": sha256(f"inventory/{slot}/{i}".encode()).hexdigest()},
+                wallclock_sha256=sha256(f"wallclock/{slot}/{i}".encode()).hexdigest(),
                 order=i,
                 elapsed_ns=1_000_000 + slower * (key == "B"),
                 units=640,
@@ -193,14 +196,18 @@ def test_group_rejects_contamination_or_more_than_ten_percent_not_a_loss():
         family.group("ABBA", cases)
 
 
-def test_failed_order_is_kept_and_vector_rate_is_not_clock_frequency():
-    header = dict(
+def _header():
+    return dict(
         selected_utc="2026-01-01T00:00:00+00:00",
         closed_utc=dict(A="2025-12-31T10:00:00+00:00", B="2025-12-31T11:00:00+00:00"),
         package={"status": "PASS"},
         workload=dict(unit="vector", vectors=640, units=640, edges=0),
         boards={k: dict(chunks=8, blocks=1000, volume=1280) for k in "AB"},
     )
+
+
+def test_failed_order_is_kept_and_vector_rate_is_not_clock_frequency():
+    header = _header()
     noise = _group("ABBA", 0)
     noise[2]["clean"] = False
     groups = [family.group("ABBA", noise)] + [
@@ -212,6 +219,37 @@ def test_failed_order_is_kept_and_vector_rate_is_not_clock_frequency():
     assert result["metrics"]["A"]["vectors"] == 4 * 640
     with pytest.raises(ValueError, match="incomplete clean"):
         family.aggregate(header, groups[:-1])
+
+
+@pytest.mark.parametrize("source", [(0, 0), (1, 3), (2, 1)])
+@pytest.mark.parametrize("duplicate", ["raw", "wallclock", "both"])
+def test_relabeling_a_capture_cannot_credit_it_twice(source, duplicate):
+    noise = _group("ABBA", 0)
+    noise[1]["clean"] = False
+    groups = [family.group("ABBA", noise)] + [
+        family.group(order, _group(order, slot)) for slot, order in enumerate(family.ORDERS, 1)
+    ]
+    # Clean repeated observations can have exactly the same GT and activity
+    # counts. Only the independently captured raw records must be distinct.
+    assert family.aggregate(_header(), groups)["status"] == "PASS"
+    original = groups[source[0]]["runs"][source[1]]
+    row = groups[1]["runs"][0]
+    assert row["board"] == original["board"] and row["take"] != original["take"]
+    if duplicate in ("raw", "both"):
+        row["files"]["raw.json"] = original["files"]["raw.json"]
+    if duplicate in ("wallclock", "both"):
+        row["wallclock_sha256"] = original["wallclock_sha256"]
+    with pytest.raises(ValueError, match="reused family raw capture"):
+        family.aggregate(_header(), groups)
+
+
+@pytest.mark.parametrize("change", [{"files": {}}, {"files": None},
+                                    {"wallclock_sha256": "invalid"}, {"wallclock_sha256": None}])
+def test_family_capture_cannot_omit_the_independent_fingerprint(change):
+    groups = [family.group(order, _group(order, i)) for i, order in enumerate(family.ORDERS)]
+    groups[1]["runs"][0].update(change)
+    with pytest.raises(ValueError, match="capture fingerprint"):
+        family.aggregate(_header(), groups)
 
 
 def test_pair_rejects_a_different_io_order_and_changed_workload():

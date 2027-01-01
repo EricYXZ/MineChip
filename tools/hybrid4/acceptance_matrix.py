@@ -11,6 +11,7 @@ from collections import Counter
 from pathlib import Path
 import csv
 from io import StringIO
+import re
 
 from tools.weave3_micro.meter import require
 
@@ -22,6 +23,14 @@ FAMILIES = ("combinational", "controller", "array", "generated-banks",
 PROCESSORS = {"microcontroller": "medium", "rv32": "full"}
 ORDERS = ("ABBA", "BAAB")
 FORMAT = "minechip/acceptance-matrix-1"
+MEASURED = {"meter": ("bare", "package"), "packaging": ("bare", "package"),
+            "reference": ("bare",), "finished": ("package",)}
+
+
+def _fingerprint(value):
+    require(isinstance(value, str) and re.fullmatch("[0-9a-f]{64}", value),
+            "missing or malformed acceptance fingerprint")
+    return value
 
 
 def _counts(record):
@@ -47,11 +56,17 @@ def _counts(record):
     return used
 
 
-def _hardware(board, samples):
+def _hardware(board, samples, owners):
     family, role = board["family"], board["role"]
     require(family in FAMILIES and role == PROCESSORS.get(family, "family"),
             "design is listed in the wrong qualification tier")
     a, b = (board["devices"][k] for k in ("bare", "package"))
+    worlds = {}
+    for side, device in (("bare", a), ("package", b)):
+        identity = tuple(_fingerprint(device.get(k)) for k in ("signoff_sha256", "archive_sha256"))
+        require(owners.setdefault(identity, (family, side)) == (family, side),
+                "a measured world was credited to another family or physical role")
+        worlds[side] = identity
     geometry = board["geometry"]
     require(all(d["status"] == "CLOSED" and d["loads"] == 2 and
                 d["checked_bits"] == d["state_bits"] + d["output_bits"] > 0 for d in (a, b))
@@ -81,9 +96,16 @@ def _hardware(board, samples):
     for mode in modes:
         t = board["trials"][mode]
         launches = _counts(t)
-        previous = samples.setdefault(t["header"], launches)
-        require(previous == launches, "a single measurement header has conflicting observations")
-        attempts[mode] = dict(status=t["status"], launches=len(launches), retained=8,
+        header = _fingerprint(t.get("header"))
+        receipt = _fingerprint(t.get("receipt_sha256"))
+        # A package revision may reuse its exact original bare reference. Bind
+        # only the sides that actually ran in the corresponding comparison.
+        scope = dict(family=family, mode=mode, receipt=receipt, launches=launches,
+                     worlds=[worlds[k] for k in MEASURED[mode]], observation=io.sha(t))
+        require(samples.setdefault(header, scope) == scope,
+                "a single measurement header has conflicting observations")
+        attempts[mode] = dict(status=t["status"], header_sha256=header, receipt_sha256=receipt,
+                              launches=len(launches), retained=8,
                               failed_gates=[key for key, passed in t["gates"].items() if not passed])
     outcome = all(m["status"] == "PASS" for m in attempts.values()) and board.get("shapes", True)
     require(board["grade"] == ("PASS" if outcome else "REDESIGN"), "inconsistent whole-board grade")
@@ -99,12 +121,15 @@ def _hardware(board, samples):
 def summarize(db):
     """Report partial coverage explicitly. Independent losses always remain visible."""
     require(db["baseline"] == io.BASE, "different acceptance baseline")
-    samples, rows = {}, []
+    samples, owners, rows = {}, {}, []
     for item in db["boards"]:
         if item["default"]:
-            rows.append(_hardware(item, samples))
-    unique = set()
-    for ids in samples.values():
+            rows.append(_hardware(item, samples, owners))
+    unique, receipts = set(), set()
+    for scope in samples.values():
+        ids = scope["launches"]
+        require(scope["receipt"] not in receipts, "one timing receipt has two measurement headers")
+        receipts.add(scope["receipt"])
         require(not unique.intersection(ids), "a launch was counted under two comparisons")
         unique.update(ids)
     seen = {row["family"] for row in rows}

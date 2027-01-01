@@ -217,11 +217,32 @@ def _totals(head, accepted, key):
     return result
 
 
+def _independent_captures(rows):
+    """Count a JVM once, even if its launch label or raw inventory was rewritten."""
+    manifests, timings = set(), set()
+    for row in rows:
+        files = row.get("files")
+        manifest = files.get("raw.json") if isinstance(files, dict) else None
+        timing = row.get("wallclock_sha256")
+        require(
+            all(isinstance(v, str) and re.fullmatch("[0-9a-f]{64}", v)
+                for v in (manifest, timing)),
+            "missing or invalid family capture fingerprint",
+        )
+        require(
+            manifest not in manifests and timing not in timings,
+            "reused family raw capture or wallclock recording",
+        )
+        manifests.add(manifest)
+        timings.add(timing)
+
+
 def aggregate(head, groups):
     accepted = [g for g in groups if g["valid"]]
     require([g["order"] for g in accepted] == list(ORDERS), "incomplete clean family crossover")
     rows = [r for g in groups for r in g["runs"]]
     require(len({r["take"] for r in rows}) == len(rows), "reused family launch")
+    _independent_captures(rows)
     previous = raw.utc(head["selected_utc"])
     require(
         all(raw.utc(moment) < previous for moment in head["closed_utc"].values()),
