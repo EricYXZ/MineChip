@@ -7,6 +7,8 @@ be exactly the ones selected by the uncontaminated public cold compile.
 
 from __future__ import annotations
 
+from hashlib import sha256
+
 from tools.weave3_micro.meter import digest, require
 from . import lab_io as io
 from .chip_lab_board import safe
@@ -54,12 +56,148 @@ def bind_identity(identity, before, package, *, count=None, revision=None):
 
 def bind_flash(before, board, record):
     require(record["status"] == "PASS" and record["edges"] == 40
+            and record["master_sha256"] == board["archive_sha256"]
             and record["signoff_sha256"] == board["signoff_sha256"]
             and record["layout_sha256"] == board["layout_sha256"]
             and record["socket_bits"] == board["socket_bits"]
             and record["checked_bits"] == board["checked_bits"]
             and record["input_sha256"] == before["input_sha256"],
             "blind trial uses another image or another physical board")
+
+
+def _role(design, role):
+    """The separately replayed public cold selection sets the acceptance workload."""
+    required = {"rv32": "full", "microcontroller": "medium"}.get(design["family"], "family")
+    require(role == required, "cold workload cannot be relabelled as another campaign role")
+
+
+def _same_board(board, observed, legacy):
+    """Only older metering receipts expressed forwarding in graph operations."""
+    if board == observed:
+        return True
+    if not legacy or ("census" in board) == ("census" in observed):
+        return False
+    modern, old = (board, observed) if "census" in board else (observed, board)
+    if "formal_fraction" in old or "formal_fraction" not in modern:
+        return False
+    census = modern["census"]
+    if modern["forwarding_fraction"] != census["physical"]["fraction"]:
+        return False
+    compact = {k: v for k, v in modern.items() if k not in ("census", "formal_fraction")}
+    compact["forwarding_fraction"] = modern["formal_fraction"]
+    return compact == old
+
+
+def _blind_parent(folder, record, release, *, full):
+    """Bind the burn to the selected CLOSED image, including its pre-test world."""
+    from . import chip_blind
+
+    path = folder / "header.json"
+    head = io.read(path)
+    board = release["board"]
+    legacy = head["format"] == chip_blind.LEGACY_FORMAT
+    require(
+        (head["format"] == chip_blind.FORMAT or (legacy and not full))
+        and head["format"] == record["format"]
+        and digest(path) == record["header_sha256"]
+        and head["input_sha256"] == record["input_sha256"]
+        and head["edges"] == record["edges"] == 40
+        and head["board"]["archive_sha256"] == record["master_sha256"] == board["archive_sha256"]
+        and head["board"]["closure_sha256"] == board["closure_sha256"]
+        and _same_board(board, head["board"], legacy)
+        and head["board_files_sha256"] == release["board_files_sha256"],
+        "blind burn was not performed on the selected CLOSED master",
+    )
+    attempts = record["attempts"]
+    require(
+        attempts and attempts[-1]["attempt"] == record["selected"]
+        and [r["status"] for r in attempts] == ["INVALID"] * (len(attempts) - 1) + ["PASS"]
+        and all(r["register_bits"] == board["state_bits"]
+                and r["lamp_bits"] == board["output_bits"]
+                and r["period_gt"] == board["period_gt"]
+                and r["edges"] == 40 and r["run_transitions"] == 2 for r in attempts),
+        "blind attempts differ from the selected clock or register bank",
+    )
+    # Only the selected medium campaign uses this sweep. The full CPU image
+    # is bound independently to its assembly source by full_contract.
+    if not full:
+        sweep = sha256(chip_blind._sweep()).hexdigest()
+        require(head["sweep"] is True and record["input_sha256"] == sweep
+                and all(r["program_sha256"] == sweep and r["addresses"] == list(range(16))
+                        for r in attempts), "medium blind sweep changed image or address coverage")
+    return [r["take"] for r in attempts]
+
+
+def _blind_pair(bare, package):
+    """Match logical observations without assuming identical physical delays."""
+    from .chip_lab_raw import utc
+
+    rows = [*bare["attempts"], *package["attempts"]]
+    spans = sorted((utc(row["start_utc"]), utc(row["end_utc"])) for row in rows)
+    require(len({row["take"] for row in rows}) == len(rows)
+            and all(start < stop for start, stop in spans)
+            and all(a[1] < b[0] for a, b in zip(spans, spans[1:])),
+            "reused or overlapping blind JVM across the two boards")
+    require(len({(r["program_sha256"], tuple(r["addresses"]), r["lamp_updates"],
+                  r["distinct_displays"], r["nonaddress_state_changes"]) for r in rows}) == 1,
+            "blind runs used different program bytes or architectural observations")
+
+
+def _independent_runs(headers, data, *, full):
+    """Tie the repeated sides of the three comparisons to one original world each.
+
+    A JVM may have the same PID as a prior process. Each launch gets a fresh
+    take identifier and a nonoverlapping host interval. Count dirty attempts too.
+    """
+    from .chip_lab import CROSSOVER, ORDERS
+    from .chip_lab_raw import utc
+
+    roles = {"reference": ("base", "bare"), "packaging": ("bare", "package"),
+             "finished": ("base", "package")}
+    require(set(headers) == set(roles) or (not full and set(headers) == {"reference", "packaging"}),
+            "incomplete crossover campaign")
+    identities, windows, takes, captures = {}, [], set(), set()
+    for tag, pair in roles.items():
+        if tag not in headers:
+            continue
+        head, record = headers[tag], data[tag]
+        mode = "packaging" if tag == "packaging" else "baseline"
+        require(head["format"] == CROSSOVER and head["mode"] == record["mode"] == mode
+                and head["orders"] == list(ORDERS) and head["max_jitter"] == "1/10",
+                "changed crossover protocol")
+        for key, role in zip("AB", pair, strict=True):
+            board = head["boards"][key]
+            source = (board["closure_sha256"], board["archive_sha256"], head["world_sha256"][key],
+                      head["plans_sha256"][key], head["files_sha256"][key], head["edges"])
+            require(identities.setdefault(role, source) == source,
+                    "a repeated board changed its world, signed files or sustained RUN plan")
+        groups = record["groups"]
+        require([g["order"] for g in groups if g["valid"]] == list(ORDERS)
+                and all(g["order"] in ORDERS
+                        and [r["board"] for r in g["runs"]] == list(g["order"]) for g in groups),
+                "missing complete crossover order")
+        rows = [r for group in groups for r in group["runs"]]
+        require(rows and rows[0]["start_utc"] == record["first_utc"]
+                and rows[-1]["end_utc"] == record["last_utc"],
+                "crossover summary omits a launch interval")
+        previous = utc(head["selected_utc"])
+        for row in rows:
+            start, stop = utc(row["start_utc"]), utc(row["end_utc"])
+            capture = row["files"]["raw.json"]
+            require(row["take"] not in takes and capture not in captures and previous < start < stop
+                    and row["source_sha256"] == head["world_sha256"][row["board"]],
+                    "reused crossover launch, overlapping take or changed starting world")
+            takes.add(row["take"])
+            captures.add(capture)
+            previous = stop
+        windows.append((utc(record["first_utc"]), previous))
+    require(all(len({v[i] for v in identities.values()}) == len(identities) for i in (0, 1, 2)),
+            "the denominator, bare die and package need different CLOSED worlds")
+    if not full:
+        # A revised medium package can inherit an earlier verified bare reference.
+        windows.sort()
+    require(all(a[1] < b[0] for a, b in zip(windows, windows[1:])),
+            "overlapping or reordered comparisons")
 
 
 def geometry(bare, packaged, before, after, shell):
@@ -161,6 +299,7 @@ def check(root, trials, bindings, *, source_prefix=None):
         data[k] = io.read(file)
     cold = data["cold"]
     selection = io.read(folders["cold"] / "selection.json")
+    _role(selection["design"], role)
     require(cold["selection"] == digest(folders["cold"] / "selection.json")
             and cold["bare"]["rtl"] == cold["packaged"]["rtl"],
             "different source or public selection")
@@ -219,8 +358,10 @@ def check(root, trials, bindings, *, source_prefix=None):
             result["status"] = record["status"]
             result["gt_per_s_gain"] = record["gt_per_s_gain"]
         return result
-    for tag, board in (("blind_bare", a), ("blind_package", b)):
-        bind_flash(data["blind_bare"], board, data[tag])
+    for tag, side in (("blind_bare", "bare"), ("blind_package", "package")):
+        bind_flash(data["blind_bare"], data[side]["board"], data[tag])
+        _blind_parent(folders[tag], data[tag], data[side], full=role == "full")
+    _blind_pair(data["blind_bare"], data["blind_package"])
     headers = {}
     for tag in ("reference", "packaging", "finished"):
         if tag not in data:
@@ -231,12 +372,15 @@ def check(root, trials, bindings, *, source_prefix=None):
                 and header["boards"]["B"] == (a if tag == "reference" else b)
                 and (tag != "packaging" or header["boards"]["A"] == a),
                 "comparison was run on another physical project")
+    _independent_runs(headers, data, full=role == "full")
     if "finished" in headers:
         require(headers["reference"]["boards"]["A"] == headers["finished"]["boards"]["A"],
                 "packaged comparison changed its denominator")
     if role == "full":
         repeat = data["hash_seed"]
         bind_identity(repeat, a, b, count=0)
+        require(len({cold["hosts"][-1], rename["host_sha256"], repeat["host_sha256"]}) == 3,
+                "cold build, rename and hash seed require independent launches")
         full_contract(headers["reference"]["boards"]["A"], a, b, selection, rename, repeat,
                       (data["blind_bare"], data["blind_package"]))
     if "views" in data:
