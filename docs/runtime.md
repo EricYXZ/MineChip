@@ -1,5 +1,7 @@
 # 本地实验环境
 
+在 Mac 上使用 Codex 控制 Java 26.4.1，请使用[独立 MCP 入口](macos-mcp.md)。本页介绍 Java 26.4 的自动验收环境。
+
 [src/rededa/export/runtime.py](../src/rededa/export/runtime.py) 读取本机已有的 Java 版 26.4 客户端、Fabric Loader 0.20.1、Fabric API、资源索引和 JDK 25。两个命令均不启动游戏，不下载或安装依赖，不使用启动器的账号、凭据或玩家配置，也不写入游戏版本、用户实例或现有存档。
 
 ## 首次使用

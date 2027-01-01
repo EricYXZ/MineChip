@@ -264,6 +264,19 @@ def test_portable_receipts_bind_the_cold_builds_and_repeat(tmp_path):
         weave3_cold.check(projects, candidate, portable=True)
 
 
+def test_published_summary_matches_timings_and_targets():
+    data = json.loads((weave3_replay.DEFAULT / "comparison.json").read_bytes())
+    a, b = (data["boards"][key] for key in "AB")
+    assert limits(b, a) == data["numeric_targets"]
+    assert all(data["numeric_targets"].values()) and not data["failed_targets"]
+    rows = json.loads((weave3_replay.DEFAULT / "campaign/measurements.json").read_bytes())
+    for take, original in zip(weave3_replay._runs(data), rows, strict=True):
+        assert all(take[k] == value for k, value in original.items())
+        assert len(bytes.fromhex(data["telemetry"][f"take-{take['order']}.zip"])) == 32
+
+
+@pytest.mark.skipif(not any(weave3_replay.DEFAULT.glob("take-*.zip")),
+                    reason="optional raw telemetry, see benchmarks/wallclock/README.md")
 def test_commit_replays_the_whole_run_without_local_saves():
     data = weave3_replay.replay(weave3_replay.DEFAULT)
     assert data["failed_targets"] == []

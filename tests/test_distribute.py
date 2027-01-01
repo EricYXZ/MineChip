@@ -23,7 +23,7 @@ def put(file, contents=b"fixture"):
 def fake_workspace(root):
     for f in (
         "README.md",
-        "docs/legacy.md",
+        "docs/implementation.md",
         "requirements.txt",
         "pyproject.toml",
         "src/minechip/verify.py",
@@ -242,7 +242,7 @@ def test_source_works_alone_and_excludes_private_runtime(tmp_path):
         assert all(f.startswith("MineChip/") for f in z.namelist())
         assert not any(b"private-test-marker" in z.read(f) for f in z.namelist())
         for required in (
-            "docs/legacy.md",
+            "docs/implementation.md",
             "MineChip.cmd",
             "中文启动.cmd",
             "src/minechip/__main__.py",

@@ -41,7 +41,11 @@ TEMPLATE = Path(__file__).with_name("flat.snbt")
 
 def create(dest: Path, build: Path):
     """Create blank Java metadata. Chunks are placed by the probe at runtime."""
-    settings = layout_metadata(build / "layout.json")
+    create_flat(dest, layout_metadata(build / "layout.json"))
+
+
+def create_flat(dest: Path, settings: dict, *, version="26.4", data_version=DATA_VERSION):
+    """Write metadata for a new flat world, never replace an existing save."""
     spawn = list(settings["spawn"])
     if "low" in settings:
         low = settings["low"]
@@ -49,29 +53,29 @@ def create(dest: Path, build: Path):
     else:
         bottom = min((row[1] for row in settings.get("blocks", [])), default=59)
     if bottom < -64 or bottom > 319:
-        raise ValueError(f"layout starts outside Java 26.4 build height at Y={bottom}")
+        raise ValueError(f"layout starts outside Java {version} build height at Y={bottom}")
     # Any low storage or routing deck needs the same one-block air halo
     # inspected by Anvil. The normal Y=58 gallery floor remains unchanged.
     surface = min(58, max(-64, bottom - 2))
     if surface < 58 and spawn[1] == 59:
         spawn[1] = surface + 1
-    title = settings.get("world_name", "MineChip  ·  " + settings["top"] + "  |  Java 26.4")
+    title = settings.get("world_name", "MineChip  ·  " + settings["top"] + f"  |  Java {version}")
     yaw, pitch = float(settings.get("yaw", 90)), float(settings.get("pitch", 0))
     if not math.isfinite(yaw) or not -90 <= pitch <= 90:
         raise ValueError("invalid spawn yaw or pitch")
     level = n.Compound(
         {
-            "DataVersion": n.Int(DATA_VERSION),
+            "DataVersion": n.Int(data_version),
             "Version": n.Compound(
                 {
                     "Snapshot": n.Byte(0),
                     "Series": n.String("main"),
-                    "Id": n.Int(DATA_VERSION),
-                    "Name": n.String("26.4"),
+                    "Id": n.Int(data_version),
+                    "Name": n.String(version),
                 }
             ),
             "version": n.Int(19133),
-            "version_history": n.List[n.Int]([DATA_VERSION]),
+            "version_history": n.List[n.Int]([data_version]),
             "difficulty_settings": n.Compound(
                 {
                     "difficulty": n.String("peaceful"),
@@ -126,7 +130,7 @@ def create(dest: Path, build: Path):
     data = dest / "data/minecraft"
     data.mkdir(parents=True)
     for name, values in outputs.items():
-        n.File({"data": values, "DataVersion": n.Int(DATA_VERSION)}, gzipped=True).save(
+        n.File({"data": values, "DataVersion": n.Int(data_version)}, gzipped=True).save(
             data / (name + ".dat")
         )
     n.File({"Data": level}, gzipped=True).save(dest / "level.dat")

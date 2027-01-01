@@ -11,6 +11,12 @@ def layer(block):
     if b=='waxed_copper_bulb':return 6
     return 0
 
+def placement_key(point, block):
+    block = block.removeprefix("minecraft:")
+    y = point[1]
+    return layer(block), -y if block.startswith("observer") else y, point
+
+
 def chip_files(p,top,out,vectors,period,*,program=None,display=False):
     out.mkdir(parents=True,exist_ok=True)
     data=dict(top=top,format='weave/3',brand='MineChip',inputs=p.inputs,outputs=p.outputs,registers=p.registers,
@@ -83,7 +89,7 @@ def chip_files(p,top,out,vectors,period,*,program=None,display=False):
             continue
         x,y,z=reg['d']
         enable_last.add((x,y-1,z) if getattr(p,'packed',False) else (x-1,y,z))
-    for q in sorted(p.blocks,key=lambda a:(layer(p.blocks[a]),-a[1] if p.blocks[a].startswith('observer') else a[1],a)):
+    for q in sorted(p.blocks,key=lambda a:placement_key(a, p.blocks[a])):
         b=p.blocks[q]
         dest=presets if q in seed else late if layer(b)==6 or q in enable_last else first
         dest.append(f'setblock {xyz(q)} minecraft:{b}')

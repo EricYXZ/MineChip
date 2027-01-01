@@ -228,7 +228,7 @@ def _member(z, name, limit):
     return z.read(matches[0])
 
 
-def _loader(root):
+def _loader(root, version=VERSION):
     expected = f"net.fabricmc:fabric-loader:{LOADER}"
     jar = _under(root / "libraries", _artifact({"name": expected})[1])
     _need(jar.is_file(), f"Fabric Loader {LOADER} is not installed")
@@ -241,12 +241,13 @@ def _loader(root):
             and "net/fabricmc/api/ClientModInitializer.class" in z.namelist(),
             f"wrong Fabric Loader, expected {LOADER}",
         )
-        profile = _under(root, f"versions/{PROFILE}/{PROFILE}.json")
+        profile_id = f"fabric-loader-{LOADER}-{version}"
+        profile = _under(root, f"versions/{profile_id}/{profile_id}.json")
         if profile.is_file():
             m = _json(profile.read_bytes())
             _need(
-                m["id"] == PROFILE
-                and m["inheritsFrom"] == VERSION
+                m["id"] == profile_id
+                and m["inheritsFrom"] == version
                 and m["mainClass"] == MAIN,
                 "Fabric profile has the wrong game, loader or main class",
             )
@@ -270,35 +271,38 @@ def _loader(root):
     return jar, libs
 
 
-def _game(root):
+def _game(root, *, version=VERSION, fabric_root=None):
     _need(root is not None and root.is_dir(), "game root not found, pass --game-root")
-    path = _under(root, f"versions/{VERSION}/{VERSION}.json")
+    path = _under(root, f"versions/{version}/{version}.json")
     _need(
-        path.is_file(), f"missing versions/{VERSION}/{VERSION}.json, check --game-root"
+        path.is_file(), f"missing versions/{version}/{version}.json, check --game-root"
     )
     meta = _json(path.read_bytes())
     _need(
-        meta["id"] == VERSION
+        meta["id"] == version
         and meta.get("javaVersion", {}).get("majorVersion", 25) == 25,
         "unexpected Java Edition version metadata",
     )
-    client = _under(root, f"versions/{VERSION}/{VERSION}.jar")
+    client = _under(root, f"versions/{version}/{version}.jar")
     _checked(client, meta.get("downloads", {}).get("client", {}))
     with zipfile.ZipFile(client) as z:
         _need(
-            _json(_member(z, "version.json", 2**20))["id"] == VERSION
+            _json(_member(z, "version.json", 2**20))["id"] == version
             and "net/minecraft/client/Minecraft.class" in z.namelist(),
             "wrong Minecraft client JAR",
         )
-    loader, overlay = _loader(root)
+    fabric_root = fabric_root or root
+    loader, overlay = _loader(fabric_root, version)
     libs = {}
-    for entry in [*reversed(overlay), *meta["libraries"]]:
+    entries = [(fabric_root, entry) for entry in reversed(overlay)]
+    entries.extend((root, entry) for entry in meta["libraries"])
+    for base, entry in entries:
         if not _allowed(entry):
             continue
         key, rel, detail = _artifact(entry)
         if key in libs:
             continue
-        libs[key] = _checked(_under(root / "libraries", rel), detail)
+        libs[key] = _checked(_under(base / "libraries", rel), detail)
     _need(
         libs.get(("net.fabricmc", "fabric-loader")) == loader,
         "mismatched Fabric loader JAR",

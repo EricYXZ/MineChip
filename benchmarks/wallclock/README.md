@@ -34,3 +34,12 @@ python tools/calibrate_wallclock.py --out build/my-profile.json --evidence build
 ## 留出验证
 
 [独立验证档案](trials.zip)仅包含八次运行的状态和逐 GT 时间戳。两份组合逻辑、两份板钟项目取正常验收窗口，另有四轮按 ABBA 顺序运行的 240 拍时钟试验。`python -m tools.check_wallclock_trials` 会检查样本连续性、分段、摘要、时钟边沿数、校准系数、时间换算和实际排序。结果见[墙钟说明](../../docs/wallclock.md)。`short_order` 中的第二项为 false，保留了 24 拍首测与预测不一致的事实。两次反序长测合计 960 个有效板钟边沿，分段合并后 `long_order` 为 true。
+
+## 历史计时包
+
+compact、die、interconnect、stacked 和 weave3 的 20 个原始计时包共约 225 MiB。日常编译、MCP 和汇总检查无需这些文件。若要完整回放，在含历史提交的仓库根目录执行以下命令。将 `weave3` 换成相应的目录名可只恢复所需的一组。恢复的 ZIP 由 Git 忽略，源码分发也会排除它们。
+
+```sh
+git restore --source=e4a96d94b2a1256cda698c2fcda4ef680b860fc0 --worktree -- ':(glob)benchmarks/wallclock/picorv32/weave3/take-*.zip'
+python -m tools.weave3_replay
+```

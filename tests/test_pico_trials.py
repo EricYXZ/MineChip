@@ -31,7 +31,8 @@ def test_raw_trial_round_trip(tmp_path, monkeypatch):
 
 def test_only_fixed_trial_names_can_enter_a_portable_export():
     parent = Path("benchmarks/wallclock/picorv32/compact")
-    assert not source_omit(parent / "take-3.zip")
+    assert source_omit(parent / "take-3.zip")
+    assert not source_omit(parent.parent / "weave4/take-3.zip")
     assert source_omit(parent / "take-4.zip")
     assert source_omit(parent / "world.zip")
     assert source_omit(parent / "other" / "take-1.zip")

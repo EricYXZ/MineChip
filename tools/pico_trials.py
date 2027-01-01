@@ -360,6 +360,8 @@ def main():
     parser.add_argument("--pack", type=Path, nargs=3, metavar=("COMPARISON", "A", "B"))
     parser.add_argument("--selected-route", type=Path, help="write the winning die route after replay")
     args = parser.parse_args()
+    if not args.pack and not (args.out / "take-0.zip").is_file():
+        parser.error("missing raw telemetry, see benchmarks/wallclock/README.md")
     if args.pack:
         pack(args.out, *args.pack)
     replay(args.out, selected_route=args.selected_route)

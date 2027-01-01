@@ -546,7 +546,7 @@ def build(paths,*,top=None,out=None,physical=None,offline=True,install=False,run
     from ..export.profiles import target, DEFAULT
     profile=target(target_version)
     if not offline and profile != DEFAULT:
-        raise ValueError("world qualification is only available for Java 26.4. Use --offline for older targets")
+        raise ValueError("world qualification is only available for Java 26.4. Use --offline for other targets")
     if not files:raise ValueError('provide one or more RTL files')
     if not top and kwargs.get("frontend", "native") == "native":
         from ..frontend.source_set import resolve
@@ -713,7 +713,7 @@ def main(argv=None):
             print(proof['status'],dest)
             if proof['status']!='PROVED':raise ValueError('equivalence not established')
         return
-    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include desktop, events (--clock-domains), hex, link, export, simulate, compare, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
+    a=argparse.ArgumentParser(prog="minechip",description='MineChip · SystemVerilog → Weave → Java 26.4. Default outputs: Litematica .litematic, structure .nbt. Commands include minecraft, desktop, events (--clock-domains), hex, link, export, simulate, compare, flash, play, studio, catalog, doctor, prepare, pdk, verify, cells, macro, masterbook, release, signoff, view, audit, photo and check.')
     from ..export.profiles import add_target_option
     add_target_option(a)
     a.add_argument('rtl',nargs='+',type=Path)

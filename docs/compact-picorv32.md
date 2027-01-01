@@ -1,5 +1,7 @@
 # PicoRV32 紧凑布局与同尺度渲染
 
+> 完整回放需先[恢复历史计时包](../benchmarks/wallclock/README.md#历史计时包)。当前源码保留汇总和校验值。
+
 [紧凑工程](../examples/picorv32/pico_board_compact.minechip) · [原版工程](../examples/picorv32/pico_board.minechip) · [程序、地址和操作说明](../examples/picorv32/README.md) · [架构方案](compact-eda-architecture.md)
 
 ## 比较范围
@@ -120,7 +122,7 @@ uv run --extra browser python -m tools.pico_render.plates build/pico-images --ch
 
 按有效 GT 和耗时汇总，原版 **0.399369 Hz**，紧凑版 **0.911978 Hz**，提升 **2.283545 倍**。每拍平均方块变化从 145,240 降至 117,321。紧凑版单刻峰值增加了 88 次，下一阶段同时约束峰值和持续吞吐。
 
-在源码目录执行 `uv run python -m tools.pico_trials` 可离线重算。脚本按字节拼回各份 CSV，验证原始摘要、完整的启停波形、逐拍 Q 和灯、两次实测合并值与本地 RTL。原始时间戳保存在 [A1](../benchmarks/wallclock/picorv32/compact/take-0.zip)、[B1](../benchmarks/wallclock/picorv32/compact/take-1.zip)、[B2](../benchmarks/wallclock/picorv32/compact/take-2.zip)、[A2](../benchmarks/wallclock/picorv32/compact/take-3.zip) 中。它们不含游戏世界。重新生成全部物理证据需要下述两个构建和对应的独立重载存档。
+在源码目录执行 `uv run python -m tools.pico_trials` 可离线重算。脚本按字节拼回各份 CSV，验证原始摘要、完整的启停波形、逐拍 Q 和灯、两次实测合并值与本地 RTL。重新生成全部物理证据需要下述两个构建和对应的独立重载存档。
 
 保留两次验收的干净世界。在同一台机器上按旧、新、新、旧的顺序分别重载。每次分两个 RUN 段，中间停钟一整拍，检查所有 Q 位和灯输出。测量连续游戏刻的起始时间差，计入 RUN 段内的垃圾回收与服务器开销，排除两段间故意停钟的时间。每个版本的等效频率用两次有效游戏刻数之和除以实测秒数之和，再除以板钟周期。它是处理器周期数每秒，和每秒完成的指令数有区别。原版 20 TPS 下的周期时长另按游戏刻数除以 20 计算。
 

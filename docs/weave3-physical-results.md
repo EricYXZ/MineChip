@@ -1,5 +1,7 @@
 # Weave 3 三维底座验收记录
 
+> 完整回放需先[恢复历史计时包](../benchmarks/wallclock/README.md#历史计时包)。当前源码保留汇总和校验值。
+
 [物理底座方案](weave3-physical-breakthrough.md)的正式 B 板由默认入口直接冷编译。PicoRV32 占 **144 个加载区块、545,726 个方块**，外框 **191 × 284 × 207 格**。Java 26.4 两轮持续运行合并为 **5.277672 等效 Hz**，每拍 **521,769.66 次邻居调用**。相同机器和输入下，吞吐较旧 stacked 板提高 69.36%，邻居调用减少 37.75%。
 
 [完整数值和证据摘要](../benchmarks/wallclock/picorv32/weave3/comparison.json) · [冷编译清单](../benchmarks/wallclock/picorv32/weave3/cold/cold.json) · [四轮计时](../benchmarks/wallclock/picorv32/weave3/campaign/measurements.json) · [盲测记录](../benchmarks/wallclock/picorv32/weave3/flash/flash.json) · [离线重放器](../tools/weave3_replay.py)
