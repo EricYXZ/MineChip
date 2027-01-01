@@ -66,6 +66,54 @@ def test_wall_transport_and_output_recover_the_unwrapped_truth_table():
     assert devices[tuple(post["head"])].rear == (tuple(post["source"]),)
 
 
+def _side_fixture(right):
+    bare = demo()
+    bare["high"][0] = right
+    bare["size"][0] = right + 1
+    next(r for r in bare["blocks"] if r[:3] == [15, 30, 15])[0] = right
+    bare["core"] = {"low": [1, 20, 1], "high": [right, 26, 14]}
+    return bare
+
+
+def test_turned_output_is_one_site_beyond_core_while_frame_stays_on_the_die():
+    bare = _side_fixture(14)
+    route = io_package.Routing(bare, set())
+    route.run(turn=(0, lvs.SIDE["east"]))
+    assert route.high == tuple(bare["high"])
+    package = io_package._finish(bare, route, (), False)
+    point = package["outputs"]["q"]
+    assert point[0] == 15 and point[1] == 26 and package["core"] == bare["core"]
+    assert package["size"] == [16, 16, 16] and io_package.restore(package) == bare
+    assert all(p[0] <= 14 for p in package["io_package"]["frame"])
+    assert h.audit(bare, package)["status"] == "PASS"
+    assert {tuple(row[:3]) for row in package["blocks"] if row[0] == 15} == {
+        tuple(point), lvs.shift(tuple(point), lvs.DOWN)}
+    with pytest.raises(ValueError, match="core identity"):
+        wrong = deepcopy(package)
+        wrong["core"]["high"][0] -= 1
+        h.audit(bare, wrong)
+
+
+def test_old_edge_contact_is_not_external_even_with_an_open_face(monkeypatch):
+    bare = _side_fixture(14)
+    # Reproduce the old route. The uncovered east face is still part of Core.
+    monkeypatch.setattr(io_package.Routing, "output", io_package.Routing._output)
+    route = io_package.Routing(bare, set())
+    route.run(turn=(0, lvs.SIDE["east"]))
+    package = io_package._finish(bare, route, (), False)
+    assert package["outputs"]["q"][0] == 14
+    with pytest.raises(ValueError, match="inclusive core"):
+        h.audit(bare, package)
+
+
+def test_a_shift_to_the_next_chunk_is_not_a_legal_pad_solution():
+    bare = _side_fixture(15)
+    route = io_package.Routing(bare, set())
+    with pytest.raises(ValueError, match="add a chunk"):
+        route.run(turn=(0, lvs.SIDE["east"]))
+    assert route.high == tuple(bare["high"])
+
+
 @pytest.mark.parametrize(
     "failure",
     (

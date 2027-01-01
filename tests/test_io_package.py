@@ -182,6 +182,20 @@ def _signed_pass_through(out, *, display=False):
     closure.publish(out, closure.gate(out))
 
 
+def test_untyped_geometry_keeps_all_inner_material_and_respects_explicit_core():
+    from rededa.pnr.die import manifest
+
+    raw = _fixture()
+    bounds = manifest(raw)["core"]
+    assert tuple(bounds["low"]) == (0, 63, 1)
+    assert tuple(bounds["high"]) == (14, 73, 4)
+    # An actual inner device on the edge must not be mistaken for a terminal.
+    raw["blocks"].append([6, 70, 5, "redstone_lamp", "CORE", "x"])
+    assert manifest(raw)["core"]["high"][2] == 5
+    declared = dict(low=raw["low"], high=raw["high"])
+    assert manifest(dict(raw, core=declared))["core"] == declared
+
+
 def test_standalone_project_replays_original_and_new_proof_and_rejects_swaps(tmp_path):
     from rededa import closure
     from rededa.synth import package_flow

@@ -32,8 +32,15 @@ def manifest(data):
     """Die is the electrical envelope including real pad drivers. Keep the
     decorative plate, aisle and signage out of silicon metrics."""
     outer=dict(low=data['low'],high=data['high'])
+    # Hand-built Geometry may give every material the same generic route
+    # class. The exposed lever or lamp is the port itself, not a core cell.
+    # Keep every inward socket, conductor and other active load unless it
+    # already has a dedicated peripheral role. Never alter a declared Core.
+    terminal_sites={tuple(pin['contact']) for pin in data.get('pads', ())}
     points=[tuple(v[:3]) for v in data['blocks'] if v[5] not in
-            ('pad_in','pad_out','pad_trim','input','output','oscillator','clock')]
+            ('pad_in','pad_out','pad_trim','input','output','oscillator','clock')
+            and not (v[3].partition('[')[0] in ('lever','redstone_lamp')
+                     and tuple(v[:3]) in terminal_sites)]
     # Clock distribution may extend beyond the cell rows. Include the data
     # pins and every storage device even when its local role is a clock.
     points.extend(tuple(v[k]) for v in data.get('registers',{}).values()

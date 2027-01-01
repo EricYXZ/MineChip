@@ -15,8 +15,10 @@ finished envelopes separately, including actual occupied chunks.
 
 This escape policy requires room for an isolated landing at each moved
 input and a free positive-level path at the output shelf. A lamp at the
-highest occupied Y can require a one-block wall-head clearance. The
-frame itself never enlarges the bare envelope or acquires a chunk.
+highest occupied Y can require a one-block wall-head clearance. On a
+distributed face flush with Core the final diode and bed can occupy the
+next site inside the same chunk. The frame itself never enlarges the
+bare envelope or acquires a chunk.
 """
 
 from __future__ import annotations

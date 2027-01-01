@@ -608,6 +608,30 @@ class Routing:
         raise ValueError(f"no output escape from {start} through {FACES[normal]}")
 
     def output(self, pad, normal):
+        """Reserve only the contact and bed when a face coincides with Core.
+
+        A distributed bank can turn onto a perpendicular edge of a fully
+        occupied routing grid. Its last conductor may sit on that boundary,
+        but the exposed diode must sit one step beyond it. Restore the
+        original bounds before fitting any other face or adding glass.
+        """
+        core = self.layout.get("core")
+        i = axis(normal)
+        side = "high" if normal[i] > 0 else "low"
+        if (not self.layout.get("distributed_io") or not core
+                or core[side][i] != self.edge(normal)
+                or not core["low"][1] <= self.y <= core["high"][1]):
+            return self._output(pad, normal)
+        previous = getattr(self, side)
+        corner = move(previous, normal)
+        check(corner[i] // 16 == previous[i] // 16, "exterior output would add a chunk")
+        setattr(self, side, corner)
+        try:
+            return self._output(pad, normal)
+        finally:
+            setattr(self, side, previous)
+
+    def _output(self, pad, normal):
         old, start = tuple(pad["contact"]), tuple(pad["socket"])
         if (
             old[1] == self.y

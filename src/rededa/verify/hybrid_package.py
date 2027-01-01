@@ -91,6 +91,18 @@ def _frame(e, meta):
     return set(sites)
 
 
+def _outside_core(layout, contacts):
+    """Core bounds are inclusive. A diode on the outermost Core row is internal."""
+    core = layout.get("core")
+    if core is None:
+        return
+    low, high = _point(core["low"]), _point(core["high"])
+    _check(all(a <= b for a, b in zip(low, high, strict=True)), None, "inverted core bounds")
+    for p in contacts:
+        _check(any(v < a or v > b for v, a, b in zip(p, low, high, strict=True)),
+               p, "external pad lies inside the inclusive core bounds")
+
+
 def prepare(e):
     """Register proposed reader coordinates. Decoding proves or rejects every entry."""
     meta = e.layout["io_package"]
@@ -106,6 +118,7 @@ def prepare(e):
     pads = _bindings(e.layout)
     contacts = {_point(p["contact"]) for p in pads.values()}
     _check(contacts and all(q[1] == meta["y"] for q in contacts), None, "pins must be coplanar")
+    _outside_core(e.layout, contacts)
     frame = _frame(e, meta)
     _check(not frame.intersection(contacts), None, "a frame voxel is a live contact")
     active = set()
@@ -620,6 +633,38 @@ def _private_lamp_bed(base, bed, diode):
     return True
 
 
+def _terminal_rim(layout, pins, routes, shell):
+    """Derive the one-site normal clearance from a verified exterior diode.
+
+    A continuous edge of the original bare Core is required. No through
+    route, passive frame member or other layer can occupy the extension.
+    """
+    core = layout.get("core")
+    if not core or not layout.get("distributed_io"):
+        return set()
+    result = set()
+    for key, pad in pins.items():
+        if key[0] != "output" or routes[key]["mode"] != "route":
+            continue
+        p = _point(pad["contact"])
+        normal = lvs.SIDE[pad["facing"]]
+        i = 0 if normal[0] else 2
+        side = "high" if normal[i] > 0 else "low"
+        boundary = layout[side][i]
+        if p[i] == boundary + normal[i]:
+            socket = lvs.shift(p, normal, -1)
+            bed = lvs.shift(p, lvs.DOWN)
+            _check(core[side][i] == boundary and core["low"][1] <= p[1] <= core["high"][1]
+                   and _point(pad["socket"]) == socket and shell.kind(p) == "repeater"
+                   and lvs.glass(shell.kind(bed))
+                   and all(a <= v <= b for a, v, b in
+                           zip(layout["low"], socket, layout["high"], strict=True))
+                   and (p[0] // 16, p[2] // 16) == (socket[0] // 16, socket[2] // 16),
+                   p, "unnecessary or misaligned perimeter terminal")
+            result.update((p, bed))
+    return result
+
+
 def audit(bare_layout, packaged_layout):
     """Re-read both independent voxel sets. No restored/believed core substitutes for either."""
     from . import padcheck
@@ -639,7 +684,7 @@ def audit(bare_layout, packaged_layout):
     before, after = _blocks(bare_layout), _blocks(packaged_layout)
     pa, pb = _bindings(bare_layout), _bindings(packaged_layout)
     _check(pa.keys() == pb.keys(), None, "changed package terminal set")
-    for key in ("clock", "initial_state", "idle_state", "program_rom", "events"):
+    for key in ("clock", "initial_state", "idle_state", "program_rom", "events", "core"):
         _check(
             bare_layout.get(key) == packaged_layout.get(key), None, "changed core identity: " + key
         )
@@ -1042,7 +1087,7 @@ def audit(bare_layout, packaged_layout):
             None,
             "different bare placement envelope",
         )
-    clearance = set()
+    clearance = _terminal_rim(bare_layout, pb, routes, shell)
     if not bare_layout.get("distributed_io"):
         for link in shell.external_links.values():
             if link.get("feed") == "column":
