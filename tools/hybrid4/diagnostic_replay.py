@@ -7,6 +7,10 @@ from . import lab_io as io
 
 
 NAMES = {
+    "interior-pad": "result.json",
+    "measured-paths": "result.json",
+    "physical-delta": "result.json",
+    "run-budget": "result.json",
     "async-retiming": "result.json",
     "async-observation": "result.json",
     "async-interrupted": "failed.json",
@@ -40,6 +44,33 @@ NAMES = {
 
 
 def grade(mode, row):
+    if mode == "interior-pad":
+        require(row["format"] == "minechip/interior-pad-refusal-1" and row["status"] == "REJECT"
+                and row["hardware"] == "CLOSED" and row["scored"] is False
+                and 0 < len(row["invalid"]) < row["pins"], "unverified interior pin refusal")
+        return "REJECT"
+    if mode == "measured-paths":
+        require(row["format"] == "minechip/clock-path-study-1" and row["mode"] == "diagnostic-only"
+                and row["budget"]["period_gt"] == 700
+                and not row["actual"]["hold_violations"] and not row["actual"]["master_violations"]
+                and row["actual"]["minimum_period_gt"] <= row["actual"]["fitted_period_gt"]
+                and set(row["sha256"]) == {"signoff.json", "layout.json", "report.json"},
+                "missing actual path proof or substituted electrical budget")
+        return "SCREENED"
+    if mode == "physical-delta":
+        require(row["format"] == "minechip/hybrid-physical-delta-1" and row["base"] == io.BASE
+                and row["status"] == "SCREENED" and row["scored"] is False
+                and set(row["chips"]) == {"base", "bare", "package"}
+                and set(row["deltas"]) == {"reference", "packaging", "finished"},
+                "incomplete material comparison or substituted timing result")
+        return "SCREENED"
+    if mode == "run-budget":
+        require(row["format"] == "minechip/hybrid-run-budget-1" and row["base"] == io.BASE
+                and row["scored"] is False and row["scored_jvms"] == 24
+                and row["invalid_jvms"] >= 0 and row["invalid_jvms"] % 4 == 0
+                and set(row["comparisons"]) == {"reference", "packaging", "finished"},
+                "incomplete Java counter reconstruction")
+        return "SCREENED"
     if mode == "async-retiming":
         require(row["format"] == "minechip/async-retiming-screen-1" and row["java"] is False
                 and row["status"] in {"SCREENED", "REJECT"} and row["kind"] in {"byte", "file"}
@@ -219,7 +250,28 @@ def replay(root, record, folder):
     mode = record["protocol"]
     got = io.read(folder / NAMES[mode])
     status = grade(mode, got)
-    if mode == "async-retiming":
+    if mode == "interior-pad":
+        from . import exterior_reject
+        require(exterior_reject.run(folder, input_dir("source"), replay=True) == got,
+                "different rejected surface")
+    elif mode == "physical-delta":
+        from . import physical_delta
+        require(physical_delta.run(input_dir("source"), folder, replay=True) == got,
+                "different signed material or clock budgets")
+    elif mode == "measured-paths":
+        from . import chip_path
+        source = input_dir("source")
+        die = io.read(source / "closure.json")
+        require(die["status"] == "CLOSED" and die["game"] == "PASS" and die["loads"] == 2
+                and die["signoff_sha256"] == got["sha256"]["signoff.json"]
+                and die["timing"]["oscillator_gt"] == got["actual"]["fitted_period_gt"]
+                and die["blocks"] == got["blocks"], "timing study on different electronics")
+        io.freeze(folder / NAMES[mode], chip_path.inspect(source), True)
+    elif mode == "run-budget":
+        from . import run_budget
+        measured = run_budget.run(*(input_dir(k) for k in ("reference", "packaging", "finished")))
+        io.freeze(folder / NAMES[mode], measured, True)
+    elif mode == "async-retiming":
         from . import async_decode_study
         require(async_decode_study.run(folder, replay=True) == got,
                 "different electrical replay of the address change")

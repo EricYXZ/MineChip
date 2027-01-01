@@ -98,27 +98,98 @@ def test_inventory_forbids_combining_unrelated_archives_or_doubling_a_world_pair
         list(package._bundles([a, b]))
 
 
-def test_product_hashes_belong_to_the_actual_paired_worlds_and_pin_guide(tmp_path):
+@pytest.mark.parametrize("large", [False, True])
+def test_product_hashes_belong_to_the_actual_paired_worlds_and_pin_guide(tmp_path, large):
     from hashlib import sha256
+    from math import prod
+
+    from rededa.export import construction, profiles
+    from tools.hybrid4 import product
 
     def info(data):
         return dict(bytes=len(data), sha256=sha256(data).hexdigest())
 
-    pins = [{"name": "clk"}]
-    baseline = dict(format="minechip/two-worlds-1", base=io.BASE, status="CLOSED",
+    def payload(data):
+        return json.dumps(data, ensure_ascii=False).encode()
+
+    low, dims = [0, 64, 0], [49 if large else 2, 1, 2]
+    high = [p + n - 1 for p, n in zip(low, dims, strict=True)]
+    loading = construction.loading(low, dims)
+    target = profiles.target("26.4")
+    pins = [{"name": "clk", "kind": "clock", "contact": low}]
+    baseline = dict(format="minechip/two-worlds-1", base=io.BASE, status="CLOSED", java="26.4", frame=1,
                     top="fixture", y=64, pins=1)
     files = {}
     devices = {}
     bindings = {}
     for role, key in (("bare", "bare"), ("packaged", "package")):
-        proof = files[role + "/receipts/signoff.json"] = json.dumps({"role": role}).encode()
-        world = files[role + "/world/fixture.zip"] = b"fixture of " + role.encode()
-        bindings[role] = dict(signoff=info(proof)["sha256"], archive=info(world)["sha256"])
-        devices[key] = dict(signoff_sha256=bindings[role]["signoff"],
-                            archive_sha256=bindings[role]["archive"])
+        def store(name, data):
+            files[role + "/" + name] = data
+            return info(data)["sha256"]
+
+        physical = dict(blocks=2 + int(key == "package"), size=dims, volume=prod(dims))
+        pads = dict(status="PASS", contacts=1)
+        layout = io.sha([role, "layout"])
+        bound = {"pin-map.json": store("receipts/pin-map.json", payload(dict(**pads, pins=pins))),
+                 "layout.json": layout}
+        for filename in ("program.hex", "boot.S", "boot.lst"):
+            name = "firmware/" + filename
+            bound[name] = store(name, b"01\n02\n" if filename == "program.hex" else filename.encode())
+        image = bound["firmware/program.hex"]
+        graph = io.sha([role, "graph"])
+        rtl = io.sha("rtl")
+        signed = dict(**physical, top="fixture", die=dict(low=low, high=high), bindings=bound,
+                      pads=pads, physical_graph_sha256=graph, drc="PASS", lvs="PASS",
+                      timing={"status": "PASS"}, formal=dict(status="PROVED", checked_bits=1, rtl_sha256=rtl),
+                      program_rom=dict(status="PASS", depth=2, width=8, program_sha256=image))
+        if key == "package":
+            parent = devices["bare"]
+            signed["io_package"] = dict(
+                audit=dict(status="PASS"), frame_blocks=1,
+                parent_layout_sha256=parent["layout_sha256"],
+                parent_signoff_sha256=parent["signoff_sha256"],
+                parent_graph_sha256=parent["physical_graph_sha256"])
+        proof = store("receipts/signoff.json", payload(signed))
+        world = store("world/fixture.zip", b"fixture of " + role.encode())
+        snapshot = io.sha([role, "snapshot"])
+        sealed = {k: v for k, v in signed.items() if k != "bindings"}
+        sealed.update(format="rededa/closure-1", status="CLOSED", loads=2, game="PASS",
+                      archive_sha256=world, signoff_sha256=proof, snapshot_sha256=snapshot,
+                      program_readback=dict(width=8, word_count=2, hex_sha256=image,
+                                            firmware_hex_sha256=image,
+                                            assembly_sha256=bound["firmware/boot.S"]))
+        closure = store("receipts/closure.json", payload(sealed))
+        bindings[role] = dict(**physical, signoff=proof, archive=world, loaded=1, period_gt=None,
+                              placement=loading["chunks"])
+        board = dict(**physical, base=io.BASE, top="fixture", status="CLOSED", loads=2, pin_y=[64],
+                     io_contacts=1, chunks=1, signoff_sha256=proof, closure_sha256=closure,
+                     archive_sha256=world, snapshot_sha256=snapshot, image_sha256=image,
+                     layout_sha256=layout, physical_graph_sha256=graph, checked_bits=1, rtl_sha256=rtl)
+        release = store("receipts/release.json", payload(dict(status="CLOSED", clean=True, board=board)))
+        devices[key] = dict(**board, release_sha256=release)
+
+        def asset(name, contents):
+            store("exports/" + name, contents)
+            return dict(name=name, **info(contents))
+
+        assets = {"litematic": asset("fixture.litematic", b"lit:" + role.encode()),
+                  "nbt": asset("fixture.nbt", b"nbt:" + role.encode())}
+        if large:
+            assets["parts"] = dict(**asset("fixture-structures.zip", b"parts"), max_axis=48, count=2)
+            assets["datapack"] = dict(**asset("fixture-datapack.zip", b"pack"), count=2,
+                                      command="/function minechip:fixture/assemble")
+        record = dict(format="minechip/implementation-1", status="PASS", top="fixture",
+                      data_version=target.data_version, target=target.describe(), origin="minimum-xyz",
+                      source_layout_sha256=layout, size=dims, blocks=physical["blocks"], low=low, high=high,
+                      state="parked-layout", rotation=0, replacements={}, construction=loading, files=assets,
+                      materials=dict(blocks={"glass": physical["blocks"]}, ingredients={"glass": 1}),
+                      ports=dict(inputs={"clk": [0, 0, 0]}, outputs={}, program_rom=dict(program_sha256=image)))
+        record["guide"] = asset("construction.txt", construction.guide(record))
+        store("exports/implementation.json", payload(record))
     files["pads/index.html"] = b"guide"
     files["pads/contacts.json"] = json.dumps(
-        dict(contacts=pins, signoff=bindings["packaged"]["signoff"])).encode()
+        dict(contacts=pins, signoff=bindings["packaged"]["signoff"],
+             html_sha256=info(files["pads/index.html"])["sha256"])).encode()
 
     def build(name, raw):
         file = tmp_path / (name + ".zip")
@@ -138,6 +209,15 @@ def test_product_hashes_belong_to_the_actual_paired_worlds_and_pin_guide(tmp_pat
     historical = dict(pair)
     del historical["pins"]
     assert set(package._product(path, historical, pair)) == {"pads/index.html", "pads/contacts.json"}
+    # Both release receipts have to match one observation. Looking each side
+    # up independently would accept a pair that was never qualified together.
+    alternatives = []
+    for key in ("bare", "package"):
+        other = {**devices, key: dict(devices[key], release_sha256="0"*64)}
+        alternatives.append(dict(pair, devices=other))
+    with pytest.raises(ValueError, match="both product release receipts"):
+        package._product(path, *alternatives)
+    assert package._product(path, *alternatives, pair)["pads/index.html"] == b"guide"
     with pytest.raises(ValueError, match="unbound product pin guide"):
         package._product(path, pair, dict(pair, pins=[{"name": "different"}]))
     with pytest.raises(ValueError, match="incomplete product guide"):
@@ -152,6 +232,39 @@ def test_product_hashes_belong_to_the_actual_paired_worlds_and_pin_guide(tmp_pat
         damaged = {**files, member: b"substituted"}
         with pytest.raises(ValueError, match="worlds differ"):
             package._product(*build(f"bad-{j}", damaged))
+    for j, member in enumerate(("bare/receipts/pin-map.json", "packaged/receipts/closure.json",
+                                "bare/receipts/release.json", "packaged/exports/fixture.litematic",
+                                "bare/exports/fixture.nbt", "packaged/exports/construction.txt",
+                                "bare/firmware/program.hex", "packaged/firmware/boot.S",
+                                "bare/firmware/boot.lst", "pads/index.html")):
+        # The outer manifest, ZIP CRCs, byte sizes and external digest are all
+        # updated. Only the independent, embedded receipts expose the change.
+        damaged = {**files, member: b"substituted"}
+        with pytest.raises(ValueError, match="unbound|release receipts|HTML digest"):
+            package._product(*build(f"replace-{j}", damaged))
+    required = ["bare/receipts/closure.json", "packaged/exports/implementation.json",
+                "bare/firmware/program.hex", "bare/exports/fixture.nbt"]
+    if large:
+        required.extend(["packaged/exports/fixture-datapack.zip", "bare/exports/fixture-structures.zip"])
+    for j, member in enumerate(required):
+        with pytest.raises(ValueError, match="missing product member"):
+            package._product(*build(f"omit-{j}", {k: v for k, v in files.items() if k != member}))
+    key = "packaged/exports/implementation.json"
+    implementation = json.loads(files[key])
+    for j, altered in enumerate([dict(implementation, source_layout_sha256="0"*64),
+                                 dict(implementation, rotation=90),
+                                 dict(implementation, ports=dict(implementation["ports"], inputs={}))]):
+        with pytest.raises(ValueError, match="export geometry|export terminals"):
+            package._product(*build(f"changed-{j}", {**files, key: payload(altered)}))
+    original = tmp_path / "original"
+    original.mkdir()
+    for name in ("closure.json", "signoff.json"):
+        (original / name).write_bytes(files["bare/receipts/" + name])
+    (original / "pin-map.json").write_bytes(b"different pin table")
+    (original / "result.json").write_bytes(files["bare/receipts/release.json"])
+    (original / "layout.json").write_bytes(b'["bare","layout"]')
+    with pytest.raises(ValueError, match="pin map differs"):
+        product._product(original, original, False)
     del files["pads/index.html"]
     with pytest.raises(ValueError, match="incomplete product guide"):
         package._product(*build("missing", files))

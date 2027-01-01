@@ -285,7 +285,9 @@ def aggregate(header, groups):
     valid = [g for g in groups if g["valid"]]
     require([g["order"] for g in valid] == list(ORDERS), "both complete clean orders are required")
     rows = [r for g in groups for r in g["runs"]]
-    require(len({r["take"] for r in rows}) == len(rows), "reused JVM across groups")
+    require(len({r["take"] for r in rows}) == len({r["files"]["raw.json"] for r in rows})
+            == len({r["sha256"] for r in rows}) == len(rows),
+            "reused JVM, raw capture or wallclock across groups")
     previous = raw.utc(header["selected_utc"])
     for row in rows:
         require(

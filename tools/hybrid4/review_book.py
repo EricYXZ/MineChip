@@ -109,6 +109,23 @@ def _timing(header, value):
                 header=value["header_sha256"])
 
 
+def _count_row(board):
+    """Keep the reference's old Boolean metric alongside the common site metric."""
+    from .physical_delta import _census
+
+    census = _census(board)
+    result = {}
+    for field in ("electrical", "proof"):
+        row = census[field]
+        result[field] = {k: row[k] for k in ("nodes", "forwarding", "fraction")}
+    result["split"] = [
+        census[lane]["classes"].get(op, 0)
+        for lane, op in (("binary", "BUF"), ("binary", "NOT"), ("strength", "BUF4"))
+    ]
+    result["remove"] = census["unary_only"][0]["remove_at_least"]
+    return result
+
+
 def _board(archive, ledger, spec, alias, key, files):
     binds = spec["bindings"]
     summary = spec["report"]
@@ -132,8 +149,10 @@ def _board(archive, ledger, spec, alias, key, files):
         fields = ("top", "status", "blocks", "volume", "size", "loads", "delay_rt", "pin_y",
                   "io_contacts", "samples_per_load", "state_bits", "output_bits", "checked_bits",
                   "socket_bits", "skew_gt", "period_gt", "chunks", "forwarding_fraction",
-                  "formal_fraction", "signoff_sha256", "layout_sha256", "archive_sha256")
+                  "formal_fraction", "signoff_sha256", "layout_sha256", "archive_sha256",
+                  "closure_sha256", "snapshot_sha256", "physical_graph_sha256")
         releases[label] = {k: board[k] for k in fields if k in board}
+        releases[label]["release_sha256"] = path(label)["sha256"]
         if board.get("census", {}).get("physical"):
             physical = board["census"]["physical"]
             releases[label]["physical"] = {
@@ -173,6 +192,9 @@ def _board(archive, ledger, spec, alias, key, files):
         value = read(mode)
         header = json.loads(part(mode, "header.json", value["header_sha256"]))
         _check_meter_worlds(mode, header["boards"], releases)
+        if mode == "reference" and all("census" in x for x in header["boards"].values()):
+            row["census"] = [_count_row(header["boards"][side]) for side in "AB"]
+            row["census"].append(_count_row(read("package")["board"]))
         row["trials"][mode] = dict(_timing(header, value), receipt_sha256=path(mode)["sha256"])
         for group in value["groups"]:
             filename = kit._safe(path(mode)["path"] + "/" + group["id"] + "/result.json")

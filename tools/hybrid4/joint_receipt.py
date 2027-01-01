@@ -156,7 +156,7 @@ def _independent_runs(headers, data, *, full):
              "finished": ("base", "package")}
     require(set(headers) == set(roles) or (not full and set(headers) == {"reference", "packaging"}),
             "incomplete crossover campaign")
-    identities, windows, takes, captures = {}, [], set(), set()
+    identities, windows, takes, captures, wallclocks = {}, [], set(), set(), set()
     for tag, pair in roles.items():
         if tag not in headers:
             continue
@@ -184,11 +184,13 @@ def _independent_runs(headers, data, *, full):
         for row in rows:
             start, stop = utc(row["start_utc"]), utc(row["end_utc"])
             capture = row["files"]["raw.json"]
-            require(row["take"] not in takes and capture not in captures and previous < start < stop
+            require(row["take"] not in takes and capture not in captures
+                    and row["sha256"] not in wallclocks and previous < start < stop
                     and row["source_sha256"] == head["world_sha256"][row["board"]],
                     "reused crossover launch, overlapping take or changed starting world")
             takes.add(row["take"])
             captures.add(capture)
+            wallclocks.add(row["sha256"])
             previous = stop
         windows.append((utc(record["first_utc"]), previous))
     require(all(len({v[i] for v in identities.values()}) == len(identities) for i in (0, 1, 2)),

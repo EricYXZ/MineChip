@@ -20,6 +20,8 @@ def _group(order, begin=1):
         rows.append(
             dict(
                 take=f"take_{n}",
+                files={"raw.json": f"capture_{n}"},
+                sha256=f"wallclock_{n}",
                 order=i,
                 board=k,
                 edges=186,
@@ -92,6 +94,24 @@ def test_reversed_order_is_not_relabelled_and_invalid_groups_are_never_scored():
     altered["runs"][0]["neighbor_calls"] += 1
     with pytest.raises(ValueError, match="baseline activity"):
         lab.aggregate(_header(), [altered, b])
+
+
+@pytest.mark.parametrize("key", ["raw", "wallclock"])
+@pytest.mark.parametrize("dirty", [False, True])
+def test_different_take_names_do_not_make_repeated_captures_independent(key, dirty):
+    groups = [_group("ABBA"), _group("BAAB", 5)]
+    if dirty:
+        retry = _group("ABBA", 10)["runs"]
+        retry[0]["clean"] = False
+        groups.insert(0, lab.group("ABBA", retry))
+    one, two = groups[0]["runs"][0], groups[-1]["runs"][1]
+    assert one["board"] == two["board"] and one["take"] != two["take"]
+    if key == "raw":
+        two["files"]["raw.json"] = one["files"]["raw.json"]
+    else:
+        two["sha256"] = one["sha256"]
+    with pytest.raises(ValueError, match="reused JVM"):
+        lab.aggregate(_header(), groups)
 
 
 def test_launch_identity_and_source_maps_must_agree():

@@ -65,6 +65,7 @@ def guide(record):
         r"例如 .\Replay.cmd --work-dir D:\Temp。程序只清理由它创建的临时子目录。",
         "重放成功表示复现原裁决。失败、作废和退回重设计的案例仍保留原状态。",
         "使用 Replay.cmd --list 查看可选项。单项复核可在包名后给出 --case 及项目名称。",
+        "选中板级名称时会核查关联的实测与证明。查看整卷历史、早期失败及独立诊断请不带 --case。",
         "",
     ]
     for label, row in record["archives"].items():

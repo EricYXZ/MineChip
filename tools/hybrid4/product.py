@@ -25,6 +25,8 @@ def _product(folder, release, packaged):
             and board["layout_sha256"] == signed["bindings"]["layout.json"]
             == digest(folder / "layout.json") and ("io_package" in seal) == packaged
             and seal["game"] == "PASS", "unverified or unrelated world release")
+    require(digest(folder / "pin-map.json") == signed["bindings"]["pin-map.json"],
+            "construction pin map differs from signed contacts")
     files = {}
     world = folder / (board["top"] + ".zip")
     require(world.parent == folder and not world.is_symlink() and

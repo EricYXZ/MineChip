@@ -30,6 +30,7 @@ from . import (
     chip_lab_raw as raw,
     chip_lab_release as history,
     lab_io as io,
+    monitored_cli,
 )
 
 LEGACY_FORMAT = "minechip/hybrid-blind-flash-1"
@@ -365,25 +366,14 @@ def _inventory(local, dest):
 
 
 def _capture(project, source, trial):
-    """Invoke the public CLI function once. Keep all attempts and never reuse the ZIP."""
+    """Invoke the public CLI once. Keep all attempts and never reuse the ZIP."""
     base = ROOT / "build/lab"
     seen = {p.name for p in base.glob("flash_*")}
     host = QuietHost()
     with TemporaryDirectory(prefix="blind-program-") as scratch:
         target = Path(scratch) / "burn"
         try:
-            with host:
-                flash.main(
-                    [
-                        str(project),
-                        str(source),
-                        "--out",
-                        str(target),
-                        "--world",
-                        "--check",
-                        str(EDGES),
-                    ]
-                )
+            monitored_cli.flash(host, project, source, target, EDGES)
         finally:
             save(trial / "host.json", host.record)
             for k in (*RAW, *META, "firmware/program.hex"):

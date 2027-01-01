@@ -210,6 +210,14 @@ function exposure() {
     ...[['外部路径 · RT','delay_rt'],['实际时钟偏斜 · GT','skew_gt'],['闭合证明 · 位','checked_bits'],['开放 ROM · 位','socket_bits'],['每轮样本','samples_per_load']].map(([k,v])=>[k,fmt(a[v]),fmt(b[v])]),
     ['实物转发占比',pct(a.forwarding_fraction),pct(b.forwarding_fraction)],['展开图 BUF+NOT',pct(a.formal_fraction),pct(b.formal_fraction)]];
   html+=article('证明与实物',table(['指标','裸片','成品'],proofs)+caption('声明置换 '+fmt(c.identifiers)+' 个。'+(c.blind?'盲刷写 '+fmt(c.blind.edges)+' 拍，'+escapeText(results[c.blind.status]||c.blind.status)+'。':'')+(c.repeat?'独立哈希种子复编已核对。':'')));
+  if(c.census) {
+    const labels=['Weave 3','Weave 4 裸片','Weave 4 成品'];
+    const amounts=c.census.map((r,i)=>[labels[i],...r.split.map(v=>fmt(v)),
+      fmt(r.electrical.forwarding)+' / '+fmt(r.electrical.nodes),pct(r.electrical.fraction),pct(r.proof.fraction)]);
+    let note='三版都按同一套器件位置规则重新统计。证明图会展开四位运算，末列仅供核对。';
+    if(c.role==='full'&&c.census[1].remove>0)note+=' 假设非转发器件数固定，裸片要降到 85%，至少要减少 '+fmt(c.census[1].remove)+' 个转发器件。';
+    html+=article('同口径转发对照',table(['实物','BUF','NOT','BUF4','转发 / 数据器件','物理占比','证明图占比'],amounts)+caption(note));
+  }
   if(a.physical && b.physical) {
     const data=[];
     for(const [key,label] of [['binary','1-bit 二值'],['strength','4-bit 强度']]){
@@ -289,7 +297,7 @@ function evidence(){
   const ci=db.checks;
   const checks=ci?article('仓库门禁','<p>全仓 pytest 通过 '+fmt(ci.pytest.passed)+' 项，跳过 '+fmt(ci.pytest.skipped)+' 项，失败 '+fmt(ci.pytest.failures)+' 项，错误 '+fmt(ci.pytest.errors)+' 项。</p>'+
     caption('源码版本 <code>'+escapeText(ci.commit)+'</code>。此项只验证软件仓库，实机性能另行裁决。'),badge('PASS')):'';
-  $('ledger').innerHTML=coverage()+checks+article('离线重放','<p>本板的签核关联使用 <code>.\\Replay.cmd '+escapeText(b.kit)+' --case '+escapeText(b.name)+'</code>。'+(db.shipped?'在解压后的 replay 目录中执行，保留 evidence 子目录。':'完整解压播放器，和证据 ZIP 放在一起。')+'</p>'+links)
+  $('ledger').innerHTML=coverage()+checks+article('离线重放','<p>本板的签核关联使用 <code>.\\Replay.cmd '+escapeText(b.kit)+' --case '+escapeText(b.name)+'</code>。'+(db.shipped?'在解压后的 replay 目录中执行，保留 evidence 子目录。':'完整解压播放器，和证据 ZIP 放在一起。')+' 复核整卷的早期尝试和独立诊断时，去掉 <code>--case</code> 及其后的名称。</p>'+links)
     +article('逐项裁决','<div id="matches"></div>',selector);
   $('choice').value=state.filter;$('search').value=state.search;
   $('choice').onchange=e=>{state.filter=e.target.value;filterRows()};

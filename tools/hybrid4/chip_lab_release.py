@@ -7,12 +7,11 @@ from pathlib import Path
 import re
 
 from minechip.paths import ROOT
-from rededa import weave
 from rededa.export import runtime
 from tools.quiet_host import QuietHost, clean_record
 from tools.weave3_micro.meter import digest, require, save
 
-from . import chip_lab_board as boards, chip_lab_raw as raw, lab_io as io
+from . import chip_lab_board as boards, chip_lab_raw as raw, lab_io as io, monitored_cli
 
 _LAB = re.compile(r"(fab|placed|reloaded|osc|cold|retention|retained)_[0-9a-f]{10}(?:_retry)?")
 
@@ -65,8 +64,7 @@ def _publish(project, folder):
         before = set()
     host = QuietHost()
     try:
-        with host:
-            weave.release(project, install=False, runs=2)
+        monitored_cli.release(host, project)
     finally:
         save(folder / "host.json", host.record)
         _collect(folder, before)

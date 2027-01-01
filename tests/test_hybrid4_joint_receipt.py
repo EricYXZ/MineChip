@@ -235,7 +235,7 @@ def _comparisons():
                 name = f"{tag}-{ordinal}"
                 group["runs"].append(dict(
                     board=key, pid=1, take=name, source_sha256=head["world_sha256"][key],
-                    files={"raw.json": "raw-" + name},
+                    files={"raw.json": "raw-" + name}, sha256="wallclock-" + name,
                     start_utc=at(2 * ordinal + 1), end_utc=at(2 * ordinal + 2),
                 ))
         data[tag] = dict(mode=mode, groups=groups, first_utc=at(1), last_utc=at(24))
@@ -312,7 +312,7 @@ def test_distinct_assemblies_cannot_all_claim_the_same_extracted_world():
         joint._independent_runs(heads, data, full=True)
 
 
-@pytest.mark.parametrize("field", ["take", "raw"])
+@pytest.mark.parametrize("field", ["take", "raw", "wallclock"])
 @pytest.mark.parametrize("dirty", [False, True])
 def test_relabelled_or_dirty_take_is_not_an_independent_comparison(field, dirty):
     heads, data = _comparisons()
@@ -321,6 +321,8 @@ def test_relabelled_or_dirty_take_is_not_an_independent_comparison(field, dirty)
     runs = [data[tag]["groups"][index]["runs"][1] for tag in ("packaging", "finished")]
     if field == "take":
         runs[1]["take"] = runs[0]["take"]
+    elif field == "wallclock":
+        runs[1]["sha256"] = runs[0]["sha256"]
     else:
         runs[1]["files"]["raw.json"] = runs[0]["files"]["raw.json"]
     with pytest.raises(ValueError, match="reused crossover"):

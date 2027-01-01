@@ -18,12 +18,17 @@ from zipfile import ZipFile, ZIP_DEFLATED, ZIP_STORED
 from minechip.paths import ROOT
 from tools.check_repository import staged
 from tools.weave3_micro.meter import digest, require
-from . import acceptance_matrix, evidence_kit as kit, lab_io as io, review_book, rom_review
+from . import acceptance_matrix, evidence_kit as kit, lab_io as io, portable_inventory, review_book, rom_review
 
 
 FORMAT = "minechip/portable-set-1"
 INDEX = "inventory.json"
 REPORT = "docs/weave4-picorv32-comparison.md"
+CHECK = (
+    '@echo off\r\nsetlocal\r\n'
+    '"%~dp0replay\\python\\python.exe" -I -B -X utf8 -u "%~dp0verify-delivery.py" %*\r\n'
+    'set "rc=%errorlevel%"\r\nif "%~1"=="" pause\r\nexit /b %rc%\r\n'
+).encode("ascii")
 
 
 def _item(name):
@@ -107,6 +112,10 @@ def _product(path, pair, *others):
             require(header["files"].get(world, {}).get("sha256") == board["archive_sha256"]
                     and header["files"].get(proof, {}).get("sha256") == board["signoff_sha256"],
                     "measured and packaged worlds differ")
+        from . import product_proof
+
+        pair = product_proof.observation(header, rows)
+        product_proof.verify(z, header, pair)
         needed = {"pads/index.html", "pads/contacts.json"}
         projections = [row["views"] for row in rows if row["views"]]
         if projections:
@@ -152,7 +161,10 @@ def _readme(db, head):
         rows.extend(["", "仅保留测量证据的历史实物", ""])
         rows.extend(f"{r['kit']}/{r['name']} · {r['grade']}" for r in db["unmatched_boards"])
     rows.extend(["", "Windows x64 离线复核", "",
-                 "先运行 replay/Check.cmd 核对各证据卷，再运行 replay/Replay.cmd 重新计算原裁决。",
+                 "解压前用 PowerShell 的 Get-FileHash 核对整包 SHA-256，参照随包提供的独立摘要。",
+                 "解压后双击 CheckAll.cmd 可复核清单中的施工包、图纸、源代码、重放器与证据卷。",
+                 "还可从终端运行 CheckAll.cmd --inventory-sha256 并附上独立摘要中的 inventory_sha256。",
+                 "运行 replay/Check.cmd 核对各证据卷内部文件，再运行 replay/Replay.cmd 重新计算原裁决。",
                  "逐卷命令见 replay/README.txt。重放成功表示原裁决可复核，淘汰项仍为淘汰。",
                  "原始试验含拒绝和无效记录。没有把不洁净的尝试计入汇总。",
                  "inventory.json 列出本包其他每个文件的长度和 SHA-256。",
@@ -210,6 +222,8 @@ def issue(player, products, dest):
     catalog_file = home / "catalog.json"
     catalog = io.read(catalog_file)
     db = review_book.books(catalog_file, products, require_products=True)
+    require(db["acceptance"]["complete_evidence"] is True,
+            "incomplete evidence for final delivery: need all components, families and products")
     holder = io.read(home.with_suffix(".sha256.json"))
     full = home.with_suffix(".zip")
     require(digest(full) == holder["sha256"] and holder["catalog"] == digest(catalog_file),
@@ -223,6 +237,8 @@ def issue(player, products, dest):
     with ZipFile(dest, "x", allowZip64=True, compresslevel=5) as z:
         _copy(z, entries, "index.html", page)
         _copy(z, entries, "README.txt", _readme(db, gate["commit"]))
+        _copy(z, entries, "CheckAll.cmd", CHECK)
+        _copy(z, entries, "verify-delivery.py", Path(portable_inventory.__file__))
         _copy(z, entries, "acceptance.json", kit._text(db["acceptance"]))
         _copy(z, entries, "acceptance.csv", acceptance_matrix.sheet(db["acceptance"]))
         with ZipFile(full) as pack:
@@ -254,11 +270,13 @@ def issue(player, products, dest):
         _source(z, entries, gate["commit"])
         meta = dict(format=FORMAT, baseline=io.BASE, gates=gate, products=issued, files=entries,
                     unmatched_products=db["unmatched_products"], unmatched_boards=db["unmatched_boards"])
-        z.writestr(_item(INDEX), kit._text(meta))
+        inventory = kit._text(meta)
+        z.writestr(_item(INDEX), inventory)
     stamp = digest(dest)
     require(verify(dest, stamp) == meta, "delivery inventory did not round-trip")
     return io.freeze(dest.with_suffix(".sha256.json"),
                      dict(format=FORMAT, commit=gate["commit"], bytes=dest.stat().st_size, sha256=stamp,
+                          inventory_sha256=sha256(inventory).hexdigest(),
                           kits=len(catalog["archives"]), products=issued, members=len(entries)+1), False)
 
 

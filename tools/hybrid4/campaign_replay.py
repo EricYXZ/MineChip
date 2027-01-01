@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import argparse
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 
 from tools.weave3_micro.meter import digest, require
 from . import diagnostic_replay, lab_io as io
@@ -230,6 +231,43 @@ def replay(root, record):
     return status
 
 
+def _board_cases(trials, bindings):
+    """Recheck the whole attempt chain of each bound release or family meter.
+
+    The winning attempt is a link dependency. Earlier discarded attempts
+    live beside it in the same trial ledger, under sequential filenames.
+    An unrelated board may use the same local numbering.
+    """
+    members = {v for k, v in bindings.items() if k != "role"}
+    require(members <= trials.keys(), "unverified trial dependency")
+    paths = {}
+    for name, row in trials.items():
+        path = PurePosixPath(row["path"])
+        require(path not in paths, "multiple trial names for one receipt")
+        paths[path] = name
+    for name in sorted(members):
+        mode = trials[name]["protocol"]
+        if mode not in ("release", "family-meter"):
+            continue
+        path = PurePosixPath(trials[name]["path"])
+        pattern = r"(meter)-(\d{2})" if mode == "family-meter" else r"(bare|packaged|release)-(\d{3})"
+        match = re.fullmatch(pattern, path.name)
+        if match is None:
+            continue
+        prefix, number = match.groups()
+        require(int(number) > 0, "invalid opening attempt")
+        for i in range(1, int(number)):
+            before = path.with_name(f"{prefix}-{i:0{len(number)}d}")
+            require(before in paths, f"missing earlier trial at {before}")
+            old = trials[paths[before]]
+            alternatives = {("failed", "FAILED")} if mode == "family-meter" else {
+                ("release", "INVALID"), ("failed", "FAILED")}
+            require((old["protocol"], old["status"]) in alternatives,
+                    "cannot hide an earlier completed trial")
+            members.add(paths[before])
+    return members
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("root", type=Path)
@@ -245,9 +283,7 @@ def main(argv=None):
     require(selected and selected <= (plan["trials"].keys() | links.keys()),
             "empty or unknown trial selection")
     for name in links.keys() & selected:
-        members = {v for k, v in links[name]["bindings"].items() if k != "role"}
-        require(members <= plan["trials"].keys(), "unverified trial dependency")
-        selected.update(members)
+        selected.update(_board_cases(plan["trials"], links[name]["bindings"]))
     for name, row in plan["trials"].items():
         if name in selected:
             replay(root, row)
