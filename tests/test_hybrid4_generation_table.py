@@ -4,12 +4,12 @@ from copy import deepcopy
 
 import pytest
 
-from minechip.paths import ROOT
 from tools.hybrid4 import generation_table as chart
+from tools.hybrid4.published_cpu import REPORT
 
 
 def _case():
-    report = (ROOT / "docs/weave4-picorv32-comparison.md").read_bytes()
+    report = REPORT.read_bytes()
     header, rows = chart._matrix(report)
     a = chart._published(header, rows, 4)
     a.update(hz=2.30011, calls_per_cycle=521769.65833)
@@ -59,3 +59,50 @@ def test_three_comparisons_and_actual_signed_baseline_are_required():
     board["trials"]["reference"]["metrics"]["A"]["calls_per_cycle"] += 2
     with pytest.raises(ValueError):
         chart.read(source, board)
+
+
+def _summary():
+    """A public summary identifies exact unrounded observations and discarded groups."""
+    from tools.hybrid4.published_cpu import FORMAT
+
+    chips = [dict(signoff_sha256=k*64, chunks=99, status="CLOSED") for k in "abc"]
+    attempts = [dict(id="ABBA-001", valid=False), dict(id="ABBA-002", valid=True),
+                dict(id="BAAB-001", valid=True)]
+    trials, comparisons = {}, {}
+    for key in ("reference", "packaging", "finished"):
+        values = dict(metrics={"B": {"hz": 1.23000403}}, status="REDESIGN", gates={"target": False})
+        trials[key] = dict(values, attempts=attempts)
+        comparisons[key] = dict(values, attempts=["ABBA-001", "ABBA-002", "BAAB-001"],
+                                scored=["ABBA-002", "BAAB-001"])
+    row = dict(identifiers=247, repeat=99, trials=deepcopy(trials))
+    result = dict(format=FORMAT, base=chart.io.BASE, hash_seeds=[100, 99], blind=[40, 40],
+                  clock_edges=240, boards=[k*64 for k in "abc"], loaded=[99]*3,
+                  closure=["CLOSED"]*3, identifiers=247, comparisons=comparisons)
+    return {"result": result}, row, chips
+
+
+@pytest.mark.parametrize("fault", ["baseline", "bare", "package", "seed", "hz", "attempt", "verdict", "gate"])
+def test_current_batch_requires_all_signatures_and_the_exact_measurement(fault):
+    summary, row, chips = _summary()
+    assert chart.matches(summary, row, chips)
+    if fault in ("baseline", "bare", "package"):
+        chips[("baseline", "bare", "package").index(fault)]["signoff_sha256"] = "8"*64
+    if fault == "seed":
+        row["repeat"] = 100
+    if fault == "hz":
+        row["trials"]["finished"]["metrics"]["B"]["hz"] += 1e-8
+    if fault == "attempt":
+        row["trials"]["packaging"]["attempts"].pop(0)
+    if fault == "verdict":
+        row["trials"]["reference"]["status"] = "PASS"
+    if fault == "gate":
+        row["trials"]["reference"]["gates"]["target"] = 0
+    assert not chart.matches(summary, row, chips)
+
+
+@pytest.mark.parametrize("field,value", [("blind", [40]), ("clock_edges", 120), ("hash_seeds", [99, 99])])
+def test_incomplete_publication_cannot_designate_current_hardware(field, value):
+    summary, row, chips = _summary()
+    summary["result"][field] = value
+    with pytest.raises(ValueError, match="qualification"):
+        chart.matches(summary, row, chips)

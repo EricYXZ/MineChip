@@ -17,6 +17,7 @@ const stageNames = {'alu-8':'M1 · 8 位 ALU','alu-32':'M1 · 32 位 ALU',ram:'M
 const state = {page:'measures',board:0,mode:'',view:'oblique',logs:'all',search:'',filter:'all',order:'name',ascending:true};
 const current = () => db.boards[state.board];
 const trial = () => current().trials[state.mode];
+const cpuBatch = r => (r.current?'本期':'历史')+' · '+r.kit+'/'+r.name;
 const names = () => ['packaging','meter'].includes(state.mode) ? ['Weave 4 裸片','Weave 4 成品'] : ['Weave 3',state.mode==='finished'?'Weave 4 成品':'Weave 4 裸片'];
 function badge(v) {
   const color = ['REJECT','REDESIGN','FAIL','FAILED'].includes(v) ? 'negative' : ['PASS','CLOSED','PROVED'].includes(v) ? 'positive' : '';
@@ -162,7 +163,11 @@ function generations() {
         '<b>'+fmt(value,digits)+'</b></div>';
     }).join('');
   }
-  const target=article('五代同源对照','<div id="eraPlot" aria-live="polite"></div>'+
+  const receipts=[['本卷对比报告',c.history.report_sha256],['仓库对比报告',c.history.repository_report_sha256],
+    ['仓库实测摘要',c.history.summary_sha256]].filter(([,hash])=>hash);
+  const origin='<details><summary>'+escapeText(cpuBatch(c))+' · 报告校验</summary>'+
+    receipts.map(([name,hash])=>'<p class="integrity">'+name+' SHA-256　<code>'+escapeText(hash)+'</code></p>').join('')+'</details>';
+  const target=article('五代同源对照','<div id="eraPlot" aria-live="polite"></div>'+origin+
     caption('前四行取自历史批次，空缺的指标保留为无数据。同批 Weave 3 来自裸片对照组，成品使用另一组独立测量。提速判定只使用上方所选的一组配对。'),selector);
   return {target,plot};
 }
@@ -276,7 +281,8 @@ function coverage(){
   if(!m)return '';
   const rows=m.hardware.map(d=>{
     const rec=d.comparisons, direct=rec.meter||rec.packaging;
-    const label=escapeText(d.top);
+    const typed=db.boards.find(r=>r.kit===d.kit&&r.name===d.name&&r.history);
+    const label=escapeText(d.top)+(typed?'<span class="sub">'+escapeText(cpuBatch(typed))+'</span>':'');
     const source=Object.values(rec).reduce((n,k)=>n+k.launches,0);
     return [label,fmt(d.bare),fmt(d.package),fmt(d.checked),
       fmt(d.bare_loads)+' / '+fmt(d.package_loads),fmt(d.terminals)+' · Y='+fmt(d.y),
@@ -353,13 +359,16 @@ function exportRuns(){
   }));
   const csv=rows.map(row=>row.map(item=>{let s=String(item);if(/^[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'}).join(',')).join('\r\n')+'\r\n';
   const url=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv;charset=utf-8'}));
-  const a=document.createElement('a');a.href=url;a.download=current().name+'-'+state.mode+'.csv';a.click();
+  const a=document.createElement('a');a.href=url;
+  a.download=(current().history?current().kit+'-':'')+current().name+'-'+state.mode+'.csv';a.click();
   setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
 function start(){
   if(!db.boards.length)throw new Error('missing data');
-  $('design').innerHTML=options(db.boards.map((r,i)=>[i,r.top+(r.default?'':' · '+r.name)+
-    (r.default&&db.boards.some((q,j)=>j!==i&&q.default&&q.top===r.top)?' · '+r.name:'')]));
+  $('design').innerHTML=options(db.boards.map((r,i)=>[i,r.top+(r.history?' · '+cpuBatch(r):
+    !r.default||db.boards.some((q,j)=>j!==i&&q.default&&q.top===r.top)?' · '+r.name:'')]));
+  state.board=Math.max(0,db.boards.findIndex(r=>r.current===true));
+  $('design').value=String(state.board);
   $('design').onchange=e=>{state.board=Number(e.target.value);changeBoard()};
   $('comparison').onchange=e=>{state.mode=e.target.value;state.logs='all';show(state.page)};
   document.addEventListener('click',e=>{

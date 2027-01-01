@@ -12,6 +12,14 @@ from math import prod
 import re
 
 from tools.weave3_micro.meter import require
+from . import lab_io as io
+
+
+def publication_paths():
+    """Use exactly the repository paths of the CPU receipt publisher."""
+    from .published_cpu import DEFAULT, REPORT, ROOT
+
+    return REPORT.relative_to(ROOT).as_posix(), (DEFAULT / "summary.json").relative_to(ROOT).as_posix()
 
 
 def _number(text):
@@ -90,3 +98,38 @@ def read(source, board, *, final=False):
                     and abs(_number(number) - value) <= 0.5 * 10**(-places - 2*percent) + 1e-12,
                     f"report differs from raw bare observation for {row[0]}")
     return dict(previous=prior, report_sha256=sha256(source).hexdigest(), final=final)
+
+
+def checked(source, board, chips, results):
+    """Validate the five generations and all four tables of this measurement."""
+    from . import published_tables
+
+    history = read(source, board, final=True)
+    geometry = board["geometry"]
+    package = dict(geometry, frame_blocks=geometry["frame"],
+                   functional_blocks=geometry["wired"]["blocks"])
+    published_tables.check(source, chips, package, results)
+    return history
+
+
+def matches(publication, board, chips):
+    """Identify the published measurement even when the same worlds ran twice."""
+    from .published_cpu import FORMAT
+
+    result = publication.get("result", {})
+    require(result.get("format") == FORMAT and result.get("base") == io.BASE,
+            "invalid published CPU summary")
+    seeds = result.get("hash_seeds")
+    require(isinstance(seeds, list) and len(seeds) == 2 and all(type(v) is int for v in seeds)
+            and seeds[0] != seeds[1] and result.get("clock_edges") == 240
+            and result.get("blind") == [40, 40], "incomplete published CPU qualification")
+    comparisons = {}
+    for mode, trial in board["trials"].items():
+        groups = trial["attempts"]
+        comparisons[mode] = dict(status=trial["status"], metrics=trial["metrics"],
+                                 gates=trial["gates"], attempts=[g["id"] for g in groups],
+                                 scored=[g["id"] for g in groups if g["valid"]])
+    projection = dict(boards=[b["signoff_sha256"] for b in chips],
+                      loaded=[b["chunks"] for b in chips], closure=[b["status"] for b in chips],
+                      identifiers=board["identifiers"], comparisons=comparisons)
+    return board["repeat"] == seeds[1] and io.sha(projection) == io.sha({k: result.get(k) for k in projection})

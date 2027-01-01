@@ -15,9 +15,9 @@ from pathlib import Path
 import re
 from zipfile import ZipFile
 
-from minechip.paths import WEB
+from minechip.paths import ROOT, WEB
 from tools.weave3_micro.meter import digest, require
-from . import chip_lab, evidence_kit as kit, family_meter, lab_io as io
+from . import chip_lab, evidence_kit as kit, family_meter, generation_table, lab_io as io
 
 
 def _uri(data, mime):
@@ -140,10 +140,10 @@ def _board(archive, ledger, spec, alias, key, files):
         rec = path(kind)
         return json.loads(part(kind, kit.RECEIPTS[rec["protocol"]], rec["sha256"]))
 
-    releases = {}
+    releases, closed = {}, {}
     for label in ("bare", "package"):
         data = read(label)
-        board = data["board"]
+        board = closed[label] = data["board"]
         require(data["clean"] and data["status"] == board["status"] == "CLOSED"
                 and board["loads"] == 2, "board is not a released snapshot")
         fields = ("top", "status", "blocks", "volume", "size", "loads", "delay_rt", "pin_y",
@@ -186,12 +186,18 @@ def _board(archive, ledger, spec, alias, key, files):
         row["rom"] = rom_review.pair(rom("bare"), rom("package"))
     if "hash_seed" in binds:
         row["repeat"] = read("hash_seed")["hash_seed"]
+    heads, results = {}, {}
     for mode in ("finished", "reference", "packaging", "meter"):
         if mode not in binds:
             continue
         value = read(mode)
         header = json.loads(part(mode, "header.json", value["header_sha256"]))
         _check_meter_worlds(mode, header["boards"], releases)
+        if binds["role"] == "full":
+            require(header["mode"] == ("packaging" if mode == "packaging" else "baseline")
+                    and header["game"] == "Java 26.4" and header["base"] == io.BASE
+                    and header["edges"] == 240 and header["split"] == 120, "wrong CPU experiment")
+        heads[mode], results[mode] = header["boards"], value
         if mode == "reference" and all("census" in x for x in header["boards"].values()):
             row["census"] = [_count_row(header["boards"][side]) for side in "AB"]
             row["census"].append(_count_row(read("package")["board"]))
@@ -202,6 +208,15 @@ def _board(archive, ledger, spec, alias, key, files):
                     "group differs from its own original receipt")
     if binds["role"] == "full":
         row["shapes"] = summary["shape_gate"]
+        require(set(heads) == {"finished", "reference", "packaging"}, "missing CPU comparison")
+        base = heads["reference"]["A"]
+        bare, package = closed["bare"], closed["package"]
+        expected = dict(reference={"A": base, "B": bare}, packaging={"A": bare, "B": package},
+                        finished={"A": base, "B": package})
+        require(io.sha(heads) == io.sha(expected), "different signed CPU worlds")
+        row["baseline_signoff_sha256"] = base["signoff_sha256"]
+        # Only the digests and checked display data belong in the exported JSON.
+        row["_evidence"] = (base, bare, package), results
     if "views" in binds:
         index = read("views")
         require([b["signoff_sha256"] for b in index["boards"][1:]]
@@ -221,11 +236,17 @@ def _board(archive, ledger, spec, alias, key, files):
 def _record(matched, row):
     """Coalesce aliases only when every displayed observation is identical."""
     previous = matched.setdefault(_world_key(_worlds(row)), [])
-    ignored = {"kit", "name", "default", "aliases"}
+    ignored = {"kit", "name", "default", "aliases", "history"}
     for old in previous:
         if ({k: v for k, v in old.items() if k not in ignored}
                 != {k: v for k, v in row.items() if k not in ignored}):
             continue
+        if "history" in row:
+            # An identical receipt can be reissued with edited explanatory prose.
+            # Retain both volume digests without counting the launches twice.
+            a, b = old["history"], row["history"]
+            require(a["previous"] == b["previous"], "conflicting histories for one CPU observation")
+            a["sources"].update(b["sources"])
         if row["default"] and not old["default"]:
             old["aliases"].append(dict(name=old["name"], kit=old["kit"]))
             old.update(row)
@@ -254,11 +275,44 @@ def _match_products(matched, products):
     return unused
 
 
+def _publication(final):
+    """Read a single repository snapshot across all volumes in this review."""
+    report_name, summary_name = generation_table.publication_paths()
+    path = ROOT / summary_name
+    if not final and not path.is_file():
+        return None, None
+    require(path.is_file(), "missing published CPU summary")
+    report = ROOT / report_name
+    require(not final or report.is_file(), "missing repository CPU report")
+    return path.read_bytes(), report.read_bytes() if final else None
+
+
+def _history(archive, files, row, publication):
+    name, _ = generation_table.publication_paths()
+    entry = files.get(name, {})
+    require(isinstance(entry, dict) and entry.get("sha256") and archive.namelist().count(name) == 1,
+            "missing or ambiguous archived CPU report")
+    source = _body(archive, name, entry["sha256"])
+    require(entry.get("bytes") == len(source), "wrong archived CPU report size")
+    chips, results = row.pop("_evidence")
+    history = row["history"] = generation_table.checked(source, row, chips, results)
+    history["sources"] = {row["kit"]: history["report_sha256"]}
+    summary, report = publication
+    row["current"] = bool(summary and generation_table.matches(json.loads(summary), row, chips))
+    if row["current"]:
+        history["summary_sha256"] = sha256(summary).hexdigest()
+        if report is not None:
+            current = generation_table.checked(report, row, chips, results)
+            require(history["previous"] == current["previous"], "rewritten historical CPU columns")
+            history["repository_report_sha256"] = current["report_sha256"]
+
+
 def books(catalog, products, *, require_products=False):
     """Preserve every distinct measurement, including older decisions on the same hardware."""
     catalog = Path(catalog)
     source = io.read(catalog)
     issued, ledger_rows, matched, parts = {}, [], {}, {}
+    publication = None
     for key, volume in source["archives"].items():
         file = catalog.parent.parent / kit._safe(volume["file"])
         require(digest(file) == volume["sha256"] and not volume["draft"]
@@ -279,24 +333,25 @@ def books(catalog, products, *, require_products=False):
                     parts = result["components"]
             for alias, spec in ledger.get("links", {}).items():
                 row = _board(z, ledger, spec, alias, key, manifest["files"])
+                if row["role"] == "full":
+                    if publication is None:
+                        publication = _publication(require_products)
+                    _history(z, manifest["files"], row, publication)
                 _record(matched, row)
     unused = _match_products(matched, products)
     boards = sorted((r for rows in matched.values() for r in rows), key=lambda r: (
-        {"full": 0, "medium": 1, "family": 2}[r["role"]], "finished" not in r["trials"],
-        not r["default"], r["top"], r["name"]))
+        not r.get("current"), {"full": 0, "medium": 1, "family": 2}[r["role"]],
+        "finished" not in r["trials"], not r["default"], r["top"], r["name"]))
     require(boards and all(row["trials"] for row in boards), "at least one complete comparison required")
+    if publication is not None:
+        current = [r for r in boards if r.get("current") and r["default"]]
+        require(len(current) <= 1, "ambiguous published CPU measurement")
+        require(current or not require_products, "missing published CPU measurement")
     missing = [dict(boards=_worlds(row), **_observation(row)) for row in boards if "product" not in row]
     if require_products:
         required = [r["kit"] + "/" + r["name"] for r in missing if r["default"]]
         require(not unused and any(row["default"] for row in boards) and not required,
                 f"missing or unmatched default products (trials={required}, files={unused})")
-    for row in boards:
-        if row["role"] == "full":
-            from minechip.paths import ROOT
-            from .generation_table import read
-
-            source = ROOT / "docs/weave4-picorv32-comparison.md"
-            row["history"] = read(source.read_bytes(), row, final=require_products)
     from . import acceptance_matrix
 
     result = dict(format="minechip/review-1", baseline=io.BASE, boards=boards, entries=ledger_rows,
