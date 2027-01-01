@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 from tools.weave3_micro.meter import digest, require
-from . import lab_io as io
+from . import boundary_replay, lab_io as io
 
 
 NAMES = {
+    **boundary_replay.NAMES,
     "interior-pad": "result.json",
     "measured-paths": "result.json",
     "physical-delta": "result.json",
@@ -44,6 +45,8 @@ NAMES = {
 
 
 def grade(mode, row):
+    if mode in boundary_replay.NAMES:
+        return boundary_replay.grade(mode, row)
     if mode == "interior-pad":
         require(row["format"] == "minechip/interior-pad-refusal-1" and row["status"] == "REJECT"
                 and row["hardware"] == "CLOSED" and row["scored"] is False
@@ -250,7 +253,9 @@ def replay(root, record, folder):
     mode = record["protocol"]
     got = io.read(folder / NAMES[mode])
     status = grade(mode, got)
-    if mode == "interior-pad":
+    if mode in boundary_replay.NAMES:
+        boundary_replay.replay(mode, folder, record, input_dir, got)
+    elif mode == "interior-pad":
         from . import exterior_reject
         require(exterior_reject.run(folder, input_dir("source"), replay=True) == got,
                 "different rejected surface")
