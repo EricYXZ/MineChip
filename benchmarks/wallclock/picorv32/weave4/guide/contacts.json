@@ -1,0 +1,635 @@
+{
+  "format": "minechip/physical-face-1",
+  "signoff": "878f7f95f8bedb14770aa4c163640334fa42d8f8943207fb1a1e9b8318fdb925",
+  "top": "pico_board",
+  "size": [
+    192,
+    296,
+    207
+  ],
+  "low": [
+    0,
+    -59,
+    -16
+  ],
+  "high": [
+    191,
+    236,
+    190
+  ],
+  "y": 85,
+  "contacts": [
+    {
+      "kind": "input",
+      "name": "reset",
+      "world": [
+        127,
+        85,
+        -16
+      ],
+      "local": [
+        127,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "input",
+      "name": "prog",
+      "world": [
+        109,
+        85,
+        -16
+      ],
+      "local": [
+        109,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "input",
+      "name": "boot_ram",
+      "world": [
+        103,
+        85,
+        -16
+      ],
+      "local": [
+        103,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "input",
+      "name": "stall",
+      "world": [
+        91,
+        85,
+        -16
+      ],
+      "local": [
+        91,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "input",
+      "name": "nibble[0]",
+      "world": [
+        85,
+        85,
+        -16
+      ],
+      "local": [
+        85,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "input",
+      "name": "nibble[1]",
+      "world": [
+        79,
+        85,
+        -16
+      ],
+      "local": [
+        79,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "input",
+      "name": "nibble[2]",
+      "world": [
+        73,
+        85,
+        -16
+      ],
+      "local": [
+        73,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "input",
+      "name": "nibble[3]",
+      "world": [
+        67,
+        85,
+        -16
+      ],
+      "local": [
+        67,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "clock",
+      "name": "clk",
+      "world": [
+        116,
+        85,
+        -16
+      ],
+      "local": [
+        116,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "run",
+      "name": "RUN",
+      "world": [
+        121,
+        85,
+        -16
+      ],
+      "local": [
+        121,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 3,
+      "delta_rt": 2
+    },
+    {
+      "kind": "output",
+      "name": "panel[0]",
+      "world": [
+        191,
+        85,
+        11
+      ],
+      "local": [
+        191,
+        144,
+        27
+      ],
+      "facing": "east",
+      "delay_rt": 4,
+      "delta_rt": 3
+    },
+    {
+      "kind": "output",
+      "name": "panel[1]",
+      "world": [
+        191,
+        85,
+        12
+      ],
+      "local": [
+        191,
+        144,
+        28
+      ],
+      "facing": "east",
+      "delay_rt": 8,
+      "delta_rt": 7
+    },
+    {
+      "kind": "output",
+      "name": "panel[2]",
+      "world": [
+        191,
+        85,
+        13
+      ],
+      "local": [
+        191,
+        144,
+        29
+      ],
+      "facing": "east",
+      "delay_rt": 11,
+      "delta_rt": 10
+    },
+    {
+      "kind": "output",
+      "name": "panel[3]",
+      "world": [
+        191,
+        85,
+        7
+      ],
+      "local": [
+        191,
+        144,
+        23
+      ],
+      "facing": "east",
+      "delay_rt": 16,
+      "delta_rt": 15
+    },
+    {
+      "kind": "output",
+      "name": "panel[4]",
+      "world": [
+        191,
+        85,
+        6
+      ],
+      "local": [
+        191,
+        144,
+        22
+      ],
+      "facing": "east",
+      "delay_rt": 20,
+      "delta_rt": 19
+    },
+    {
+      "kind": "output",
+      "name": "panel[5]",
+      "world": [
+        191,
+        85,
+        5
+      ],
+      "local": [
+        191,
+        144,
+        21
+      ],
+      "facing": "east",
+      "delay_rt": 23,
+      "delta_rt": 22
+    },
+    {
+      "kind": "output",
+      "name": "panel[6]",
+      "world": [
+        191,
+        85,
+        17
+      ],
+      "local": [
+        191,
+        144,
+        33
+      ],
+      "facing": "east",
+      "delay_rt": 26,
+      "delta_rt": 25
+    },
+    {
+      "kind": "output",
+      "name": "panel[7]",
+      "world": [
+        191,
+        85,
+        4
+      ],
+      "local": [
+        191,
+        144,
+        20
+      ],
+      "facing": "east",
+      "delay_rt": 30,
+      "delta_rt": 29
+    },
+    {
+      "kind": "output",
+      "name": "panel[8]",
+      "world": [
+        191,
+        85,
+        3
+      ],
+      "local": [
+        191,
+        144,
+        19
+      ],
+      "facing": "east",
+      "delay_rt": 33,
+      "delta_rt": 32
+    },
+    {
+      "kind": "output",
+      "name": "panel[9]",
+      "world": [
+        191,
+        85,
+        2
+      ],
+      "local": [
+        191,
+        144,
+        18
+      ],
+      "facing": "east",
+      "delay_rt": 37,
+      "delta_rt": 36
+    },
+    {
+      "kind": "output",
+      "name": "panel[10]",
+      "world": [
+        191,
+        85,
+        1
+      ],
+      "local": [
+        191,
+        144,
+        17
+      ],
+      "facing": "east",
+      "delay_rt": 40,
+      "delta_rt": 39
+    },
+    {
+      "kind": "output",
+      "name": "panel[11]",
+      "world": [
+        122,
+        85,
+        -16
+      ],
+      "local": [
+        122,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 15,
+      "delta_rt": 14
+    },
+    {
+      "kind": "output",
+      "name": "panel[12]",
+      "world": [
+        111,
+        85,
+        -16
+      ],
+      "local": [
+        111,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 16,
+      "delta_rt": 15
+    },
+    {
+      "kind": "output",
+      "name": "panel[13]",
+      "world": [
+        110,
+        85,
+        -16
+      ],
+      "local": [
+        110,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 15,
+      "delta_rt": 14
+    },
+    {
+      "kind": "output",
+      "name": "panel[14]",
+      "world": [
+        104,
+        85,
+        -16
+      ],
+      "local": [
+        104,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 15,
+      "delta_rt": 14
+    },
+    {
+      "kind": "output",
+      "name": "panel[15]",
+      "world": [
+        96,
+        85,
+        -16
+      ],
+      "local": [
+        96,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[16]",
+      "world": [
+        90,
+        85,
+        -16
+      ],
+      "local": [
+        90,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[17]",
+      "world": [
+        84,
+        85,
+        -16
+      ],
+      "local": [
+        84,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[18]",
+      "world": [
+        78,
+        85,
+        -16
+      ],
+      "local": [
+        78,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[19]",
+      "world": [
+        72,
+        85,
+        -16
+      ],
+      "local": [
+        72,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[20]",
+      "world": [
+        66,
+        85,
+        -16
+      ],
+      "local": [
+        66,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[21]",
+      "world": [
+        60,
+        85,
+        -16
+      ],
+      "local": [
+        60,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[22]",
+      "world": [
+        54,
+        85,
+        -16
+      ],
+      "local": [
+        54,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    },
+    {
+      "kind": "output",
+      "name": "panel[23]",
+      "world": [
+        48,
+        85,
+        -16
+      ],
+      "local": [
+        48,
+        144,
+        0
+      ],
+      "facing": "north",
+      "delay_rt": 14,
+      "delta_rt": 13
+    }
+  ],
+  "bare": {
+    "blocks": 596329,
+    "size": [
+      191,
+      296,
+      207
+    ],
+    "volume": 11702952,
+    "section_balance": 0.81056625,
+    "protrusion_ratio": 0.0,
+    "protruding_blocks": 0,
+    "occupied_ratio": 0.05095543,
+    "outline_fill": 0.74224144,
+    "loaded_chunks": 147
+  },
+  "finished": {
+    "blocks": 602667,
+    "size": [
+      192,
+      296,
+      207
+    ],
+    "volume": 11764224,
+    "section_balance": 0.81164247,
+    "protrusion_ratio": 0.0,
+    "protruding_blocks": 0,
+    "occupied_ratio": 0.05122879,
+    "outline_fill": 0.7627818,
+    "loaded_chunks": 147
+  },
+  "frame": 1541,
+  "opening": null,
+  "program_contacts": 1024,
+  "html_sha256": "b6c9684ea7c40ae29983c1db44c630b34d9c92409273007e93b63285ca51d43d"
+}

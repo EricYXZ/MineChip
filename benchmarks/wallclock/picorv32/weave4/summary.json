@@ -1,0 +1,226 @@
+{
+  "result": {
+    "format": "minechip/measured-cpu-summary-1",
+    "base": "0b6a9e002b8a0dbf20a0032a17056f906cd8bf35",
+    "contract": "00c14297b4d566d714f6b510dfc9948e35febe9f5bc845cd1c26f29c530608a0",
+    "clock_edges": 240,
+    "boards": [
+      "daaa6f6330f4da067fc90ab0b3ca250738ae27d2bcd53e9732d1bf765d35673b",
+      "838a5a4dedc8e246723013a3b3a40211fc5547ff333bbe69e3145b457042ae2d",
+      "878f7f95f8bedb14770aa4c163640334fa42d8f8943207fb1a1e9b8318fdb925"
+    ],
+    "blind": [
+      40,
+      40
+    ],
+    "identifiers": 247,
+    "hash_seeds": [
+      1729,
+      87211
+    ],
+    "comparisons": {
+      "reference": {
+        "status": "REDESIGN",
+        "metrics": {
+          "A": {
+            "blocks": 545726,
+            "volume": 11228508,
+            "chunks": 144,
+            "period_gt": 888,
+            "edges": 960,
+            "ticks": 854920,
+            "elapsed_ns": 173996389300,
+            "gt_per_s": 4913.435292763285,
+            "hz": 5.533147852210907,
+            "calls_per_cycle": 521769.6583333333,
+            "changes_per_cycle": 37898.38333333333,
+            "peak_per_gt": 1591,
+            "worst_jitter": 0.02767030478384037,
+            "repeatable": true
+          },
+          "B": {
+            "blocks": 596329,
+            "volume": 11702952,
+            "chunks": 147,
+            "period_gt": 1084,
+            "edges": 960,
+            "ticks": 1042728,
+            "elapsed_ns": 189582213300,
+            "gt_per_s": 5500.1362303432925,
+            "hz": 5.073926411755805,
+            "calls_per_cycle": 588977.1333333333,
+            "changes_per_cycle": 40642.92916666667,
+            "peak_per_gt": 1591,
+            "worst_jitter": 0.011858803152374262,
+            "repeatable": true
+          }
+        },
+        "gates": {
+          "repeatable": true,
+          "skew_free": true,
+          "all_pairs_faster": false,
+          "gain_above_observed_jitter": false,
+          "fewer_blocks": false,
+          "fewer_calls": false,
+          "period_nonincreasing": false,
+          "chunk_target": false,
+          "block_target": false,
+          "volume_target": false,
+          "period_target": false,
+          "calls_target": false,
+          "hz_target": false,
+          "forwarding_target": false,
+          "balanced": false
+        },
+        "attempts": [
+          "ABBA-001",
+          "BAAB-001"
+        ],
+        "scored": [
+          "ABBA-001",
+          "BAAB-001"
+        ]
+      },
+      "packaging": {
+        "status": "REDESIGN",
+        "metrics": {
+          "A": {
+            "blocks": 596329,
+            "volume": 11702952,
+            "chunks": 147,
+            "period_gt": 1084,
+            "edges": 960,
+            "ticks": 1042728,
+            "elapsed_ns": 188574364100,
+            "gt_per_s": 5529.5321025027915,
+            "hz": 5.101044375002576,
+            "calls_per_cycle": 588977.1333333333,
+            "changes_per_cycle": 40642.92916666667,
+            "peak_per_gt": 1591,
+            "worst_jitter": 0.013870532457259919,
+            "repeatable": true
+          },
+          "B": {
+            "blocks": 602667,
+            "volume": 11764224,
+            "chunks": 147,
+            "period_gt": 1084,
+            "edges": 960,
+            "ticks": 1042760,
+            "elapsed_ns": 189672213200,
+            "gt_per_s": 5497.695115206258,
+            "hz": 5.071674460522378,
+            "calls_per_cycle": 589077.2416666667,
+            "changes_per_cycle": 40659.24166666667,
+            "peak_per_gt": 1591,
+            "worst_jitter": 0.045701831559189304,
+            "repeatable": true
+          }
+        },
+        "gates": {
+          "repeatable": true,
+          "skew_free": true,
+          "package_verified": true,
+          "same_clock": true,
+          "gt_per_s_not_slower": false
+        },
+        "attempts": [
+          "ABBA-001",
+          "BAAB-001"
+        ],
+        "scored": [
+          "ABBA-001",
+          "BAAB-001"
+        ]
+      },
+      "finished": {
+        "status": "REDESIGN",
+        "metrics": {
+          "A": {
+            "blocks": 545726,
+            "volume": 11228508,
+            "chunks": 144,
+            "period_gt": 888,
+            "edges": 960,
+            "ticks": 854920,
+            "elapsed_ns": 181086981100,
+            "gt_per_s": 4721.046177957406,
+            "hz": 5.316493443645728,
+            "calls_per_cycle": 521769.6583333333,
+            "changes_per_cycle": 37898.38333333333,
+            "peak_per_gt": 1591,
+            "worst_jitter": 0.01822774798065554,
+            "repeatable": true
+          },
+          "B": {
+            "blocks": 602667,
+            "volume": 11764224,
+            "chunks": 147,
+            "period_gt": 1084,
+            "edges": 960,
+            "ticks": 1042760,
+            "elapsed_ns": 186435535000,
+            "gt_per_s": 5593.139741305218,
+            "hz": 5.15972300858415,
+            "calls_per_cycle": 589077.2416666667,
+            "changes_per_cycle": 40659.24166666667,
+            "peak_per_gt": 1591,
+            "worst_jitter": 0.03226661004708768,
+            "repeatable": true
+          }
+        },
+        "gates": {
+          "repeatable": true,
+          "skew_free": true,
+          "all_pairs_faster": false,
+          "gain_above_observed_jitter": false,
+          "fewer_blocks": false,
+          "fewer_calls": false,
+          "period_nonincreasing": false,
+          "chunk_target": false,
+          "block_target": false,
+          "volume_target": false,
+          "period_target": false,
+          "calls_target": false,
+          "hz_target": false,
+          "forwarding_target": false,
+          "balanced": false
+        },
+        "attempts": [
+          "ABBA-001",
+          "BAAB-001"
+        ],
+        "scored": [
+          "ABBA-001",
+          "BAAB-001"
+        ]
+      }
+    },
+    "loaded": [
+      144,
+      147,
+      147
+    ],
+    "closure": [
+      "CLOSED",
+      "CLOSED",
+      "CLOSED"
+    ]
+  },
+  "receipts": {
+    "take-0.zip": "4cfd6a58750e109e47a57015ca1533dd4e708ff01893d99bb38e89ebf0239d77",
+    "take-1.zip": "8f646decc9d67ef8793c15526ce0acfe46901ae40f35abddf6ac7fc679f0f972",
+    "take-2.zip": "7656419c64c2b0aa45cfa284e924da761287d6b1b36263d83fead4ad3f999bf3",
+    "take-3.zip": "0ca274410c94858298e831f85e3251407bc69e101f760db3b2483b6ec928787c"
+  },
+  "art": {
+    "views/index.html": "1100fb6f7ff5736dbcd3e54b0b1b46517a4384a404bfaeb40dbe190cd191d58f",
+    "guide/index.html": "b6c9684ea7c40ae29983c1db44c630b34d9c92409273007e93b63285ca51d43d",
+    "guide/contacts.json": "7dbc93a1e8e6de41987cdf8cbf6572a118f538ae4435ccdbd267ba1dde43cf08",
+    "views/views.json": "9e73ecaf748e6942e92310284802ad26ba2f3a78ee11879be55be59d0ad6106a",
+    "views/plan.png": "f1aabfe99576fd246d2be2ef7f14da5b21a2915d0279492d28fc36a4933e6742",
+    "views/elevation.png": "34511049c15118878b6af78b7d4adfa6f892845fe9c9787057272a0dd346d322",
+    "views/side.png": "45cf8c871eab35e3cd4433cf3f9ac50c95e2888e125ddb86980d9860128774bb",
+    "views/oblique.png": "cff1a0d2e7fe1f2e28f8417e63c1bc15a707e553535ade1c2044b43527e13b79"
+  }
+}

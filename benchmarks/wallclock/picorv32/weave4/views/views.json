@@ -1,0 +1,143 @@
+{
+  "format": "minechip/three-worlds-1",
+  "top": "pico_board",
+  "scale": 3.125,
+  "samples": 16,
+  "boards": [
+    {
+      "blocks": 545726,
+      "size": [
+        191,
+        284,
+        207
+      ],
+      "volume": 11228508,
+      "snapshot_sha256": "69e2e316dccaf145eb5e8c17e256263a9a83ef6073d254eb28c7a259896f9558",
+      "signoff_sha256": "daaa6f6330f4da067fc90ab0b3ca250738ae27d2bcd53e9732d1bf765d35673b",
+      "archive_sha256": "b7aab1035c71a4fc8df61f6e98ec54681206f75b44bfb34f1f6613bcf7a4d02c"
+    },
+    {
+      "blocks": 596329,
+      "size": [
+        191,
+        296,
+        207
+      ],
+      "volume": 11702952,
+      "snapshot_sha256": "c9672ae21b8beb10528403c3d8bb3f17420e46b4e5152b2fa8112fb62216404f",
+      "signoff_sha256": "838a5a4dedc8e246723013a3b3a40211fc5547ff333bbe69e3145b457042ae2d",
+      "archive_sha256": "6c0cc53ff22b0cedcdc9db685a4cad7b94a427e87914fbbdd83a4369dbe28779"
+    },
+    {
+      "blocks": 602667,
+      "size": [
+        192,
+        296,
+        207
+      ],
+      "volume": 11764224,
+      "snapshot_sha256": "7ca0e70469827347a3cc1dcd2b3aabc8d948ea0d35fa2b90930f22da08ea3818",
+      "signoff_sha256": "878f7f95f8bedb14770aa4c163640334fa42d8f8943207fb1a1e9b8318fdb925",
+      "archive_sha256": "2da7dd04578ccd459e7274bfb06010188dfdc6900061305d098e41c9ebd10023"
+    }
+  ],
+  "views": {
+    "plan": {
+      "camera": [
+        [
+          25,
+          0,
+          0
+        ],
+        [
+          0,
+          -25,
+          0
+        ],
+        [
+          0,
+          0,
+          25
+        ]
+      ],
+      "resolution": [
+        2048,
+        720
+      ],
+      "sha256": "f1aabfe99576fd246d2be2ef7f14da5b21a2915d0279492d28fc36a4933e6742"
+    },
+    "elevation": {
+      "camera": [
+        [
+          25,
+          0,
+          0
+        ],
+        [
+          0,
+          0,
+          -25
+        ],
+        [
+          0,
+          -25,
+          0
+        ]
+      ],
+      "resolution": [
+        2048,
+        992
+      ],
+      "sha256": "34511049c15118878b6af78b7d4adfa6f892845fe9c9787057272a0dd346d322"
+    },
+    "side": {
+      "camera": [
+        [
+          0,
+          25,
+          0
+        ],
+        [
+          0,
+          0,
+          -25
+        ],
+        [
+          25,
+          0,
+          0
+        ]
+      ],
+      "resolution": [
+        2192,
+        992
+      ],
+      "sha256": "45cf8c871eab35e3cd4433cf3f9ac50c95e2888e125ddb86980d9860128774bb"
+    },
+    "oblique": {
+      "camera": [
+        [
+          20,
+          15,
+          0
+        ],
+        [
+          9,
+          -12,
+          -20
+        ],
+        [
+          12,
+          -16,
+          15
+        ]
+      ],
+      "resolution": [
+        2864,
+        1344
+      ],
+      "sha256": "cff1a0d2e7fe1f2e28f8417e63c1bc15a707e553535ade1c2044b43527e13b79"
+    }
+  },
+  "viewer_sha256": "1100fb6f7ff5736dbcd3e54b0b1b46517a4384a404bfaeb40dbe190cd191d58f"
+}
