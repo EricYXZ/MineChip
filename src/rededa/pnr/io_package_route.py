@@ -693,7 +693,7 @@ class Routing:
             self.branches[name] = list(terminal)
         self.finish(pad, contact, terminal, normal, "route", rt, [*points, contact], 1)
 
-    def turn_bank(self):
+    def turn_bank(self, *, direct=False):
         """Retry a blocked bank from the nearest perpendicular edge, outside in.
 
         Every trial starts from the bare voxels. In particular the failed
@@ -717,12 +717,12 @@ class Routing:
         for d in sorted(sides, key=lambda n: sum(abs(p[along] - self.edge(n)) for p in tail)):
             trial = Routing(self.layout, self.protected, height=self.y)
             try:
-                return trial.run(turn=(done, d))
+                return trial.run(turn=(done, d), direct=direct)
             except ValueError:
                 continue
         return None
 
-    def run(self, *, turn=None):
+    def run(self, *, turn=None, direct=False):
         inputs = [p for p in self.pads if p["kind"] != "output"]
         finished = {tuple(row["contact"]) for row in self.routes if row["kind"] == "output"}
         outputs = [p for p in self.pads if p["kind"] == "output" and tuple(p["contact"]) not in finished]
@@ -741,6 +741,8 @@ class Routing:
             if dense and self._dense_drop(pad):
                 continue
             if blocked and p[1] < self.y and self._offset_drop(pad, lateral):
+                continue
+            if direct and not dense and not blocked and self._dense_drop(pad):
                 continue
             try:
                 self.drop(pad)

@@ -107,19 +107,23 @@ def _marked_beams(r, sites, cells):
     low, high = r.low, r.high
     window = None
     if cells:
-        # Project the real editable contacts to the closest side beam.
+        # The contact plane can extend one step beyond the structural
+        # beam. Locate the access bay on the actual functional envelope
+        # and keep its full projection open on the recessed rail too.
+        lo, hi = getattr(r, "functional_limits", (low, high))
         _, dim, side = min(
             (min(abs(p[i] - value) for p in cells), i, value)
-            for i in (0, 2) for value in (low[i], high[i])
+            for i in (0, 2) for value in (lo[i], hi[i])
         )
+        rail = low[dim] if side == lo[dim] else high[dim]
         along = 2 - dim
-        a = max(low[along] + 3, min(p[along] for p in cells) - 1)
-        b = min(high[along] - 3, max(p[along] for p in cells) + 1)
+        a = max(lo[along] + 3, min(p[along] for p in cells) - 1)
+        b = min(hi[along] - 3, max(p[along] for p in cells) + 1)
         if a <= b:
-            window = dict(axis=dim, plane=side, start=a, end=b, y=high[1], contacts=len(cells))
+            window = dict(axis=dim, plane=side, start=a, end=b, y=hi[1], contacts=len(cells))
     marked = {}
     for p, material in sites.items():
-        if window and p[1] == high[1] and p[dim] == side:
+        if window and p[1] == high[1] and p[dim] == rail:
             if a <= p[along] <= b:
                 continue
             if p[along] in (a - 1, b + 1):
@@ -184,7 +188,10 @@ def _frame(r, *, marked=False, cells=()):
         sites, r.service_window = _marked_beams(r, sites, cells)
     pins = {tuple(d["contact"]) for d in r.pads}
     frame = []
+    occupied = getattr(r, "occupied_sections", None)
     for p, material in sorted(sites.items()):
+        if occupied is not None and tuple(v // 16 for v in p) not in occupied:
+            continue
         if not r.free(p) or p in pins or p in r.removed:
             continue
         if any(move(p, d) in pins for d in lvs.DIRECTIONS):
@@ -231,6 +238,10 @@ def package(layout, *, trim=None, phase=False):
                 trial = r.turn_bank()
                 if trial is None:
                     raise
+                if phase:
+                    from .io_package_turn import improve
+
+                    trial = improve(trial)
                 r = trial
             else:
                 from .io_package_shelf import turn_crowded_face
@@ -257,8 +268,11 @@ def package(layout, *, trim=None, phase=False):
 
 def _finish(layout, r, cells, shortened):
     """Frame and serialize the completed functional routing in its world phase."""
-    active_bounds=_bounds(r.b.keys())
-    frame = _frame(r, marked=shortened, cells=cells)
+    active_bounds = _bounds(r.b.keys())
+    compact = hasattr(r, "occupied_sections")
+    if compact:
+        r.functional_limits = active_bounds[:2]
+    frame = _frame(r, marked=shortened or compact, cells=cells)
     rows = []
     removed = []
     for j, row in enumerate(layout["blocks"]):
